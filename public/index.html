@@ -90,518 +90,83 @@
       </div>
     </section>
 
-        <section id="view-create-char" class="spa-view hidden flex-1 flex flex-col max-w-7xl mx-auto w-full space-y-6">
-      
-      <!-- Bannière Héroïque -->
-      <div class="stone-card border-4 border-double border-amber-800/60 p-6 text-center relative overflow-hidden">
-        <div class="absolute -top-10 -left-10 text-8xl opacity-10 pointer-events-none select-none">⚔️</div>
-        <div class="absolute -bottom-10 -right-10 text-8xl opacity-10 pointer-events-none select-none">🛡️</div>
-        <p class="font-medieval text-xs sm:text-sm text-amber-500 uppercase tracking-widest mb-1">Grimoire des Âmes & Registre d'Aventure</p>
-        <h2 class="font-cinzel text-2xl sm:text-3xl font-black text-amber-300 uppercase tracking-wider text-shadow">
-          ⚜️ La Forge du Destin ⚜️
-        </h2>
-        <p class="font-crimson text-sm sm:text-base text-stone-300 italic max-w-2xl mx-auto mt-2 leading-relaxed">
-          « Nul n'entre dans les légendes sans avoir gravé son nom dans la roche. Choisissez votre ascendance et embrassez votre vocation. »
-        </p>
-      </div>
-
-      <!-- Formulaire Principal de Création (Grille 2 Colonnes : Choix + Parchemin) -->
-      <form id="char-create-form" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        
-        <!-- Colonne Gauche : Options de Personnalisation (8/12) -->
-        <div class="lg:col-span-7 xl:col-span-8 space-y-6">
-          
-          <!-- Étape 1 : Nom du Héros -->
-          <div class="stone-card border-2 border-amber-900/50 p-5 space-y-3">
-            <div class="flex items-center justify-between border-b border-amber-950/60 pb-2">
-              <div class="flex items-center gap-2">
-                <span class="text-xl">🖋️</span>
-                <label for="char-name-input" class="font-cinzel text-sm font-bold uppercase tracking-wider text-amber-300">
-                  <span id="char-name-step-number">1.</span> Écrou & Nom du Héros
-                </label>
-              </div>
-              <span id="rename-only-badge" class="hidden text-[10px] font-mono uppercase font-bold px-2 py-0.5 bg-amber-950/90 border border-amber-500/70 text-amber-300">
-                Mode Renommer
-              </span>
+    <section id="view-create-char" class="spa-view hidden">
+      <form id="char-create-form" class="create">
+        <div class="create-choices">
+          <div class="create-block">
+            <div class="field">
+              <label for="char-name-input">Nom du héros</label>
+              <input type="text" id="char-name-input" name="charName" class="input input-l" required maxlength="30" autocomplete="off" placeholder="Valérian Brise-Fer">
             </div>
-            <p class="font-crimson text-xs text-stone-400 italic" id="char-name-desc">
-              Le nom sous lequel les bardes chanteront vos hauts faits ou votre trépas.
-            </p>
-            <div class="relative">
-              <input
-                type="text"
-                id="char-name-input"
-                name="charName"
-                required
-                maxlength="30"
-                placeholder="ex: Valérian Brise-Fer, Dame Morwenna..."
-                class="w-full px-4 py-3 bg-stone-950 border-2 border-stone-700/80 rounded-none text-stone-100 placeholder-stone-600 font-cinzel font-semibold text-sm focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 shadow-inner transition"
-              />
-            </div>
-            <!-- Message informatif en mode renommage -->
-            <p id="rename-notice-box" class="hidden text-xs font-crimson text-amber-300/90 italic bg-amber-950/40 border border-amber-900/50 p-2.5">
-              ⚜️ Votre personnage est déjà forgé. Vous pouvez modifier votre nom ici : vos anciens messages dans la taverne seront également mis à jour avec votre nouvelle identité.
-            </p>
+            <p id="rename-notice-box" class="hint hidden">Vos anciens messages prendront aussi le nouveau nom.</p>
           </div>
 
-          <!-- Conteneur des étapes 2 à 6 : Masqué lorsque le personnage est déjà forgé (Mode Renommer seul) -->
-          <div id="full-forge-steps" class="space-y-6">
-
-            <!-- Étape 2 : Lignée & Race (10 Choix) -->
-            <div class="stone-card border-2 border-amber-900/50 p-5 space-y-3">
-              <div class="flex items-center justify-between border-b border-amber-950/60 pb-2">
-                <div class="flex items-center gap-2">
-                  <span class="text-xl">🩸</span>
-                  <span class="font-cinzel text-sm font-bold uppercase tracking-wider text-amber-300">
-                    2. Lignée & Origine Sanglante (10 Races)
-                  </span>
-                </div>
-                <span class="font-crimson italic text-xs text-amber-400/80" id="selected-race-label">Humain</span>
+          <div id="full-forge-steps">
+            <div class="create-block">
+              <h3>Race</h3>
+              <div id="races-container" class="choices" role="group" aria-label="Race"></div>
+            </div>
+            <div class="create-block">
+              <h3>Classe</h3>
+              <div id="classes-container" class="choices" role="group" aria-label="Classe"></div>
+            </div>
+            <div class="create-block">
+              <div class="create-head">
+                <h3>Attributs</h3>
+                <p><b id="attr-points-left">20</b> points à répartir</p>
               </div>
-              <p class="font-crimson text-xs text-stone-400 italic">
-                Chaque ascendance modifie votre endurance et votre affinité arcanique.
-              </p>
-
-              <div class="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2.5" id="races-container">
-                <!-- Injecté dynamiquement par app.js ou pré-généré -->
+              <p class="hint" id="attr-mode-badge">De 8 à 15 par attribut. Les 20 points doivent être dépensés.</p>
+              <div id="attributes-grid" class="steppers">
+                <div class="stepper-row"><div><b>Force</b><small>Mêlée, puissance</small></div><div class="stepper"><button type="button" class="attr-btn-minus" data-stat="force" aria-label="Retirer un point : Force">−</button><output id="attr-val-force">8</output><button type="button" class="attr-btn-plus" data-stat="force" aria-label="Ajouter un point : Force">+</button></div></div>
+                <div class="stepper-row"><div><b>Dextérité</b><small>Réflexes, esquive</small></div><div class="stepper"><button type="button" class="attr-btn-minus" data-stat="dexterite" aria-label="Retirer un point : Dextérité">−</button><output id="attr-val-dexterite">8</output><button type="button" class="attr-btn-plus" data-stat="dexterite" aria-label="Ajouter un point : Dextérité">+</button></div></div>
+                <div class="stepper-row"><div><b>Intelligence</b><small>Savoir, arcanes</small></div><div class="stepper"><button type="button" class="attr-btn-minus" data-stat="intelligence" aria-label="Retirer un point : Intelligence">−</button><output id="attr-val-intelligence">8</output><button type="button" class="attr-btn-plus" data-stat="intelligence" aria-label="Ajouter un point : Intelligence">+</button></div></div>
+                <div class="stepper-row"><div><b>Charisme</b><small>Présence, volonté</small></div><div class="stepper"><button type="button" class="attr-btn-minus" data-stat="charisme" aria-label="Retirer un point : Charisme">−</button><output id="attr-val-charisme">8</output><button type="button" class="attr-btn-plus" data-stat="charisme" aria-label="Ajouter un point : Charisme">+</button></div></div>
+              </div>
+              <div class="actions">
+                <button type="button" id="btn-roll-stats" class="btn">Tirer au hasard</button>
+                <button type="button" id="btn-reset-point-buy" class="btn">Répartir moi-même</button>
               </div>
             </div>
-
-            <!-- Étape 3 : Vocation & Classe (6 Choix) -->
-            <div class="stone-card border-2 border-amber-900/50 p-5 space-y-3">
-              <div class="flex items-center justify-between border-b border-amber-950/60 pb-2">
-                <div class="flex items-center gap-2">
-                  <span class="text-xl">⚔️</span>
-                  <span class="font-cinzel text-sm font-bold uppercase tracking-wider text-amber-300">
-                    3. Vocation & Discipline (6 Classes)
-                  </span>
-                </div>
-                <span class="font-crimson italic text-xs text-amber-400/80" id="selected-class-label">Guerrier</span>
-              </div>
-              <p class="font-crimson text-xs text-stone-400 italic">
-                Votre discipline martiale ou mystique détermine votre rôle tactique en jeu.
-              </p>
-
-              <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3" id="classes-container">
-                <!-- Injecté dynamiquement par app.js ou pré-généré -->
+            <div class="create-block">
+              <h3>Origine</h3>
+              <div class="cols">
+                <div class="field"><label for="select-origin-status">Passé</label><select id="select-origin-status" class="input"><option value="Réfugié">Réfugié</option> <option value="Héritier déchu">Héritier déchu</option> <option value="Mercenaire vétéran">Mercenaire vétéran</option> <option value="Chercheur exilé">Chercheur exilé</option> <option value="Survivant">Survivant</option> <option value="Chevalier renégat">Chevalier renégat</option> <option value="Prisonnier">Prisonnier</option> <option value="Gardien">Gardien</option> <option value="Prophète">Prophète</option> <option value="Orphelin">Orphelin</option> <option value="Vagabond">Vagabond</option> <option value="Héraut">Héraut</option> <option value="Émissaire">Émissaire</option> <option value="Témoin">Témoin</option> <option value="Fantôme">Fantôme</option> <option value="Fossoyeur">Fossoyeur</option> <option value="Fléau">Fléau</option> <option value="Architecte">Architecte</option> <option value="Martyr">Martyr</option> <option value="Traître">Traître</option> <option value="Enfant">Enfant</option> <option value="Exécuteur">Exécuteur</option> <option value="Poète">Poète</option></select></div>
+                <div class="field"><label for="select-origin-concept">Lié à</label><select id="select-origin-concept" class="input"><option value="de la vie">de la vie</option> <option value="de la mer">de la mer</option> <option value="de l'oubli">de l'oubli</option> <option value="du temps">du temps</option> <option value="de la folie">de la folie</option> <option value="de la nuit éternelle">de la nuit éternelle</option> <option value="de l'illusion">de l'illusion</option> <option value="de la foudre">de la foudre</option> <option value="du vide">du vide</option> <option value="de la vérité">de la vérité</option> <option value="des cendres" selected>des cendres</option> <option value="du chaos">du chaos</option> <option value="du silence">du silence</option> <option value="des étoiles mortes">des étoiles mortes</option> <option value="de l'aube brisée">de l'aube brisée</option> <option value="des abysses">des abysses</option> <option value="de la flamme noire">de la flamme noire</option> <option value="des murmures">des murmures</option> <option value="du crépuscule">du crépuscule</option> <option value="du désespoir">du désespoir</option> <option value="de l'hiver sans fin">de l'hiver sans fin</option> <option value="de la lumière aveuglante">de la lumière aveuglante</option> <option value="des vents amers">des vents amers</option> <option value="de l'espoir perdu">de l'espoir perdu</option> <option value="des cauchemars">des cauchemars</option> <option value="de la malédiction">de la malédiction</option> <option value="du sang ancien">du sang ancien</option></select></div>
               </div>
             </div>
-
-            <!-- Étape 4 : Les Attributs Primordiaux (Point Buy ou 3d6) -->
-            <div class="stone-card border-2 border-amber-900/50 p-5 space-y-4">
-              <div class="flex flex-wrap items-center justify-between border-b border-amber-950/60 pb-2.5 gap-2">
-                <div class="flex items-center gap-2">
-                  <span class="text-xl">⚖️</span>
-                  <span class="font-cinzel text-sm font-bold uppercase tracking-wider text-amber-300">
-                    4. Attributs Primordiaux (FOR, DEX, INT, CHA)
-                  </span>
-                </div>
-                <div class="flex items-center gap-2">
-                  <span id="attr-mode-badge" class="text-[10px] uppercase font-bold font-mono px-2 py-0.5 bg-amber-950/70 border border-amber-800/60 text-amber-300">
-                    Mode Point Buy
-                  </span>
-                </div>
-              </div>
-
-              <!-- Barre de Contrôle des Méthodes (Option A vs Option B) -->
-              <div class="bg-stone-950/70 p-3 border border-amber-950 flex flex-wrap items-center justify-between gap-3">
-                <!-- Compteur de points restants -->
-                <div id="point-buy-counter-box" class="flex items-center gap-2">
-                  <span class="font-crimson text-xs text-stone-300 italic">Répartition (Base 8, Max 15) :</span>
-                  <div class="font-mono text-xs px-2.5 py-1 bg-stone-900 border border-amber-900/60 text-amber-300 flex items-center gap-1.5">
-                    <span>Points restants :</span>
-                    <span id="attr-points-left" class="font-black text-amber-400 text-sm">20</span>
-                    <span class="text-stone-500">/ 20</span>
-                    <span id="attr-points-status" class="text-[10px] hidden text-emerald-400 font-bold ml-1">✓ Tous dépensés</span>
-                  </div>
-                </div>
-
-                <!-- Boutons de Mode : Tirage Aléatoire ou Revenir à Point Buy -->
-                <div class="flex items-center gap-2">
-                  <button
-                    type="button"
-                    id="btn-roll-stats"
-                    title="Répartir aléatoirement l'intégralité des 20 points sur les 4 attributs"
-                    class="px-3.5 py-1.5 bg-gradient-to-r from-amber-700 to-amber-900 hover:from-amber-600 hover:to-amber-800 text-amber-100 font-cinzel text-xs font-bold uppercase tracking-wider border border-amber-500/70 shadow-md transition flex items-center gap-1.5 cursor-pointer active:scale-95"
-                  >
-                    <span>🎲</span>
-                    <span>Tirage Aléatoire</span>
-                  </button>
-                  <button
-                    type="button"
-                    id="btn-reset-point-buy"
-                    title="Revenir à la répartition manuelle des 20 points"
-                    class="px-3 py-1.5 bg-stone-900 hover:bg-stone-800 text-stone-300 hover:text-amber-200 font-cinzel text-xs border border-stone-700 transition flex items-center gap-1 cursor-pointer"
-                  >
-                    <span>⚖️</span>
-                    <span>Point Buy</span>
-                  </button>
-                </div>
-              </div>
-
-              <!-- Grille des 4 Attributs -->
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" id="attributes-grid">
-                
-                <!-- Force -->
-                <div class="bg-stone-950 border border-stone-800 p-3.5 flex items-center justify-between">
-                  <div class="flex items-center gap-2.5">
-                    <span class="text-2xl">💪</span>
-                    <div>
-                      <h4 class="font-cinzel text-xs font-bold text-red-300 uppercase tracking-wider">Force (FOR)</h4>
-                      <p class="font-crimson text-[11px] text-stone-400 italic">Puissance physique & mêlée</p>
-                    </div>
-                  </div>
-                  <div class="flex items-center gap-2">
-                    <button type="button" data-stat="force" data-action="minus" class="attr-btn-minus w-7 h-7 bg-stone-900 hover:bg-stone-800 active:bg-stone-700 text-amber-400 font-mono font-bold text-base border border-stone-700 flex items-center justify-center cursor-pointer transition disabled:opacity-30 disabled:cursor-not-allowed">−</button>
-                    <span id="attr-val-force" class="w-8 text-center font-cinzel font-black text-lg text-amber-300">8</span>
-                    <button type="button" data-stat="force" data-action="plus" class="attr-btn-plus w-7 h-7 bg-stone-900 hover:bg-stone-800 active:bg-stone-700 text-amber-400 font-mono font-bold text-base border border-stone-700 flex items-center justify-center cursor-pointer transition disabled:opacity-30 disabled:cursor-not-allowed">+</button>
-                  </div>
-                </div>
-
-                <!-- Dextérité -->
-                <div class="bg-stone-950 border border-stone-800 p-3.5 flex items-center justify-between">
-                  <div class="flex items-center gap-2.5">
-                    <span class="text-2xl">🏹</span>
-                    <div>
-                      <h4 class="font-cinzel text-xs font-bold text-emerald-300 uppercase tracking-wider">Dextérité (DEX)</h4>
-                      <p class="font-crimson text-[11px] text-stone-400 italic">Agilité, réflexes & esquive</p>
-                    </div>
-                  </div>
-                  <div class="flex items-center gap-2">
-                    <button type="button" data-stat="dexterite" data-action="minus" class="attr-btn-minus w-7 h-7 bg-stone-900 hover:bg-stone-800 active:bg-stone-700 text-amber-400 font-mono font-bold text-base border border-stone-700 flex items-center justify-center cursor-pointer transition disabled:opacity-30 disabled:cursor-not-allowed">−</button>
-                    <span id="attr-val-dexterite" class="w-8 text-center font-cinzel font-black text-lg text-amber-300">8</span>
-                    <button type="button" data-stat="dexterite" data-action="plus" class="attr-btn-plus w-7 h-7 bg-stone-900 hover:bg-stone-800 active:bg-stone-700 text-amber-400 font-mono font-bold text-base border border-stone-700 flex items-center justify-center cursor-pointer transition disabled:opacity-30 disabled:cursor-not-allowed">+</button>
-                  </div>
-                </div>
-
-                <!-- Intelligence -->
-                <div class="bg-stone-950 border border-stone-800 p-3.5 flex items-center justify-between">
-                  <div class="flex items-center gap-2.5">
-                    <span class="text-2xl">🧠</span>
-                    <div>
-                      <h4 class="font-cinzel text-xs font-bold text-sky-300 uppercase tracking-wider">Intelligence (INT)</h4>
-                      <p class="font-crimson text-[11px] text-stone-400 italic">Savoir, mémoire & arcanes</p>
-                    </div>
-                  </div>
-                  <div class="flex items-center gap-2">
-                    <button type="button" data-stat="intelligence" data-action="minus" class="attr-btn-minus w-7 h-7 bg-stone-900 hover:bg-stone-800 active:bg-stone-700 text-amber-400 font-mono font-bold text-base border border-stone-700 flex items-center justify-center cursor-pointer transition disabled:opacity-30 disabled:cursor-not-allowed">−</button>
-                    <span id="attr-val-intelligence" class="w-8 text-center font-cinzel font-black text-lg text-amber-300">8</span>
-                    <button type="button" data-stat="intelligence" data-action="plus" class="attr-btn-plus w-7 h-7 bg-stone-900 hover:bg-stone-800 active:bg-stone-700 text-amber-400 font-mono font-bold text-base border border-stone-700 flex items-center justify-center cursor-pointer transition disabled:opacity-30 disabled:cursor-not-allowed">+</button>
-                  </div>
-                </div>
-
-                <!-- Charisme -->
-                <div class="bg-stone-950 border border-stone-800 p-3.5 flex items-center justify-between">
-                  <div class="flex items-center gap-2.5">
-                    <span class="text-2xl">👑</span>
-                    <div>
-                      <h4 class="font-cinzel text-xs font-bold text-purple-300 uppercase tracking-wider">Charisme (CHA)</h4>
-                      <p class="font-crimson text-[11px] text-stone-400 italic">Présence, volonté & éloquence</p>
-                    </div>
-                  </div>
-                  <div class="flex items-center gap-2">
-                    <button type="button" data-stat="charisme" data-action="minus" class="attr-btn-minus w-7 h-7 bg-stone-900 hover:bg-stone-800 active:bg-stone-700 text-amber-400 font-mono font-bold text-base border border-stone-700 flex items-center justify-center cursor-pointer transition disabled:opacity-30 disabled:cursor-not-allowed">−</button>
-                    <span id="attr-val-charisme" class="w-8 text-center font-cinzel font-black text-lg text-amber-300">8</span>
-                    <button type="button" data-stat="charisme" data-action="plus" class="attr-btn-plus w-7 h-7 bg-stone-900 hover:bg-stone-800 active:bg-stone-700 text-amber-400 font-mono font-bold text-base border border-stone-700 flex items-center justify-center cursor-pointer transition disabled:opacity-30 disabled:cursor-not-allowed">+</button>
-                  </div>
-                </div>
-
-              </div>
+            <div class="create-block">
+              <div class="create-head"><h3>Couleur</h3><p id="selected-color-label">Rouge</p></div>
+              <div id="char-colors-grid" class="swatches" role="group" aria-label="Couleur"></div>
+              <p class="hint">Celle de votre pion et de vos messages. Le jaune est réservé au MJ.</p>
             </div>
-
-            <!-- Étape 5 : L'Historique (Système de Titre d'Origine) -->
-            <div class="stone-card border-2 border-amber-900/50 p-5 space-y-4">
-              <div class="flex items-center justify-between border-b border-amber-950/60 pb-2">
-                <div class="flex items-center gap-2">
-                  <span class="text-xl">📜</span>
-                  <span class="font-cinzel text-sm font-bold uppercase tracking-wider text-amber-300">
-                    5. Historique & Origine (Système de Titre)
-                  </span>
-                </div>
-                <span class="font-crimson italic text-xs text-stone-400">Le titre qui précède vos pas</span>
-              </div>
-              <p class="font-crimson text-xs text-stone-400 italic">
-                Associez votre statut d'origine à un concept pour forger le titre légendaire sous lequel le monde vous reconnaîtra.
-              </p>
-
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <!-- Liste 1 : Statut -->
-                <div>
-                  <label for="select-origin-status" class="block text-xs font-cinzel font-bold uppercase tracking-wider text-amber-200 mb-1.5">
-                    1. Statut Social / Passé
-                  </label>
-                  <select
-                    id="select-origin-status"
-                    class="w-full px-3.5 py-2.5 bg-stone-950 border-2 border-stone-700/80 rounded-none text-xs font-cinzel font-semibold text-stone-100 focus:outline-none focus:border-amber-500 transition cursor-pointer"
-                  >
-                    <option value="Réfugié">Réfugié</option>
-                    <option value="Héritier déchu">Héritier déchu</option>
-                    <option value="Mercenaire vétéran">Mercenaire vétéran</option>
-                    <option value="Chercheur exilé">Chercheur exilé</option>
-                    <option value="Survivant">Survivant</option>
-                    <option value="Chevalier renégat">Chevalier renégat</option>
-                    <option value="Prisonnier">Prisonnier</option>
-                    <option value="Gardien">Gardien</option>
-                    <option value="Prophète">Prophète</option>
-                    <option value="Orphelin">Orphelin</option>
-                    <option value="Vagabond">Vagabond</option>
-                    <option value="Héraut">Héraut</option>
-                    <option value="Émissaire">Émissaire</option>
-                    <option value="Témoin">Témoin</option>
-                    <option value="Fantôme">Fantôme</option>
-                    <option value="Fossoyeur">Fossoyeur</option>
-                    <option value="Fléau">Fléau</option>
-                    <option value="Architecte">Architecte</option>
-                    <option value="Martyr">Martyr</option>
-                    <option value="Traître">Traître</option>
-                    <option value="Enfant">Enfant</option>
-                    <option value="Exécuteur">Exécuteur</option>
-                    <option value="Poète">Poète</option>
-                  </select>
-                </div>
-
-                <!-- Liste 2 : Concept -->
-                <div>
-                  <label for="select-origin-concept" class="block text-xs font-cinzel font-bold uppercase tracking-wider text-amber-200 mb-1.5">
-                    2. Allégeance / Concept
-                  </label>
-                  <select
-                    id="select-origin-concept"
-                    class="w-full px-3.5 py-2.5 bg-stone-950 border-2 border-stone-700/80 rounded-none text-xs font-cinzel font-semibold text-stone-100 focus:outline-none focus:border-amber-500 transition cursor-pointer"
-                  >
-                    <option value="de la vie">de la vie</option>
-                    <option value="de la mer">de la mer</option>
-                    <option value="de l'oubli">de l'oubli</option>
-                    <option value="du temps">du temps</option>
-                    <option value="de la folie">de la folie</option>
-                    <option value="de la nuit éternelle">de la nuit éternelle</option>
-                    <option value="de l'illusion">de l'illusion</option>
-                    <option value="de la foudre">de la foudre</option>
-                    <option value="du vide">du vide</option>
-                    <option value="de la vérité">de la vérité</option>
-                    <option value="des cendres" selected>des cendres</option>
-                    <option value="du chaos">du chaos</option>
-                    <option value="du silence">du silence</option>
-                    <option value="des étoiles mortes">des étoiles mortes</option>
-                    <option value="de l'aube brisée">de l'aube brisée</option>
-                    <option value="des abysses">des abysses</option>
-                    <option value="de la flamme noire">de la flamme noire</option>
-                    <option value="des murmures">des murmures</option>
-                    <option value="du crépuscule">du crépuscule</option>
-                    <option value="du désespoir">du désespoir</option>
-                    <option value="de l'hiver sans fin">de l'hiver sans fin</option>
-                    <option value="de la lumière aveuglante">de la lumière aveuglante</option>
-                    <option value="des vents amers">des vents amers</option>
-                    <option value="de l'espoir perdu">de l'espoir perdu</option>
-                    <option value="des cauchemars">des cauchemars</option>
-                    <option value="de la malédiction">de la malédiction</option>
-                    <option value="du sang ancien">du sang ancien</option>
-                  </select>
-                </div>
-              </div>
-
-              <!-- Synthèse du Titre -->
-              <div class="bg-stone-950/80 border border-amber-950 p-3 flex items-center justify-between">
-                <span class="font-crimson italic text-xs text-stone-400">Titre forgé pour votre héros :</span>
-                <span id="title-preview-tag" class="font-cinzel font-black text-amber-300 text-sm tracking-wide">
-                  Réfugié des cendres
-                </span>
-              </div>
-            </div>
-
-            <!-- Étape 6 : Couleur Distinctive du Héros (Jeton, Fiche, Taverne) -->
-            <div class="stone-card border-2 border-amber-900/50 p-5 space-y-3">
-              <div class="flex items-center justify-between border-b border-amber-950/60 pb-2">
-                <div class="flex items-center gap-2">
-                  <span class="text-xl">🎨</span>
-                  <span class="font-cinzel text-sm font-bold uppercase tracking-wider text-amber-300">
-                    6. Couleur & Sceau Héroïque
-                  </span>
-                </div>
-                <span class="font-crimson italic text-xs text-amber-400/80" id="selected-color-label">Cramoisi Sanglant</span>
-              </div>
-              <p class="font-crimson text-xs text-stone-400 italic">
-                Cette couleur forgera votre identité : bordure de votre carte, teinte de votre nom dans la taverne et couleur de votre futur jeton de jeu.
-                <span class="text-amber-400/90 font-semibold block mt-0.5">⚠️ La couleur Dorée / Jaune est exclusivement réservée au Maître du Jeu 👑.</span>
-              </p>
-
-              <!-- Grille de sélection des couleurs (Le Jaune est interdit aux joueurs) -->
-              <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-2.5 pt-1" id="char-colors-grid">
-                <!-- Injecté dynamiquement par app.js -->
-              </div>
-            </div>
-
-          </div>
-
-        </div>
-
-        <!-- Colonne Droite : Le Parchemin Sacré de Prévisualisation (4/12) -->
-        <div class="lg:col-span-5 xl:col-span-4 sticky top-20">
-          <div id="parchment-sheet-card" class="parchment-sheet border-4 border-double border-[#7c3f1d] p-6 space-y-4 transition-all duration-300">
-            
-            <!-- En-tête Parchemin façon parchemin D&D / Baldur's Gate -->
-            <div class="text-center border-b-2 border-amber-950/30 pb-3">
-              <div class="flex items-center justify-center gap-2 mb-1">
-                <span class="text-xs font-cinzel uppercase tracking-widest text-amber-950/80 font-bold">
-                  📜 Feuille de Destin
-                </span>
-                <span id="parchment-color-dot" class="inline-block w-3 h-3 rounded-full border border-amber-950/40 shadow-sm" style="background-color: #ef4444;" title="Couleur de votre héros"></span>
-              </div>
-              <h3 id="parchment-name" class="font-medieval text-2xl font-black mt-1 break-words transition-colors" style="color: #991b1b;">
-                Aventurier Sans Nom
-              </h3>
-              <!-- Titre forgé en temps réel -->
-              <p id="parchment-title" class="font-cinzel font-bold text-xs text-amber-900 uppercase tracking-widest mt-0.5">
-                Réfugié des cendres
-              </p>
-              <p id="parchment-archetype" class="font-crimson italic font-bold text-sm text-red-950 mt-1">
-                Humain Guerrier
-              </p>
-              <div id="parchment-role" class="inline-block bg-amber-950/15 border border-amber-950/25 px-2.5 py-0.5 mt-1 rounded-sm text-[11px] font-cinzel font-semibold text-amber-950 uppercase tracking-wider">
-                Tank / Dégâts Physiques
-              </div>
-            </div>
-
-            <!-- Attributs Principaux sur le Parchemin (FOR, DEX, INT, CHA) -->
-            <div class="bg-amber-950/10 border-2 border-amber-900/40 p-3 rounded-none space-y-1.5">
-              <div class="flex items-center justify-between border-b border-amber-950/20 pb-1">
-                <span class="text-[10px] font-cinzel font-black uppercase tracking-wider text-amber-950 flex items-center gap-1">
-                  <span>⚖️</span> Attributs Principaux
-                </span>
-                <span id="parchment-attr-mode-text" class="text-[10px] font-mono text-amber-950/70 italic">Point Buy (20 pts)</span>
-              </div>
-              <div class="grid grid-cols-4 gap-2 text-center">
-                <div class="bg-amber-950/10 border border-amber-950/20 p-1.5">
-                  <div class="text-[9px] font-cinzel font-bold text-amber-950/80">FOR</div>
-                  <div id="parchment-stat-force" class="font-cinzel text-lg font-black text-red-950">8</div>
-                </div>
-                <div class="bg-amber-950/10 border border-amber-950/20 p-1.5">
-                  <div class="text-[9px] font-cinzel font-bold text-amber-950/80">DEX</div>
-                  <div id="parchment-stat-dexterite" class="font-cinzel text-lg font-black text-emerald-950">8</div>
-                </div>
-                <div class="bg-amber-950/10 border border-amber-950/20 p-1.5">
-                  <div class="text-[9px] font-cinzel font-bold text-amber-950/80">INT</div>
-                  <div id="parchment-stat-intelligence" class="font-cinzel text-lg font-black text-blue-950">8</div>
-                </div>
-                <div class="bg-amber-950/10 border border-amber-950/20 p-1.5">
-                  <div class="text-[9px] font-cinzel font-bold text-amber-950/80">CHA</div>
-                  <div id="parchment-stat-charisme" class="font-cinzel text-lg font-black text-purple-950">8</div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Jauges et Statistiques Vitales du Parchemin -->
-            <div class="grid grid-cols-2 gap-3 py-1">
-              <!-- Points de Vie Max -->
-              <div class="bg-amber-950/10 border-2 border-red-950/30 p-3 text-center rounded-none shadow-inner">
-                <span class="text-[10px] font-cinzel uppercase font-black tracking-widest text-red-950 flex items-center justify-center gap-1">
-                  <span>❤️</span> PV Maximum
-                </span>
-                <div id="parchment-hp" class="font-cinzel text-3xl font-black text-red-950 my-0.5">
-                  30
-                </div>
-                <div id="parchment-hp-detail" class="font-crimson italic text-[11px] text-amber-950/80">
-                  Base 28 + Race +2
-                </div>
-              </div>
-
-              <!-- Énergie / Mana Max -->
-              <div class="bg-amber-950/10 border-2 border-blue-950/30 p-3 text-center rounded-none shadow-inner">
-                <span class="text-[10px] font-cinzel uppercase font-black tracking-widest text-blue-950 flex items-center justify-center gap-1">
-                  <span>⚡</span> Énergie Max
-                </span>
-                <div id="parchment-energy" class="font-cinzel text-3xl font-black text-blue-950 my-0.5">
-                  12
-                </div>
-                <div id="parchment-energy-detail" class="font-crimson italic text-[11px] text-amber-950/80">
-                  Base 10 + Race +2
-                </div>
-              </div>
-            </div>
-
-            <!-- Parchemin : Passif Harmonisé Combiné -->
-            <div class="bg-amber-950/10 border-2 border-amber-900/40 p-4 rounded-none space-y-2">
-              <div class="flex items-center gap-1.5 border-b border-amber-950/20 pb-1">
-                <span class="text-sm">⚜️</span>
-                <h4 class="font-cinzel text-xs font-black uppercase tracking-wider text-amber-950">
-                  Capacité & Effet Passif Unique
-                </h4>
-              </div>
-              <div id="parchment-passive-title" class="font-cinzel text-xs font-bold text-red-950">
-                Volonté Indomptable & Second Souffle
-              </div>
-              <p id="parchment-passive-desc" class="font-crimson text-xs text-amber-950 leading-relaxed italic">
-                Équilibré en toutes circonstances (+2 PV Max, +2 Énergie Max). Associé au savoir de la classe Guerrier : Second Souffle (Tenacité au corps-à-corps).
-              </p>
-            </div>
-
-            <!-- Parchemin : Dotation de la Classe (Paquetage de départ) -->
-            <div class="bg-amber-950/10 border-2 border-amber-900/40 p-4 rounded-none space-y-2">
-              <div class="flex items-center gap-1.5 border-b border-amber-950/20 pb-1">
-                <span class="text-sm">🎒</span>
-                <h4 class="font-cinzel text-xs font-black uppercase tracking-wider text-amber-950">
-                  Dotation de la Classe
-                </h4>
-              </div>
-              <ul id="parchment-starting-package" class="space-y-1.5 text-xs font-crimson text-amber-950">
-                <!-- Rempli dynamiquement en temps réel selon la classe choisie -->
-              </ul>
-            </div>
-
-            <!-- Notes d'immersion / Flavor text -->
-            <div class="text-[11px] font-crimson text-amber-950/70 italic border-t border-amber-950/20 pt-2 text-center">
-              « Le destin ne favorise que les âmes qui osent braver les abysses. »
-            </div>
-
-            <!-- Bouton Sceau de Cire ("Forger mon Destin") -->
-            <button
-              type="submit"
-              id="btn-forge-destiny"
-              class="wax-seal-btn w-full py-4 px-6 rounded-none text-amber-100 font-cinzel font-black uppercase tracking-widest text-sm sm:text-base flex items-center justify-center gap-3 cursor-pointer"
-            >
-              <span class="text-lg">⚔️</span>
-              <span>Forger mon Destin</span>
-              <span class="text-lg">⚜️</span>
-            </button>
-
           </div>
         </div>
 
+        <aside class="create-sheet" aria-label="Aperçu de la fiche">
+          <div id="parchment-sheet-card" class="paper-sheet">
+            <header>
+              <h2 id="parchment-name">Sans nom</h2>
+              <p id="parchment-title"></p>
+              <p id="parchment-archetype"></p>
+              <p id="parchment-role" class="hint"></p>
+            </header>
+            <dl class="stat-line"><div><dt>For</dt><dd id="parchment-stat-force">8</dd></div><div><dt>Dex</dt><dd id="parchment-stat-dexterite">8</dd></div><div><dt>Int</dt><dd id="parchment-stat-intelligence">8</dd></div><div><dt>Cha</dt><dd id="parchment-stat-charisme">8</dd></div></dl>
+            <dl class="vital-line">
+              <div><dt>Points de vie</dt><dd id="parchment-hp">30</dd><small id="parchment-hp-detail"></small></div>
+              <div><dt>Énergie</dt><dd id="parchment-energy">12</dd><small id="parchment-energy-detail"></small></div>
+            </dl>
+            <div><h3>Capacités</h3><ul id="parchment-abilities"></ul></div>
+            <div><h3>Équipement de départ</h3><ul id="parchment-starting-package"></ul></div>
+          </div>
+          <button type="submit" id="btn-forge-destiny" class="btn btn-primary btn-block btn-l">Créer le héros</button>
+        </aside>
       </form>
     </section>
 
-    
-        <section id="view-team" class="spa-view hidden flex-1 flex flex-col gap-4">
-      <div class="flex items-center justify-between pb-3 border-b-2 border-double border-[#78350f]">
-        <div>
-          <h2 class="font-cinzel-dec text-lg sm:text-xl font-bold uppercase tracking-wider text-[#fde047] flex items-center gap-2">
-            <span>🛡️</span>
-            <span>Plaques d'Armures des Héros</span>
-          </h2>
-          <p class="font-crimson italic text-xs text-stone-400">Registres vitaux, fioles d'alchimie et sacoches d'équipement en direct (4 aventuriers max).</p>
-        </div>
-        <span class="font-cinzel text-xs text-amber-300 font-bold flex items-center gap-1.5 bg-[#141210] border border-[#78350f] px-3 py-1 shadow-inner">
-          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-          Synchro temps réel
-        </span>
-      </div>
-
-      <!-- Conteneur dynamique des personnages joueurs (apparaissent à la connexion, max 4) -->
-      <div id="characters-grid" class="grid grid-cols-1 md:grid-cols-2 gap-5 flex-1">
-        <!-- Message affiché quand aucun joueur n'a encore rejoint -->
-        <div id="no-players-message" class="col-span-full flex flex-col items-center justify-center p-12 rpg-panel rpg-corner-brackets text-center space-y-3">
-          <div class="w-14 h-14 bg-[#141210] border border-[#573c24] flex items-center justify-center text-3xl shadow-inner text-amber-400">
-            ⏳
-          </div>
-          <h3 class="font-cinzel-dec font-bold text-[#fde047] text-base">En attente de vos aventuriers...</h3>
-          <p class="font-crimson italic text-xs text-stone-400 max-w-sm">
-            La salle est créée. Dès qu'un joueur rejoint la partie (jusqu'à 4 joueurs maximum), sa plaque d'armure héroïque sera forgée et incrustée de parchemins ici en temps réel.
-          </p>
-        </div>
-      </div>
+    <section id="view-team" class="spa-view hidden">
+      <div id="characters-grid" class="team"><p id="no-players-message" class="empty">Aucun héros pour l’instant.</p></div>
     </section>
 
-        <!-- Carte -->
     <section id="view-map" class="spa-view hidden">
       <div class="rail" id="tactical-map-toolbar" role="toolbar" aria-label="Outils de la carte" aria-orientation="vertical">
           <div class="tool-group"><button type="button" id="map-tool-select" data-map-tool="select" class="tool-button map-tool-btn is-active" data-tip="Déplacer les pions" aria-label="Déplacer les pions"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-pointer"></use></svg></button></div>
@@ -773,121 +338,23 @@
       </div>
     </section>
 
-        <section id="view-investigation" class="spa-view hidden flex-1 flex flex-col space-y-3">
-      
-      <!-- Bandeau d'outils de détective STICKY en haut de l'écran -->
-      <div id="investigation-toolbar" class="sticky top-[52px] sm:top-[56px] z-30 w-full bg-[#0c0a09]/95 backdrop-blur border-b-2 border-[#78350f] p-2 sm:p-2.5 shadow-[0_6px_25px_rgba(0,0,0,0.95)] flex flex-wrap items-center justify-between gap-2">
-        
-        <!-- Titre et compteurs (Gauche) -->
-        <div class="flex items-center gap-2">
-          <span class="text-amber-400 font-bold font-mono text-lg">[#]</span>
-          <div>
-            <h3 class="font-cinzel text-xs font-bold uppercase tracking-wider text-amber-300">✦ Mur d'Enquête & Tableaux de Liens ✦</h3>
-            <p class="font-crimson italic text-[11px] text-stone-400">Épinglez rumeurs, portraits de PNJ et parchemins, puis reliez vos déductions avec des ficelles rouges</p>
-          </div>
-          <div class="hidden md:flex items-center gap-2 ml-3 pl-3 border-l border-amber-950 text-[11px] font-mono">
-            <span id="inv-clues-count" class="px-2 py-0.5 bg-stone-900 border border-stone-700 text-amber-200">0 indices</span>
-            <span id="inv-links-count" class="px-2 py-0.5 bg-stone-900 border border-rose-900 text-rose-300">0 ficelles</span>
-          </div>
-        </div>
-
-        <!-- Outils d'action (Droite) -->
-        <div class="flex items-center flex-wrap gap-1.5 sm:gap-2">
-          <!-- Bouton Ajouter un Indice / Note -->
-          <button
-            type="button"
-            id="btn-inv-add-clue"
-            class="px-2.5 py-1.5 text-xs font-cinzel font-bold bg-amber-950 border border-amber-600 text-amber-200 hover:bg-amber-900 transition flex items-center gap-1.5 cursor-pointer shadow active:scale-95"
-            title="Épingler une nouvelle note, un portrait ou un document"
-          >
-            <span>[+] Épingler un Indice</span>
-          </button>
-
-          <!-- Bouton Mode Ficelle Rouge -->
-          <button
-            type="button"
-            id="btn-inv-toggle-link-mode"
-            class="px-2.5 py-1.5 text-xs font-cinzel font-bold bg-stone-900 border border-rose-700 text-rose-300 hover:bg-rose-950 transition flex items-center gap-1.5 cursor-pointer shadow active:scale-95"
-            title="Activer le mode pour relier deux indices avec une ficelle rouge"
-          >
-            <span id="inv-link-mode-icon">[~]</span>
-            <span id="inv-link-mode-text">Tendre Ficelle</span>
-          </button>
-
-          <!-- Filtres rapides -->
-          <select
-            id="inv-filter-type"
-            class="bg-[#1c1917] border border-stone-700 text-stone-300 text-xs font-cinzel p-1.5 focus:border-amber-500 focus:outline-none"
-            title="Filtrer les indices affichés sur le tableau"
-          >
-            <option value="all">Tous les indices</option>
-            <option value="clue">Notes & Rumeurs</option>
-            <option value="npc">Portraits de PNJ</option>
-            <option value="document">Parchemins & Documents</option>
-            <option value="sealed">Lettres Scellées</option>
-          </select>
-
-          <!-- Bouton Recentrer Vue Tableau -->
-          <button
-            type="button"
-            id="btn-inv-reset-pan"
-            class="px-2 py-1.5 text-xs font-cinzel font-bold bg-stone-900 border border-stone-700 text-stone-300 hover:text-amber-200 transition cursor-pointer active:scale-95"
-            title="Recentrer la vue sur le centre du tableau"
-          >
-            [0] Recentrer
-          </button>
-
-          <!-- Bouton MJ : Vider le tableau -->
-          <button
-            type="button"
-            id="btn-inv-clear-board"
-            class="px-2 py-1.5 text-xs font-cinzel font-bold bg-stone-900 border border-rose-900 text-rose-400 hover:bg-rose-950 transition cursor-pointer hidden active:scale-95"
-            title="Supprimer tous les indices et liens du tableau (Réservé MJ)"
-          >
-            [✕] Vider
-          </button>
-        </div>
-
+    <section id="view-investigation" class="spa-view hidden">
+      <div id="investigation-toolbar" class="board-bar">
+        <button type="button" id="btn-inv-add-clue" class="btn btn-primary">Ajouter un indice</button>
+        <button type="button" id="btn-inv-toggle-link-mode" class="btn" aria-pressed="false"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-string"></use></svg><span id="inv-link-mode-text">Relier deux indices</span></button>
+        <select id="inv-filter-type" class="input" aria-label="Filtrer les indices"><option value="all">Tous les indices</option><option value="clue">Notes et rumeurs</option><option value="npc">Personnages</option><option value="document">Documents</option><option value="sealed">Lettres scellées</option></select>
+        <p class="board-count"><span id="inv-clues-count">0 indice</span>, <span id="inv-links-count">0 ficelle</span></p>
+        <button type="button" id="btn-inv-reset-pan" class="btn">Recentrer</button>
+        <button type="button" id="btn-inv-clear-board" class="btn btn-danger hidden">Tout effacer</button>
       </div>
-
-      <!-- Cadre en chêne et liège sombre autour du Mur de Détective -->
-      <div class="relative w-full h-[74vh] min-h-[540px] bg-[#14100c] border-4 border-[#3e2316] shadow-2xl overflow-hidden select-none cursor-grab" id="investigation-board-container">
-        
-        <!-- Texture et trame de fond subtile -->
-        <div class="absolute inset-0 bg-[radial-gradient(#261810_1.5px,transparent_1.5px)] [background-size:24px_24px] opacity-60 pointer-events-none"></div>
-
-        <!-- Notice en haut en mode ficelle active -->
-        <div id="inv-link-mode-notice" class="absolute top-3 left-1/2 -translate-x-1/2 z-30 hidden px-4 py-1.5 bg-rose-950/95 border-2 border-rose-600 text-rose-200 font-cinzel text-xs font-bold shadow-2xl animate-pulse">
-          ✦ Mode Ficelle Rouge : Cliquez sur le premier indice puis sur le second pour les relier ✦
+      <div class="board" id="investigation-board-container">
+        <p id="inv-link-mode-notice" class="map-notice hidden" role="status"></p>
+        <p id="inv-empty" class="empty hidden">Aucun indice. Ajoutez une note, un personnage ou un document, puis reliez-les.</p>
+        <div id="investigation-board-viewport">
+          <svg id="investigation-svg-layer"><g id="inv-strings-group"></g></svg>
+          <div id="investigation-cards-layer"></div>
         </div>
-
-        <!-- Plan transformable (Pan) pour naviguer librement sur le tableau géant -->
-        <div id="investigation-board-viewport" class="absolute inset-0 origin-top-left">
-          
-          <!-- Calque SVG pour dessiner les ficelles rouges tendues et leurs étiquettes -->
-          <svg id="investigation-svg-layer" class="absolute top-0 left-0 w-[6000px] h-[6000px] pointer-events-none" style="overflow: visible;">
-            <defs>
-              <filter id="string-shadow" x="-20%" y="-20%" width="140%" height="140%">
-                <feDropShadow dx="2" dy="3" stdDeviation="2" flood-color="#000" flood-opacity="0.8" />
-              </filter>
-            </defs>
-            <g id="inv-strings-group"></g>
-          </svg>
-
-          <!-- Calque des cartes et parchemins épinglés -->
-          <div id="investigation-cards-layer" class="absolute top-0 left-0 w-[6000px] h-[6000px] pointer-events-auto">
-            <!-- Rempli dynamiquement -->
-          </div>
-
-        </div>
-
-        <!-- Mini aide en bas à gauche -->
-        <div class="absolute bottom-3 left-3 pointer-events-none z-20 text-[10px] font-mono text-stone-400 bg-black/80 border border-stone-800 px-2.5 py-1 backdrop-blur">
-          Clic Molette / Droit : Glisser le tableau | Déplacer une carte : Glisser-déposer | Clic : Ouvrir dossier
-        </div>
-
       </div>
-
     </section>
   </main>
 
@@ -921,1624 +388,188 @@
   </aside>
   </div>
 
-
-  <!-- ======================================================== -->
-  <!-- MODALE MJ : ÉDITION COMPLÈTE DU PERSONNAGE               -->
-  <!-- ======================================================== -->
-  <div id="mj-edit-modal" class="fixed inset-0 bg-[#0c0a09]/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
-    <div class="rpg-panel rpg-corner-brackets max-w-md w-full p-6 shadow-2xl space-y-5 animate-fadeIn border-2 border-[#78350f]">
-      
-      <!-- En-tête Modale -->
-      <div class="flex items-center justify-between border-b border-[#78350f] pb-3">
-        <div class="flex items-center gap-2">
-          <span class="text-xl">👑</span>
-          <div>
-            <h3 class="font-cinzel font-bold text-[#fde047] text-sm uppercase tracking-wider">Contrôle MJ : Fiche Personnage</h3>
-            <p class="font-crimson italic text-xs text-amber-400/90" id="modal-char-slot-label">Slot #0</p>
-          </div>
-        </div>
-        <button type="button" id="btn-close-modal" class="text-stone-400 hover:text-[#fde047] text-xl font-bold cursor-pointer transition">✕</button>
-      </div>
-
-      <!-- Formulaire d'édition -->
-      <form id="mj-edit-form" class="space-y-4">
-        <input type="hidden" id="edit-slot" value="0">
-
-        <!-- Nom & Classe -->
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label for="edit-name" class="block font-cinzel text-[11px] font-bold uppercase text-amber-300 mb-1">Nom</label>
-            <input type="text" id="edit-name" required class="w-full px-3 py-1.5 bg-[#0c0a09] border border-[#573c24] text-xs text-stone-100 font-cinzel focus:outline-none focus:border-[#d4af37] shadow-inner">
-          </div>
-          <div>
-            <label for="edit-class" class="block font-cinzel text-[11px] font-bold uppercase text-amber-300 mb-1">Classe</label>
-            <input type="text" id="edit-class" required class="w-full px-3 py-1.5 bg-[#0c0a09] border border-[#573c24] text-xs text-stone-100 font-cinzel focus:outline-none focus:border-[#d4af37] shadow-inner">
-          </div>
-        </div>
-
-        <!-- PV actuels & PV Max -->
-        <div class="bg-[#0c0a09]/80 p-3 border border-rose-900/60 space-y-2 shadow-inner">
-          <div class="text-xs font-cinzel font-bold text-rose-400 flex items-center gap-1.5">
-            <span>❤️</span>
-            <span>Gestion des Points de Vie</span>
-          </div>
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label for="edit-hp" class="block font-cinzel text-[10px] uppercase font-bold text-stone-400 mb-1">PV Actuels</label>
-              <input type="number" id="edit-hp" min="0" required class="w-full px-3 py-1.5 bg-[#171412] border border-[#573c24] text-xs text-rose-300 font-mono font-bold focus:outline-none focus:border-rose-500 shadow-inner">
-            </div>
-            <div>
-              <label for="edit-max-hp" class="block font-cinzel text-[10px] uppercase font-bold text-stone-400 mb-1">PV Maximum</label>
-              <input type="number" id="edit-max-hp" min="1" required class="w-full px-3 py-1.5 bg-[#171412] border border-[#573c24] text-xs text-rose-300 font-mono font-bold focus:outline-none focus:border-rose-500 shadow-inner">
-            </div>
-          </div>
-        </div>
-
-        <!-- Énergie actuelle & Énergie Max -->
-        <div class="bg-[#0c0a09]/80 p-3 border border-sky-900/60 space-y-2 shadow-inner">
-          <div class="text-xs font-cinzel font-bold text-sky-400 flex items-center gap-1.5">
-            <span>⚡</span>
-            <span>Gestion de l'Énergie / Mana</span>
-          </div>
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label for="edit-energy" class="block font-cinzel text-[10px] uppercase font-bold text-stone-400 mb-1">Énergie Actuelle</label>
-              <input type="number" id="edit-energy" min="0" required class="w-full px-3 py-1.5 bg-[#171412] border border-[#573c24] text-xs text-sky-300 font-mono font-bold focus:outline-none focus:border-sky-500 shadow-inner">
-            </div>
-            <div>
-              <label for="edit-max-energy" class="block font-cinzel text-[10px] uppercase font-bold text-stone-400 mb-1">Énergie Maximum</label>
-              <input type="number" id="edit-max-energy" min="0" required class="w-full px-3 py-1.5 bg-[#171412] border border-[#573c24] text-xs text-sky-300 font-mono font-bold focus:outline-none focus:border-sky-500 shadow-inner">
-            </div>
-          </div>
-        </div>
-
-        <!-- Boutons d'action -->
-        <div class="flex items-center justify-end gap-2 pt-2 border-t border-[#78350f]/60">
-          <button type="button" id="btn-cancel-modal" class="rpg-btn px-4 py-2 text-xs font-cinzel font-bold cursor-pointer">
-            Annuler
-          </button>
-          <button type="submit" class="rpg-btn rpg-btn-gold px-5 py-2 text-xs font-cinzel font-bold cursor-pointer shadow">
-            Enregistrer
-          </button>
-        </div>
-      </form>
-
+  <div id="mj-edit-modal" class="modal hidden">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-label="Modifier la fiche">
+      <header class="modal-head"><div><h2>Modifier la fiche</h2><p id="modal-char-slot-label"></p></div><button type="button" id="btn-close-modal" class="btn-icon" aria-label="Fermer" data-close><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-close"></use></svg></button></header>
+      <form id="mj-edit-form" class="modal-form"><div class="modal-body"><input type="hidden" id="edit-slot" value="0">
+        <div class="cols"><div class="field"><label for="edit-name">Nom</label><input type="text" id="edit-name" class="input" required></div><div class="field"><label for="edit-class">Classe</label><input type="text" id="edit-class" class="input" required></div></div>
+        <div class="cols"><div class="field"><label for="edit-hp">Points de vie</label><input type="number" id="edit-hp" class="input" min="0" required></div><div class="field"><label for="edit-max-hp">Maximum</label><input type="number" id="edit-max-hp" class="input" min="1" required></div></div>
+        <div class="cols"><div class="field"><label for="edit-energy">Énergie</label><input type="number" id="edit-energy" class="input" min="0" required></div><div class="field"><label for="edit-max-energy">Maximum</label><input type="number" id="edit-max-energy" class="input" min="0" required></div></div></div>
+      <footer class="modal-foot"><button type="button" id="btn-cancel-modal" class="btn">Annuler</button><button type="submit" class="btn btn-primary">Enregistrer</button></footer></form>
     </div>
   </div>
 
-  <!-- ======================================================== -->
-  <!-- MODALE : FORGER UN NOUVEL OBJET (INVENTAIRE - MJ)        -->
-  <!-- ======================================================== -->
-  <div id="modal-new-item" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm hidden">
-    <div class="relative w-full max-w-md rpg-panel rpg-corner-brackets shadow-2xl p-6 text-stone-100 space-y-4 border-2 border-[#78350f]">
-      
-      <!-- En-tête -->
-      <div class="flex items-center justify-between border-b border-[#78350f] pb-3">
-        <div class="flex items-center gap-2.5">
-          <span class="text-2xl filter drop-shadow">🎒</span>
-          <div>
-            <h3 class="font-cinzel text-sm font-bold uppercase tracking-wider text-[#fde047]">✦ Forger un Nouvel Objet ✦</h3>
-            <p id="modal-item-slot-label" class="font-crimson italic text-xs text-amber-400/90">Ajout dans la besace du héros</p>
-          </div>
-        </div>
-        <button type="button" id="btn-close-new-item-modal" class="text-stone-400 hover:text-[#fde047] text-xl font-bold cursor-pointer transition">✕</button>
-      </div>
-
-      <!-- Formulaire -->
-      <form id="form-new-item" class="space-y-3.5">
-        <input type="hidden" id="item-slot-input" value="0">
-
-        <!-- Nom de l'objet -->
-        <div>
-          <label for="item-name-input" class="block font-cinzel text-[11px] font-bold uppercase tracking-wider text-amber-300 mb-1">
-            Nom de l'Objet <span class="text-rose-400">*</span>
-          </label>
-          <input
-            type="text"
-            id="item-name-input"
-            required
-            placeholder="ex: Potion de soins majeurs, Cotte de mailles..."
-            class="w-full px-3 py-2 bg-[#0c0a09] border border-[#573c24] text-stone-100 placeholder-stone-600 text-xs font-cinzel focus:outline-none focus:border-[#d4af37] shadow-inner"
-          >
-        </div>
-
-        <!-- Description / Effets -->
-        <div>
-          <label for="item-desc-input" class="block font-cinzel text-[11px] font-bold uppercase tracking-wider text-amber-300 mb-1">
-            Description & Effets
-          </label>
-          <textarea
-            id="item-desc-input"
-            rows="2"
-            placeholder="Propriétés magiques, malédictions, détails..."
-            class="w-full px-3 py-2 bg-[#0c0a09] border border-[#573c24] text-stone-100 placeholder-stone-600 text-xs font-crimson focus:outline-none focus:border-[#d4af37] resize-none shadow-inner"
-          ></textarea>
-        </div>
-
-        <!-- Quantité -->
-        <div>
-          <label for="item-qty-input" class="block font-cinzel text-[11px] font-bold uppercase tracking-wider text-amber-300 mb-1">
-            Quantité Initiale
-          </label>
-          <input
-            type="number"
-            id="item-qty-input"
-            min="1"
-            value="1"
-            required
-            class="w-full px-3 py-1.5 bg-[#0c0a09] border border-[#573c24] text-amber-300 font-mono text-xs font-bold focus:outline-none focus:border-[#d4af37] shadow-inner"
-          >
-        </div>
-
-        <!-- Zone Glisser-déposer ou cliquer pour l'image -->
-        <div>
-          <label class="block font-cinzel text-[11px] font-bold uppercase tracking-wider text-amber-300 mb-1">
-            Illustration de l'Objet (Redimensionné 400x400 WebP)
-          </label>
-          <input type="file" id="item-file-input" accept="image/*" class="hidden">
-          
-          <div
-            id="item-dropzone"
-            class="border-2 border-dashed border-[#78350f] hover:border-[#d4af37] bg-[#0c0a09]/80 p-4 text-center cursor-pointer transition flex flex-col items-center justify-center gap-1.5 shadow-inner"
-          >
-            <!-- Contenu par défaut du dropzone -->
-            <div id="dropzone-default-prompt" class="space-y-1">
-              <span class="text-3xl block">🖼️</span>
-              <p class="font-cinzel text-xs font-bold text-amber-300">
-                Glisser-déposer une image ou <span class="underline text-[#fde047]">cliquer</span>
-              </p>
-              <p class="font-crimson italic text-[11px] text-stone-400">
-                PNG, JPEG ou WEBP • Compression auto 400x400
-              </p>
-            </div>
-
-            <!-- Aperçu de l'image sélectionnée -->
-            <div id="dropzone-preview-container" class="hidden flex flex-col items-center gap-2">
-              <img id="item-preview-img" src="" alt="Aperçu objet" class="w-20 h-20 object-cover border-2 border-[#78350f] shadow-md">
-              <span id="item-preview-name" class="font-mono text-[10px] text-stone-300 truncate max-w-[200px]"></span>
-              <button
-                type="button"
-                id="btn-remove-item-img"
-                class="text-[10px] text-rose-400 hover:text-rose-300 underline font-crimson cursor-pointer"
-              >
-                Retirer l'illustration
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Boutons d'action -->
-        <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-[#78350f]/60">
-          <button
-            type="button"
-            id="btn-cancel-new-item"
-            class="rpg-btn px-3.5 py-1.5 text-xs font-cinzel text-stone-400 hover:text-stone-200 cursor-pointer"
-          >
-            Annuler
-          </button>
-          <button
-            type="submit"
-            id="btn-submit-new-item"
-            class="rpg-btn rpg-btn-gold px-4 py-1.5 text-xs font-cinzel font-bold text-stone-950 transition cursor-pointer shadow flex items-center gap-1.5"
-          >
-            <span>✨</span>
-            <span id="btn-submit-item-text">Forger l'Objet</span>
-          </button>
-        </div>
-      </form>
+  <div id="modal-new-item" class="modal hidden">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-label="Ajouter un objet">
+      <header class="modal-head"><div><h2>Ajouter un objet</h2><p id="modal-item-slot-label"></p></div><button type="button" id="btn-close-new-item-modal" class="btn-icon" aria-label="Fermer" data-close><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-close"></use></svg></button></header>
+      <form id="form-new-item" class="modal-form"><div class="modal-body"><input type="hidden" id="item-slot-input" value="0">
+        <div class="cols cols-qty"><div class="field"><label for="item-name-input">Nom</label><input type="text" id="item-name-input" class="input" placeholder="Potion de soins" required></div><div class="field"><label for="item-qty-input">Quantité</label><input type="number" id="item-qty-input" class="input" min="1" value="1" required></div></div>
+        <div class="field"><label for="item-desc-input">Description et effets</label><textarea id="item-desc-input" class="input" rows="2"></textarea></div>
+        <div class="field"><span class="label">Image</span><input type="file" id="item-file-input" accept="image/*" class="hidden">
+          <div id="item-dropzone" class="dropzone" role="button" tabindex="0">
+            <p id="dropzone-default-prompt">Déposez une image ici, ou cliquez pour la choisir.</p>
+            <div id="dropzone-preview-container" class="picked hidden"><img id="item-preview-img" src="" alt="Aperçu"><span id="item-preview-name"></span><button type="button" id="btn-remove-item-img" class="link">Retirer</button></div>
+          </div></div></div>
+      <footer class="modal-foot"><button type="button" id="btn-cancel-new-item" class="btn">Annuler</button><button type="submit" id="btn-submit-new-item" class="btn btn-primary"><span id="btn-submit-item-text">Ajouter l’objet</span></button></footer></form>
     </div>
   </div>
 
-  <!-- ======================================================== -->
-  <!-- MODALE : INVOQUER UN MONSTRE / PNJ SUR LA CARTE (MJ)     -->
-  <!-- ======================================================== -->
-  <div id="modal-add-monster" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm hidden">
-    <div class="relative w-full max-w-md rpg-panel rpg-corner-brackets shadow-2xl p-6 text-stone-100 space-y-4 border-2 border-red-900">
-      
-      <div class="flex items-center justify-between border-b border-red-950 pb-3">
-        <div class="flex items-center gap-2.5">
-          <span class="text-2xl filter drop-shadow">👹</span>
-          <div>
-            <h3 class="font-cinzel text-sm font-bold uppercase tracking-wider text-red-300">✦ Invoquer un Monstre ✦</h3>
-            <p class="font-crimson italic text-xs text-stone-400">Place un nouveau pion hostile ou neutre sur la carte</p>
-          </div>
-        </div>
-        <button type="button" id="btn-close-monster-modal" class="text-stone-400 hover:text-red-200 text-xl font-bold cursor-pointer transition">✕</button>
-      </div>
-
-      <form id="form-add-monster" class="space-y-3.5">
-        <!-- Nom du monstre -->
-        <div>
-          <label for="monster-name-input" class="block font-cinzel text-[11px] font-bold uppercase tracking-wider text-red-300 mb-1">
-            Nom de la Créature <span class="text-rose-400">*</span>
-          </label>
-          <input
-            type="text"
-            id="monster-name-input"
-            required
-            placeholder="ex: Gobelin Éclaireur, Chef Orque..."
-            class="w-full px-3 py-2 bg-[#0c0a09] border border-red-950 text-stone-100 placeholder-stone-600 text-xs font-cinzel focus:outline-none focus:border-red-600 shadow-inner"
-          >
-        </div>
-
-        <!-- Icône / Emoji -->
-        <div>
-          <label class="block font-cinzel text-[11px] font-bold uppercase tracking-wider text-red-300 mb-1.5">
-            Icône / Symbole
-          </label>
-          <div class="flex items-center gap-1.5 flex-wrap mb-2" id="monster-icon-presets">
-            <button type="button" data-icon="👹" class="btn-preset-icon px-2 py-1 bg-stone-950 border border-stone-800 hover:border-red-500 text-lg transition selected">👹</button>
-            <button type="button" data-icon="💀" class="btn-preset-icon px-2 py-1 bg-stone-950 border border-stone-800 hover:border-red-500 text-lg transition">💀</button>
-            <button type="button" data-icon="🐺" class="btn-preset-icon px-2 py-1 bg-stone-950 border border-stone-800 hover:border-red-500 text-lg transition">🐺</button>
-            <button type="button" data-icon="🕷️" class="btn-preset-icon px-2 py-1 bg-stone-950 border border-stone-800 hover:border-red-500 text-lg transition">🕷️</button>
-            <button type="button" data-icon="🐉" class="btn-preset-icon px-2 py-1 bg-stone-950 border border-stone-800 hover:border-red-500 text-lg transition">🐉</button>
-            <button type="button" data-icon="🧟" class="btn-preset-icon px-2 py-1 bg-stone-950 border border-stone-800 hover:border-red-500 text-lg transition">🧟</button>
-            <button type="button" data-icon="🦇" class="btn-preset-icon px-2 py-1 bg-stone-950 border border-stone-800 hover:border-red-500 text-lg transition">🦇</button>
-            <button type="button" data-icon="🧌" class="btn-preset-icon px-2 py-1 bg-stone-950 border border-stone-800 hover:border-red-500 text-lg transition">🧌</button>
-            <button type="button" data-icon="👻" class="btn-preset-icon px-2 py-1 bg-stone-950 border border-stone-800 hover:border-red-500 text-lg transition">👻</button>
-          </div>
-          <input
-            type="text"
-            id="monster-icon-input"
-            value="👹"
-            maxlength="4"
-            class="w-20 px-2 py-1 bg-[#0c0a09] border border-stone-800 text-stone-100 text-center text-sm font-mono focus:outline-none focus:border-red-500 shadow-inner"
-          >
-        </div>
-
-        <!-- PV & PV Max -->
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label for="monster-hp-input" class="block font-cinzel text-[11px] font-bold uppercase tracking-wider text-rose-400 mb-1">
-              PV Actuels
-            </label>
-            <input
-              type="number"
-              id="monster-hp-input"
-              min="1"
-              value="15"
-              required
-              class="w-full px-3 py-1.5 bg-[#0c0a09] border border-red-950 text-rose-300 font-mono text-xs font-bold focus:outline-none focus:border-red-500 shadow-inner"
-            >
-          </div>
-          <div>
-            <label for="monster-max-hp-input" class="block font-cinzel text-[11px] font-bold uppercase tracking-wider text-rose-400 mb-1">
-              PV Maximum
-            </label>
-            <input
-              type="number"
-              id="monster-max-hp-input"
-              min="1"
-              value="15"
-              required
-              class="w-full px-3 py-1.5 bg-[#0c0a09] border border-red-950 text-rose-300 font-mono text-xs font-bold focus:outline-none focus:border-red-500 shadow-inner"
-            >
-          </div>
-        </div>
-
-        <!-- Couleur du socle -->
-        <div>
-          <label class="block font-cinzel text-[11px] font-bold uppercase tracking-wider text-red-300 mb-1">
-            Couleur du Socle
-          </label>
-          <div class="flex items-center gap-2" id="monster-color-presets">
-            <button type="button" data-color="#dc2626" class="w-7 h-7 rounded-full bg-red-600 border-2 border-white ring-2 ring-red-500/50 cursor-pointer"></button>
-            <button type="button" data-color="#9333ea" class="w-7 h-7 rounded-full bg-purple-600 border-2 border-stone-800 cursor-pointer"></button>
-            <button type="button" data-color="#16a34a" class="w-7 h-7 rounded-full bg-green-600 border-2 border-stone-800 cursor-pointer"></button>
-            <button type="button" data-color="#ea580c" class="w-7 h-7 rounded-full bg-orange-600 border-2 border-stone-800 cursor-pointer"></button>
-            <button type="button" data-color="#475569" class="w-7 h-7 rounded-full bg-slate-600 border-2 border-stone-800 cursor-pointer"></button>
-          </div>
-          <input type="hidden" id="monster-color-input" value="#dc2626">
-        </div>
-
-        <!-- Boutons d'action -->
-        <div class="flex items-center justify-end gap-2 pt-3 border-t border-red-950">
-          <button
-            type="button"
-            id="btn-cancel-monster"
-            class="rpg-btn px-3.5 py-1.5 text-xs font-cinzel text-stone-400 hover:text-stone-200 cursor-pointer"
-          >
-            Annuler
-          </button>
-          <button
-            type="submit"
-            class="rpg-btn rpg-btn-blood px-4 py-1.5 text-xs font-cinzel font-bold text-white transition cursor-pointer shadow flex items-center gap-1.5"
-          >
-            <span>⚔️</span>
-            <span>Invoquer le Monstre</span>
-          </button>
-        </div>
-      </form>
+  <div id="modal-add-monster" class="modal hidden">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-label="Ajouter un monstre ou un PNJ">
+      <header class="modal-head"><div><h2>Ajouter un monstre ou un PNJ</h2></div><button type="button" id="btn-close-monster-modal" class="btn-icon" aria-label="Fermer" data-close><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-close"></use></svg></button></header>
+      <form id="form-add-monster" class="modal-form"><div class="modal-body"><div class="field"><label for="monster-name-input">Nom</label><input type="text" id="monster-name-input" class="input" placeholder="Gobelin éclaireur" required></div>
+        <div class="field"><span class="label">Symbole</span><div class="icon-choices" id="monster-icon-presets"><button type="button" data-icon="👹" class="btn-preset-icon is-active" aria-label="Démon" title="Démon"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-imp"></use></svg></button><button type="button" data-icon="💀" class="btn-preset-icon" aria-label="Mort-vivant" title="Mort-vivant"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-skull"></use></svg></button><button type="button" data-icon="🐺" class="btn-preset-icon" aria-label="Loup" title="Loup"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-wolf"></use></svg></button><button type="button" data-icon="🕷️" class="btn-preset-icon" aria-label="Araignée" title="Araignée"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-spider"></use></svg></button><button type="button" data-icon="🐉" class="btn-preset-icon" aria-label="Dragon" title="Dragon"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-dragon"></use></svg></button><button type="button" data-icon="🧟" class="btn-preset-icon" aria-label="Squelette" title="Squelette"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-skeleton"></use></svg></button><button type="button" data-icon="🦇" class="btn-preset-icon" aria-label="Chauve-souris" title="Chauve-souris"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-bat"></use></svg></button><button type="button" data-icon="🧌" class="btn-preset-icon" aria-label="Troll" title="Troll"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-troll"></use></svg></button><button type="button" data-icon="👻" class="btn-preset-icon" aria-label="Spectre" title="Spectre"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-ghost"></use></svg></button></div></div>
+        <div class="field"><label for="monster-icon-input">Ou un autre symbole</label><input type="text" id="monster-icon-input" class="input" maxlength="4"><p class="hint">Une lettre, un chiffre ou un émoji.</p></div>
+        <div class="cols"><div class="field"><label for="monster-hp-input">Points de vie</label><input type="number" id="monster-hp-input" class="input" min="1" value="15" required></div><div class="field"><label for="monster-max-hp-input">Maximum</label><input type="number" id="monster-max-hp-input" class="input" min="1" value="15" required></div></div>
+        <div class="field"><span class="label">Couleur du pion</span><div class="swatches" id="monster-color-presets"><button type="button" data-color="#dc2626" class="swatch-button is-active" style="--hero:#dc2626" aria-label="Rouge" title="Rouge"></button><button type="button" data-color="#9333ea" class="swatch-button" style="--hero:#9333ea" aria-label="Violet" title="Violet"></button><button type="button" data-color="#16a34a" class="swatch-button" style="--hero:#16a34a" aria-label="Vert" title="Vert"></button><button type="button" data-color="#ea580c" class="swatch-button" style="--hero:#ea580c" aria-label="Orange" title="Orange"></button><button type="button" data-color="#475569" class="swatch-button" style="--hero:#475569" aria-label="Gris" title="Gris"></button></div><input type="hidden" id="monster-color-input" value="#dc2626"></div></div>
+      <footer class="modal-foot"><button type="button" id="btn-cancel-monster" class="btn">Annuler</button><button type="submit" class="btn btn-primary">Placer sur la carte</button></footer></form>
     </div>
   </div>
 
-  <!-- ======================================================== -->
-  <!-- MODALE : CHANGER LE FOND DE CARTE BATTLEMAP (MJ)         -->
-  <!-- ======================================================== -->
-  <div id="modal-map-background" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm hidden">
-    <div class="relative w-full max-w-md rpg-panel rpg-corner-brackets shadow-2xl p-6 text-stone-100 space-y-4 border-2 border-[#78350f]">
-      
-      <div class="flex items-center justify-between border-b border-[#78350f] pb-3">
-        <div class="flex items-center gap-2.5">
-          <span class="text-2xl filter drop-shadow">🖼️</span>
-          <div>
-            <h3 class="font-cinzel text-sm font-bold uppercase tracking-wider text-[#fde047]">✦ Fond de Battlemap ✦</h3>
-            <p class="font-crimson italic text-xs text-stone-400">Changez l'illustration du plateau de jeu</p>
-          </div>
-        </div>
-        <button type="button" id="btn-close-bg-modal" class="text-stone-400 hover:text-[#fde047] text-xl font-bold cursor-pointer transition">✕</button>
-      </div>
-
-      <div class="space-y-4">
-        <!-- Option 1 : Upload de fichier image -->
-        <div class="space-y-1.5">
-          <label class="block font-cinzel text-[11px] font-bold uppercase tracking-wider text-amber-300">
-            Option A : Uploader une Image (JPG, PNG, WebP)
-          </label>
-          <input type="file" id="map-bg-file-input" accept="image/*" class="hidden">
-          <button
-            type="button"
-            id="btn-trigger-map-bg-file"
-            class="w-full py-3 px-4 bg-[#0c0a09] hover:bg-[#1c1917] border-2 border-dashed border-[#78350f] hover:border-[#d4af37] flex items-center justify-center gap-2 text-xs font-cinzel text-amber-200 transition cursor-pointer shadow-inner"
-          >
-            <span>📁</span>
-            <span id="label-map-bg-filename">Choisir un fichier image de map...</span>
-          </button>
-        </div>
-
-        <div class="flex items-center gap-2 text-stone-500 text-xs justify-center font-cinzel uppercase">
-          <span>— OU —</span>
-        </div>
-
-        <!-- Option 2 : URL d'image -->
-        <div class="space-y-1.5">
-          <label for="map-bg-url-input" class="block font-cinzel text-[11px] font-bold uppercase tracking-wider text-amber-300">
-            Option B : Saisir une URL Web
-          </label>
-          <input
-            type="url"
-            id="map-bg-url-input"
-            placeholder="https://exemple.com/donjon-battlemap.jpg"
-            class="w-full px-3 py-2 bg-[#0c0a09] border border-[#573c24] text-stone-100 placeholder-stone-600 text-xs font-mono focus:outline-none focus:border-[#d4af37] shadow-inner"
-          >
-        </div>
-
-        <!-- Option 3 : Réinitialiser -->
-        <div class="pt-2 border-t border-[#78350f]/60 flex justify-between items-center">
-          <button
-            type="button"
-            id="btn-remove-map-bg"
-            class="text-xs text-rose-400 hover:text-rose-300 font-cinzel underline cursor-pointer"
-          >
-            Retirer le fond (grille neutre)
-          </button>
-        </div>
-
-        <!-- Actions -->
-        <div class="flex items-center justify-end gap-2 pt-3 border-t border-[#78350f]/60">
-          <button
-            type="button"
-            id="btn-cancel-bg-modal"
-            class="rpg-btn px-3.5 py-1.5 text-xs font-cinzel text-stone-400 hover:text-stone-200 cursor-pointer"
-          >
-            Fermer
-          </button>
-          <button
-            type="button"
-            id="btn-apply-map-bg"
-            class="rpg-btn rpg-btn-gold px-4 py-1.5 text-xs font-cinzel font-bold text-stone-950 transition cursor-pointer shadow flex items-center gap-1.5"
-          >
-            <span>✓</span>
-            <span>Appliquer le Fond</span>
-          </button>
-        </div>
-      </div>
-
+  <div id="modal-map-background" class="modal hidden">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-label="Fond de carte">
+      <header class="modal-head"><div><h2>Fond de carte</h2></div><button type="button" id="btn-close-bg-modal" class="btn-icon" aria-label="Fermer" data-close><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-close"></use></svg></button></header>
+      <div class="modal-body"><div class="field"><span class="label">Image depuis l’ordinateur</span><input type="file" id="map-bg-file-input" accept="image/*" class="hidden"><button type="button" id="btn-trigger-map-bg-file" class="dropzone"><span id="label-map-bg-filename">Choisir une image</span></button></div>
+        <div class="field"><label for="map-bg-url-input">Ou une adresse web</label><input type="url" id="map-bg-url-input" class="input" placeholder="https://exemple.com/donjon.jpg" ></div></div>
+      <footer class="modal-foot"><button type="button" id="btn-remove-map-bg" class="btn btn-danger">Retirer le fond</button><span class="push"></span><button type="button" id="btn-cancel-bg-modal" class="btn">Annuler</button><button type="button" id="btn-apply-map-bg" class="btn btn-primary">Utiliser ce fond</button></footer>
     </div>
   </div>
 
-  <!-- ======================================================== -->
-  <!-- MODALE MJ : FAIRE SPAWN LES PIONS JOUEURS                -->
-  <!-- ======================================================== -->
-  <div id="modal-spawn-player-tokens" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm hidden">
-    <div class="relative w-full max-w-lg rpg-panel rpg-corner-brackets shadow-2xl p-6 text-stone-100 space-y-4 border-2 border-blue-900">
-      
-      <div class="flex items-center justify-between border-b border-blue-950 pb-3">
-        <div class="flex items-center gap-2.5">
-          <span class="text-2xl filter drop-shadow">🧙</span>
-          <div>
-            <h3 class="font-cinzel text-sm font-bold uppercase tracking-wider text-blue-300">✦ Invoquer les Pions Joueurs ✦</h3>
-            <p class="font-crimson italic text-xs text-stone-400">Placez ou téléportez les héros sur la carte tactique</p>
-          </div>
-        </div>
-        <button type="button" id="btn-close-player-tokens-modal" class="text-stone-400 hover:text-blue-200 text-xl font-bold cursor-pointer transition">✕</button>
-      </div>
-
-      <!-- Action groupée : Invoquer toute l'équipe -->
-      <div class="flex items-center justify-between bg-[#0c0a09]/80 p-3 border border-blue-950 gap-3 shadow-inner">
-        <div>
-          <h4 class="font-cinzel text-xs font-bold text-amber-300">Invocation de l'Équipe Complète</h4>
-          <p class="font-crimson italic text-xs text-stone-400">Place tous les héros créés au centre de votre vue actuelle.</p>
-        </div>
-        <button
-          type="button"
-          id="btn-spawn-all-players"
-          class="rpg-btn rpg-btn-gold px-3.5 py-1.5 text-xs font-cinzel font-bold text-stone-950 shadow border border-amber-300 transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap active:scale-95"
-        >
-          <span>⚡</span>
-          <span>Invoquer Tous</span>
-        </button>
-      </div>
-
-      <!-- Liste dynamique des Héros -->
-      <div class="space-y-2.5 max-h-[320px] overflow-y-auto pr-1" id="spawn-players-list">
-        <!-- Rempli dynamiquement par app.js -->
-      </div>
-
-      <div class="flex justify-end pt-3 border-t border-[#78350f]/60">
-        <button
-          type="button"
-          id="btn-cancel-player-tokens-modal"
-          class="rpg-btn px-4 py-1.5 text-xs font-cinzel text-stone-400 hover:text-stone-200 cursor-pointer"
-        >
-          Fermer
-        </button>
-      </div>
-
+  <div id="modal-spawn-player-tokens" class="modal hidden">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-label="Placer les héros">
+      <header class="modal-head"><div><h2>Placer les héros</h2></div><button type="button" id="btn-close-player-tokens-modal" class="btn-icon" aria-label="Fermer" data-close><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-close"></use></svg></button></header>
+      <div class="modal-body"><div id="spawn-players-list" class="rows"></div></div>
+      <footer class="modal-foot"><p class="hint">Les pions apparaissent au centre de votre vue.</p><span class="push"></span><button type="button" id="btn-spawn-all-players" class="btn btn-primary">Placer toute l’équipe</button></footer>
     </div>
   </div>
 
-  <!-- ======================================================== -->
-  <!-- MODALE : ALTÉRATIONS D'ÉTAT & BÉNÉDICTIONS DES PIONS      -->
-  <!-- ======================================================== -->
-  <div id="modal-token-conditions" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm hidden">
-    <div class="relative w-full max-w-xl rpg-panel rpg-corner-brackets shadow-2xl p-6 text-stone-100 space-y-4 border-2 border-amber-900/80">
+  <div id="modal-token-conditions" class="modal hidden">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-label="États">
+      <header class="modal-head"><div><h2>États</h2></div><button type="button" id="btn-close-modal-conditions" class="btn-icon" aria-label="Fermer" data-close><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-close"></use></svg></button></header>
+      <div class="modal-body"><div class="field"><label for="modal-conditions-token-select">Pion</label><select id="modal-conditions-token-select" class="input"></select></div>
+        <div><div class="sub-head"><h3>En cours</h3><button type="button" id="btn-modal-clear-conditions" class="link">Tout retirer</button></div><div id="modal-conditions-active-list" class="rows"></div></div>
+        <div><div class="sub-head"><h3>Ajouter</h3><label class="inline">Durée <select id="modal-condition-duration-select" class="input input-s"><option value="1">1 tour</option><option value="2">2 tours</option><option value="3" selected>3 tours</option><option value="5">5 tours</option></select></label></div><div id="modal-conditions-catalogue-grid" class="rows"></div></div></div>
       
-      <!-- En-tête -->
-      <div class="flex items-center justify-between border-b border-amber-950 pb-3">
-        <div class="flex items-center gap-2.5">
-          <span class="text-2xl text-amber-400 font-bold">[✦]</span>
-          <div>
-            <h3 class="font-cinzel text-sm font-bold uppercase tracking-wider text-amber-300">✦ Altérations d'État & Bénédictions ✦</h3>
-            <p class="font-crimson italic text-xs text-stone-400">Gérez les altérations tactiques, malédictions et soins des pions</p>
-          </div>
-        </div>
-        <button type="button" id="btn-close-modal-conditions" class="text-stone-400 hover:text-amber-200 text-xl font-bold cursor-pointer transition">✕</button>
-      </div>
-
-      <!-- Sélection du pion cible -->
-      <div class="bg-[#0c0a09]/80 p-3 border border-amber-950/80 space-y-1.5 shadow-inner">
-        <label for="modal-conditions-token-select" class="block font-cinzel text-xs font-bold text-amber-400 uppercase tracking-wider">
-          Pion Cible Sélectionné :
-        </label>
-        <select
-          id="modal-conditions-token-select"
-          class="w-full bg-[#14100c] border border-[#78350f] text-amber-200 px-3 py-1.5 text-xs font-cinzel rounded-none focus:outline-none focus:border-[#d4af37]"
-        >
-          <!-- Options ajoutées dynamiquement -->
-        </select>
-      </div>
-
-      <!-- Section 1 : Altérations actives sur ce pion -->
-      <div class="space-y-2">
-        <div class="flex items-center justify-between">
-          <h4 class="font-cinzel text-xs font-bold text-amber-300 uppercase tracking-wider flex items-center gap-1.5">
-            <span>[~]</span>
-            <span>Conditions Actives sur ce Pion</span>
-          </h4>
-          <button
-            type="button"
-            id="btn-modal-clear-conditions"
-            class="px-2.5 py-1 text-[10px] font-cinzel font-bold bg-stone-900 border border-sky-600/70 text-sky-300 hover:bg-sky-950/60 transition shadow cursor-pointer active:scale-95"
-            title="Dissiper toutes les altérations d'état de ce pion"
-          >
-            [✦] Purifier Tout
-          </button>
-        </div>
-
-        <div id="modal-conditions-active-list" class="max-h-36 overflow-y-auto space-y-1 pr-1 bg-[#0c0a09]/50 border border-stone-800/80 p-2 min-h-[50px]">
-          <!-- Rempli dynamiquement -->
-        </div>
-      </div>
-
-      <!-- Section 2 : Catalogue des altérations disponibles -->
-      <div class="space-y-2">
-        <div class="flex items-center justify-between">
-          <h4 class="font-cinzel text-xs font-bold text-amber-300 uppercase tracking-wider flex items-center gap-1.5">
-            <span>[+]</span>
-            <span>Appliquer un État Tactique</span>
-          </h4>
-          <div class="flex items-center gap-1.5 text-[11px] font-cinzel text-stone-300">
-            <span>Durée :</span>
-            <select
-              id="modal-condition-duration-select"
-              class="bg-[#14100c] border border-[#78350f] text-amber-300 px-2 py-0.5 text-[11px] font-bold focus:outline-none focus:border-[#d4af37]"
-            >
-              <option value="1">1 tour</option>
-              <option value="2">2 tours</option>
-              <option value="3" selected>3 tours (défaut)</option>
-              <option value="5">5 tours</option>
-            </select>
-          </div>
-        </div>
-
-        <div id="modal-conditions-catalogue-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-56 overflow-y-auto pr-1">
-          <!-- Rempli dynamiquement par app.js -->
-        </div>
-      </div>
-
-      <!-- Bas de modale -->
-      <div class="flex justify-end pt-3 border-t border-[#78350f]/60">
-        <button
-          type="button"
-          id="btn-cancel-modal-conditions"
-          class="rpg-btn px-4 py-1.5 text-xs font-cinzel text-stone-400 hover:text-stone-200 cursor-pointer"
-        >
-          Fermer
-        </button>
-      </div>
-
     </div>
   </div>
 
-  <!-- ======================================================== -->
-  <!-- MODALE : GESTION DES PIÈGES & DÉCOUVERTES (MJ)           -->
-  <!-- ======================================================== -->
-  <div id="modal-traps-manager" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm hidden">
-    <div class="relative w-full max-w-2xl rpg-panel rpg-corner-brackets shadow-2xl p-6 text-stone-100 space-y-4 border-2 border-indigo-900/80">
-      
-      <!-- En-tête -->
-      <div class="flex items-center justify-between border-b border-indigo-950 pb-3">
-        <div class="flex items-center gap-2.5">
-          <span class="text-2xl text-indigo-400 font-bold">[!]</span>
-          <div>
-            <h3 class="font-cinzel text-sm font-bold uppercase tracking-wider text-indigo-300">✦ Registre des Pièges & Mécanismes Dissimulés ✦</h3>
-            <p class="font-crimson italic text-xs text-stone-400">Contrôlez les seuils de perception passive (DD), l'état et le désamorçage</p>
-          </div>
-        </div>
-        <button type="button" id="btn-close-modal-traps" class="text-stone-400 hover:text-amber-200 text-xl font-bold cursor-pointer transition">✕</button>
-      </div>
-
-      <!-- Compteurs et Statuts Rapides -->
-      <div class="grid grid-cols-4 gap-2 text-center text-xs font-cinzel">
-        <div class="bg-[#0c0a09]/80 p-2 border border-stone-800">
-          <div class="text-[10px] text-stone-400">Total Pièges</div>
-          <div id="trap-stat-total" class="font-bold text-indigo-300 text-base">0</div>
-        </div>
-        <div class="bg-[#0c0a09]/80 p-2 border border-stone-800">
-          <div class="text-[10px] text-amber-400">Dissimulés</div>
-          <div id="trap-stat-hidden" class="font-bold text-amber-400 text-base">0</div>
-        </div>
-        <div class="bg-[#0c0a09]/80 p-2 border border-stone-800">
-          <div class="text-[10px] text-emerald-400">Révélés</div>
-          <div id="trap-stat-revealed" class="font-bold text-emerald-400 text-base">0</div>
-        </div>
-        <div class="bg-[#0c0a09]/80 p-2 border border-stone-800">
-          <div class="text-[10px] text-rose-400">Déclenchés</div>
-          <div id="trap-stat-triggered" class="font-bold text-rose-400 text-base">0</div>
-        </div>
-      </div>
-
-      <!-- Liste dynamique des pièges -->
-      <div class="space-y-2">
-        <div class="flex items-center justify-between">
-          <h4 class="font-cinzel text-xs font-bold text-indigo-300 uppercase tracking-wider flex items-center gap-1.5">
-            <span>[~]</span>
-            <span>Mécanismes Déployés sur le Plateau</span>
-          </h4>
-          <button
-            type="button"
-            id="btn-modal-clear-all-traps"
-            class="px-2.5 py-1 text-[10px] font-cinzel font-bold bg-stone-900 border border-rose-600/70 text-rose-300 hover:bg-rose-950/60 transition shadow cursor-pointer active:scale-95"
-            title="Supprimer tous les pièges de la carte"
-          >
-            [✕] Supprimer Tous
-          </button>
-        </div>
-
-        <div id="modal-traps-list" class="max-h-64 overflow-y-auto space-y-2 pr-1 bg-[#0c0a09]/50 border border-stone-800/80 p-2 min-h-[80px]">
-          <!-- Rempli dynamiquement par app.js -->
-        </div>
-      </div>
-
-      <!-- Bas de modale -->
-      <div class="flex justify-end pt-3 border-t border-[#78350f]/60">
-        <button
-          type="button"
-          id="btn-cancel-modal-traps"
-          class="rpg-btn px-4 py-1.5 text-xs font-cinzel text-stone-400 hover:text-stone-200 cursor-pointer"
-        >
-          Fermer
-        </button>
-      </div>
-
+  <div id="modal-traps-manager" class="modal hidden">
+    <div class="modal-box is-wide" role="dialog" aria-modal="true" aria-label="Pièges">
+      <header class="modal-head"><div><h2>Pièges</h2></div><button type="button" id="btn-close-modal-traps" class="btn-icon" aria-label="Fermer" data-close><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-close"></use></svg></button></header>
+      <div class="modal-body"><p class="counts"><span>Total <b id="trap-stat-total">0</b></span><span>Cachés <b id="trap-stat-hidden">0</b></span><span>Révélés <b id="trap-stat-revealed">0</b></span><span>Déclenchés <b id="trap-stat-triggered">0</b></span></p>
+        <div id="modal-traps-list" class="rows"></div></div>
+      <footer class="modal-foot"><p class="hint">DD : seuil de perception passive pour repérer le piège.</p><span class="push"></span><button type="button" id="btn-modal-clear-all-traps" class="btn btn-danger">Retirer tous les pièges</button></footer>
     </div>
   </div>
 
-  <!-- ======================================================== -->
-  <!-- MODALE : GESTIONNAIRE DE SCÈNES ET DONJONS (MJ)           -->
-  <!-- ======================================================== -->
-  <div id="modal-scene-manager" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm hidden">
-    <div class="relative w-full max-w-2xl rpg-panel rpg-corner-brackets shadow-2xl p-6 text-stone-100 space-y-4 border-2 border-cyan-900/80">
+  <div id="modal-scene-manager" class="modal hidden">
+    <div class="modal-box is-wide" role="dialog" aria-modal="true" aria-label="Scènes">
+      <header class="modal-head"><div><h2>Scènes</h2></div><button type="button" id="btn-close-modal-scenes" class="btn-icon" aria-label="Fermer" data-close><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-close"></use></svg></button></header>
+      <div class="modal-body"><div><div id="modal-scenes-list" class="rows"></div>
+          <p class="scene-preload"><button type="button" id="btn-preload-all-scenes" class="link">Précharger les fonds</button> <span id="preload-scenes-badge" class="hint"></span></p></div>
+        <div class="modal-section"><h3>Nouvelle scène</h3>
+          <div class="cols"><div class="field"><label for="new-scene-name-input">Nom</label><input type="text" id="new-scene-name-input" class="input" placeholder="Crypte" ></div><div class="field"><label for="new-scene-lighting-select">Lumière</label><select id="new-scene-lighting-select" class="input"><option value="day">Jour</option><option value="night">Nuit</option></select></div></div>
+          <div class="field"><span class="label">Fond de carte</span><div class="file-line"><button type="button" id="btn-trigger-new-scene-file" class="btn">Choisir une image</button><input type="file" id="new-scene-file-input" accept="image/*" class="hidden"><span id="new-scene-file-label" class="hint">Aucune image, plan quadrillé par défaut</span><button type="button" id="btn-clear-new-scene-file" class="link hidden">Retirer</button></div>
+            <div id="new-scene-file-preview-container" class="picked hidden"><img id="new-scene-file-preview" src="" alt="Aperçu"><span id="new-scene-file-name"></span><span id="new-scene-file-size" class="hint"></span></div></div>
+          <label class="check"><input type="checkbox" id="new-scene-fog-checkbox" checked><span>Activer le brouillard</span></label>
+          <div class="actions"><button type="button" id="btn-create-scene-submit" class="btn btn-primary">Créer la scène</button></div></div>
+        <input type="file" id="scene-update-bg-file-input" accept="image/*" class="hidden"></div>
       
-      <!-- En-tête -->
-      <div class="flex items-center justify-between border-b border-cyan-950 pb-3">
-        <div class="flex items-center gap-2.5">
-          <span class="text-2xl text-cyan-400 font-bold">[⌘]</span>
-          <div>
-            <h3 class="font-cinzel text-sm font-bold uppercase tracking-wider text-cyan-300">✦ Gestionnaire de Scènes & Donjons Multi-Niveaux ✦</h3>
-            <p class="font-crimson italic text-xs text-stone-400">Préparez vos étages, donjons et cartes, puis basculez la table d'un clic</p>
-          </div>
-        </div>
-        <button type="button" id="btn-close-modal-scenes" class="text-stone-400 hover:text-amber-200 text-xl font-bold cursor-pointer transition">✕</button>
-      </div>
-
-      <!-- Liste des scènes existantes -->
-      <div class="space-y-2">
-        <div class="flex items-center justify-between">
-          <h4 class="font-cinzel text-xs font-bold text-cyan-300 uppercase tracking-wider flex items-center gap-1.5">
-            <span>[⊞]</span>
-            <span>Scènes de la Campagne</span>
-          </h4>
-          <button
-            type="button"
-            id="btn-preload-all-scenes"
-            class="px-2.5 py-1 text-[11px] font-cinzel font-bold bg-stone-900 border border-cyan-700 text-cyan-300 hover:bg-cyan-950/80 transition flex items-center gap-1.5 cursor-pointer shadow active:scale-95"
-            title="Précharger toutes les images des scènes en mémoire RAM pour une transition instantanée sans latence"
-          >
-            <span>[⟳] Précharger les cartes</span>
-            <span id="preload-scenes-badge" class="px-1.5 py-0.5 text-[9px] bg-stone-950 border border-cyan-800 text-stone-300 font-mono">0 prêt</span>
-          </button>
-        </div>
-        <div id="modal-scenes-list" class="max-h-56 overflow-y-auto space-y-2 pr-1 bg-[#0c0a09]/50 border border-stone-800/80 p-2 min-h-[80px]">
-          <!-- Rempli dynamiquement -->
-        </div>
-      </div>
-
-      <!-- Formulaire de création d'une nouvelle scène -->
-      <div class="border-t border-stone-800 pt-3 space-y-3 bg-[#0c0a09]/60 p-3 border border-cyan-950">
-        <h4 class="font-cinzel text-xs font-bold text-amber-300 uppercase tracking-wider flex items-center gap-1.5">
-          <span>[+]</span>
-          <span>Créer une Nouvelle Scène</span>
-        </h4>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-          <div>
-            <label class="block font-cinzel text-[10px] text-stone-300 mb-1">Nom de la scène</label>
-            <input
-              type="text"
-              id="new-scene-name-input"
-              placeholder="ex: Crypte souterraine, Village extérieur..."
-              class="w-full bg-[#1c1917] border border-stone-700 p-2 text-stone-100 placeholder-stone-500 font-crimson text-sm focus:border-cyan-500 focus:outline-none"
-            />
-          </div>
-          <div>
-            <label class="block font-cinzel text-[10px] text-stone-300 mb-1">Image de fond (Fichier local PC)</label>
-            <div class="flex items-center gap-2">
-              <button
-                type="button"
-                id="btn-trigger-new-scene-file"
-                class="px-2.5 py-2 bg-stone-900 border border-cyan-800 text-cyan-300 hover:bg-cyan-950 font-cinzel text-[11px] font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap active:scale-95"
-                title="Sélectionner une image de carte sur votre ordinateur"
-              >
-                <span>[+] Parcourir le PC</span>
-              </button>
-              <input type="file" id="new-scene-file-input" accept="image/*" class="hidden" />
-              <div id="new-scene-file-label" class="text-[11px] text-stone-400 font-crimson italic truncate" title="Aucun fichier sélectionné">
-                Aucun fichier (grille par défaut)
-              </div>
-              <button
-                type="button"
-                id="btn-clear-new-scene-file"
-                class="hidden px-1.5 py-1 text-[10px] text-stone-400 hover:text-rose-300 font-cinzel border border-stone-800"
-                title="Retirer ce fichier"
-              >
-                [✕]
-              </button>
-            </div>
-            <div id="new-scene-file-preview-container" class="hidden mt-2 flex items-center gap-2 p-1.5 bg-stone-950 border border-stone-800">
-              <img id="new-scene-file-preview" src="" alt="Aperçu" class="w-10 h-10 object-cover border border-cyan-900" />
-              <div class="text-[10px] font-crimson text-stone-300 flex flex-col truncate">
-                <span id="new-scene-file-name" class="font-bold text-stone-200 truncate"></span>
-                <span id="new-scene-file-size" class="text-stone-400"></span>
-              </div>
-            </div>
-          </div>
-          <div>
-            <label class="block font-cinzel text-[10px] text-stone-300 mb-1">Ambiance lumineuse</label>
-            <select
-              id="new-scene-lighting-select"
-              class="w-full bg-[#1c1917] border border-stone-700 p-2 text-stone-200 font-cinzel text-xs focus:border-cyan-500 focus:outline-none"
-            >
-              <option value="day">Plein Jour (Vision panoramique)</option>
-              <option value="night">Nuit Obscure (Darkvision & Torches)</option>
-            </select>
-          </div>
-          <div class="flex items-center gap-2 pt-4">
-            <label class="flex items-center gap-2 cursor-pointer font-cinzel text-xs text-stone-300">
-              <input type="checkbox" id="new-scene-fog-checkbox" checked class="accent-cyan-600 w-4 h-4" />
-              <span>Activer le brouillard de guerre</span>
-            </label>
-          </div>
-        </div>
-        <div class="flex justify-end">
-          <button
-            type="button"
-            id="btn-create-scene-submit"
-            class="px-4 py-2 font-cinzel text-xs font-bold bg-cyan-950 border border-cyan-600 text-cyan-200 hover:bg-cyan-900 transition shadow cursor-pointer active:scale-95"
-          >
-            [+] Créer la Scène
-          </button>
-        </div>
-      </div>
-
-      <!-- Input invisible pour mettre à jour le fond d'une scène existante depuis le PC -->
-      <input type="file" id="scene-update-bg-file-input" accept="image/*" class="hidden" />
-
-      <!-- Bas de modale -->
-      <div class="flex justify-end pt-2 border-t border-stone-800">
-        <button
-          type="button"
-          id="btn-cancel-modal-scenes"
-          class="rpg-btn px-4 py-1.5 text-xs font-cinzel text-stone-400 hover:text-stone-200 cursor-pointer"
-        >
-          Fermer
-        </button>
-      </div>
-
     </div>
   </div>
 
-  <!-- ======================================================== -->
-  <!-- MODALE : CONFIGURATION DE POINT DE PASSAGE (TÉLÉPORTEUR) -->
-  <!-- ======================================================== -->
-  <div id="modal-teleport-config" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm hidden">
-    <div class="relative w-full max-w-lg rpg-panel rpg-corner-brackets shadow-2xl p-6 text-stone-100 space-y-4 border-2 border-indigo-900/80">
-      
-      <div class="flex items-center justify-between border-b border-indigo-950 pb-3">
-        <div class="flex items-center gap-2.5">
-          <span class="text-2xl text-cyan-400 font-bold">[▼]</span>
-          <div>
-            <h3 class="font-cinzel text-sm font-bold uppercase tracking-wider text-cyan-300">✦ Point de Transition / Téléporteur ✦</h3>
-            <p class="font-crimson italic text-xs text-stone-400">Positionnez un passage menant vers une autre scène avec arrivée précise</p>
-          </div>
-        </div>
-        <button type="button" id="btn-close-modal-teleport" class="text-stone-400 hover:text-amber-200 text-xl font-bold cursor-pointer transition">✕</button>
-      </div>
-
-      <div class="space-y-3 text-xs">
-        <div>
-          <label class="block font-cinzel text-[10px] text-stone-300 mb-1">Nom du passage</label>
-          <input
-            type="text"
-            id="teleport-input-name"
-            placeholder="ex: Escalier vers la Crypte, Trappe secrète, Portail..."
-            class="w-full bg-[#1c1917] border border-stone-700 p-2 text-stone-100 placeholder-stone-500 font-crimson text-sm focus:border-cyan-500 focus:outline-none"
-          />
-        </div>
-
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block font-cinzel text-[10px] text-stone-300 mb-1">Type de passage</label>
-            <select
-              id="teleport-input-type"
-              class="w-full bg-[#1c1917] border border-stone-700 p-2 text-stone-200 font-cinzel text-xs focus:border-cyan-500 focus:outline-none"
-            >
-              <option value="stairs_down">[▼] Escalier Descendant</option>
-              <option value="stairs_up">[▲] Escalier Montant</option>
-              <option value="portal">[◎] Portail Arcanique</option>
-              <option value="ladder">[H] Échelle / Trappe</option>
-            </select>
-          </div>
-          <div>
-            <label class="block font-cinzel text-[10px] text-stone-300 mb-1">Scène de Destination</label>
-            <select
-              id="teleport-input-target-scene"
-              class="w-full bg-[#1c1917] border border-stone-700 p-2 text-stone-200 font-cinzel text-xs focus:border-cyan-500 focus:outline-none"
-            >
-              <!-- Rempli dynamiquement -->
-            </select>
-          </div>
-        </div>
-
-        <!-- Coordonnées d'arrivée précises -->
-        <div class="bg-[#0c0a09]/70 p-3 border border-indigo-950 space-y-2">
-          <div class="font-cinzel text-[10px] font-bold text-amber-300 uppercase tracking-wider flex items-center justify-between">
-            <span>Coordonnées d'Arrivée Précises</span>
-            <span class="text-[9px] text-stone-400 font-crimson italic">Point de spawn des aventuriers</span>
-          </div>
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label class="block font-cinzel text-[10px] text-stone-400 mb-1">X (pixels)</label>
-              <input
-                type="number"
-                id="teleport-input-target-x"
-                value="500"
-                class="w-full bg-[#1c1917] border border-stone-700 p-1.5 text-stone-100 font-mono text-xs focus:border-cyan-500 focus:outline-none"
-              />
-            </div>
-            <div>
-              <label class="block font-cinzel text-[10px] text-stone-400 mb-1">Y (pixels)</label>
-              <input
-                type="number"
-                id="teleport-input-target-y"
-                value="500"
-                class="w-full bg-[#1c1917] border border-stone-700 p-1.5 text-stone-100 font-mono text-xs focus:border-cyan-500 focus:outline-none"
-              />
-            </div>
-          </div>
-          <div class="flex items-center gap-1.5 text-[10px] font-cinzel text-stone-400 pt-1">
-            <span>Préréglages :</span>
-            <button type="button" id="btn-teleport-preset-center" class="px-1.5 py-0.5 bg-stone-900 border border-stone-700 hover:text-amber-200 cursor-pointer">Centre (600, 600)</button>
-            <button type="button" id="btn-teleport-preset-north" class="px-1.5 py-0.5 bg-stone-900 border border-stone-700 hover:text-amber-200 cursor-pointer">Nord (600, 200)</button>
-            <button type="button" id="btn-teleport-preset-south" class="px-1.5 py-0.5 bg-stone-900 border border-stone-700 hover:text-amber-200 cursor-pointer">Sud (600, 1000)</button>
-          </div>
-        </div>
-      </div>
-
-      <div class="flex justify-end gap-2 pt-3 border-t border-stone-800">
-        <button
-          type="button"
-          id="btn-cancel-modal-teleport"
-          class="rpg-btn px-4 py-1.5 text-xs font-cinzel text-stone-400 hover:text-stone-200 cursor-pointer"
-        >
-          Annuler
-        </button>
-        <button
-          type="button"
-          id="btn-confirm-modal-teleport"
-          class="px-4 py-1.5 font-cinzel text-xs font-bold bg-cyan-950 border border-cyan-600 text-cyan-200 hover:bg-cyan-900 transition shadow cursor-pointer active:scale-95"
-        >
-          [✓] Placer le Téléporteur
-        </button>
-      </div>
-
+  <div id="modal-teleport-config" class="modal hidden">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-label="Passage vers une autre scène">
+      <header class="modal-head"><div><h2>Passage vers une autre scène</h2></div><button type="button" id="btn-close-modal-teleport" class="btn-icon" aria-label="Fermer" data-close><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-close"></use></svg></button></header>
+      <div class="modal-body"><div class="field"><label for="teleport-input-name">Nom</label><input type="text" id="teleport-input-name" class="input" placeholder="Escalier vers la crypte" ></div>
+        <div class="cols"><div class="field"><label for="teleport-input-type">Type</label><select id="teleport-input-type" class="input"><option value="stairs_down">Escalier qui descend</option><option value="stairs_up">Escalier qui monte</option><option value="portal">Portail</option><option value="ladder">Échelle ou trappe</option></select></div><div class="field"><label for="teleport-input-target-scene">Scène d’arrivée</label><select id="teleport-input-target-scene" class="input"></select></div></div>
+        <div><h3>Point d’arrivée</h3>
+        <div class="segments"><button type="button" id="btn-teleport-preset-center" class="">Centre</button><button type="button" id="btn-teleport-preset-north" class="">Nord</button><button type="button" id="btn-teleport-preset-south" class="">Sud</button></div></div>
+        <div class="cols"><div class="field"><label for="teleport-input-target-x">X (pixels)</label><input type="number" id="teleport-input-target-x" class="input" value="500"></div><div class="field"><label for="teleport-input-target-y">Y (pixels)</label><input type="number" id="teleport-input-target-y" class="input" value="500"></div></div></div>
+      <footer class="modal-foot"><button type="button" id="btn-cancel-modal-teleport" class="btn">Annuler</button><button type="button" id="btn-confirm-modal-teleport" class="btn btn-primary">Placer le passage</button></footer>
     </div>
   </div>
 
-  <!-- ======================================================== -->
-  <!-- MODALE : ÉPINGLER UN NOUVEL INDICE / NOTE (ENQUÊTE)      -->
-  <!-- ======================================================== -->
-  <div id="modal-add-clue" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm hidden">
-    <div class="relative w-full max-w-lg rpg-panel rpg-corner-brackets shadow-2xl p-6 text-stone-100 space-y-4 border-2 border-amber-800">
-      
-      <!-- En-tête -->
-      <div class="flex items-center justify-between border-b border-amber-950 pb-3">
-        <div class="flex items-center gap-2.5">
-          <span class="text-2xl text-amber-400 font-bold font-mono">[#]</span>
-          <div>
-            <h3 class="font-cinzel text-sm font-bold uppercase tracking-wider text-amber-300">✦ Épingler au Mur d'Enquête ✦</h3>
-            <p class="font-crimson italic text-xs text-stone-400">Ajoutez une rumeur, un portrait de PNJ, un document ou une lettre scellée</p>
-          </div>
-        </div>
-        <button type="button" id="btn-close-modal-add-clue" class="text-stone-400 hover:text-amber-200 text-xl font-bold cursor-pointer transition">[✕]</button>
-      </div>
-
-      <!-- Formulaire -->
-      <div class="space-y-3 text-xs">
-        
-        <!-- Type d'élément -->
-        <div>
-          <label class="block font-cinzel text-[10px] text-stone-300 mb-1">Type d'élément à épingler</label>
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            <button type="button" data-clue-type="clue" class="btn-clue-type-select p-2 bg-stone-900 border border-amber-600 text-amber-300 font-cinzel text-[10px] font-bold text-center cursor-pointer transition">
-              [•] Note / Rumeur
-            </button>
-            <button type="button" data-clue-type="npc" class="btn-clue-type-select p-2 bg-stone-950 border border-stone-800 text-stone-400 font-cinzel text-[10px] font-bold text-center cursor-pointer transition hover:text-stone-200">
-              [P] Portrait PNJ
-            </button>
-            <button type="button" data-clue-type="document" class="btn-clue-type-select p-2 bg-stone-950 border border-stone-800 text-stone-400 font-cinzel text-[10px] font-bold text-center cursor-pointer transition hover:text-stone-200">
-              [D] Parchemin
-            </button>
-            <button type="button" data-clue-type="sealed" class="btn-clue-type-select p-2 bg-stone-950 border border-stone-800 text-stone-400 font-cinzel text-[10px] font-bold text-center cursor-pointer transition hover:text-stone-200">
-              [S] Lettre Scellée
-            </button>
-          </div>
-          <input type="hidden" id="new-clue-type-val" value="clue" />
-        </div>
-
-        <!-- Titre -->
-        <div>
-          <label class="block font-cinzel text-[10px] text-stone-300 mb-1">Titre de l'indice ou Nom du PNJ</label>
-          <input
-            type="text"
-            id="new-clue-title-input"
-            placeholder="ex: Témoignage de l'aubergiste, Symbole maudit sur la porte, etc."
-            class="w-full bg-[#1c1917] border border-stone-700 p-2 text-stone-100 placeholder-stone-500 font-crimson text-sm focus:border-amber-500 focus:outline-none"
-          />
-        </div>
-
-        <!-- Description narrative / Récit -->
-        <div>
-          <label class="block font-cinzel text-[10px] text-stone-300 mb-1" id="new-clue-content-label">Contenu de la note / Texte du parchemin</label>
-          <textarea
-            id="new-clue-content-input"
-            rows="3"
-            placeholder="Écrivez ce que vous avez appris, découvert ou entendu..."
-            class="w-full bg-[#1c1917] border border-stone-700 p-2 text-stone-100 placeholder-stone-500 font-crimson text-xs focus:border-amber-500 focus:outline-none"
-          ></textarea>
-        </div>
-
-        <!-- Options conditionnelles PNJ (Statut) -->
-        <div id="new-clue-npc-options" class="hidden grid grid-cols-2 gap-3 bg-stone-950/60 p-2.5 border border-stone-800">
-          <div>
-            <label class="block font-cinzel text-[10px] text-stone-300 mb-1">Statut dans l'enquête</label>
-            <select
-              id="new-clue-status-select"
-              class="w-full bg-[#1c1917] border border-stone-700 p-1.5 text-stone-200 font-cinzel text-xs focus:border-amber-500 focus:outline-none"
-            >
-              <option value="neutral">Neutre / Inconnu</option>
-              <option value="suspect">Suspect</option>
-              <option value="ally">Allié précieux</option>
-              <option value="enemy">Ennemi juré</option>
-              <option value="witness">Témoin clé</option>
-              <option value="missing">Porté disparu</option>
-              <option value="evidence">Pièce à conviction</option>
-            </select>
-          </div>
-          <div>
-            <label class="block font-cinzel text-[10px] text-stone-300 mb-1">Rôle / Métier</label>
-            <input
-              type="text"
-              id="new-clue-role-input"
-              placeholder="ex: Alchimiste royal, Garde corrompu..."
-              class="w-full bg-[#1c1917] border border-stone-700 p-1.5 text-stone-100 font-crimson text-xs focus:border-amber-500 focus:outline-none"
-            />
-          </div>
-        </div>
-
-        <!-- Image locale du PC (Optionnel) -->
-        <div>
-          <label class="block font-cinzel text-[10px] text-stone-300 mb-1">Illustration / Portrait / Croquis (Fichier PC)</label>
-          <div class="flex items-center gap-2">
-            <button
-              type="button"
-              id="btn-trigger-inv-image"
-              class="px-2.5 py-1.5 bg-stone-900 border border-amber-800 text-amber-300 hover:bg-amber-950 font-cinzel text-[10px] font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap active:scale-95"
-            >
-              <span>[+] Parcourir le PC</span>
-            </button>
-            <input type="file" id="inv-clue-image-input" accept="image/*" class="hidden" />
-            <div id="inv-clue-image-label" class="text-[11px] text-stone-400 font-crimson italic truncate">
-              Aucune image jointe
-            </div>
-            <button
-              type="button"
-              id="btn-clear-inv-image"
-              class="hidden px-1.5 py-1 text-[10px] text-stone-400 hover:text-rose-300 font-cinzel border border-stone-800 cursor-pointer"
-            >
-              [✕]
-            </button>
-          </div>
-          <div id="inv-image-preview-container" class="hidden mt-2 flex items-center gap-2 p-1.5 bg-stone-950 border border-stone-800">
-            <img id="inv-image-preview" src="" alt="Aperçu" class="w-12 h-12 object-cover border border-amber-900" />
-            <span id="inv-image-name" class="text-[10px] font-crimson text-stone-300 truncate"></span>
-          </div>
-        </div>
-
-        <!-- Teinte de la note -->
-        <div>
-          <label class="block font-cinzel text-[10px] text-stone-300 mb-1">Teinte du parchemin</label>
-          <div class="flex items-center gap-2">
-            <label class="cursor-pointer flex items-center gap-1 text-[10px] font-cinzel text-stone-300">
-              <input type="radio" name="clue-color" value="#fef3c7" checked class="accent-amber-500" />
-              <span>Parchemin</span>
-            </label>
-            <label class="cursor-pointer flex items-center gap-1 text-[10px] font-cinzel text-rose-300">
-              <input type="radio" name="clue-color" value="#fee2e2" class="accent-rose-500" />
-              <span>Sang</span>
-            </label>
-            <label class="cursor-pointer flex items-center gap-1 text-[10px] font-cinzel text-emerald-300">
-              <input type="radio" name="clue-color" value="#dcfce7" class="accent-emerald-500" />
-              <span>Mystique</span>
-            </label>
-            <label class="cursor-pointer flex items-center gap-1 text-[10px] font-cinzel text-indigo-300">
-              <input type="radio" name="clue-color" value="#e0e7ff" class="accent-indigo-500" />
-              <span>Arcane</span>
-            </label>
-          </div>
-        </div>
-
-      </div>
-
-      <!-- Boutons -->
-      <div class="flex items-center justify-end gap-2 border-t border-amber-950 pt-3">
-        <button
-          type="button"
-          id="btn-cancel-modal-add-clue"
-          class="rpg-btn px-4 py-1.5 text-xs font-cinzel text-stone-400 hover:text-stone-200 cursor-pointer"
-        >
-          Annuler
-        </button>
-        <button
-          type="button"
-          id="btn-submit-add-clue"
-          class="px-4 py-1.5 font-cinzel text-xs font-bold bg-amber-950 border border-amber-600 text-amber-200 hover:bg-amber-900 transition shadow cursor-pointer active:scale-95"
-        >
-          [+] Épingler au Mur
-        </button>
-      </div>
-
+  <div id="modal-add-clue" class="modal hidden">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-label="Ajouter un indice">
+      <header class="modal-head"><div><h2>Ajouter un indice</h2></div><button type="button" id="btn-close-modal-add-clue" class="btn-icon" aria-label="Fermer" data-close><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-close"></use></svg></button></header>
+      <div class="modal-body"><div class="segments" role="group" aria-label="Type d’indice"><button type="button" data-clue-type="clue" class="btn-clue-type-select is-active">Note</button><button type="button" data-clue-type="npc" class="btn-clue-type-select">Personnage</button><button type="button" data-clue-type="document" class="btn-clue-type-select">Document</button><button type="button" data-clue-type="sealed" class="btn-clue-type-select">Lettre scellée</button></div><input type="hidden" id="new-clue-type-val" value="clue">
+        <div class="field"><label for="new-clue-title-input">Titre ou nom</label><input type="text" id="new-clue-title-input" class="input" placeholder="Témoignage de l’aubergiste" ></div>
+        <div class="field"><label for="new-clue-content-input" id="new-clue-content-label">Texte</label><textarea id="new-clue-content-input" class="input" rows="4"></textarea></div>
+        <div id="new-clue-npc-options" class="cols hidden"><div class="field"><label for="new-clue-status-select">Statut</label><select id="new-clue-status-select" class="input"><option value="neutral">Neutre</option><option value="suspect">Suspect</option><option value="ally">Allié</option><option value="enemy">Ennemi</option><option value="witness">Témoin</option><option value="missing">Disparu</option><option value="evidence">Preuve</option></select></div><div class="field"><label for="new-clue-role-input">Rôle ou métier</label><input type="text" id="new-clue-role-input" class="input" placeholder="Alchimiste" ></div></div>
+        <div class="field"><span class="label">Image</span><div class="file-line"><button type="button" id="btn-trigger-inv-image" class="btn">Choisir une image</button><input type="file" id="inv-clue-image-input" accept="image/*" class="hidden"><span id="inv-clue-image-label" class="hint">Aucune image</span><button type="button" id="btn-clear-inv-image" class="link hidden">Retirer</button></div>
+          <div id="inv-image-preview-container" class="picked hidden"><img id="inv-image-preview" src="" alt="Aperçu"><span id="inv-image-name"></span></div></div>
+        <fieldset class="field"><legend class="label">Couleur</legend><div class="radios"><label class="check"><input type="radio" name="clue-color" value="#fef3c7" checked><span class="swatch" style="--hero:#fef3c7"></span><span>Jaune</span></label><label class="check"><input type="radio" name="clue-color" value="#fee2e2"><span class="swatch" style="--hero:#fee2e2"></span><span>Rouge</span></label><label class="check"><input type="radio" name="clue-color" value="#dcfce7"><span class="swatch" style="--hero:#dcfce7"></span><span>Vert</span></label><label class="check"><input type="radio" name="clue-color" value="#e0e7ff"><span class="swatch" style="--hero:#e0e7ff"></span><span>Bleu</span></label></div></fieldset></div>
+      <footer class="modal-foot"><button type="button" id="btn-cancel-modal-add-clue" class="btn">Annuler</button><button type="button" id="btn-submit-add-clue" class="btn btn-primary">Ajouter l’indice</button></footer>
     </div>
   </div>
 
-  <!-- ======================================================== -->
-  <!-- MODALE : INSPECTION DU DOSSIER D'INDICE & DÉDUCTIONS     -->
-  <!-- ======================================================== -->
-  <div id="modal-clue-detail" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm hidden">
-    <div class="relative w-full max-w-xl rpg-panel rpg-corner-brackets shadow-2xl p-6 text-stone-100 space-y-4 border-2 border-amber-800">
-      
-      <!-- En-tête -->
-      <div class="flex items-start justify-between border-b border-amber-950 pb-3">
-        <div class="flex items-center gap-2.5">
-          <span id="detail-clue-type-badge" class="px-2 py-0.5 text-[10px] font-cinzel font-bold bg-amber-950 border border-amber-700 text-amber-300">
-            [NOTE]
-          </span>
-          <div>
-            <h3 id="detail-clue-title" class="font-cinzel text-sm font-bold text-amber-200 uppercase tracking-wider">Titre de l'Indice</h3>
-            <div id="detail-clue-meta" class="font-crimson italic text-[11px] text-stone-400">Épinglé par Aventurier</div>
-          </div>
+  <div id="modal-clue-detail" class="modal hidden">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-label="Indice">
+      <header class="modal-head"><div><h2 id="detail-clue-title">Indice</h2><p><span id="detail-clue-type-badge"></span>, <span id="detail-clue-meta"></span></p></div><button type="button" id="btn-close-modal-clue-detail" class="btn-icon" aria-label="Fermer" data-close><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-close"></use></svg></button></header>
+      <div class="modal-body"><div id="detail-clue-sealed-box" class="sealed hidden"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-seal"></use></svg><p>Le sceau est intact. Son contenu reste caché tant que personne ne le brise.</p><button type="button" id="btn-inv-unseal-clue" class="btn btn-danger">Briser le sceau</button></div>
+        <div id="detail-clue-content-box" class="stack">
+          <div id="detail-clue-image-container" class="figure hidden"><img id="detail-clue-image" src="" alt=""></div>
+          <p id="detail-clue-npc-bar" class="hidden"><b id="detail-clue-status-badge"></b> <span id="detail-clue-npc-role"></span></p>
+          <p id="detail-clue-content" class="prose"></p>
         </div>
-        <button type="button" id="btn-close-modal-clue-detail" class="text-stone-400 hover:text-amber-200 text-xl font-bold cursor-pointer transition">[✕]</button>
-      </div>
-
-      <!-- Corps du dossier -->
-      <div class="space-y-3 text-xs max-h-[60vh] overflow-y-auto pr-1">
-        
-        <!-- Cas particulier : Lettre scellée non ouverte -->
-        <div id="detail-clue-sealed-box" class="hidden p-4 bg-red-950/40 border-2 border-red-800 text-center space-y-3">
-          <div class="text-3xl font-bold text-red-500 font-mono">[✦ SCEAU DE CIRE ✦]</div>
-          <div class="font-cinzel text-xs font-bold text-red-200 uppercase tracking-wider">Cachet Intact • Contenu Inconnu</div>
-          <p class="font-crimson italic text-xs text-stone-300 max-w-md mx-auto">
-            Cette missive est fermée par un épais sceau de cire écarlate. Son contenu reste dissimulé aux yeux de tous tant qu'un aventurier ne prend pas la décision de rompre le sceau.
-          </p>
-          <button
-            type="button"
-            id="btn-inv-unseal-clue"
-            class="px-4 py-2 font-cinzel text-xs font-black bg-rose-950 border-2 border-rose-500 text-rose-200 hover:bg-rose-900 transition shadow-[0_0_20px_rgba(244,63,94,0.4)] cursor-pointer active:scale-95"
-          >
-            ✦ Briser le Sceau de Cire & Révéler le Contenu ✦
-          </button>
-        </div>
-
-        <!-- Contenu décacheté / Récit de l'indice -->
-        <div id="detail-clue-content-box" class="space-y-3">
-          <!-- Image agrandie si présente -->
-          <div id="detail-clue-image-container" class="hidden text-center">
-            <img id="detail-clue-image" src="" alt="Indice visuel" class="max-h-56 max-w-full mx-auto object-contain border-2 border-amber-900/80 shadow-lg bg-black/60 p-1" />
-          </div>
-
-          <!-- Texte narratif -->
-          <div class="bg-[#14110e] border border-amber-950 p-3 shadow-inner">
-            <h4 class="font-cinzel text-[10px] font-bold uppercase tracking-wider text-amber-400 mb-1">Rapport & Informations</h4>
-            <p id="detail-clue-content" class="font-crimson text-stone-200 text-sm whitespace-pre-line leading-relaxed italic"></p>
-          </div>
-
-          <!-- Statut et rôle PNJ -->
-          <div id="detail-clue-npc-bar" class="hidden flex items-center justify-between p-2 bg-stone-950 border border-stone-800 text-xs">
-            <div class="flex items-center gap-2">
-              <span class="font-cinzel text-[10px] text-stone-400">Statut :</span>
-              <span id="detail-clue-status-badge" class="px-2 py-0.5 font-cinzel text-[10px] font-bold border"></span>
-            </div>
-            <div id="detail-clue-npc-role" class="font-crimson text-stone-300 italic"></div>
-          </div>
-        </div>
-
-        <!-- Section des Hypothèses & Déductions de l'Équipe -->
-        <div class="border-t border-amber-950 pt-3 space-y-2.5">
-          <div class="flex items-center justify-between">
-            <h4 class="font-cinzel text-xs font-bold text-amber-300 uppercase tracking-wider flex items-center gap-1.5">
-              <span>[?]</span>
-              <span>Hypothèses & Déductions de l'Équipe</span>
-            </h4>
-            <span id="detail-deductions-count" class="text-[10px] font-mono text-stone-400">0 déductions</span>
-          </div>
-
-          <!-- Liste des déductions partagées -->
-          <div id="detail-deductions-list" class="space-y-1.5 max-h-40 overflow-y-auto pr-1">
-            <!-- Rempli dynamiquement -->
-          </div>
-
-          <!-- Champ pour ajouter une déduction -->
-          <div class="flex items-center gap-2 pt-1">
-            <input
-              type="text"
-              id="input-new-deduction"
-              placeholder="Ajoutez votre déduction, théorie ou question sur cet indice..."
-              class="flex-1 bg-[#1c1917] border border-stone-700 p-2 text-stone-100 placeholder-stone-500 font-crimson text-xs focus:border-amber-500 focus:outline-none"
-            />
-            <button
-              type="button"
-              id="btn-submit-deduction"
-              class="px-3 py-2 font-cinzel text-xs font-bold bg-amber-950 border border-amber-600 text-amber-200 hover:bg-amber-900 transition cursor-pointer whitespace-nowrap active:scale-95"
-            >
-              [+] Émettre
-            </button>
-          </div>
-        </div>
-
-      </div>
-
-      <!-- Bas de modale -->
-      <div class="flex items-center justify-between border-t border-amber-950 pt-3">
-        <button
-          type="button"
-          id="btn-inv-delete-clue"
-          class="px-3 py-1.5 text-xs font-cinzel font-bold bg-stone-900 border border-rose-900 text-rose-300 hover:bg-rose-950 transition cursor-pointer"
-        >
-          [✕] Détacher l'Indice
-        </button>
-
-        <div class="flex items-center gap-2">
-          <button
-            type="button"
-            id="btn-inv-link-from-detail"
-            class="px-3 py-1.5 text-xs font-cinzel font-bold bg-stone-900 border border-rose-700 text-rose-300 hover:bg-rose-950 transition cursor-pointer"
-          >
-            [~] Tendre une Ficelle
-          </button>
-          <button
-            type="button"
-            id="btn-cancel-modal-clue-detail"
-            class="rpg-btn px-4 py-1.5 text-xs font-cinzel text-stone-400 hover:text-stone-200 cursor-pointer"
-          >
-            Fermer
-          </button>
-        </div>
-      </div>
-
+        <div class="modal-section"><div class="sub-head"><h3>Déductions</h3><span id="detail-deductions-count" class="hint"></span></div>
+          <div id="detail-deductions-list" class="rows"></div>
+          <div class="line-form"><input type="text" id="input-new-deduction" class="input" aria-label="Votre déduction" placeholder="Une théorie, une question"><button type="button" id="btn-submit-deduction" class="btn">Ajouter</button></div></div></div>
+      <footer class="modal-foot"><button type="button" id="btn-inv-delete-clue" class="btn btn-danger">Supprimer</button><span class="push"></span><button type="button" id="btn-inv-link-from-detail" class="btn">Relier à un autre</button></footer>
     </div>
   </div>
 
-  <!-- ======================================================== -->
-  <!-- MODALE : CRÉATION D'UNE FICELLE DE LIAISON (ENQUÊTE)     -->
-  <!-- ======================================================== -->
-  <div id="modal-add-link" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm hidden">
-    <div class="relative w-full max-w-md rpg-panel rpg-corner-brackets shadow-2xl p-5 text-stone-100 space-y-3 border-2 border-rose-900">
-      
-      <div class="flex items-center justify-between border-b border-rose-950 pb-2">
-        <div class="flex items-center gap-2">
-          <span class="text-rose-400 font-bold font-mono text-xl">[~]</span>
-          <h3 class="font-cinzel text-xs font-bold uppercase tracking-wider text-rose-300">✦ Tendre une Ficelle Rouge ✦</h3>
-        </div>
-        <button type="button" id="btn-close-modal-add-link" class="text-stone-400 hover:text-rose-300 text-lg font-bold cursor-pointer">[✕]</button>
-      </div>
-
-      <div class="text-xs space-y-2">
-        <div class="p-2 bg-stone-950 border border-stone-800 text-[11px] font-crimson text-stone-300 flex items-center justify-between">
-          <span id="link-from-title" class="font-bold text-amber-300 truncate max-w-[140px]">Indice A</span>
-          <span class="text-rose-400 font-bold font-mono">──[~]──></span>
-          <span id="link-to-title" class="font-bold text-amber-300 truncate max-w-[140px]">Indice B</span>
-        </div>
-
-        <div>
-          <label class="block font-cinzel text-[10px] text-stone-300 mb-1">Nature de la relation (Optionnel)</label>
-          <input
-            type="text"
-            id="inv-link-label-input"
-            placeholder="ex: Suspecté de, Même symbole, Vu ensemble, Alibi contesté..."
-            class="w-full bg-[#1c1917] border border-stone-700 p-2 text-stone-100 placeholder-stone-500 font-crimson text-xs focus:border-rose-500 focus:outline-none"
-          />
-        </div>
-
-        <div>
-          <label class="block font-cinzel text-[10px] text-stone-300 mb-1">Couleur de la ficelle</label>
-          <div class="flex items-center gap-3">
-            <label class="cursor-pointer flex items-center gap-1 text-[10px] font-cinzel text-rose-400">
-              <input type="radio" name="link-color" value="#ef4444" checked class="accent-rose-500" />
-              <span>Rouge Détective</span>
-            </label>
-            <label class="cursor-pointer flex items-center gap-1 text-[10px] font-cinzel text-amber-400">
-              <input type="radio" name="link-color" value="#eab308" class="accent-amber-500" />
-              <span>Fil Doré</span>
-            </label>
-            <label class="cursor-pointer flex items-center gap-1 text-[10px] font-cinzel text-sky-400">
-              <input type="radio" name="link-color" value="#06b6d4" class="accent-sky-500" />
-              <span>Lien Arcanique</span>
-            </label>
-          </div>
-        </div>
-      </div>
-
-      <div class="flex items-center justify-end gap-2 border-t border-rose-950 pt-2">
-        <button
-          type="button"
-          id="btn-cancel-modal-add-link"
-          class="rpg-btn px-3 py-1 text-xs font-cinzel text-stone-400 hover:text-stone-200 cursor-pointer"
-        >
-          Annuler
-        </button>
-        <button
-          type="button"
-          id="btn-confirm-add-link"
-          class="px-4 py-1.5 font-cinzel text-xs font-bold bg-rose-950 border border-rose-600 text-rose-200 hover:bg-rose-900 transition shadow cursor-pointer active:scale-95"
-        >
-          [✓] Tendre la Ficelle
-        </button>
-      </div>
-
+  <div id="modal-add-link" class="modal hidden">
+    <div class="modal-box is-narrow" role="dialog" aria-modal="true" aria-label="Relier deux indices">
+      <header class="modal-head"><div><h2>Relier deux indices</h2></div><button type="button" id="btn-close-modal-add-link" class="btn-icon" aria-label="Fermer" data-close><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-close"></use></svg></button></header>
+      <div class="modal-body"><p class="link-ends"><b id="link-from-title"></b><span aria-hidden="true"></span><b id="link-to-title"></b></p>
+        <div class="field"><label for="inv-link-label-input">Lien (facultatif)</label><input type="text" id="inv-link-label-input" class="input" placeholder="Vu ensemble" ></div>
+        <fieldset class="field"><legend class="label">Couleur</legend><div class="radios"><label class="check"><input type="radio" name="link-color" value="#ef4444" checked><span class="swatch" style="--hero:#ef4444"></span><span>Rouge</span></label><label class="check"><input type="radio" name="link-color" value="#eab308"><span class="swatch" style="--hero:#eab308"></span><span>Jaune</span></label><label class="check"><input type="radio" name="link-color" value="#06b6d4"><span class="swatch" style="--hero:#06b6d4"></span><span>Bleu</span></label></div></fieldset></div>
+      <footer class="modal-foot"><button type="button" id="btn-cancel-modal-add-link" class="btn">Annuler</button><button type="button" id="btn-confirm-add-link" class="btn btn-primary">Relier</button></footer>
     </div>
   </div>
 
-  <!-- ======================================================== -->
-  <!-- MODALE : INSPECTION D'OBJET & PNJ "BAC À SABLE"          -->
-  <!-- ======================================================== -->
-  <div id="modal-prop-detail" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm hidden">
-    <div class="relative w-full max-w-xl rpg-panel rpg-corner-brackets shadow-2xl p-6 text-stone-100 space-y-4 border-2 border-amber-700">
-      
-      <!-- En-tête -->
-      <div class="flex items-start justify-between border-b border-amber-950 pb-3">
-        <div class="flex items-center gap-3">
-          <div id="prop-detail-icon" class="w-10 h-10 flex items-center justify-center bg-stone-900 border border-amber-600/80 text-amber-300 font-bold font-mono text-xl shadow">
-            [■]
-          </div>
-          <div>
-            <div class="flex items-center gap-2">
-              <h3 id="prop-detail-name" class="font-cinzel text-base font-bold text-amber-200 uppercase tracking-wider">Coffre Ancien</h3>
-              <span id="prop-detail-state" class="px-2 py-0.5 text-[10px] font-mono font-bold bg-amber-950 border border-amber-600/80 text-amber-300">Intact</span>
-            </div>
-            <div class="font-crimson italic text-[11px] text-stone-400">Élément interactif de décor • Bac à sable narratif</div>
-          </div>
-        </div>
-        <button type="button" id="btn-close-modal-prop-detail" class="text-stone-400 hover:text-amber-200 text-xl font-bold cursor-pointer transition">[✕]</button>
-      </div>
-
-      <!-- Corps de l'élément -->
-      <div class="space-y-3 text-xs max-h-[60vh] overflow-y-auto pr-1">
-        
-        <!-- Illustration (si fournie) -->
-        <div id="prop-detail-img-box" class="hidden w-full h-44 overflow-hidden border border-amber-950/80 bg-stone-950 shadow-inner relative flex items-center justify-center">
-          <img id="prop-detail-img" src="" alt="Illustration" class="w-full h-full object-contain" />
-        </div>
-
-        <!-- Description publique narrative -->
-        <div>
-          <h4 class="font-cinzel text-[11px] font-bold text-amber-400 uppercase tracking-wider mb-1 flex items-center gap-1.5">
-            <span>[✦]</span> Description & Observations
-          </h4>
-          <div id="prop-detail-desc" class="p-3 bg-stone-950/90 border border-amber-950 font-crimson text-sm text-stone-200 leading-relaxed whitespace-pre-line select-text">
-            Aucune description disponible.
-          </div>
-        </div>
-
-        <!-- Document / Parchemin révélé (Secret Document) -->
-        <div id="prop-detail-doc-box" class="hidden p-3.5 bg-[#1a140e] border-2 border-[#b45309] shadow-xl text-amber-100 font-crimson text-sm leading-relaxed whitespace-pre-line select-text relative">
-          <div class="flex items-center justify-between border-b border-[#b45309]/50 pb-1.5 mb-2">
-            <span class="font-cinzel font-bold text-xs uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
-              <span>[B]</span> Document / Message Découvert
-            </span>
-            <span class="text-[10px] font-mono text-amber-400/80">[Révélé aux Aventuriers]</span>
-          </div>
-          <div id="prop-detail-doc-text" class="italic text-stone-200">
-            <!-- Texte du document révélé -->
-          </div>
-        </div>
-
-        <!-- Notes secrètes du Maître du Jeu (Visible MJ uniquement) -->
-        <div id="prop-detail-secret-box" class="hidden p-3 bg-red-950/40 border border-red-800/80 font-crimson text-xs text-red-200 leading-relaxed whitespace-pre-line select-text">
-          <div class="font-cinzel font-bold text-[11px] text-red-300 uppercase tracking-wider mb-1 flex items-center gap-1.5">
-            <span>[!]</span> Notes Secrètes du MJ
-          </div>
-          <div id="prop-detail-secret-text">
-            <!-- Notes privées MJ -->
-          </div>
-        </div>
-
-        <!-- Espace d'action et d'improvisation pour les Joueurs -->
-        <div id="prop-player-interaction-box" class="p-2.5 bg-stone-950 border border-stone-800 space-y-2">
-          <label class="block font-cinzel text-[10px] text-stone-300">Tenter une action / Improviser une interaction :</label>
-          <div class="flex items-center gap-2">
-            <input
-              type="text"
-              id="prop-action-input"
-              placeholder="ex: Je verse de l'eau bénite sur l'autel, j'examine les serrures..."
-              class="flex-1 bg-stone-900 border border-stone-700 p-1.5 text-stone-100 placeholder-stone-500 font-crimson text-xs focus:border-amber-500 focus:outline-none"
-            />
-            <button
-              type="button"
-              id="btn-prop-send-action"
-              class="px-3 py-1.5 font-cinzel text-xs font-bold bg-amber-950 border border-amber-600 text-amber-200 hover:bg-amber-900 transition cursor-pointer"
-            >
-              [Agir]
-            </button>
-          </div>
-        </div>
-
-      </div>
-
-      <!-- Barre d'outils et commandes MJ -->
-      <div class="border-t border-amber-950 pt-3 flex flex-wrap items-center justify-between gap-2">
-        <div id="prop-mj-actions" class="hidden flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            id="btn-prop-edit-open"
-            class="px-2.5 py-1 text-xs font-cinzel font-bold bg-stone-900 border border-amber-600 text-amber-200 hover:bg-stone-800 cursor-pointer"
-            title="Modifier les propriétés, documents et notes de cet objet"
-          >
-            [✎ Éditer]
-          </button>
-          <button
-            type="button"
-            id="btn-prop-toggle-doc-reveal"
-            class="px-2.5 py-1 text-xs font-cinzel font-bold bg-stone-900 border border-stone-700 text-stone-300 hover:text-white cursor-pointer"
-            title="Révéler ou cacher le parchemin secret aux joueurs"
-          >
-            [✦ Révéler Parchemin]
-          </button>
-          <button
-            type="button"
-            id="btn-prop-trigger-door"
-            class="hidden px-2.5 py-1 text-xs font-cinzel font-bold bg-emerald-950 border border-emerald-600 text-emerald-200 hover:bg-emerald-900 cursor-pointer"
-            title="Actionner et basculer l'état de la porte liée"
-          >
-            [⊓ Actionner Porte]
-          </button>
-          <button
-            type="button"
-            id="btn-prop-export-clue"
-            class="px-2.5 py-1 text-xs font-cinzel font-bold bg-rose-950 border border-rose-700 text-rose-200 hover:bg-rose-900 cursor-pointer"
-            title="Épingler une copie de cet objet sur le Mur d'Enquête"
-          >
-            [# Épingler Enquête]
-          </button>
-        </div>
-
-        <button
-          type="button"
-          id="btn-cancel-modal-prop-detail"
-          class="rpg-btn px-4 py-1.5 text-xs font-cinzel text-stone-400 hover:text-stone-200 cursor-pointer ml-auto"
-        >
-          Fermer
-        </button>
-      </div>
-
+  <div id="modal-prop-detail" class="modal hidden">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-label="Objet">
+      <header class="modal-head"><div id="prop-detail-icon" class="head-icon"></div><div><h2 id="prop-detail-name">Objet</h2><p id="prop-detail-state"></p></div><button type="button" id="btn-close-modal-prop-detail" class="btn-icon" aria-label="Fermer" data-close><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-close"></use></svg></button></header>
+      <div class="modal-body"><div id="prop-detail-img-box" class="figure hidden"><img id="prop-detail-img" src="" alt=""></div>
+        <p id="prop-detail-desc" class="prose"></p>
+        <div id="prop-detail-doc-box" class="note hidden"><h3>Document</h3><p id="prop-detail-doc-text" class="prose"></p></div>
+        <div id="prop-detail-secret-box" class="note is-gm-note hidden"><h3>Notes du MJ</h3><p id="prop-detail-secret-text" class="prose"></p></div>
+        <div id="prop-player-interaction-box" class="field"><label for="prop-action-input">Que faites-vous ?</label><div class="line-form"><input type="text" id="prop-action-input" class="input" placeholder="J’examine la serrure"><button type="button" id="btn-prop-send-action" class="btn">Dire à la table</button></div></div></div>
+      <footer class="modal-foot"><div id="prop-mj-actions" class="actions hidden"><button type="button" id="btn-prop-edit-open" class="btn">Modifier</button><button type="button" id="btn-prop-toggle-doc-reveal" class="btn">Montrer le document</button><button type="button" id="btn-prop-trigger-door" class="btn hidden">Actionner la porte</button><button type="button" id="btn-prop-export-clue" class="btn">Ajouter à l’enquête</button></div></footer>
     </div>
   </div>
 
-  <!-- ======================================================== -->
-  <!-- MODALE : CRÉATION & ÉDITION D'OBJET "BAC À SABLE" (MJ)    -->
-  <!-- ======================================================== -->
-  <div id="modal-prop-edit" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm hidden">
-    <div class="relative w-full max-w-xl rpg-panel rpg-corner-brackets shadow-2xl p-6 text-stone-100 space-y-4 border-2 border-amber-600">
-      
-      <!-- En-tête -->
-      <div class="flex items-center justify-between border-b border-amber-950 pb-2.5">
-        <div class="flex items-center gap-2.5">
-          <span class="text-amber-400 font-bold font-mono text-xl">[■]</span>
-          <div>
-            <h3 id="prop-edit-modal-title" class="font-cinzel text-xs font-bold uppercase tracking-wider text-amber-300">✦ Fiche Objet / PNJ Personnalisé ✦</h3>
-            <p class="font-crimson italic text-[11px] text-stone-400">Bac à sable narratif • Déposez n'importe quel élément interactif</p>
-          </div>
-        </div>
-        <button type="button" id="btn-close-modal-prop-edit" class="text-stone-400 hover:text-amber-300 text-lg font-bold cursor-pointer">[✕]</button>
-      </div>
-
-      <!-- Formulaire -->
-      <div class="space-y-3 text-xs max-h-[62vh] overflow-y-auto pr-1">
-        
-        <!-- Nom et Statut -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label class="block font-cinzel text-[10px] text-stone-300 mb-1">Nom de l'élément *</label>
-            <input
-              type="text"
-              id="prop-edit-name"
-              placeholder="ex: Coffre vermoulu, Autel de sang, Levier en bronze..."
-              class="w-full bg-[#1c1917] border border-stone-700 p-2 text-stone-100 placeholder-stone-500 font-crimson text-xs focus:border-amber-500 focus:outline-none"
-            />
-          </div>
-          <div>
-            <label class="block font-cinzel text-[10px] text-stone-300 mb-1">État / Statut initial</label>
-            <input
-              type="text"
-              id="prop-edit-state"
-              placeholder="ex: Intact, Fermé, Verrouillé, Fouillé, Allumé..."
-              class="w-full bg-[#1c1917] border border-stone-700 p-2 text-stone-100 placeholder-stone-500 font-crimson text-xs focus:border-amber-500 focus:outline-none"
-            />
-          </div>
-        </div>
-
-        <!-- Symbole & Calibre -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label class="block font-cinzel text-[10px] text-stone-300 mb-1">Icône / Symbole</label>
-            <select
-              id="prop-edit-icon"
-              class="w-full bg-[#1c1917] border border-stone-700 p-2 text-stone-100 font-mono text-xs focus:border-amber-500 focus:outline-none cursor-pointer"
-            >
-              <option value="[■]">[■] Coffre / Malle</option>
-              <option value="[T]">[T] Levier / Manivelle</option>
-              <option value="[+]">[+] Autel / Relique</option>
-              <option value="[B]">[B] Grimoire / Parchemin</option>
-              <option value="[X]">[X] Cadavre / Squelette</option>
-              <option value="[S]">[S] Statue / Monolithe</option>
-              <option value="[♨]">[♨] Brasero / Foyer</option>
-              <option value="[O]">[O] Puits / Bassin</option>
-              <option value="[#]">[#] Barricade / Décombres</option>
-              <option value="[?]">[?] Mystère / Autre</option>
-            </select>
-          </div>
-          <div>
-            <label class="block font-cinzel text-[10px] text-stone-300 mb-1">Taille du pion sur la carte</label>
-            <select
-              id="prop-edit-size"
-              class="w-full bg-[#1c1917] border border-stone-700 p-2 text-stone-100 font-mono text-xs focus:border-amber-500 focus:outline-none cursor-pointer"
-            >
-              <option value="36">Petit (36 px • 0.75 case)</option>
-              <option value="44" selected>Normal (44 px • 1 case standard)</option>
-              <option value="60">Grand (60 px • ~1.5 case)</option>
-              <option value="80">Énorme (80 px • 2 cases)</option>
-            </select>
-          </div>
-        </div>
-
-        <!-- Image locale depuis l'ordinateur -->
-        <div>
-          <label class="block font-cinzel text-[10px] text-stone-300 mb-1">Illustration / Portrait (Optionnel)</label>
-          <div class="flex items-center gap-2">
-            <input type="file" id="prop-edit-file" accept="image/*" class="hidden" />
-            <button
-              type="button"
-              id="btn-prop-browse-pc"
-              class="px-3 py-1.5 text-xs font-cinzel font-bold bg-stone-900 border border-amber-600/80 text-amber-200 hover:bg-stone-800 transition cursor-pointer flex items-center gap-1.5"
-            >
-              <span>[+]</span>
-              <span>Parcourir le PC</span>
-            </button>
-            <input
-              type="text"
-              id="prop-edit-img-url"
-              placeholder="ou URL directe d'image..."
-              class="flex-1 bg-[#1c1917] border border-stone-700 p-1.5 text-stone-100 placeholder-stone-500 font-crimson text-xs focus:border-amber-500 focus:outline-none"
-            />
-            <button
-              type="button"
-              id="btn-prop-clear-img"
-              class="text-stone-400 hover:text-rose-400 text-xs px-2 py-1 font-bold cursor-pointer"
-              title="Retirer l'image"
-            >
-              [✕]
-            </button>
-          </div>
-          <div id="prop-edit-img-preview-box" class="hidden mt-2 h-28 w-full border border-stone-800 bg-stone-950 flex items-center justify-center overflow-hidden">
-            <img id="prop-edit-img-preview" src="" alt="Aperçu" class="h-full object-contain" />
-          </div>
-        </div>
-
-        <!-- Description publique (Joueurs) -->
-        <div>
-          <label class="block font-cinzel text-[10px] text-stone-300 mb-1">Description Narrative Publique (Visible par les Aventuriers)</label>
-          <textarea
-            id="prop-edit-desc"
-            rows="3"
-            placeholder="Ce que les joueurs voient et ressentent en examinant l'élément..."
-            class="w-full bg-[#1c1917] border border-stone-700 p-2 text-stone-100 placeholder-stone-500 font-crimson text-xs focus:border-amber-500 focus:outline-none resize-none"
-          ></textarea>
-        </div>
-
-        <!-- Document / Parchemin secret révélé -->
-        <div>
-          <div class="flex items-center justify-between mb-1">
-            <label class="block font-cinzel text-[10px] text-amber-300">Document Secret / Parchemin Découvert (Optionnel)</label>
-            <label class="cursor-pointer flex items-center gap-1.5 text-[10px] font-mono text-amber-200">
-              <input type="checkbox" id="prop-edit-doc-revealed" class="accent-amber-500" />
-              <span>Révéler immédiatement aux joueurs</span>
-            </label>
-          </div>
-          <textarea
-            id="prop-edit-doc"
-            rows="3"
-            placeholder="Texte d'une lettre scellée, formule magique, fragment de journal, testament..."
-            class="w-full bg-[#1c1917] border border-amber-900/60 p-2 text-stone-100 placeholder-stone-500 font-crimson text-xs focus:border-amber-500 focus:outline-none resize-none"
-          ></textarea>
-        </div>
-
-        <!-- Porte liée & Automatisme narratif sans script -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label class="block font-cinzel text-[10px] text-stone-300 mb-1">Lier à une Porte interactive (ex: levier)</label>
-            <select
-              id="prop-edit-door-select"
-              class="w-full bg-[#1c1917] border border-stone-700 p-2 text-stone-100 font-mono text-xs focus:border-amber-500 focus:outline-none cursor-pointer"
-            >
-              <option value="">Aucune porte liée</option>
-              <!-- Rempli dynamiquement avec les portes de la scène -->
-            </select>
-          </div>
-          <div>
-            <label class="block font-cinzel text-[10px] text-stone-300 mb-1">Rayon d'interaction à portée</label>
-            <select
-              id="prop-edit-radius"
-              class="w-full bg-[#1c1917] border border-stone-700 p-2 text-stone-100 font-mono text-xs focus:border-amber-500 focus:outline-none cursor-pointer"
-            >
-              <option value="60">Contact immédiat (60 px • ~1 m)</option>
-              <option value="120" selected>Portée standard (120 px • ~2 m)</option>
-              <option value="200">Zone large (200 px • ~3.5 m)</option>
-            </select>
-          </div>
-        </div>
-
-        <!-- Notes secrètes du MJ (Privé) -->
-        <div>
-          <label class="block font-cinzel text-[10px] text-red-300 mb-1">Notes Secrètes du MJ (Privé • Caché aux joueurs)</label>
-          <textarea
-            id="prop-edit-secret"
-            rows="2"
-            placeholder="Mécanismes cachés, DD de désamorçage, contenu du coffre, conséquences imprévues..."
-            class="w-full bg-[#1c1917] border border-red-900/60 p-2 text-stone-100 placeholder-stone-500 font-crimson text-xs focus:border-red-500 focus:outline-none resize-none"
-          ></textarea>
-        </div>
-
-      </div>
-
-      <!-- Boutons d'action -->
-      <div class="flex items-center justify-between border-t border-amber-950 pt-2.5">
-        <button
-          type="button"
-          id="btn-prop-delete-edit"
-          class="hidden px-3 py-1.5 font-cinzel text-xs font-bold text-rose-400 hover:text-rose-200 bg-rose-950/40 border border-rose-900 cursor-pointer"
-        >
-          [✕ Supprimer l'Objet]
-        </button>
-        <div class="flex items-center gap-2 ml-auto">
-          <button
-            type="button"
-            id="btn-cancel-modal-prop-edit"
-            class="rpg-btn px-4 py-1.5 text-xs font-cinzel text-stone-400 hover:text-stone-200 cursor-pointer"
-          >
-            Annuler
-          </button>
-          <button
-            type="button"
-            id="btn-save-prop-edit"
-            class="px-5 py-1.5 font-cinzel text-xs font-bold bg-amber-600 hover:bg-amber-500 text-stone-950 transition shadow-md cursor-pointer active:scale-95"
-          >
-            [✓ Enregistrer]
-          </button>
-        </div>
-      </div>
-
+  <div id="modal-prop-edit" class="modal hidden">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-label="Nouvel objet">
+      <header class="modal-head"><div><h2 id="prop-edit-modal-title">Nouvel objet</h2></div><button type="button" id="btn-close-modal-prop-edit" class="btn-icon" aria-label="Fermer" data-close><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-close"></use></svg></button></header>
+      <div class="modal-body"><div class="cols"><div class="field"><label for="prop-edit-name">Nom</label><input type="text" id="prop-edit-name" class="input" placeholder="Coffre vermoulu" ></div><div class="field"><label for="prop-edit-state">État</label><input type="text" id="prop-edit-state" class="input" placeholder="Fermé" ></div></div>
+        <div class="cols"><div class="field"><label for="prop-edit-icon">Symbole</label><select id="prop-edit-icon" class="input"><option value="[■]">Coffre</option><option value="[T]">Levier</option><option value="[+]">Autel ou relique</option><option value="[B]">Livre ou parchemin</option><option value="[X]">Cadavre</option><option value="[S]">Statue</option><option value="[♨]">Brasero</option><option value="[O]">Puits ou bassin</option><option value="[#]">Barricade</option><option value="[?]">Autre</option></select></div><div class="field"><label for="prop-edit-size">Taille</label><select id="prop-edit-size" class="input"><option value="36">Petit</option><option value="44" selected>Une case</option><option value="60">Une case et demie</option><option value="80">Deux cases</option></select></div></div>
+        <div class="field"><label for="prop-edit-img-url">Image</label><div class="line-form"><input type="file" id="prop-edit-file" accept="image/*" class="hidden"><button type="button" id="btn-prop-browse-pc" class="btn">Choisir une image</button><input type="text" id="prop-edit-img-url" class="input" placeholder="ou une adresse web"><button type="button" id="btn-prop-clear-img" class="btn-icon" aria-label="Retirer l’image"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-close"></use></svg></button></div>
+          <div id="prop-edit-img-preview-box" class="figure hidden"><img id="prop-edit-img-preview" src="" alt="Aperçu"></div></div>
+        <div class="field"><label for="prop-edit-desc">Ce que voient les joueurs</label><textarea id="prop-edit-desc" class="input" rows="3"></textarea></div>
+        <div class="field"><label for="prop-edit-doc">Document à découvrir (facultatif)</label><textarea id="prop-edit-doc" class="input" rows="3"></textarea></div>
+        <label class="check"><input type="checkbox" id="prop-edit-doc-revealed"><span>Montrer le document aux joueurs</span></label>
+        <div class="cols"><div class="field"><label for="prop-edit-door-select">Porte actionnée</label><select id="prop-edit-door-select" class="input"><option value="">Aucune</option></select></div><div class="field"><label for="prop-edit-radius">Portée d’interaction</label><select id="prop-edit-radius" class="input"><option value="60">Au contact, 1 m</option><option value="120" selected>Proche, 2 m</option><option value="200">Large, 3,5 m</option></select></div></div>
+        <div class="field"><label for="prop-edit-secret">Notes du MJ</label><textarea id="prop-edit-secret" class="input" rows="2"></textarea><p class="hint">Jamais visibles par les joueurs.</p></div></div>
+      <footer class="modal-foot"><button type="button" id="btn-prop-delete-edit" class="btn btn-danger hidden">Supprimer</button><span class="push"></span><button type="button" id="btn-cancel-modal-prop-edit" class="btn">Annuler</button><button type="button" id="btn-save-prop-edit" class="btn btn-primary">Enregistrer</button></footer>
     </div>
   </div>
 
-  <!-- ======================================================== -->
-  <!-- OVERLAY CINÉMATIQUE : LANCER DE DÉ DU MJ (SUSPENSE)       -->
-  <!-- ======================================================== -->
-  <div id="dice-suspense-overlay" class="fixed inset-0 z-50 pointer-events-none hidden flex items-center justify-center p-4">
-    <!-- Fond d'ambiance avec pulsation arcanique -->
-    <div id="dice-overlay-backdrop" class="absolute inset-0 bg-[#080706]/85 backdrop-blur-md transition-opacity duration-300 opacity-0"></div>
-
-    <!-- Carte centrale d'animation -->
-    <div id="dice-overlay-card" class="relative z-10 max-w-lg w-full flex flex-col items-center text-center p-8 rpg-panel rpg-corner-brackets rounded-none transition-all duration-300 transform scale-75 opacity-0 border-2 border-[#78350f]">
-      
-      <!-- Badge Expéditeur -->
-      <div id="dice-overlay-sender" class="font-cinzel text-xs uppercase font-bold tracking-widest px-3 py-1 mb-3 shadow">
-        👑 Lancer de dé du Maître du Jeu
-      </div>
-
-      <!-- Icône de dé animé -->
-      <div id="dice-overlay-icon" class="text-7xl sm:text-8xl my-2 transition-transform duration-300 filter drop-shadow-[0_0_15px_rgba(212,175,55,0.7)]">
-        🎲
-      </div>
-
-      <!-- Valeur du dé -->
-      <div id="dice-overlay-val" class="font-mono font-black text-6xl sm:text-7xl my-1 tracking-tight">
-        --
-      </div>
-
-      <!-- Verdict textuel animé -->
-      <div id="dice-overlay-verdict" class="font-cinzel text-2xl sm:text-3xl font-black uppercase tracking-wider my-2">
-        ...
-      </div>
-
-      <!-- Formule et sous-titre -->
-      <div id="dice-overlay-sub" class="font-mono text-xs opacity-80 mt-1 text-stone-300">
-        Formule : d20
-      </div>
-
+  <div id="dice-suspense-overlay" class="throw hidden" role="status">
+    <div id="dice-overlay-backdrop"></div>
+    <div id="dice-overlay-card">
+      <p id="dice-overlay-sender"></p>
+      <div class="throw-die"><svg viewBox="0 0 42 42" aria-hidden="true"><path id="dice-overlay-icon" d="M21 1l18 10v20L21 41 3 31V11z"/></svg><span id="dice-overlay-val"></span></div>
+      <p id="dice-overlay-verdict"></p>
+      <p id="dice-overlay-sub"></p>
     </div>
   </div>
 
-  <!-- Script Client VTT SPA -->
+  <div id="toasts" class="toasts" role="alert"></div>
+
   <script src="/js/app.js"></script>
   <script src="/js/features/campaign-ui.js"></script>
 </body>

@@ -4,6 +4,18 @@ Toutes les modifications notables apportées à la plateforme Foundry Lite sont 
 
 ---
 
+## [Non publié]
+
+- Refonte complète de l'interface, inspirée des plans de donjon des modules des années 1980. Les règles et les campagnes enregistrées ne changent pas.
+- Carte plein cadre, outils dans un rail vertical, tour et journal toujours visibles à droite ; l'onglet Taverne devient ce journal commun.
+- Équipe en lignes comparables, création de héros avec fiche en direct, commandes de campagne réunies dans un menu.
+- Textes simplifiés. Les alertes du navigateur deviennent des messages brefs en bas de l'écran ; Échap ferme les fenêtres.
+- Tailwind et les polices en ligne sont retirés : styles, polices et pictogrammes sont servis localement.
+- Correction : « Retirer tous les pièges » envoyait un mauvais identifiant de salle depuis un des deux boutons.
+- Correction : les titres, textes et noms saisis par les joueurs sont échappés dans l'enquête et la liste des héros.
+
+---
+
 ## [v1.1.0] - 2026-11-11
 
 - Réorganisation du stockage, des sessions et des médias ; outil hors ligne de migration des médias legacy avec simulation par défaut, formats limités et sauvegarde préalable. Voir le [guide d'exploitation](docs/OPERATIONS.md) pour les limites et précautions.

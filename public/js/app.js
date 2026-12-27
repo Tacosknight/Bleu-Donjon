@@ -25,7 +25,7 @@ const sessionReady = fetch('/api/session', { credentials: 'same-origin' })
       }
     }
     socket.connect();
-  }).catch(error => { alert(`Connexion personnelle impossible : ${error.message}`); throw error; });
+  }).catch(error => { notify(`Connexion personnelle impossible : ${error.message}`); throw error; });
 
 // Configuration de la salle et rôle du client actuel (défini lors de la création / connexion)
 let CURRENT_ROOM = null;
@@ -75,8 +75,6 @@ const mjTargetContainer = document.getElementById('mj-target-container');
 
 // Éléments de l'overlay de suspense de dés
 const suspenseOverlay = document.getElementById('dice-suspense-overlay');
-const overlayBackdrop = document.getElementById('dice-overlay-backdrop');
-const overlayCard = document.getElementById('dice-overlay-card');
 const overlaySender = document.getElementById('dice-overlay-sender');
 const overlayIcon = document.getElementById('dice-overlay-icon');
 const overlayVal = document.getElementById('dice-overlay-val');
@@ -325,13 +323,13 @@ let currentSelectedClass = 'guerrier';
 // ⚠️ La couleur JAUNE / OR (#facc15 / #eab308) est réservée au MJ
 // ============================================================
 const HERO_COLORS = [
-  { id: 'red', name: 'Cramoisi Sanglant', hex: '#ef4444', borderClass: 'border-red-500', bgClass: 'bg-red-500', textClass: 'text-red-400' },
-  { id: 'blue', name: 'Saphir Arcanique', hex: '#3b82f6', borderClass: 'border-blue-500', bgClass: 'bg-blue-500', textClass: 'text-blue-400' },
-  { id: 'emerald', name: 'Émeraude Sauvage', hex: '#10b981', borderClass: 'border-emerald-500', bgClass: 'bg-emerald-500', textClass: 'text-emerald-400' },
-  { id: 'purple', name: 'Pourpre Nébuleux', hex: '#a855f7', borderClass: 'border-purple-500', bgClass: 'bg-purple-500', textClass: 'text-purple-400' },
-  { id: 'orange', name: 'Braise Ardente', hex: '#f97316', borderClass: 'border-orange-500', bgClass: 'bg-orange-500', textClass: 'text-orange-400' },
-  { id: 'cyan', name: 'Givre Boréal', hex: '#06b6d4', borderClass: 'border-cyan-500', bgClass: 'bg-cyan-500', textClass: 'text-cyan-400' },
-  { id: 'rose', name: 'Rose Sombre', hex: '#f43f5e', borderClass: 'border-rose-500', bgClass: 'bg-rose-500', textClass: 'text-rose-400' }
+  { id: 'red', name: 'Rouge', hex: '#ef4444' },
+  { id: 'blue', name: 'Bleu', hex: '#3b82f6' },
+  { id: 'emerald', name: 'Vert', hex: '#10b981' },
+  { id: 'purple', name: 'Violet', hex: '#a855f7' },
+  { id: 'orange', name: 'Orange', hex: '#f97316' },
+  { id: 'cyan', name: 'Cyan', hex: '#06b6d4' },
+  { id: 'rose', name: 'Rose', hex: '#f43f5e' }
 ];
 
 let currentSelectedColor = HERO_COLORS[0].hex; // #ef4444 par défaut
@@ -385,36 +383,17 @@ function updateAttributesUI() {
   const pointsLeftEl = document.getElementById('attr-points-left');
   if (pointsLeftEl) pointsLeftEl.textContent = pointsRemaining;
 
-  const pointsStatusEl = document.getElementById('attr-points-status');
-  if (pointsStatusEl) {
-    if (pointsRemaining === 0) {
-      pointsStatusEl.classList.remove('hidden');
-    } else {
-      pointsStatusEl.classList.add('hidden');
-    }
-  }
-
-  // Badge de mode
-  const badgeEl = document.getElementById('attr-mode-badge');
-  const parchmentModeText = document.getElementById('parchment-attr-mode-text');
+  const modeText = document.getElementById('attr-mode-badge');
 
   if (currentAttributeMode === 'random' || currentAttributeMode === '3d6') {
-    if (badgeEl) {
-      badgeEl.textContent = 'Mode Aléatoire (Verrouillé)';
-      badgeEl.className = 'text-[10px] uppercase font-bold font-mono px-2 py-0.5 bg-amber-950/80 border border-amber-600/80 text-amber-300';
-    }
-    if (parchmentModeText) parchmentModeText.textContent = 'Tirage Aléatoire (20 pts répartis)';
+    if (modeText) modeText.textContent = 'Points tirés au hasard. Relancez, ou répartissez-les vous-même.';
 
     // Verrouillage de tous les boutons [+] et [-]
     document.querySelectorAll('.attr-btn-minus, .attr-btn-plus').forEach((btn) => {
       btn.disabled = true;
     });
   } else {
-    if (badgeEl) {
-      badgeEl.textContent = 'Mode Point Buy';
-      badgeEl.className = 'text-[10px] uppercase font-bold font-mono px-2 py-0.5 bg-amber-950/70 border border-amber-800/60 text-amber-300';
-    }
-    if (parchmentModeText) parchmentModeText.textContent = `Point Buy (${pointsRemaining} pts dispo)`;
+    if (modeText) modeText.textContent = 'De 8 à 15 par attribut. Les 20 points doivent être dépensés.';
 
     // Gestion de l'activation/désactivation des boutons
     ['force', 'dexterite', 'intelligence', 'charisme'].forEach((stat) => {
@@ -431,109 +410,36 @@ function updateAttributesUI() {
   }
 }
 
+function signed(value) {
+  return value > 0 ? `+${value}` : value < 0 ? `−${Math.abs(value)}` : '0';
+}
+
+/** Liste de choix exclusifs : une ligne par option, avec ses effets chiffrés */
+function renderChoices(container, attribute, options, selectedId, onSelect) {
+  if (!container) return;
+  container.innerHTML = options.map((option) => `
+    <button type="button" class="choice" data-${attribute}="${option.id}" aria-pressed="${option.id === selectedId}">
+      ${Icons.html(option.icon)}
+      <span><b>${escapeHtml(option.name)}</b>${option.note ? `<small>${escapeHtml(option.note)}</small>` : ''}</span>
+      <span class="choice-hp">${option.hp} PV</span>
+      <span class="choice-energy">${option.energy} én.</span>
+    </button>`).join('');
+  container.querySelectorAll('.choice').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      container.querySelectorAll('.choice').forEach((other) => other.setAttribute('aria-pressed', String(other === btn)));
+      onSelect(btn.getAttribute(`data-${attribute}`));
+      updateCharacterPreview();
+    });
+  });
+}
+
 function initCharacterCreationUI() {
-  const racesContainer = document.getElementById('races-container');
-  const classesContainer = document.getElementById('classes-container');
-
-  if (racesContainer) {
-    let raceHtml = '';
-    Object.values(RPG_RACES).forEach((race) => {
-      const isSelected = race.id === currentSelectedRace;
-      const hpSign = race.hpMod >= 0 ? `+${race.hpMod}` : `${race.hpMod}`;
-      const nrjSign = race.energyMod >= 0 ? `+${race.energyMod}` : `${race.energyMod}`;
-      
-      raceHtml += `
-        <button
-          type="button"
-          data-race="${race.id}"
-          class="select-card stone-card border-2 ${isSelected ? 'border-amber-500 selected' : 'border-stone-800'} p-3 text-left flex flex-col justify-between rounded-none transition"
-        >
-          <div>
-            <div class="flex items-center gap-1.5">
-              <span class="text-xl">${race.icon}</span>
-              <h4 class="font-cinzel text-xs font-bold text-amber-200">${escapeHtml(race.name)}</h4>
-            </div>
-            <p class="font-crimson text-[11px] text-stone-400 italic line-clamp-1 mt-1">${escapeHtml(race.tagline)}</p>
-          </div>
-          <div class="mt-2.5 pt-1.5 border-t border-amber-950/40 flex items-center justify-between text-[10px] font-mono font-bold">
-            <span class="${race.hpMod >= 0 ? 'text-rose-400' : 'text-rose-600'}">${hpSign} PV</span>
-            <span class="${race.energyMod >= 0 ? 'text-sky-400' : 'text-sky-600'}">${nrjSign} NRJ</span>
-          </div>
-        </button>
-      `;
-    });
-    racesContainer.innerHTML = raceHtml;
-
-    racesContainer.querySelectorAll('button[data-race]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const raceId = btn.getAttribute('data-race');
-        if (raceId && RPG_RACES[raceId]) {
-          currentSelectedRace = raceId;
-          racesContainer.querySelectorAll('button[data-race]').forEach((b) => {
-            b.classList.remove('selected', 'border-amber-500');
-            b.classList.add('border-stone-800');
-          });
-          btn.classList.add('selected', 'border-amber-500');
-          btn.classList.remove('border-stone-800');
-
-          const label = document.getElementById('selected-race-label');
-          if (label) label.textContent = RPG_RACES[raceId].name;
-
-          updateCharacterPreview();
-        }
-      });
-    });
-  }
-
-  if (classesContainer) {
-    let classHtml = '';
-    Object.values(RPG_CLASSES).forEach((cls) => {
-      const isSelected = cls.id === currentSelectedClass;
-      classHtml += `
-        <button
-          type="button"
-          data-class="${cls.id}"
-          class="select-card stone-card border-2 ${isSelected ? 'border-amber-500 selected' : 'border-stone-800'} p-3.5 text-left flex flex-col justify-between rounded-none transition"
-        >
-          <div>
-            <div class="flex items-center gap-2">
-              <span class="text-2xl">${cls.icon}</span>
-              <div>
-                <h4 class="font-cinzel text-sm font-bold text-amber-200">${escapeHtml(cls.name)}</h4>
-                <p class="font-crimson text-xs text-amber-400/80 font-medium">${escapeHtml(cls.role)}</p>
-              </div>
-            </div>
-            <p class="font-crimson text-xs text-stone-400 italic mt-1.5">${escapeHtml(cls.tagline)}</p>
-          </div>
-          <div class="mt-3 pt-2 border-t border-amber-950/40 flex items-center justify-between font-mono text-xs font-bold">
-            <span class="text-rose-400">❤️ ${cls.baseHp} PV Base</span>
-            <span class="text-sky-400">⚡ ${cls.baseEnergy} NRJ Base</span>
-          </div>
-        </button>
-      `;
-    });
-    classesContainer.innerHTML = classHtml;
-
-    classesContainer.querySelectorAll('button[data-class]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const classId = btn.getAttribute('data-class');
-        if (classId && RPG_CLASSES[classId]) {
-          currentSelectedClass = classId;
-          classesContainer.querySelectorAll('button[data-class]').forEach((b) => {
-            b.classList.remove('selected', 'border-amber-500');
-            b.classList.add('border-stone-800');
-          });
-          btn.classList.add('selected', 'border-amber-500');
-          btn.classList.remove('border-stone-800');
-
-          const label = document.getElementById('selected-class-label');
-          if (label) label.textContent = RPG_CLASSES[classId].name;
-
-          updateCharacterPreview();
-        }
-      });
-    });
-  }
+  renderChoices(document.getElementById('races-container'), 'race',
+    Object.values(RPG_RACES).map((race) => ({ ...race, hp: signed(race.hpMod), energy: signed(race.energyMod) })),
+    currentSelectedRace, (id) => { currentSelectedRace = id; });
+  renderChoices(document.getElementById('classes-container'), 'class',
+    Object.values(RPG_CLASSES).map((cls) => ({ ...cls, note: cls.role.replace(' / ', ', ').toLowerCase().replace(/^./, (c) => c.toUpperCase()), hp: cls.baseHp, energy: cls.baseEnergy })),
+    currentSelectedClass, (id) => { currentSelectedClass = id; });
 
   // Écouteurs pour les boutons [+] et [-] du Point Buy
   document.querySelectorAll('.attr-btn-minus').forEach((btn) => {
@@ -574,7 +480,7 @@ function initCharacterCreationUI() {
           currentAttributes.charisme = res.stats.charisme;
           updateAttributesUI();
         } else {
-          alert('Échec de la génération des statistiques par le serveur.');
+          notify('Échec de la génération des statistiques par le serveur.');
         }
       });
     });
@@ -634,40 +540,12 @@ function renderColorPalette() {
     }
   }
 
-  let colorHtml = '';
-  HERO_COLORS.forEach((colorObj) => {
-    const isTaken = takenColors.has(colorObj.hex.toLowerCase());
-    const isSelected = colorObj.hex === currentSelectedColor;
-
-    let buttonClass = 'color-select-btn p-2.5 bg-stone-950 border-2 flex flex-col items-center justify-center gap-1.5 transition';
-    if (isTaken) {
-      buttonClass += ' opacity-40 cursor-not-allowed border-stone-900 filter grayscale';
-    } else if (isSelected) {
-      buttonClass += ' border-amber-400 ring-2 ring-amber-400/50 cursor-pointer';
-    } else {
-      buttonClass += ' border-stone-800 hover:border-stone-600 cursor-pointer';
-    }
-
-    colorHtml += `
-      <button
-        type="button"
-        data-color="${colorObj.hex}"
-        ${isTaken ? 'disabled aria-disabled="true"' : ''}
-        title="${escapeHtml(colorObj.name)}${isTaken ? ' (Déjà choisie par un autre joueur)' : ''}"
-        class="${buttonClass}"
-      >
-        <span class="w-6 h-6 rounded-full shadow-inner border border-white/20 flex items-center justify-center text-xs relative" style="background-color: ${colorObj.hex};">
-          <span class="color-check ${isSelected && !isTaken ? '' : 'hidden'} text-white font-black text-[10px]">✓</span>
-          ${isTaken ? '<span class="text-rose-500 font-bold text-xs absolute">✕</span>' : ''}
-        </span>
-        <span class="font-cinzel text-[10px] font-bold text-stone-300 text-center truncate max-w-[85px]">
-          ${escapeHtml(colorObj.name)}
-        </span>
-        ${isTaken ? '<span class="text-[8px] uppercase font-bold text-rose-400/90 font-mono tracking-tighter">Prise</span>' : ''}
-      </button>
-    `;
-  });
-  charColorsGrid.innerHTML = colorHtml;
+  charColorsGrid.innerHTML = HERO_COLORS.map(({ name, hex }) => {
+    const isTaken = takenColors.has(hex.toLowerCase());
+    const isSelected = hex === currentSelectedColor && !isTaken;
+    const label = isTaken ? `${name}, déjà prise` : name;
+    return `<button type="button" class="swatch-button color-select-btn${isSelected ? ' is-active' : ''}" data-color="${hex}" style="--hero: ${hex}" title="${label}" aria-label="${label}" aria-pressed="${isSelected}"${isTaken ? ' disabled' : ''}></button>`;
+  }).join('');
 
   charColorsGrid.querySelectorAll('.color-select-btn:not([disabled])').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -687,85 +565,30 @@ function renderColorPalette() {
 }
 
 function updateCharacterPreview() {
-  const nameInput = document.getElementById('char-name-input');
-  const heroName = nameInput?.value.trim() || 'Aventurier Sans Nom';
-
   const race = RPG_RACES[currentSelectedRace] || RPG_RACES.humain;
   const cls = RPG_CLASSES[currentSelectedClass] || RPG_CLASSES.guerrier;
+  const setText = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
 
-  const maxHp = Math.max(10, cls.baseHp + race.hpMod);
-  const maxEnergy = Math.max(4, cls.baseEnergy + race.energyMod);
-
-  const hpSign = race.hpMod >= 0 ? `+${race.hpMod}` : `${race.hpMod}`;
-  const energySign = race.energyMod >= 0 ? `+${race.energyMod}` : `${race.energyMod}`;
-
-  // DOM Elements du parchemin
-  const parchmentName = document.getElementById('parchment-name');
-  const parchmentTitle = document.getElementById('parchment-title');
-  const titlePreviewTag = document.getElementById('title-preview-tag');
-  const parchmentArchetype = document.getElementById('parchment-archetype');
-  const parchmentRole = document.getElementById('parchment-role');
-  const parchmentHp = document.getElementById('parchment-hp');
-  const parchmentHpDetail = document.getElementById('parchment-hp-detail');
-  const parchmentEnergy = document.getElementById('parchment-energy');
-  const parchmentEnergyDetail = document.getElementById('parchment-energy-detail');
-  const parchmentPassiveTitle = document.getElementById('parchment-passive-title');
-  const parchmentPassiveDesc = document.getElementById('parchment-passive-desc');
-
-  if (parchmentName) {
-    parchmentName.textContent = heroName;
-    parchmentName.style.color = currentSelectedColor;
+  setText('parchment-name', document.getElementById('char-name-input')?.value.trim() || 'Sans nom');
+  document.getElementById('parchment-sheet-card')?.style.setProperty('--hero', currentSelectedColor);
+  setText('parchment-title', getForgedTitle());
+  setText('parchment-archetype', `${race.name}, ${cls.name.toLowerCase()}`);
+  setText('parchment-role', cls.role.replace(' / ', ', '));
+  setText('parchment-hp', Math.max(10, cls.baseHp + race.hpMod));
+  setText('parchment-hp-detail', `${cls.baseHp} ${cls.name.toLowerCase()}, ${signed(race.hpMod)} ${race.name.toLowerCase()}`);
+  setText('parchment-energy', Math.max(4, cls.baseEnergy + race.energyMod));
+  setText('parchment-energy-detail', `${cls.baseEnergy} ${cls.name.toLowerCase()}, ${signed(race.energyMod)} ${race.name.toLowerCase()}`);
+  const abilities = document.getElementById('parchment-abilities');
+  if (abilities) {
+    abilities.innerHTML = [`${race.passive.name} (${race.passive.description})`, cls.classPassive]
+      .map((text) => text.match(/^(.+?) \((.+)\)$/))
+      .map(([, name, effect]) => `<li><b>${escapeHtml(name)}</b><small>${escapeHtml(effect)}</small></li>`).join('');
   }
 
-  const parchmentColorDot = document.getElementById('parchment-color-dot');
-  if (parchmentColorDot) {
-    parchmentColorDot.style.backgroundColor = currentSelectedColor;
-  }
-
-  const parchmentSheetCard = document.getElementById('parchment-sheet-card');
-  if (parchmentSheetCard) {
-    parchmentSheetCard.style.boxShadow = `inset 0 0 35px rgba(115, 65, 20, 0.45), 0 0 15px ${currentSelectedColor}40`;
-  }
-
-  // Mise à jour du Titre d'Origine forgé en temps réel
-  const forgedTitle = getForgedTitle();
-  if (parchmentTitle) {
-    parchmentTitle.textContent = forgedTitle;
-  }
-  if (titlePreviewTag) titlePreviewTag.textContent = forgedTitle;
-
-  if (parchmentArchetype) parchmentArchetype.textContent = `${race.icon} ${race.name} ${cls.name}`;
-  if (parchmentRole) parchmentRole.textContent = cls.role;
-
-  if (parchmentHp) parchmentHp.textContent = maxHp;
-  if (parchmentHpDetail) parchmentHpDetail.textContent = `Base ${cls.baseHp} (${cls.name}) + Race ${hpSign}`;
-
-  if (parchmentEnergy) parchmentEnergy.textContent = maxEnergy;
-  if (parchmentEnergyDetail) parchmentEnergyDetail.textContent = `Base ${cls.baseEnergy} (${cls.name}) + Race ${energySign}`;
-
-  if (parchmentPassiveTitle) {
-    const classShort = cls.classPassive.split('(')[0].trim();
-    parchmentPassiveTitle.textContent = `${race.passive.name} & ${classShort}`;
-  }
-  if (parchmentPassiveDesc) {
-    parchmentPassiveDesc.textContent = `${race.passive.description} Associé au savoir de la classe ${cls.name} : ${cls.classPassive}.`;
-  }
-
-  // Mise à jour de la Dotation de la Classe (2 objets + 1 sort / compétence)
-  const startingPackageContainer = document.getElementById('parchment-starting-package');
-  if (startingPackageContainer) {
-    const pkg = CLASS_STARTING_PACKAGES[currentSelectedClass] || [];
-    startingPackageContainer.innerHTML = pkg.map((item) => `
-      <li class="flex items-center justify-between gap-2 border-b border-amber-950/15 pb-1">
-        <span class="flex items-center gap-1.5">
-          <span class="text-sm">${item.icon}</span>
-          <span class="font-cinzel font-bold text-amber-950 text-xs">${escapeHtml(item.name)}</span>
-        </span>
-        <span class="text-[9px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded-none ${item.type === 'spell' ? 'bg-red-950/20 text-red-900 border border-red-900/30' : 'bg-amber-950/15 text-amber-950 border border-amber-950/20'}">
-          ${item.type === 'spell' ? 'Sort / Don' : 'Équipement'}
-        </span>
-      </li>
-    `).join('');
+  const startingPackage = document.getElementById('parchment-starting-package');
+  if (startingPackage) {
+    startingPackage.innerHTML = (CLASS_STARTING_PACKAGES[currentSelectedClass] || [])
+      .map((item) => `<li>${Icons.html(item.icon)}<span>${escapeHtml(item.name)}</span>${item.type === 'spell' ? '<small>sort</small>' : ''}</li>`).join('');
   }
 
   // Synchronisation des statistiques d'attributs sur le parchemin
@@ -781,9 +604,11 @@ function updateCharacterPreview() {
  * @param {'home'|'create-char'|'team'|'tavern'|'map'} tabId 
  */
 function switchView(tabId) {
+  const stage = document.querySelector('.stage');
+  if (stage && document.body.dataset.view !== tabId) stage.scrollTop = 0;
   // Tant qu'aucune table n'est rejointe, seul l'accueil est accessible
   if (tabId !== 'home' && !CURRENT_ROOM) {
-    alert('Rejoignez d\'abord une table depuis l\'accueil.');
+    notify('Rejoignez d’abord une table.');
     return;
   }
 
@@ -827,11 +652,6 @@ function applyRolePermissions() {
   document.body.classList.toggle('is-joined', isJoined);
   document.body.classList.toggle('is-gm', isJoined && isMJ);
 
-  // Commandes du MJ sur les fiches de personnages
-  document.querySelectorAll('button[data-action="vital-change"], button[data-action="open-edit-modal"], .btn-add-item, button[data-action="change-item-qty"]').forEach((btn) => {
-    btn.style.display = isMJ ? '' : 'none';
-  });
-
   if (chatInput) chatInput.placeholder = isMJ ? 'Message, ou /r 1d20+3' : 'Écrire à la table';
 
   // Les outils de campagne (campaign-ui.js) suivent la visibilité de ce bouton
@@ -859,7 +679,7 @@ function updateForgeModeUI() {
 
   if (navTabForge) navTabForge.textContent = hasForgedChar ? 'Renommer' : 'Créer un héros';
   document.getElementById('full-forge-steps')?.classList.toggle('hidden', hasForgedChar);
-  document.getElementById('rename-only-badge')?.classList.toggle('hidden', !hasForgedChar);
+  document.querySelector('.create')?.classList.toggle('is-rename', hasForgedChar);
   document.getElementById('rename-notice-box')?.classList.toggle('hidden', !hasForgedChar);
   const submitBtn = document.getElementById('btn-forge-destiny');
   if (submitBtn) submitBtn.textContent = hasForgedChar ? 'Enregistrer le nom' : 'Créer le héros';
@@ -953,207 +773,68 @@ async function compressAndUploadImage(file) {
  * Génère le HTML de la grille des objets de l'inventaire
  */
 function renderInventoryItemsHTML(slot, inventory = []) {
-  if (!inventory || inventory.length === 0) {
-    return `<div class="col-span-full py-3 text-center text-stone-500 font-crimson italic text-xs border border-dashed border-stone-900 bg-stone-950/40">Le sac est vide...</div>`;
-  }
-
-  const isMJ = CURRENT_ROLE === 'mj';
+  if (!inventory || inventory.length === 0) return '<li class="hint">Sac vide</li>';
 
   return inventory.map((item) => {
-    const hasImg = !!item.imgUrl;
+    const name = escapeHtml(item.name);
+    const data = `data-slot="${slot}" data-item-id="${escapeHtml(item.id || '')}"`;
     const qty = item.qty || 1;
-    const itemId = item.id || '';
-
     return `
-      <div class="group relative bg-stone-950 border border-amber-950/70 hover:border-amber-800/80 p-2 flex flex-col justify-between transition shadow-inner">
-        <!-- Bouton [x] pour jeter l'objet -->
-        <button
-          type="button"
-          data-action="remove-item"
-          data-slot="${slot}"
-          data-item-id="${escapeHtml(itemId)}"
-          title="Jeter l'objet : ${escapeHtml(item.name)}"
-          class="absolute top-1 right-1 w-4 h-4 text-stone-500 hover:text-rose-400 font-mono text-xs font-bold leading-none flex items-center justify-center cursor-pointer opacity-70 hover:opacity-100 transition z-10"
-        >×</button>
-
-        <!-- Miniature de l'objet (Image WebP ou Icône de repli) -->
-        <div class="flex items-center justify-center my-1">
-          ${hasImg ? `
-            <img src="${escapeHtml(item.imgUrl)}" alt="${escapeHtml(item.name)}" class="w-10 h-10 object-cover border border-amber-900/60 shadow bg-stone-900">
-          ` : `
-            <div class="w-10 h-10 flex items-center justify-center text-lg bg-stone-900/80 border border-amber-950 text-amber-300">
-              ${item.icon || '📦'}
-            </div>
-          `}
+      <li class="item">
+        ${item.imgUrl ? `<img src="${escapeHtml(item.imgUrl)}" alt="">` : Icons.html(item.icon || 'crate')}
+        <div><b>${name}</b>${item.desc ? `<small>${escapeHtml(item.desc)}</small>` : ''}</div>
+        <div class="stepper stepper-s">
+          <button type="button" class="gm-only" data-action="change-item-qty" ${data} data-delta="-1" aria-label="Un de moins : ${name}">−</button>
+          <output>${qty}</output>
+          <button type="button" class="gm-only" data-action="change-item-qty" ${data} data-delta="1" aria-label="Un de plus : ${name}">+</button>
         </div>
-
-        <!-- Nom et Description -->
-        <div class="text-center px-0.5">
-          <div class="font-cinzel text-[11px] font-bold text-amber-200 truncate" title="${escapeHtml(item.name)}">
-            ${escapeHtml(item.name)}
-          </div>
-          ${item.desc ? `
-            <div class="font-crimson italic text-[9px] text-stone-400 line-clamp-1 mt-0.5" title="${escapeHtml(item.desc)}">
-              ${escapeHtml(item.desc)}
-            </div>
-          ` : ''}
-        </div>
-
-        <!-- Contrôle de la quantité (+/- réservé au MJ) -->
-        <div class="flex items-center justify-center gap-1 mt-2 pt-1 border-t border-amber-950/40 text-[10px] font-mono">
-          <button
-            type="button"
-            data-action="change-item-qty"
-            data-slot="${slot}"
-            data-item-id="${escapeHtml(itemId)}"
-            data-delta="-1"
-            title="Diminuer la quantité"
-            class="w-4 h-4 bg-stone-900 hover:bg-stone-800 text-stone-400 hover:text-rose-300 border border-stone-800 flex items-center justify-center cursor-pointer transition leading-none"
-            style="display: ${isMJ ? '' : 'none'};"
-          >−</button>
-          <span class="text-amber-400 font-bold px-1.5 py-0.5 bg-stone-900/90 border border-amber-950/60">
-            x${qty}
-          </span>
-          <button
-            type="button"
-            data-action="change-item-qty"
-            data-slot="${slot}"
-            data-item-id="${escapeHtml(itemId)}"
-            data-delta="1"
-            title="Augmenter la quantité"
-            class="w-4 h-4 bg-stone-900 hover:bg-stone-800 text-stone-400 hover:text-emerald-300 border border-stone-800 flex items-center justify-center cursor-pointer transition leading-none"
-            style="display: ${isMJ ? '' : 'none'};"
-          >+</button>
-        </div>
-      </div>
-    `;
+        <button type="button" class="btn-icon btn-icon-s" data-action="remove-item" ${data} aria-label="Jeter : ${name}" title="Jeter">${Icons.html('close')}</button>
+      </li>`;
   }).join('');
 }
 
+function percentOf(value, max) {
+  return Math.max(0, Math.min(100, Math.round((value / max) * 100))) || 0;
+}
+
 function createCharacterCardHTML(char) {
-  const isMJ = CURRENT_ROLE === 'mj';
-  const hpPercent = Math.max(0, Math.min(100, Math.round((char.hp / char.maxHp) * 100)));
-  const energyPercent = Math.max(0, Math.min(100, Math.round((char.energy / char.maxEnergy) * 100)));
-
-  const charColor = char.color || '#ef4444';
-
-  const isCurrentTurn = Boolean(
-    tacticalMapState.currentTurn && (
-      (typeof tacticalMapState.currentTurn.slot === 'number' && Number(char.slot) === Number(tacticalMapState.currentTurn.slot)) ||
-      (char.name && tacticalMapState.currentTurn.name && char.name.toLowerCase() === tacticalMapState.currentTurn.name.toLowerCase())
-    )
-  );
+  const current = tacticalMapState.currentTurn;
+  const isTurn = Boolean(current && typeof current.slot === 'number' && Number(char.slot) === current.slot);
+  const vital = (type, label, value, max, deltas) => `
+    <div class="vital">
+      <div class="vital-head"><span>${label}</span><b class="${type}-text">${value} / ${max}</b></div>
+      <div class="gauge gauge-l"><div class="${type}-bar${type === 'energy' ? ' is-energy' : ''}" style="width: ${percentOf(value, max)}%"></div></div>
+      <div class="segments gm-only" role="group" aria-label="${label} de ${escapeHtml(char.name)}">
+        ${deltas.map((delta) => `<button type="button" data-action="vital-change" data-slot="${char.slot}" data-type="${type}" data-delta="${delta}">${signed(delta)}</button>`).join('')}
+      </div>
+    </div>`;
+  const attributes = char.attributes || {};
+  const stat = (label, key) => `<div><dt>${label}</dt><dd>${attributes[key] ?? 8}</dd></div>`;
 
   return `
-    <article data-slot="${char.slot}" class="stone-card rpg-panel rpg-corner-brackets ${isCurrentTurn ? 'active-turn-card' : ''} p-5 shadow-2xl flex flex-col justify-between hover:brightness-105 transition duration-200" style="border-color: ${charColor}aa; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.85), inset 0 0 25px rgba(0,0,0,0.9), 0 0 15px ${charColor}25;">
-      <div>
-        <div class="flex items-center justify-between mb-4 border-b-2 border-double border-[#78350f]/80 pb-3">
-          <div class="flex items-center gap-3">
-            <span class="w-10 h-10 bg-[#080706] font-cinzel text-lg font-bold flex items-center justify-center border-2 shadow-inner" style="border-color: ${charColor}; color: ${charColor};">
-              ${char.raceIcon || '🛡️'}
-            </span>
-            <div>
-              <h3 class="char-name font-cinzel-dec font-bold text-base tracking-wide flex items-center gap-2" style="color: ${charColor};">
-                <span>${escapeHtml(char.name)}</span>
-                <span class="w-2.5 h-2.5 rounded-full inline-block shadow-sm" style="background-color: ${charColor};" title="Couleur de sceau"></span>
-              </h3>
-              ${char.title ? `<div class="font-cinzel text-[11px] font-bold text-[#fde047] italic tracking-wider">${escapeHtml(char.title)}</div>` : ''}
-              <span class="char-class font-crimson text-xs italic font-medium text-amber-300/90">
-                ${escapeHtml(char.race ? `${char.race} ` : '')}${escapeHtml(char.class)}${char.role ? ` — ${escapeHtml(char.role)}` : ''}
-              </span>
-            </div>
+    <article data-slot="${char.slot}" class="hero${isTurn ? ' is-turn' : ''}" style="--hero: ${escapeHtml(char.color || '#14242e')}">
+      <div class="hero-id">
+        <header>
+          <span class="char-icon">${Icons.html(char.classIcon || char.raceIcon || 'pawn')}</span>
+          <div>
+            <h2 class="char-name">${escapeHtml(char.name)}</h2>
+            <p>${char.title ? `${escapeHtml(char.title)}<br>` : ''}<span class="char-class">${escapeHtml([char.race, char.class].filter(Boolean).join(', '))}</span></p>
           </div>
-          <div class="flex items-center gap-2">
-            <button type="button" data-action="open-edit-modal" data-slot="${char.slot}" title="Modifier le personnage (MJ)" class="rpg-btn p-1.5 text-xs text-stone-400 hover:text-[#fde047] cursor-pointer" style="display: ${isMJ ? '' : 'none'};">
-              ✏️
-            </button>
-            <span class="text-[10px] font-cinzel font-bold uppercase px-2.5 py-1 bg-[#080706] border shadow-inner" style="border-color: ${charColor}80; color: ${charColor};">Aventurier ${Number(char.slot) + 1}</span>
-          </div>
-        </div>
-
-        ${char.passive ? `
-          <div class="mb-2.5 px-3 py-1.5 rpg-parchment-dark border border-[#573c24] flex items-center gap-2 text-[11px] text-amber-200/90 shadow-inner">
-            <span class="text-xs">⚜️</span>
-            <span class="font-cinzel font-bold text-amber-300">${escapeHtml(char.passive.name || '')}</span>
-          </div>
-        ` : ''}
-
-        ${char.attributes ? `
-          <div class="mb-3 px-2.5 py-1.5 bg-[#080706] border border-[#44281d] grid grid-cols-4 gap-1 text-center font-mono text-[11px] shadow-inner">
-            <div class="border-r border-[#292524]"><span class="text-stone-400 block text-[9px] font-cinzel font-bold">FOR</span><span class="font-bold text-red-300">${char.attributes.force ?? 8}</span></div>
-            <div class="border-r border-[#292524]"><span class="text-stone-400 block text-[9px] font-cinzel font-bold">DEX</span><span class="font-bold text-emerald-300">${char.attributes.dexterite ?? 8}</span></div>
-            <div class="border-r border-[#292524]"><span class="text-stone-400 block text-[9px] font-cinzel font-bold">INT</span><span class="font-bold text-sky-300">${char.attributes.intelligence ?? 8}</span></div>
-            <div><span class="text-stone-400 block text-[9px] font-cinzel font-bold">CHA</span><span class="font-bold text-purple-300">${char.attributes.charisme ?? 8}</span></div>
-          </div>
-        ` : ''}
-
-        <!-- Jauge PV (Fiole de Sang Épaisse) -->
-        <div class="space-y-1.5 mb-5">
-          <div class="flex justify-between text-xs font-medium">
-            <span class="text-rose-400 font-semibold font-cinzel flex items-center gap-1.5">
-              <span>❤️</span>
-              <span>Points de Vie</span>
-            </span>
-            <span class="hp-text font-mono text-stone-200 font-bold">${char.hp} / ${char.maxHp}</span>
-          </div>
-          <div class="w-full rpg-vial-tube h-4 p-0.5">
-            <div class="hp-bar vial-blood ${hpPercent <= 25 ? 'vial-blood-critical' : ''} h-full shimmer-active transition-all duration-300 ease-out" style="width: ${hpPercent}%;"></div>
-          </div>
-          <div class="flex items-center justify-end gap-1.5 pt-1">
-            <button data-action="vital-change" data-slot="${char.slot}" data-type="hp" data-delta="-5" class="rpg-btn rpg-btn-blood px-2 py-0.5 text-xs font-bold" style="display: ${isMJ ? '' : 'none'};">-5</button>
-            <button data-action="vital-change" data-slot="${char.slot}" data-type="hp" data-delta="-1" class="rpg-btn rpg-btn-blood px-2.5 py-0.5 text-xs font-bold" style="display: ${isMJ ? '' : 'none'};">-1</button>
-            <button data-action="vital-change" data-slot="${char.slot}" data-type="hp" data-delta="1" class="rpg-btn rpg-btn-blood px-2.5 py-0.5 text-xs font-bold" style="display: ${isMJ ? '' : 'none'};">+1</button>
-            <button data-action="vital-change" data-slot="${char.slot}" data-type="hp" data-delta="5" class="rpg-btn rpg-btn-blood px-2 py-0.5 text-xs font-bold" style="display: ${isMJ ? '' : 'none'};">+5</button>
-          </div>
-        </div>
-
-        <!-- Jauge Énergie (Fiole d'Éther Arcanique) -->
-        <div class="space-y-1.5">
-          <div class="flex justify-between text-xs font-medium">
-            <span class="text-sky-400 font-semibold font-cinzel flex items-center gap-1.5">
-              <span>⚡</span>
-              <span>Énergie / Mana</span>
-            </span>
-            <span class="energy-text font-mono text-stone-200 font-bold">${char.energy} / ${char.maxEnergy}</span>
-          </div>
-          <div class="w-full rpg-vial-tube h-4 p-0.5">
-            <div class="energy-bar vial-ether h-full shimmer-active transition-all duration-300 ease-out" style="width: ${energyPercent}%;"></div>
-          </div>
-          <div class="flex items-center justify-end gap-1.5 pt-1">
-            <button data-action="vital-change" data-slot="${char.slot}" data-type="energy" data-delta="-1" class="rpg-btn rpg-btn-ether px-2.5 py-0.5 text-xs font-bold" style="display: ${isMJ ? '' : 'none'};">-1</button>
-            <button data-action="vital-change" data-slot="${char.slot}" data-type="energy" data-delta="1" class="rpg-btn rpg-btn-ether px-2.5 py-0.5 text-xs font-bold" style="display: ${isMJ ? '' : 'none'};">+1</button>
-          </div>
-        </div>
-
-        <!-- Section Inventaire du Héros -->
-        <div class="mt-4 pt-3 border-t border-[#78350f]/60 space-y-2">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-1.5">
-              <span class="text-sm">🎒</span>
-              <h4 class="font-cinzel text-xs font-bold text-amber-300 uppercase tracking-wider">Inventaire</h4>
-              <span class="char-inv-count text-[10px] font-mono text-stone-400" data-slot="${char.slot}">(${(char.inventory || []).length})</span>
-            </div>
-            <!-- Bouton + Nouvel Objet (visible uniquement pour le MJ) -->
-            <button
-              type="button"
-              data-action="open-add-item-modal"
-              data-slot="${char.slot}"
-              class="btn-add-item rpg-btn rpg-btn-gold px-2.5 py-0.5 text-[10px] font-cinzel font-bold uppercase tracking-wider cursor-pointer flex items-center gap-1"
-              style="display: ${isMJ ? '' : 'none'};"
-            >
-              <span>+</span>
-              <span>Nouvel Objet</span>
-            </button>
-          </div>
-
-          <!-- Grille des objets de l'inventaire -->
-          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 char-inventory-grid" data-slot="${char.slot}">
-            ${renderInventoryItemsHTML(char.slot, char.inventory || [])}
-          </div>
-        </div>
+          <button type="button" class="btn-icon gm-only" data-action="open-edit-modal" data-slot="${char.slot}" title="Modifier la fiche" aria-label="Modifier la fiche de ${escapeHtml(char.name)}">${Icons.html('pencil')}</button>
+        </header>
+        <dl class="stat-line">${stat('For', 'force')}${stat('Dex', 'dexterite')}${stat('Int', 'intelligence')}${stat('Cha', 'charisme')}</dl>
       </div>
-    </article>
-  `;
+      <div class="hero-vitals">
+        ${vital('hp', 'Points de vie', char.hp, char.maxHp, [-5, -1, 1, 5])}
+        ${vital('energy', 'Énergie', char.energy, char.maxEnergy, [-1, 1])}
+        <p class="character-conditions"></p>
+      </div>
+      <div class="hero-bag">
+        <div class="sub-head"><h3>Inventaire <span class="char-inv-count" data-slot="${char.slot}">${(char.inventory || []).length}</span></h3>
+          <button type="button" class="btn btn-s gm-only" data-action="open-add-item-modal" data-slot="${char.slot}">Ajouter un objet</button></div>
+        <ul class="char-inventory-grid" data-slot="${char.slot}">${renderInventoryItemsHTML(char.slot, char.inventory || [])}</ul>
+      </div>
+    </article>`;
 }
 
 /**
@@ -1165,17 +846,7 @@ function updateCharactersGrid(characters = []) {
   if (!grid) return;
 
   if (!characters || characters.length === 0) {
-    grid.innerHTML = `
-      <div id="no-players-message" class="col-span-full flex flex-col items-center justify-center p-12 rpg-panel rpg-corner-brackets border-2 border-stone-800 text-center space-y-3">
-        <div class="w-14 h-14 rounded border border-amber-800/60 bg-stone-950 flex items-center justify-center text-3xl shadow-inner text-amber-500">
-          ⏳
-        </div>
-        <h3 class="font-bold font-cinzel text-amber-200 text-base">En attente de vos aventuriers...</h3>
-        <p class="text-xs text-stone-400 font-crimson max-w-sm leading-relaxed">
-          La salle est prête. Dès qu'un héros rejoint la quête (jusqu'à 4 aventuriers), sa plaque de personnage forgée sera automatiquement générée et affichée ici en temps réel.
-        </p>
-      </div>
-    `;
+    grid.innerHTML = `<p id="no-players-message" class="empty">${CURRENT_ROLE === 'mj' ? 'Aucun héros pour l’instant. Invitez vos joueurs depuis le menu Campagne.' : 'Aucun héros pour l’instant.'}</p>`;
     updateDiceTargetOptions([]);
     renderPartyList();
     return;
@@ -1211,19 +882,9 @@ function refreshCharacterConditions() {
   document.querySelectorAll('#characters-grid article[data-slot]').forEach((card) => {
     const slot = Number(card.dataset.slot);
     const token = (tacticalMapState.tokens || []).find((t) => t.type === 'player' && Number(t.slot) === slot);
-    let display = card.querySelector('.character-conditions');
-    if (!display) {
-      display = document.createElement('div');
-      display.className = 'character-conditions';
-      card.appendChild(display);
-    }
-    if (!token || !Array.isArray(token.conditions)) {
-      display.textContent = 'Conditions : données du pion indisponibles';
-    } else if (!token.conditions.length) {
-      display.textContent = 'Conditions : aucune';
-    } else {
-      display.textContent = `Conditions : ${token.conditions.filter(Boolean).map((c) => `${c.name || c.id || 'Condition'}${typeof c.duration === 'number' ? ` (${c.duration} tours)` : ''}`).join(', ')}`;
-    }
+    const display = card.querySelector('.character-conditions');
+    const conditions = Array.isArray(token?.conditions) ? token.conditions.filter(Boolean) : [];
+    display.textContent = conditions.map((c) => `${c.name || c.id}${typeof c.duration === 'number' ? `, ${c.duration} tour${c.duration > 1 ? 's' : ''}` : ''}`).join(' ; ');
   });
 }
 
@@ -1258,94 +919,25 @@ function renderCharacter(slot, char) {
   refreshCharacterConditions();
   renderPartyList();
 
-  // Nom & Classe
-  const nameEl = card.querySelector('.char-name');
-  const classEl = card.querySelector('.char-class');
-  const charColor = char.color || '#ef4444';
+  const setText = (selector, text) => { const el = card.querySelector(selector); if (el) el.textContent = text; };
+  const setWidth = (selector, percent) => { const el = card.querySelector(selector); if (el) el.style.width = `${percent}%`; };
 
-  if (nameEl && char.name) {
-    nameEl.innerHTML = `<span>${escapeHtml(char.name)}</span><span class="w-2.5 h-2.5 rounded-full inline-block shadow-sm" style="background-color: ${charColor};" title="Couleur de sceau"></span>`;
-    nameEl.style.color = charColor;
-  }
-  if (classEl && char.class) classEl.textContent = char.class;
+  card.style.setProperty('--hero', char.color || '#14242e');
+  setText('.char-name', char.name);
+  setText('.char-class', [char.race, char.class].filter(Boolean).join(', '));
+  setText('.hp-text', `${char.hp} / ${char.maxHp}`);
+  setWidth('.hp-bar', percentOf(char.hp, char.maxHp));
+  setText('.energy-text', `${char.energy} / ${char.maxEnergy}`);
+  setWidth('.energy-bar', percentOf(char.energy, char.maxEnergy));
 
-  // Mise à jour de la bordure et de l'ombre forgée de la carte avec la couleur du joueur
-  card.style.borderColor = `${charColor}aa`;
-  card.style.boxShadow = `0 10px 25px -5px rgba(0,0,0,0.85), inset 0 0 25px rgba(0,0,0,0.9), 0 0 15px ${charColor}25`;
+  // Nom du héros dans la liste des cibles de dé du MJ
+  const targetOption = diceTargetSelect?.querySelector(`option[value="${slot}"]`);
+  if (targetOption) targetOption.textContent = char.name;
 
-  // Vérifier si c'est le tour de ce personnage
-  const isCurrentTurn = Boolean(
-    tacticalMapState.currentTurn && (
-      (typeof tacticalMapState.currentTurn.slot === 'number' && Number(slot) === Number(tacticalMapState.currentTurn.slot)) ||
-      (char.name && tacticalMapState.currentTurn.name && char.name.toLowerCase() === tacticalMapState.currentTurn.name.toLowerCase())
-    )
-  );
-  if (isCurrentTurn) {
-    card.classList.add('active-turn-card');
-  } else {
-    card.classList.remove('active-turn-card');
-  }
-
-  // Mise à jour de l'icône de race
-  const raceIconEl = card.querySelector('.stone-card > div > div > div > span:first-child');
-  if (raceIconEl) {
-    raceIconEl.style.borderColor = charColor;
-    raceIconEl.style.color = charColor;
-  }
-
-  // Mise à jour de l'option correspondante dans le combo-box du MJ
-  if (diceTargetSelect) {
-    const opt = diceTargetSelect.querySelector(`option[value="${slot}"]`);
-    if (opt) {
-      opt.textContent = char.name;
-    }
-  }
-
-  // Pourcentages
-  const hpPercent = Math.max(0, Math.min(100, Math.round((char.hp / char.maxHp) * 100)));
-  const energyPercent = Math.max(0, Math.min(100, Math.round((char.energy / char.maxEnergy) * 100)));
-
-  // Jauge PV (Fiole de Sang Sculptée)
-  const hpText = card.querySelector('.hp-text');
-  const hpBar = card.querySelector('.hp-bar');
-  if (hpText) hpText.textContent = `${char.hp} / ${char.maxHp}`;
-  if (hpBar) {
-    hpBar.style.width = `${hpPercent}%`;
-    if (hpPercent <= 25) {
-      hpBar.className = 'hp-bar vial-blood vial-blood-critical h-full shimmer-active transition-all duration-300 ease-out';
-    } else {
-      hpBar.className = 'hp-bar vial-blood h-full shimmer-active transition-all duration-300 ease-out';
-    }
-  }
-
-  // Jauge Énergie (Fiole d'Éther Sculptée)
-  const energyText = card.querySelector('.energy-text');
-  const energyBar = card.querySelector('.energy-bar');
-  if (energyText) energyText.textContent = `${char.energy} / ${char.maxEnergy}`;
-  if (energyBar) {
-    energyBar.style.width = `${energyPercent}%`;
-    energyBar.className = 'energy-bar vial-ether h-full shimmer-active transition-all duration-300 ease-out';
-  }
-
-  // Inventaire
   if (Array.isArray(char.inventory)) {
-    const invGrid = card.querySelector(`.char-inventory-grid[data-slot="${slot}"]`);
-    if (invGrid) {
-      invGrid.innerHTML = renderInventoryItemsHTML(slot, char.inventory);
-      const isMJ = CURRENT_ROLE === 'mj';
-      invGrid.querySelectorAll('button[data-action="change-item-qty"]').forEach((btn) => {
-        btn.style.display = isMJ ? '' : 'none';
-      });
-    }
-    const invCount = card.querySelector(`.char-inv-count[data-slot="${slot}"]`);
-    if (invCount) {
-      invCount.textContent = `(${char.inventory.length})`;
-    }
+    card.querySelector('.char-inventory-grid').innerHTML = renderInventoryItemsHTML(slot, char.inventory);
+    setText('.char-inv-count', char.inventory.length);
   }
-
-  // Accentuation visuelle
-  card.classList.add('ring-2', 'ring-amber-400/50');
-  setTimeout(() => card.classList.remove('ring-2', 'ring-amber-400/50'), 350);
 }
 
 function emitVitalsUpdate(slot, hpChange = 0, energyChange = 0) {
@@ -1367,7 +959,7 @@ function openMjEditModal(slot) {
   if (!char) return;
 
   editSlotInput.value = slotIndex;
-  modalSlotLabel.textContent = `Slot #${slotIndex + 1} - ${char.name} (${char.class})`;
+  modalSlotLabel.textContent = `${char.name}, ${char.class}`;
 
   editNameInput.value = char.name || '';
   editClassInput.value = char.class || '';
@@ -1404,9 +996,20 @@ function formatTime(isoString) {
   return date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 }
 
+/** Message bref en bas de l'écran, à la place des alertes du navigateur */
+function notify(message) {
+  const stack = document.getElementById('toasts');
+  if (!stack) return;
+  const toast = document.createElement('p');
+  toast.textContent = message;
+  stack.append(toast);
+  while (stack.children.length > 3) stack.firstElementChild.remove();
+  setTimeout(() => toast.remove(), 6000);
+}
+
 function escapeHtml(str) {
   if (!str) return '';
-  return str.replace(/[&<>"']/g, (m) => ({
+  return String(str).replace(/[&<>"']/g, (m) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;'
   })[m]);
 }
@@ -1455,168 +1058,51 @@ function appendDiceResult({ sender, formula, rolls, modifier, total, target, isC
 let suspenseTimeout = null;
 let slotMachineInterval = null;
 
+const DIE_SHAPES = {
+  4: 'M21 3L40 37H2z',
+  6: 'M5 5h32v32H5z',
+  8: 'M21 1l18 20-18 20L3 21z',
+  10: 'M21 1l19 15v9L21 41 2 25v-9z',
+  12: 'M21 1l12 4 8 11v10l-8 11-12 4-12-4L1 26V16L9 5z',
+  20: 'M21 1l18 10v20L21 41 3 31V11z',
+  100: 'M21 2a19 19 0 1 0 .1 0z'
+};
+
 function triggerDiceSuspenseAnimation(dice) {
-  // Le MJ ne doit pas être ralenti par l'animation de suspense : il doit rester réactif
-  if (CURRENT_ROLE === 'mj') return;
-  if (!suspenseOverlay) return;
+  // Le MJ doit rester réactif : l'animation est réservée aux joueurs
+  if (CURRENT_ROLE === 'mj' || !suspenseOverlay) return;
+  clearTimeout(suspenseTimeout);
+  clearInterval(slotMachineInterval);
 
-  const d20Val = dice.rolls && dice.rolls.length > 0 ? dice.rolls[0] : dice.total;
-  const isD20 = dice.sides === 20 && dice.count === 1;
   const sides = dice.sides || 20;
+  const isD20 = sides === 20 && dice.count === 1;
+  const natural = dice.rolls?.length ? dice.rolls[0] : dice.total;
 
-  // Réinitialiser tout timeout ou intervalle précédent
-  if (suspenseTimeout) {
-    clearTimeout(suspenseTimeout);
-    suspenseTimeout = null;
-  }
-  if (slotMachineInterval) {
+  overlaySender.textContent = `${dice.isMJ ? 'Le MJ' : dice.sender} lance ${dice.formula}${dice.target ? ` pour ${dice.target.name}` : ''}`;
+  overlayIcon.setAttribute('d', DIE_SHAPES[sides] || DIE_SHAPES[20]);
+  overlayVerdict.textContent = '';
+  overlaySub.textContent = '';
+  overlayVal.textContent = '';
+  suspenseOverlay.className = `throw is-rolling is-d${sides}`;
+  slotMachineInterval = setInterval(() => { overlayVal.textContent = Math.floor(Math.random() * sides) + 1; }, 65);
+
+  suspenseTimeout = setTimeout(() => {
     clearInterval(slotMachineInterval);
-    slotMachineInterval = null;
-  }
-
-  // Retirer les classes de secousse, zoom et lueur
-  appBody.classList.remove('shake-active', 'shake-subtle-active');
-  overlayCard.className = 'relative z-10 max-w-md w-full flex flex-col items-center text-center p-8 rounded rpg-panel rpg-corner-brackets border-2 border-amber-900/80 transition-all duration-300 transform shadow-2xl';
-  overlayVal.className = 'font-mono font-black text-6xl sm:text-7xl my-1 tracking-tight text-amber-400 slot-rolling';
-
-  // Remplir le nom de l'expéditeur et la cible
-  const targetLabel = dice.target ? ` ➔ pour ${dice.target.name}` : '';
-  overlaySender.className = 'text-xs uppercase font-cinzel font-bold tracking-widest px-3 py-1 rounded mb-3 bg-stone-900 text-amber-200 border border-amber-800/80 shadow';
-  overlaySender.textContent = dice.isMJ ? `👑 Le Maître du Jeu${targetLabel}` : `🎲 ${dice.sender}${targetLabel}`;
-  overlaySub.textContent = `Formule : ${dice.formula}`;
-
-  // État d'attente Casino (Machine à sous)
-  overlayIcon.textContent = '🎲';
-  overlayVerdict.textContent = 'LE SORT EN EST JETÉ...';
-  overlayVerdict.className = 'text-xl sm:text-2xl font-cinzel font-black uppercase tracking-wider text-amber-400/90 my-2 animate-pulse';
-
-  // Animation machine à sous pendant 2 secondes (nombres aléatoires défilants très vite)
-  slotMachineInterval = setInterval(() => {
-    const randomVal = Math.floor(Math.random() * sides) + 1;
-    overlayVal.textContent = randomVal;
-  }, 65);
-
-  // Affichage immédiat de l'overlay avec transition fluide
-  suspenseOverlay.classList.remove('hidden');
-  void suspenseOverlay.offsetWidth; // Forcer le reflow CSS
-
-  overlayBackdrop.classList.remove('opacity-0');
-  overlayBackdrop.classList.add('opacity-100');
-
-  overlayCard.classList.remove('opacity-0', 'scale-75');
-  overlayCard.classList.add('opacity-100', 'scale-100');
-
-  // À la fin des 2 secondes : Arrêt de la machine à sous et REVEAL FINAL avec EFFET ZOOM
-  setTimeout(() => {
-    if (slotMachineInterval) {
-      clearInterval(slotMachineInterval);
-      slotMachineInterval = null;
-    }
-
-    // Retirer l'animation machine à sous et appliquer l'impact ZOOM final
-    overlayVal.classList.remove('slot-rolling');
-    overlayVal.classList.add('final-zoom-impact');
-    overlayVal.textContent = d20Val;
-    overlaySub.textContent = `Formule : ${dice.formula} (Total : ${dice.total})`;
-
-    // Configuration selon les 4 paliers d20 ou autre dé
+    suspenseOverlay.classList.replace('is-rolling', 'is-landed');
+    overlayVal.textContent = isD20 ? natural : dice.total;
     if (isD20) {
-      if (d20Val === 1) {
-        // 1 : Échec Critique + pulsation rouge sang sinistre + voile de fumée
-        overlayIcon.textContent = '💀';
-        overlayVerdict.textContent = 'ÉCHEC CRITIQUE !';
-        overlayVerdict.className = 'text-3xl sm:text-4xl font-cinzel font-black uppercase tracking-wider text-rose-500 my-2 drop-shadow-[0_0_20px_rgba(244,63,94,0.9)]';
-        overlayVal.className = 'font-mono font-black text-7xl sm:text-8xl my-1 tracking-tight text-rose-400 final-zoom-impact';
-        overlayCard.className = 'relative z-10 max-w-md w-full flex flex-col items-center text-center p-8 rounded rpg-panel rpg-corner-brackets transition-all duration-300 transform border-2 border-rose-600 shadow-[0_0_60px_rgba(225,29,72,0.8)] fumble-blood-active';
-        overlaySender.className = 'text-xs uppercase font-cinzel font-bold tracking-widest px-3 py-1 rounded mb-3 bg-rose-950 text-rose-200 border border-rose-800 shadow';
-
-        // Léger voile de fumée sombre
-        const smokeOverlay = document.createElement('div');
-        smokeOverlay.className = 'fumble-smoke-overlay';
-        document.body.appendChild(smokeOverlay);
-        setTimeout(() => smokeOverlay.remove(), 1400);
-
-      } else if (d20Val >= 2 && d20Val <= 9) {
-        // 2 à 9 : Échec
-        overlayIcon.textContent = '❌';
-        overlayVerdict.textContent = 'ÉCHEC';
-        overlayVerdict.className = 'text-3xl sm:text-4xl font-cinzel font-black uppercase tracking-wider text-amber-600/90 my-2';
-        overlayVal.className = 'font-mono font-black text-6xl sm:text-7xl my-1 tracking-tight text-amber-500/90 final-zoom-impact';
-        overlayCard.className = 'relative z-10 max-w-md w-full flex flex-col items-center text-center p-8 rounded rpg-panel rpg-corner-brackets transition-all duration-300 transform border-2 border-stone-700 shadow-2xl';
-        overlaySender.className = 'text-xs uppercase font-cinzel font-bold tracking-widest px-3 py-1 rounded mb-3 bg-stone-900 text-stone-300 border border-stone-800 shadow';
-
-      } else if (d20Val >= 10 && d20Val <= 19) {
-        // 10 à 19 : Réussite
-        overlayIcon.textContent = '⚔️';
-        overlayVerdict.textContent = 'RÉUSSITE';
-        overlayVerdict.className = 'text-3xl sm:text-4xl font-cinzel font-black uppercase tracking-wider text-emerald-400 my-2';
-        overlayVal.className = 'font-mono font-black text-6xl sm:text-7xl my-1 tracking-tight text-emerald-300 final-zoom-impact';
-        overlayCard.className = 'relative z-10 max-w-md w-full flex flex-col items-center text-center p-8 rounded rpg-panel rpg-corner-brackets transition-all duration-300 transform border-2 border-emerald-800 shadow-2xl';
-        overlaySender.className = 'text-xs uppercase font-cinzel font-bold tracking-widest px-3 py-1 rounded mb-3 bg-emerald-950 text-emerald-200 border border-emerald-800 shadow';
-
-      } else if (d20Val === 20) {
-        // 20 : Réussite Critique + Flash doré éclatant + Secousse subtile (3px) + Particules radiales
-        overlayIcon.textContent = '👑';
-        overlayVerdict.textContent = 'RÉUSSITE CRITIQUE !';
-        overlayVerdict.className = 'text-3xl sm:text-4xl font-cinzel font-black uppercase tracking-wider text-amber-300 my-2 drop-shadow-[0_0_25px_rgba(251,191,36,1)]';
-        overlayVal.className = 'font-mono font-black text-7xl sm:text-8xl my-1 tracking-tight text-amber-300 final-zoom-impact';
-        overlayCard.className = 'relative z-10 max-w-md w-full flex flex-col items-center text-center p-8 rounded rpg-panel rpg-corner-brackets rpg-panel-gold transition-all duration-300 transform shadow-[0_0_70px_rgba(245,158,11,0.9)]';
-        overlaySender.className = 'text-xs uppercase font-cinzel font-bold tracking-widest px-3 py-1 rounded mb-3 bg-amber-500 text-stone-950 font-black shadow-lg';
-
-        // Flash doré éclatant en superposition
-        const goldFlash = document.createElement('div');
-        goldFlash.className = 'crit-flash-gold';
-        document.body.appendChild(goldFlash);
-        setTimeout(() => goldFlash.remove(), 900);
-
-        // Secousse d'écran subtile (3px)
-        appBody.classList.add('shake-subtle-active');
-
-        // Déclenchement des confettis / étincelles magiques festifs
-        if (typeof confetti === 'function') {
-          try {
-            confetti({
-              particleCount: 120,
-              spread: 90,
-              origin: { y: 0.55 },
-              colors: ['#d4af37', '#fde047', '#b45309', '#38bdf8', '#ffffff']
-            });
-            setTimeout(() => {
-              confetti({ particleCount: 70, angle: 60, spread: 65, origin: { x: 0.1, y: 0.6 } });
-              confetti({ particleCount: 70, angle: 120, spread: 65, origin: { x: 0.9, y: 0.6 } });
-            }, 200);
-          } catch (e) {
-            console.warn('Erreur confetti :', e);
-          }
-        }
-      }
-    } else {
-      // Autre type de dé (d6, d10, etc.)
-      overlayIcon.textContent = '🎲';
-      overlayVerdict.textContent = `TOTAL : ${dice.total}`;
-      overlayVerdict.className = 'text-2xl sm:text-3xl font-cinzel font-black uppercase tracking-wider text-amber-300 my-2';
-      overlayVal.className = 'font-mono font-black text-6xl my-1 text-stone-100 final-zoom-impact';
-      overlayCard.className = 'relative z-10 max-w-md w-full flex flex-col items-center text-center p-8 rounded rpg-panel rpg-corner-brackets transition-all duration-300 transform border-2 border-amber-900/60 shadow-2xl';
-      overlaySender.className = 'text-xs uppercase font-cinzel font-bold tracking-widest px-3 py-1 rounded mb-3 bg-stone-900 text-amber-200 border border-amber-800/80 shadow';
+      overlayVerdict.textContent = natural === 1 ? 'Échec critique' : natural === 20 ? 'Réussite critique' : natural >= 10 ? 'Réussite' : 'Échec';
+      suspenseOverlay.classList.toggle('is-fumble', natural === 1);
+      suspenseOverlay.classList.toggle('is-crit', natural === 20);
+      if (dice.total !== natural) overlaySub.textContent = `Total : ${dice.total}`;
+    } else if (dice.rolls?.length > 1) {
+      overlaySub.textContent = dice.rolls.join(' + ');
     }
-
-    // Disparition automatique après 3.2 secondes suivant la révélation
-    suspenseTimeout = setTimeout(() => {
-      overlayBackdrop.classList.remove('opacity-100');
-      overlayBackdrop.classList.add('opacity-0');
-
-      overlayCard.classList.remove('opacity-100', 'scale-100');
-      overlayCard.classList.add('opacity-0', 'scale-75');
-
-      setTimeout(() => {
-        suspenseOverlay.classList.add('hidden');
-        appBody.classList.remove('shake-active', 'shake-subtle-active');
-        overlayCard.classList.remove('fumble-blood-active');
-        overlayVal.classList.remove('final-zoom-impact');
-      }, 300);
-    }, 3200);
-
-  }, 2000); // 2 secondes d'attente avec machine à sous
+    if (isD20 && natural === 20 && typeof confetti === 'function') {
+      confetti({ particleCount: 140, spread: 100, startVelocity: 42, origin: { y: 0.5 }, colors: ['#1f5f8b', '#dce9ef', '#ffffff'], shapes: ['square'], disableForReducedMotion: true });
+    }
+    suspenseTimeout = setTimeout(() => suspenseOverlay.classList.add('hidden'), 3200);
+  }, 2000);
 }
 
 function emitDiceRoll(formula) {
@@ -1631,7 +1117,7 @@ function emitDiceRoll(formula) {
       const char = charactersCache.get(slotIndex);
       target = {
         slot: slotIndex,
-        name: char ? char.name : `Slot ${slotIndex + 1}`
+        name: char ? char.name : 'un héros'
       };
     }
   }
@@ -1719,7 +1205,7 @@ socket.on('room:user_left', ({ user, characters }) => {
 
 // Événement déclenché lorsque le MJ quitte ou ferme la table
 socket.on('room:closed_by_mj', ({ message }) => {
-  alert(message || 'Le Maître du Jeu a quitté la table. Vous avez été déconnecté.');
+  notify(message || 'Le MJ a fermé la table.');
   // Réinitialiser l'état client et renvoyer à l'accueil
   CURRENT_ROOM = null;
   CURRENT_ROLE = null;
@@ -1794,14 +1280,10 @@ socket.on('inv:updated', ({ slot, character, inventory }) => {
     const invGrid = card.querySelector(`.char-inventory-grid[data-slot="${slot}"]`);
     if (invGrid) {
       invGrid.innerHTML = renderInventoryItemsHTML(slot, items);
-      const isMJ = CURRENT_ROLE === 'mj';
-      invGrid.querySelectorAll('button[data-action="change-item-qty"]').forEach((btn) => {
-        btn.style.display = isMJ ? '' : 'none';
-      });
     }
     const invCount = card.querySelector(`.char-inv-count[data-slot="${slot}"]`);
     if (invCount) {
-      invCount.textContent = `(${items.length})`;
+      invCount.textContent = items.length;
     }
   }
 });
@@ -2435,7 +1917,7 @@ document.addEventListener('DOMContentLoaded', () => {
             btnSaveRoom.textContent = 'Enregistrer la partie';
           }, 2500);
         } else {
-          alert(`Erreur lors de la sauvegarde : ${res?.error || 'Inconnue'}`);
+          notify(`Erreur lors de la sauvegarde : ${res?.error || 'Inconnue'}`);
           btnSaveRoom.textContent = 'Enregistrer la partie';
         }
       });
@@ -2448,7 +1930,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!button) return;
 
     if (CURRENT_ROLE !== 'mj') {
-      alert('Seul le Maître du Jeu peut modifier les fiches de personnages.');
+      notify('Seul le MJ peut modifier les fiches.');
       return;
     }
 
@@ -2470,7 +1952,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const diceBtn = event.target.closest('button[data-quick-dice]');
     if (diceBtn) {
       if (CURRENT_ROLE !== 'mj') {
-        alert('Seul le Maître du Jeu a le pouvoir de lancer les dés.');
+        notify('Seul le MJ peut lancer les dés.');
         return;
       }
       emitDiceRoll(diceBtn.getAttribute('data-quick-dice'));
@@ -2487,7 +1969,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const rollMatch = text.match(/^\/(?:r|roll)\s+(.+)$/i);
       if (rollMatch) {
         if (CURRENT_ROLE !== 'mj') {
-          alert('Seul le Maître du Jeu a le pouvoir de lancer les dés.');
+          notify('Seul le MJ peut lancer les dés.');
           chatInput.value = '';
           return;
         }
@@ -2542,7 +2024,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const maxEnergy = parseInt(editMaxEnergyInput.value, 10);
 
       if (isNaN(slot) || !name || !charClass || isNaN(maxHp) || maxHp <= 0) {
-        alert('Veuillez vérifier les champs obligatoires.');
+        notify('Remplissez les champs obligatoires.');
         return;
       }
 
@@ -2563,7 +2045,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (response?.success) {
           closeMjEditModal();
         } else {
-          alert(`Erreur : ${response?.error || 'Échec de la mise à jour'}`);
+          notify(`Erreur : ${response?.error || 'Échec de la mise à jour'}`);
         }
       });
     });
@@ -2584,11 +2066,11 @@ document.addEventListener('DOMContentLoaded', () => {
       e.preventDefault();
       const name = charNameInput?.value.trim();
       if (!name) {
-        alert('Veuillez donner un nom à votre héros.');
+        notify('Donnez un nom à votre héros.');
         return;
       }
       if (!CURRENT_ROOM) {
-        alert('Veuillez d\'abord vous connecter à une salle depuis l\'Accueil.');
+        notify('Rejoignez d’abord une table.');
         return;
       }
 
@@ -2598,7 +2080,6 @@ document.addEventListener('DOMContentLoaded', () => {
       const submitBtn = document.getElementById('btn-forge-destiny');
       if (submitBtn) {
         submitBtn.disabled = true;
-        submitBtn.classList.add('opacity-75');
       }
 
       if (hasForgedChar) {
@@ -2609,7 +2090,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }, (response) => {
           if (submitBtn) {
             submitBtn.disabled = false;
-            submitBtn.classList.remove('opacity-75');
           }
 
           if (response?.success) {
@@ -2621,7 +2101,7 @@ document.addEventListener('DOMContentLoaded', () => {
             updateForgeModeUI();
             switchView('team');
           } else {
-            alert(`Erreur : ${response?.error || 'Échec du renommage du héros'}`);
+            notify(`Erreur : ${response?.error || 'Échec du renommage du héros'}`);
           }
         });
       } else {
@@ -2630,9 +2110,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (pointsRemaining > 0) {
           if (submitBtn) {
             submitBtn.disabled = false;
-            submitBtn.classList.remove('opacity-75');
           }
-          alert(`Il vous reste encore ${pointsRemaining} point(s) d'attribut à répartir. Tous les 20 points doivent être dépensés avant de forger votre destin !`);
+          notify(`Il reste ${pointsRemaining} point${pointsRemaining > 1 ? 's' : ''} à répartir.`);
           return;
         }
 
@@ -2647,7 +2126,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }, (response) => {
           if (submitBtn) {
             submitBtn.disabled = false;
-            submitBtn.classList.remove('opacity-75');
           }
 
           if (response?.success) {
@@ -2661,7 +2139,7 @@ document.addEventListener('DOMContentLoaded', () => {
             updateForgeModeUI();
             switchView('map');
           } else {
-            alert(`Erreur : ${response?.error || 'Échec de la forge du personnage'}`);
+            notify(`Erreur : ${response?.error || 'le héros n’a pas été créé'}`);
           }
         });
       }
@@ -2799,12 +2277,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function openAddItemModal(slot) {
       if (CURRENT_ROLE !== 'mj') {
-        alert('Seul le Maître du Jeu peut forger et ajouter des objets aux inventaires.');
+        notify('Seul le MJ peut ajouter des objets.');
         return;
       }
       const char = charactersCache.get(Number(slot));
       if (modalItemSlotLabel) {
-        modalItemSlotLabel.textContent = char ? `Pour ${char.name} (${char.class})` : `Pour le Slot #${Number(slot) + 1}`;
+        modalItemSlotLabel.textContent = char ? `Pour ${char.name}` : '';
       }
       if (itemSlotInput) itemSlotInput.value = slot;
       if (itemNameInput) itemNameInput.value = '';
@@ -2830,7 +2308,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function handleFileSelected(file) {
       if (!file || !file.type.startsWith('image/')) {
-        alert('Veuillez sélectionner un fichier image valide (PNG, JPEG, WEBP).');
+        notify('Choisissez une image PNG, JPEG ou WebP.');
         return;
       }
       selectedItemFile = file;
@@ -2844,17 +2322,22 @@ document.addEventListener('DOMContentLoaded', () => {
       itemDropzone.addEventListener('click', () => {
         if (itemFileInput) itemFileInput.click();
       });
+      itemDropzone.addEventListener('keydown', (e) => {
+        if (e.target !== itemDropzone || (e.key !== 'Enter' && e.key !== ' ')) return;
+        e.preventDefault();
+        if (itemFileInput) itemFileInput.click();
+      });
       itemDropzone.addEventListener('dragover', (e) => {
         e.preventDefault();
-        itemDropzone.classList.add('border-amber-400', 'bg-stone-900');
+        itemDropzone.classList.add('is-over');
       });
       itemDropzone.addEventListener('dragleave', (e) => {
         e.preventDefault();
-        itemDropzone.classList.remove('border-amber-400', 'bg-stone-900');
+        itemDropzone.classList.remove('is-over');
       });
       itemDropzone.addEventListener('drop', (e) => {
         e.preventDefault();
-        itemDropzone.classList.remove('border-amber-400', 'bg-stone-900');
+        itemDropzone.classList.remove('is-over');
         if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
           handleFileSelected(e.dataTransfer.files[0]);
         }
@@ -2901,7 +2384,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const slot = removeBtn.getAttribute('data-slot');
         const itemId = removeBtn.getAttribute('data-item-id');
         if (slot !== null && itemId) {
-          if (confirm('Voulez-vous vraiment jeter cet objet de votre besace ?')) {
+          if (confirm('Jeter cet objet ?')) {
             socket.emit('inv:remove_item', {
               roomId: CURRENT_ROOM,
               slot: Number(slot),
@@ -2916,7 +2399,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const changeQtyBtn = event.target.closest('button[data-action="change-item-qty"]');
       if (changeQtyBtn) {
         if (CURRENT_ROLE !== 'mj') {
-          alert('Seul le Maître du Jeu peut modifier la quantité des objets.');
+          notify('Seul le MJ peut modifier les quantités.');
           return;
         }
         const slot = changeQtyBtn.getAttribute('data-slot');
@@ -2944,7 +2427,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const qty = Math.max(1, parseInt(itemQtyInput.value, 10) || 1);
 
         if (!name) {
-          alert('Veuillez renseigner un nom pour l\'objet.');
+          notify('Donnez un nom à l’objet.');
           return;
         }
 
@@ -2976,12 +2459,12 @@ document.addEventListener('DOMContentLoaded', () => {
             if (response?.success) {
               closeAddItemModal();
             } else {
-              alert(`Erreur : ${response?.error || 'Échec de l\'ajout de l\'objet'}`);
+              notify(`Erreur : ${response?.error || 'Échec de l\'ajout de l\'objet'}`);
             }
           });
         } catch (err) {
           console.error('[Inventory Error]', err);
-          alert(`Erreur lors du traitement de l'image : ${err.message}`);
+          notify(`Erreur lors du traitement de l'image : ${err.message}`);
           if (btnSubmitNewItem) btnSubmitNewItem.disabled = false;
           if (btnSubmitItemText) btnSubmitItemText.textContent = 'Forger l\'Objet';
         }
@@ -3310,17 +2793,17 @@ function getMapWorldDimensions() {
  * Catalogue des 11 altérations d'état et bénédictions tactiques
  */
 const RPG_CONDITIONS_CATALOGUE = [
-  { id: 'blinded', name: 'Aveuglé', icon: '[x_x]', color: '#64748b', desc: 'Vision réduite à 0 case. Obscurité totale.' },
-  { id: 'prone', name: 'À terre', icon: '[v]', color: '#78716c', desc: 'Vitesse de déplacement divisée par deux.' },
-  { id: 'restrained', name: 'Entravé', icon: '[#]', color: '#a8a29e', desc: 'Vitesse de déplacement bloquée (0).' },
-  { id: 'invisible', name: 'Invisible', icon: '[?]', color: '#38bdf8', desc: 'Invisible même avec ligne de vue directe.' },
-  { id: 'burning', name: 'Brûlé', icon: '[♨]', color: '#f97316', desc: 'Flammes ardentes périodiques.' },
-  { id: 'poisoned', name: 'Empoisonné', icon: '[☣]', color: '#22c55e', desc: 'Vapeurs et toxines affaiblissantes.' },
-  { id: 'cursed', name: 'Maudit', icon: '[☠]', color: '#a855f7', desc: 'Affliction et runes nécrotiques.' },
-  { id: 'blessed', name: 'Béni', icon: '[✦]', color: '#eab308', desc: 'Grâce et éclat divin protecteur.' },
-  { id: 'asleep', name: 'Endormi', icon: '[Zz]', color: '#6366f1', desc: 'Sommeil magique profond. Incapable d\'agir.' },
-  { id: 'charmed', name: 'Amoureux', icon: '[<3]', color: '#ec4899', desc: 'Envoûté et pacifié par le charme.' },
-  { id: 'confused', name: 'Confus', icon: '[~?]', color: '#e11d48', desc: 'Vertige et désorientation mentale.' }
+  { id: 'blinded', name: 'Aveuglé', icon: '[x_x]', color: '#64748b', desc: 'Ne voit plus rien.' },
+  { id: 'prone', name: 'À terre', icon: '[v]', color: '#78716c', desc: 'Se déplace deux fois moins vite.' },
+  { id: 'restrained', name: 'Entravé', icon: '[#]', color: '#a8a29e', desc: 'Ne peut pas se déplacer.' },
+  { id: 'invisible', name: 'Invisible', icon: '[?]', color: '#38bdf8', desc: 'Caché même à découvert.' },
+  { id: 'burning', name: 'Brûlé', icon: '[♨]', color: '#f97316', desc: 'Subit des brûlures.' },
+  { id: 'poisoned', name: 'Empoisonné', icon: '[☣]', color: '#22c55e', desc: 'Affaibli par le poison.' },
+  { id: 'cursed', name: 'Maudit', icon: '[☠]', color: '#a855f7', desc: 'Frappé d’une malédiction.' },
+  { id: 'blessed', name: 'Béni', icon: '[✦]', color: '#eab308', desc: 'Protégé par une bénédiction.' },
+  { id: 'asleep', name: 'Endormi', icon: '[Zz]', color: '#6366f1', desc: 'Ne peut ni agir ni bouger.' },
+  { id: 'charmed', name: 'Amoureux', icon: '[<3]', color: '#ec4899', desc: 'N’attaque plus celui qui l’a charmé.' },
+  { id: 'confused', name: 'Confus', icon: '[~?]', color: '#e11d48', desc: 'Désorienté.' }
 ];
 
 function hasTokenCondition(token, conditionId) {
@@ -3952,16 +3435,14 @@ async function preloadAllScenes(notify = false) {
 
   if (scenesWithBg.length === 0) {
     if (badge) {
-      badge.textContent = '0 carte';
-      badge.className = 'px-1.5 py-0.5 text-[9px] bg-stone-950 border border-stone-800 text-stone-400 font-mono';
+      badge.textContent = 'Aucun fond à charger';
     }
-    if (notify) alert('Aucune scène ne comporte d\'image de fond à précharger.');
+    if (notify) notify('Aucune scène n’a d’image de fond.');
     return;
   }
 
   if (badge) {
-    badge.textContent = 'Chargement...';
-    badge.className = 'px-1.5 py-0.5 text-[9px] bg-indigo-950 border border-indigo-700 text-indigo-300 font-mono';
+    badge.textContent = 'Chargement';
   }
 
   const promises = scenesWithBg.map((s) => preloadScene(s));
@@ -3974,14 +3455,11 @@ async function preloadAllScenes(notify = false) {
   });
 
   if (badge) {
-    badge.textContent = `${readyCount}/${scenesWithBg.length} prêts`;
-    badge.className = readyCount === scenesWithBg.length
-      ? 'px-1.5 py-0.5 text-[9px] bg-emerald-950 border border-emerald-600 text-emerald-300 font-mono'
-      : 'px-1.5 py-0.5 text-[9px] bg-amber-950 border border-amber-600 text-amber-300 font-mono';
+    badge.textContent = `${readyCount}/${scenesWithBg.length} chargés`;
   }
 
   if (notify) {
-    alert(`Préchargement terminé : ${readyCount}/${scenesWithBg.length} scènes sont stockées en mémoire RAM et prêtes pour des transitions instantanées !`);
+    notify(`${readyCount} fonds sur ${scenesWithBg.length} sont chargés.`);
   }
 }
 
@@ -6004,7 +5482,7 @@ function initTacticalMapUI() {
   if (btnResetFog) {
     btnResetFog.addEventListener('click', () => {
       if (CURRENT_ROLE !== 'mj' || !CURRENT_ROOM) return;
-      if (confirm('Voulez-vous réinitialiser le brouillard de guerre ? Toute la carte redeviendra obscure pour les joueurs.')) {
+      if (confirm('Recouvrir toute la carte de brouillard pour les joueurs ?')) {
         socket.emit('map:reset_fog', { roomId: CURRENT_ROOM, role: CURRENT_ROLE }, (res) => {
           if (res?.success) {
             tacticalMapState.revealedAreas = [];
@@ -6021,7 +5499,7 @@ function initTacticalMapUI() {
   if (btnClearWalls) {
     btnClearWalls.addEventListener('click', () => {
       if (CURRENT_ROLE !== 'mj' || !CURRENT_ROOM) return;
-      if (confirm('Voulez-vous abattre tous les murs de la carte ? Les déplacements redeviendront libres.')) {
+      if (confirm('Retirer tous les murs de la carte ?')) {
         socket.emit('map:clear_walls', { roomId: CURRENT_ROOM, role: CURRENT_ROLE }, (res) => {
           if (res?.success) {
             tacticalMapState.walls = [];
@@ -6056,7 +5534,7 @@ function initTacticalMapUI() {
   if (btnClearLights) {
     btnClearLights.addEventListener('click', () => {
       if (CURRENT_ROLE !== 'mj' || !CURRENT_ROOM) return;
-      if (confirm('Voulez-vous supprimer tous les braseros et sources lumineuses fixes de la carte ?')) {
+      if (confirm('Retirer tous les braseros de la carte ?')) {
         socket.emit('map:clear_lights', { roomId: CURRENT_ROOM, role: CURRENT_ROLE }, (res) => {
           if (res?.success) {
             tacticalMapState.lights = [];
@@ -6078,9 +5556,9 @@ function initTacticalMapUI() {
       }
       if (!targetToken) {
         if (CURRENT_ROLE === 'mj') {
-          alert('Survolez un pion sur la carte avec votre curseur pour allumer ou éteindre sa torche.');
+          notify('Survolez un pion, puis appuyez sur T pour sa torche.');
         } else {
-          alert('Aucun pion de héros actif n\'a été trouvé sur la carte pour porter cette torche.');
+          notify('Votre pion n’est pas sur la carte.');
         }
         return;
       }
@@ -6105,8 +5583,8 @@ function initTacticalMapUI() {
       if (hoveredToken) {
         const isPlayer = hoveredToken.type === 'player';
         const promptMsg = isPlayer
-          ? `Voulez-vous retirer le pion de ${hoveredToken.name} de la carte ?\n(Vous pourrez le ré-invoquer à tout moment via le bouton "+ Pion Joueur")`
-          : `Voulez-vous retirer le monstre "${hoveredToken.name}" de la carte ?`;
+          ? `Retirer le pion de ${hoveredToken.name} de la carte ?`
+          : `Retirer ${hoveredToken.name} de la carte ?`;
 
         if (confirm(promptMsg)) {
           const tokenId = hoveredToken.id;
@@ -6126,7 +5604,7 @@ function initTacticalMapUI() {
       // Clic droit par le MJ sur un brasero / source lumineuse fixe : suppression rapide
       const clickedLight = findLightAtPoint(worldX, worldY, 22);
       if (clickedLight) {
-        if (confirm('Voulez-vous retirer ce brasero / foyer lumineux ?')) {
+        if (confirm('Retirer ce brasero ?')) {
           socket.emit('map:remove_light', { roomId: CURRENT_ROOM, lightId: clickedLight.id, role: CURRENT_ROLE }, (res) => {
             if (res?.success) {
               tacticalMapState.lights = (tacticalMapState.lights || []).filter((l) => l.id !== clickedLight.id);
@@ -6154,7 +5632,7 @@ function initTacticalMapUI() {
           return;
         }
 
-        if (confirm('Voulez-vous abattre ce segment de mur ?')) {
+        if (confirm('Retirer ce mur ?')) {
           socket.emit('map:remove_wall', { roomId: CURRENT_ROOM, wallId: clickedWall.id, role: CURRENT_ROLE }, (res) => {
             if (res?.success) {
               tacticalMapState.walls = (tacticalMapState.walls || []).filter((w) => w.id !== clickedWall.id);
@@ -6303,12 +5781,12 @@ function initTacticalMapUI() {
         const rawType = mapActiveTool.replace('trap-', '');
         const trapType = rawType.replace(/-/g, '_');
         const trapConfigs = {
-          'pit': { label: 'Fosse Dissimulée', dc: 12, damage: 5, condition: 'prone', r: 25 },
-          'snare': { label: 'Piège à Mâchoires', dc: 13, damage: 6, condition: 'restrained', r: 25 },
-          'poison_dart': { label: 'Fléchettes Empoisonnées', dc: 14, damage: 4, condition: 'poisoned', r: 25 },
-          'secret_passage': { label: 'Passage Secret', dc: 13, damage: 0, condition: null, r: 30 }
+          'pit': { label: 'Fosse', dc: 12, damage: 5, condition: 'prone', r: 25 },
+          'snare': { label: 'Piège à mâchoires', dc: 13, damage: 6, condition: 'restrained', r: 25 },
+          'poison_dart': { label: 'Fléchettes empoisonnées', dc: 14, damage: 4, condition: 'poisoned', r: 25 },
+          'secret_passage': { label: 'Passage secret', dc: 13, damage: 0, condition: null, r: 30 }
         };
-        const cfg = trapConfigs[trapType] || { label: 'Mécanisme Dissimulé', dc: 12, damage: 5, condition: null, r: 25 };
+        const cfg = trapConfigs[trapType] || { label: 'Mécanisme', dc: 12, damage: 5, condition: null, r: 25 };
         const trapData = {
           x: Math.round(worldX),
           y: Math.round(worldY),
@@ -6376,7 +5854,7 @@ function initTacticalMapUI() {
       if (mapActiveTool === 'prop-delete' && CURRENT_ROLE === 'mj') {
         const targetProp = findPropAtPoint(worldX, worldY, 15);
         if (targetProp && CURRENT_ROOM) {
-          if (confirm(`Voulez-vous supprimer l'objet "${targetProp.name || 'Sans titre'}" de la carte ?`)) {
+          if (confirm(`Retirer ${targetProp.name || 'cet objet'} de la carte ?`)) {
             socket.emit('prop:remove', { roomId: CURRENT_ROOM, propId: targetProp.id, role: CURRENT_ROLE });
             tacticalMapState.props = (tacticalMapState.props || []).filter((p) => p.id !== targetProp.id);
             hoveredProp = null;
@@ -6439,16 +5917,16 @@ function initTacticalMapUI() {
             hideMapTooltip();
           } else {
             if (hasTokenCondition(clickedToken, 'restrained')) {
-              alert('Action impossible : Ce pion est entravé et ne peut pas se déplacer !');
+              notify('Ce pion est entravé, il ne peut pas bouger.');
             } else if (hasTokenCondition(clickedToken, 'asleep')) {
-              alert('Action impossible : Ce pion est plongé dans un profond sommeil magique !');
+              notify('Ce pion est endormi, il ne peut pas bouger.');
             } else {
               const isOwner = isMyPlayerToken(clickedToken);
               if (isOwner) {
                 const activeTurnName = tacticalMapState.currentTurn?.name || 'En attente';
-                alert(`Action impossible : Ce n'est pas votre tour d'agir ! (Tour actif : ${activeTurnName})`);
+                notify(`Ce n’est pas votre tour. C’est à ${activeTurnName} de jouer.`);
               } else {
-                alert('Action refusée : vous ne pouvez déplacer que votre propre pion.');
+                notify('Vous ne pouvez déplacer que votre pion.');
               }
             }
           }
@@ -6463,7 +5941,7 @@ function initTacticalMapUI() {
             if (myToken) {
               const distToDoor = distToSegment(myToken.x, myToken.y, clickedDoor.x1, clickedDoor.y1, clickedDoor.x2, clickedDoor.y2);
               if (distToDoor > 120) {
-                alert('Action impossible : Vous devez être à moins de 2 mètres (120 px) de la porte pour pouvoir l\'actionner.');
+                notify('Approchez-vous à moins de 2 m de la porte.');
                 return;
               }
             }
@@ -6476,7 +5954,7 @@ function initTacticalMapUI() {
               rebuildFogCanvas();
               requestMapRender();
             } else if (res?.locked) {
-              alert('La porte est fermée à double tour et verrouillée à clé !');
+              notify('La porte est verrouillée.');
             }
           });
           return;
@@ -6499,7 +5977,7 @@ function initTacticalMapUI() {
               if (dist > maxDist) {
                 const distM = ((dist / 50) * 1.5).toFixed(1);
                 const maxM = ((maxDist / 50) * 1.5).toFixed(1);
-                alert(`Trop loin pour interagir ! Vous êtes à ${distM} m de "${clickedProp.name || 'cet objet'}". Approchez-vous à moins de ${maxM} m.`);
+                notify(`Trop loin de ${clickedProp.name || 'cet objet'} : ${distM} m. Approchez-vous à moins de ${maxM} m.`);
                 return;
               }
             }
@@ -6953,13 +6431,13 @@ function initTacticalMapUI() {
         const isHazard = ['fire', 'poison', 'acid'].includes(subType);
         const type = isHazard ? 'hazard' : 'difficult';
         const zoneLabels = {
-          'swamp': 'Marais Boueux',
-          'water': 'Eau Profonde',
-          'rubble': 'Gravats & Pierres',
-          'web': 'Toiles d\'Araignée',
-          'fire': 'Nappe de Flammes',
-          'poison': 'Nappe de Poison',
-          'acid': 'Flaque d\'Acide'
+          'swamp': 'Marais',
+          'water': 'Eau profonde',
+          'rubble': 'Gravats',
+          'web': 'Toiles d’araignée',
+          'fire': 'Flammes',
+          'poison': 'Poison',
+          'acid': 'Acide'
         };
         const damages = { 'fire': 4, 'poison': 3, 'acid': 5 };
         const conditions = { 'fire': 'burning', 'poison': 'poisoned' };
@@ -7174,10 +6652,10 @@ function openPropDetailModal(prop) {
   selectedPropForDetail = prop;
 
   const iconEl = document.getElementById('prop-detail-icon');
-  if (iconEl) iconEl.textContent = prop.icon || '[■]';
+  if (iconEl) iconEl.innerHTML = Icons.html(prop.icon || '[■]');
 
   const nameEl = document.getElementById('prop-detail-name');
-  if (nameEl) nameEl.textContent = prop.name || 'Objet Sans Titre';
+  if (nameEl) nameEl.textContent = prop.name || 'Objet sans nom';
 
   const stateEl = document.getElementById('prop-detail-state');
   if (stateEl) stateEl.textContent = prop.stateLabel || 'Intact';
@@ -7203,7 +6681,7 @@ function openPropDetailModal(prop) {
     if (docText) {
       let content = prop.revealedDoc;
       if (!prop.isDocRevealed && CURRENT_ROLE === 'mj') {
-        content += '\n\n[Note MJ : Ce document est actuellement masqué aux joueurs]';
+        content += '\n\nLes joueurs ne voient pas encore ce document.';
       }
       docText.textContent = content;
     }
@@ -7229,8 +6707,8 @@ function openPropDetailModal(prop) {
   if (CURRENT_ROLE === 'mj') {
     if (mjActionsBox) mjActionsBox.classList.remove('hidden');
     if (btnToggleReveal) {
-      btnToggleReveal.textContent = prop.isDocRevealed ? '[Masquer Parchemin]' : '[✦ Révéler Parchemin]';
-      btnToggleReveal.classList.toggle('border-amber-500', Boolean(prop.isDocRevealed));
+      btnToggleReveal.classList.toggle('hidden', !hasDoc);
+      btnToggleReveal.textContent = prop.isDocRevealed ? 'Cacher le document' : 'Montrer le document';
     }
     if (btnTriggerDoor) {
       if (prop.linkedDoorId) {
@@ -7260,7 +6738,7 @@ function openPropEditModal(prop = null, defaultCoords = null) {
 
   const modalTitle = document.getElementById('prop-edit-modal-title');
   if (modalTitle) {
-    modalTitle.textContent = prop ? `✦ Édition : ${prop.name || 'Objet'} ✦` : '✦ Fiche Objet / PNJ Personnalisé ✦';
+    modalTitle.textContent = prop ? `Modifier ${prop.name || 'l’objet'}` : 'Nouvel objet ou PNJ';
   }
 
   const btnDelete = document.getElementById('btn-prop-delete-edit');
@@ -7310,14 +6788,14 @@ function openPropEditModal(prop = null, defaultCoords = null) {
   // Remplissage du menu déroulant des portes
   const doorSelect = document.getElementById('prop-edit-door-select');
   if (doorSelect) {
-    doorSelect.innerHTML = '<option value="">Aucune porte liée</option>';
+    doorSelect.innerHTML = '<option value="">Aucune</option>';
     const doors = (tacticalMapState.walls || []).filter((w) => w.wallType === 'door');
     doors.forEach((d) => {
       const opt = document.createElement('option');
       opt.value = d.id;
-      const status = d.isOpen ? 'Ouverte' : 'Fermée';
-      const locked = d.isLocked ? ' / Verrouillée' : '';
-      opt.textContent = `Porte #${d.id.slice(-4)} (${status}${locked})`;
+      const status = d.isOpen ? 'ouverte' : 'fermée';
+      const locked = d.isLocked ? ', verrouillée' : '';
+      opt.textContent = `Porte ${doors.indexOf(d) + 1}, ${status}${locked}`;
       doorSelect.appendChild(opt);
     });
     doorSelect.value = prop?.linkedDoorId || '';
@@ -7333,14 +6811,12 @@ function openPropEditModal(prop = null, defaultCoords = null) {
 function initPropsUI() {
   const modalDetail = document.getElementById('modal-prop-detail');
   const btnCloseDetail = document.getElementById('btn-close-modal-prop-detail');
-  const btnCancelDetail = document.getElementById('btn-cancel-modal-prop-detail');
 
   const closeDetail = () => {
     if (modalDetail) modalDetail.classList.add('hidden');
     selectedPropForDetail = null;
   };
   if (btnCloseDetail) btnCloseDetail.addEventListener('click', closeDetail);
-  if (btnCancelDetail) btnCancelDetail.addEventListener('click', closeDetail);
 
   const modalEdit = document.getElementById('modal-prop-edit');
   const btnCloseEdit = document.getElementById('btn-close-modal-prop-edit');
@@ -7363,7 +6839,7 @@ function initPropsUI() {
     });
   }
 
-  // Téléversement d'image depuis le PC
+  // Envoi d'image depuis le PC
   const btnBrowsePc = document.getElementById('btn-prop-browse-pc');
   const fileInput = document.getElementById('prop-edit-file');
   const imgUrlInput = document.getElementById('prop-edit-img-url');
@@ -7394,12 +6870,12 @@ function initPropsUI() {
             if (prevImg) prevImg.src = data.url;
             if (prevBox) prevBox.classList.remove('hidden');
           } else {
-            alert('Erreur lors du téléversement de l\'image.');
+            notify('Erreur lors de l\'envoi de l\'image.');
           }
         })
         .catch((err) => {
-          console.error('Erreur téléversement image objet:', err);
-          alert('Erreur réseau lors de l\'envoi de l\'image.');
+          console.error('Erreur envoi image objet:', err);
+          notify('Erreur réseau lors de l\'envoi de l\'image.');
         });
     });
   }
@@ -7496,7 +6972,7 @@ function initPropsUI() {
   if (btnDeleteEdit) {
     btnDeleteEdit.addEventListener('click', () => {
       if (!selectedPropForEdit || !CURRENT_ROOM || CURRENT_ROLE !== 'mj') return;
-      if (confirm(`Voulez-vous supprimer définitivement "${selectedPropForEdit.name || 'cet élément'}" ?`)) {
+      if (confirm(`Supprimer ${selectedPropForEdit.name || 'cet objet'} ?`)) {
         socket.emit('prop:remove', {
           roomId: CURRENT_ROOM,
           propId: selectedPropForEdit.id,
@@ -7558,7 +7034,7 @@ function initPropsUI() {
         propId: selectedPropForDetail.id,
         authorName: author
       });
-      alert(`[✓] L'élément "${selectedPropForDetail.name || 'Objet'}" et ses indices ont été épinglés sur le Mur d'Enquête !`);
+      notify(`${selectedPropForDetail.name || 'L’objet'} est ajouté à l’enquête.`);
     });
   }
 
@@ -7575,12 +7051,12 @@ function initPropsUI() {
     socket.emit('chat:message', {
       roomId: CURRENT_ROOM,
       sender: author,
-      text: `[Interaction avec "${propName}"] : ${text}`,
+      text: `${propName} : ${text}`,
       role: CURRENT_ROLE
     });
 
     if (actionInput) actionInput.value = '';
-    alert(`Action transmise au groupe et au MJ : "${text}"`);
+    notify(`Envoyé à la table.`);
   };
 
   if (btnSendAction) btnSendAction.addEventListener('click', sendPropAction);
@@ -7622,13 +7098,15 @@ function initMonsterModalUI() {
   if (btnCloseModal) btnCloseModal.addEventListener('click', closeModal);
   if (btnCancel) btnCancel.addEventListener('click', closeModal);
 
-  // Sélecteur d'icônes prédéfinies
+  // Symboles proposés ; le champ libre l'emporte s'il est rempli
+  let presetIcon = '👹';
   document.querySelectorAll('#monster-icon-presets .btn-preset-icon').forEach((btn) => {
     btn.addEventListener('click', () => {
       const icon = btn.getAttribute('data-icon');
-      if (icon && iconInput) {
-        iconInput.value = icon;
-      }
+      if (!icon) return;
+      presetIcon = icon;
+      if (iconInput) iconInput.value = '';
+      document.querySelectorAll('#monster-icon-presets .btn-preset-icon').forEach((other) => other.classList.toggle('is-active', other === btn));
     });
   });
 
@@ -7638,12 +7116,7 @@ function initMonsterModalUI() {
       const color = btn.getAttribute('data-color');
       if (color && colorInput) {
         colorInput.value = color;
-        document.querySelectorAll('#monster-color-presets button').forEach((b) => {
-          b.classList.remove('ring-2', 'ring-red-500/50', 'border-white');
-          b.classList.add('border-stone-800');
-        });
-        btn.classList.add('ring-2', 'ring-red-500/50', 'border-white');
-        btn.classList.remove('border-stone-800');
+        document.querySelectorAll('#monster-color-presets button').forEach((other) => other.classList.toggle('is-active', other === btn));
       }
     });
   });
@@ -7654,13 +7127,13 @@ function initMonsterModalUI() {
     if (!CURRENT_ROOM || CURRENT_ROLE !== 'mj') return;
 
     const name = document.getElementById('monster-name-input')?.value.trim();
-    const icon = iconInput?.value.trim() || '👹';
+    const icon = iconInput?.value.trim() || presetIcon;
     const hp = parseInt(document.getElementById('monster-hp-input')?.value, 10) || 15;
     const maxHp = parseInt(document.getElementById('monster-max-hp-input')?.value, 10) || 15;
     const color = colorInput?.value || '#dc2626';
 
     if (!name) {
-      alert('Veuillez renseigner un nom pour la créature.');
+      notify('Donnez un nom à la créature.');
       return;
     }
 
@@ -7687,7 +7160,7 @@ function initMonsterModalUI() {
         closeModal();
         formAdd.reset();
       } else {
-        alert(`Erreur : ${res?.error || 'Échec de l\'invocation du monstre'}`);
+        notify(`Erreur : ${res?.error || 'le monstre n’a pas été placé'}`);
       }
     });
   });
@@ -7716,7 +7189,7 @@ function initMapBgModalUI() {
     modalMapBg.classList.remove('hidden');
     if (urlInput) urlInput.value = tacticalMapState.backgroundUrl || '';
     selectedMapFile = null;
-    if (labelFileName) labelFileName.textContent = 'Choisir un fichier image de map...';
+    if (labelFileName) labelFileName.textContent = 'Choisir une image';
   };
 
   const closeModal = () => {
@@ -7734,7 +7207,7 @@ function initMapBgModalUI() {
       if (fileInput.files && fileInput.files[0]) {
         selectedMapFile = fileInput.files[0];
         if (labelFileName) {
-          labelFileName.textContent = `Fichier sélectionné : ${selectedMapFile.name} (${Math.round(selectedMapFile.size / 1024)} Ko)`;
+          labelFileName.textContent = selectedMapFile.name;
         }
       }
     });
@@ -7782,14 +7255,14 @@ function initMapBgModalUI() {
             backgroundUrl: data.url,
             role: CURRENT_ROLE
           }, (res) => {
-            btnApply.textContent = 'Appliquer le Fond';
+            btnApply.textContent = 'Utiliser ce fond';
             btnApply.disabled = false;
             if (res?.success) closeModal();
           });
         } catch (err) {
           console.error('[Battlemap Upload Error]', err);
-          alert(`Erreur d'upload : ${err.message}`);
-          btnApply.textContent = 'Appliquer le Fond';
+          notify(`Erreur d'upload : ${err.message}`);
+          btnApply.textContent = 'Utiliser ce fond';
           btnApply.disabled = false;
         }
       } else {
@@ -7937,7 +7410,7 @@ function initTurnControlsUI() {
           updateTurnDisplay(res.result.currentTurn);
           requestMapRender();
         } else if (res?.error) {
-          alert(`Info : ${res.error}`);
+          notify(`${res.error}`);
         }
       });
     });
@@ -7957,7 +7430,7 @@ function initTurnControlsUI() {
           btnFinish.classList.add('hidden');
           btnFinish.classList.remove('flex');
         } else if (res?.error) {
-          alert(`Info : ${res.error}`);
+          notify(`${res.error}`);
         }
       });
     });
@@ -7978,7 +7451,7 @@ function initTurnControlsUI() {
           updateTurnDisplay(res.result.currentTurn);
           requestMapRender();
         } else if (res?.error) {
-          alert(`Info : ${res.error}`);
+          notify(`${res.error}`);
         }
       });
     });
@@ -8004,7 +7477,6 @@ function initPlayerTokensModalUI() {
   const modal = document.getElementById('modal-spawn-player-tokens');
   const btnOpen = document.getElementById('btn-open-player-tokens-modal');
   const btnClose = document.getElementById('btn-close-player-tokens-modal');
-  const btnCancel = document.getElementById('btn-cancel-player-tokens-modal');
   const btnSpawnAll = document.getElementById('btn-spawn-all-players');
   const listContainer = document.getElementById('spawn-players-list');
 
@@ -8018,9 +7490,7 @@ function initPlayerTokensModalUI() {
 
     if (allChars.length === 0) {
       listContainer.innerHTML = `
-        <div class="text-center py-6 text-stone-500 font-crimson italic text-sm">
-          Aucun personnage créé par les joueurs pour le moment dans cette salle.
-        </div>
+        <p class="empty">Aucun joueur n’a encore créé son héros.</p>
       `;
       return;
     }
@@ -8031,50 +7501,14 @@ function initPlayerTokensModalUI() {
       );
 
       const row = document.createElement('div');
-      row.className = 'flex items-center justify-between p-3 bg-stone-950 rounded-xl border border-stone-800 hover:border-amber-900/60 transition gap-2';
-
-      const icon = char.classIcon || char.raceIcon || '👤';
-      const color = char.color || '#ef4444';
+      row.className = 'row';
+      row.style.setProperty('--hero', char.color || '#14242e');
 
       row.innerHTML = `
-        <div class="flex items-center gap-3">
-          <div class="w-9 h-9 rounded-full flex items-center justify-center text-lg border-2 shadow flex-shrink-0" style="background-color: ${color}; border-color: rgba(255,255,255,0.4);">
-            ${icon}
-          </div>
-          <div>
-            <div class="flex items-center gap-2">
-              <h4 class="font-cinzel text-xs font-bold text-amber-300 leading-tight">${char.name}</h4>
-              <span class="text-[10px] px-1.5 py-0.5 rounded font-mono font-semibold ${isOnMap ? 'bg-emerald-950 text-emerald-300 border border-emerald-800' : 'bg-stone-900 text-stone-400 border border-stone-700'}">
-                ${isOnMap ? '✓ Sur la carte' : 'Non placé'}
-              </span>
-            </div>
-            <div class="text-[11px] font-crimson text-stone-400">
-              ${char.race || 'Race'} • ${char.class || 'Classe'} (Slot #${char.slot})
-            </div>
-          </div>
-        </div>
-        <div class="flex items-center gap-1.5">
-          <button
-            type="button"
-            data-slot="${char.slot}"
-            class="btn-spawn-single px-3 py-1.5 bg-gradient-to-r from-blue-700 to-indigo-700 hover:from-blue-600 hover:to-indigo-600 text-white font-cinzel text-xs font-bold rounded-lg shadow border border-blue-400/60 transition cursor-pointer flex items-center gap-1 active:scale-95"
-            title="${isOnMap ? 'Téléporter au centre de l\'écran' : 'Faire apparaître sur la carte'}"
-          >
-            <span>${isOnMap ? '📍' : '➕'}</span>
-            <span>${isOnMap ? 'Téléporter' : 'Invoquer'}</span>
-          </button>
-          ${isOnMap ? `
-            <button
-              type="button"
-              data-slot="${char.slot}"
-              class="btn-despawn-single px-2.5 py-1.5 bg-rose-950 hover:bg-rose-900 text-rose-300 font-cinzel text-xs rounded-lg border border-rose-800/80 transition cursor-pointer"
-              title="Retirer temporairement ce pion de la carte"
-            >
-              ✕
-            </button>
-          ` : ''}
-        </div>
-      `;
+        <span class="row-pawn">${Icons.html(char.classIcon || char.raceIcon || 'pawn')}</span>
+        <div class="row-main"><b>${escapeHtml(char.name)}</b><small>${escapeHtml([char.race, char.class].filter(Boolean).join(', '))}${isOnMap ? ', sur la carte' : ''}</small></div>
+        ${isOnMap ? `<button type="button" data-slot="${char.slot}" class="btn btn-s btn-despawn-single">Retirer</button>` : ''}
+        <button type="button" data-slot="${char.slot}" class="btn btn-s btn-spawn-single">${isOnMap ? 'Amener ici' : 'Placer'}</button>`;
 
       listContainer.appendChild(row);
     });
@@ -8100,7 +7534,7 @@ function initPlayerTokensModalUI() {
             renderPlayerList();
             requestMapRender();
           } else {
-            alert(`Erreur : ${res?.error || 'Échec de l\'invocation'}`);
+            notify(`Erreur : ${res?.error || 'le pion n’a pas été placé'}`);
           }
         });
       });
@@ -8138,7 +7572,6 @@ function initPlayerTokensModalUI() {
 
   if (btnOpen) btnOpen.addEventListener('click', openModal);
   if (btnClose) btnClose.addEventListener('click', closeModal);
-  if (btnCancel) btnCancel.addEventListener('click', closeModal);
 
   if (btnSpawnAll) {
     btnSpawnAll.addEventListener('click', () => {
@@ -8158,7 +7591,7 @@ function initPlayerTokensModalUI() {
           closeModal();
           requestMapRender();
         } else {
-          alert(`Erreur : ${res?.error || 'Échec de l\'invocation'}`);
+          notify(`Erreur : ${res?.error || 'le pion n’a pas été placé'}`);
         }
       });
     });
@@ -8182,7 +7615,7 @@ function refreshConditionsModalUI() {
   const tokens = tacticalMapState.tokens || [];
   if (tokens.length === 0) {
     select.innerHTML = '<option value="">Aucun pion sur le terrain</option>';
-    activeList.innerHTML = '<p class="text-xs text-stone-400 italic">Aucun pion sur la carte.</p>';
+    activeList.innerHTML = '<p class="hint">Aucun pion sur la carte.</p>';
     grid.innerHTML = '';
     return;
   }
@@ -8199,8 +7632,7 @@ function refreshConditionsModalUI() {
 
   select.innerHTML = tokens.map((t) => {
     const isSel = t.id === selectedConditionTokenId ? 'selected' : '';
-    const label = `${t.type === 'monster' ? '[Monstre]' : '[Joueur]'} ${t.name || 'Pion'}`;
-    return `<option value="${t.id}" ${isSel}>${label}</option>`;
+    return `<option value="${t.id}" ${isSel}>${escapeHtml(t.name || 'Pion')}${t.type === 'monster' ? ' (monstre)' : ''}</option>`;
   }).join('');
 
   if (CURRENT_ROLE !== 'mj') {
@@ -8215,33 +7647,15 @@ function refreshConditionsModalUI() {
   // 1. Conditions actives
   const activeConds = getTokenConditions(currentToken);
   if (activeConds.length === 0) {
-    activeList.innerHTML = '<p class="text-xs text-stone-400 italic py-1">Aucune altération active sur ce pion (parfait état).</p>';
+    activeList.innerHTML = '<p class="hint">Aucun état.</p>';
   } else {
     activeList.innerHTML = activeConds.map((c) => {
       return `
-        <div class="flex items-center justify-between bg-[#14100c] border border-[#78350f]/60 px-2.5 py-1.5 shadow-sm">
-          <div class="flex items-center gap-2">
-            <span class="font-bold text-xs" style="color: ${c.color || '#f59e0b'}">${c.icon || '[?]'}</span>
-            <div>
-              <div class="text-xs font-cinzel font-bold" style="color: ${c.color || '#fef08a'}">${c.name}</div>
-              <div class="text-[10px] text-stone-400 font-crimson italic">${c.desc || ''}</div>
-            </div>
-          </div>
-          <div class="flex items-center gap-2">
-            <span class="px-2 py-0.5 text-[10px] font-mono font-bold bg-stone-900 border border-stone-700 text-amber-200">
-              ${c.duration} ${c.duration > 1 ? 'tours' : 'tour'}
-            </span>
-            <button
-              type="button"
-              data-remove-condition="${c.id}"
-              class="btn-remove-cond px-2 py-0.5 text-[10px] font-cinzel font-bold bg-emerald-950 border border-emerald-600/70 text-emerald-300 hover:bg-emerald-900 transition cursor-pointer"
-              title="Soigner / dissiper cet état"
-            >
-              Soigner
-            </button>
-          </div>
-        </div>
-      `;
+        <div class="row">
+          ${Icons.html(CONDITION_ICONS[c.id] || 'cursed')}
+          <div class="row-main"><b>${escapeHtml(c.name)}</b><small>${c.duration} ${c.duration > 1 ? 'tours' : 'tour'}</small></div>
+          <button type="button" data-remove-condition="${c.id}" class="btn btn-s btn-remove-cond">Retirer</button>
+        </div>`;
     }).join('');
 
     activeList.querySelectorAll('.btn-remove-cond').forEach((btn) => {
@@ -8262,28 +7676,11 @@ function refreshConditionsModalUI() {
   grid.innerHTML = RPG_CONDITIONS_CATALOGUE.map((def) => {
     const isAlreadyActive = activeConds.some((c) => c.id === def.id);
     return `
-      <div class="flex items-center justify-between bg-[#14100c] border border-stone-800 hover:border-amber-700/60 p-2 shadow transition">
-        <div class="flex items-center gap-2">
-          <span class="text-sm font-bold" style="color: ${def.color}">${def.icon}</span>
-          <div>
-            <div class="text-xs font-cinzel font-bold" style="color: ${def.color}">${def.name}</div>
-            <div class="text-[10px] text-stone-400 font-crimson italic leading-tight line-clamp-1">${def.desc}</div>
-          </div>
-        </div>
-        <button
-          type="button"
-          data-apply-condition="${def.id}"
-          class="btn-apply-cond px-2.5 py-1 text-[10px] font-cinzel font-bold transition shadow cursor-pointer active:scale-95 whitespace-nowrap ${
-            isAlreadyActive
-              ? 'bg-amber-950 border border-amber-600/70 text-amber-300 hover:bg-amber-900'
-              : 'bg-stone-900 border border-[#78350f] text-stone-300 hover:text-amber-200 hover:bg-stone-800'
-          }"
-          title="Appliquer cette condition au pion sélectionné"
-        >
-          ${isAlreadyActive ? 'Prolonger' : 'Appliquer'}
-        </button>
-      </div>
-    `;
+      <div class="row">
+        ${Icons.html(CONDITION_ICONS[def.id] || 'cursed')}
+        <div class="row-main"><b>${def.name}</b><small>${def.desc}</small></div>
+        <button type="button" data-apply-condition="${def.id}" class="btn btn-s btn-apply-cond">${isAlreadyActive ? 'Prolonger' : 'Ajouter'}</button>
+      </div>`;
   }).join('');
 
   grid.querySelectorAll('.btn-apply-cond').forEach((btn) => {
@@ -8309,9 +7706,7 @@ function initConditionsModalUI() {
   if (!modal) return;
 
   const btnOpen1 = document.getElementById('btn-open-conditions-modal');
-  const btnOpen2 = document.getElementById('btn-open-conditions-modal-mj');
-  const btnClose = document.getElementById('btn-close-modal-conditions');
-  const btnCancel = document.getElementById('btn-cancel-modal-conditions');
+    const btnClose = document.getElementById('btn-close-modal-conditions');
   const select = document.getElementById('modal-conditions-token-select');
   const btnClearAll = document.getElementById('btn-modal-clear-conditions');
 
@@ -8325,9 +7720,7 @@ function initConditionsModalUI() {
   };
 
   if (btnOpen1) btnOpen1.addEventListener('click', openModal);
-  if (btnOpen2) btnOpen2.addEventListener('click', openModal);
   if (btnClose) btnClose.addEventListener('click', closeModal);
-  if (btnCancel) btnCancel.addEventListener('click', closeModal);
 
   if (select) {
     select.addEventListener('change', () => {
@@ -8376,9 +7769,7 @@ function refreshTrapsModalUI() {
 
   if (traps.length === 0) {
     list.innerHTML = `
-      <div class="py-6 text-center text-stone-500 font-crimson italic text-xs">
-        Aucun mécanisme ni piège déployé sur la carte.
-      </div>
+      <p class="empty">Aucun piège sur cette carte.</p>
     `;
     return;
   }
@@ -8386,84 +7777,16 @@ function refreshTrapsModalUI() {
   traps.forEach((trap, index) => {
     const isPassage = trap.subType === 'secret_passage';
     const row = document.createElement('div');
-    row.className = 'flex flex-wrap items-center justify-between gap-2 p-2 bg-stone-950/70 border border-stone-800 hover:border-indigo-800 transition text-xs';
-
-    let statusBadge = '';
-    if (trap.triggered) {
-      statusBadge = '<span class="px-1.5 py-0.5 text-[10px] bg-rose-950 border border-rose-700 text-rose-300 font-bold">Déclenché</span>';
-    } else if (trap.disarmed) {
-      statusBadge = '<span class="px-1.5 py-0.5 text-[10px] bg-stone-800 border border-stone-600 text-stone-300 font-bold">Désamorcé</span>';
-    } else if (trap.revealed) {
-      statusBadge = '<span class="px-1.5 py-0.5 text-[10px] bg-emerald-950 border border-emerald-700 text-emerald-300 font-bold">Révélé aux joueurs</span>';
-    } else {
-      statusBadge = '<span class="px-1.5 py-0.5 text-[10px] bg-amber-950/80 border border-amber-700 text-amber-300 font-bold">Dissimulé</span>';
-    }
-
-    const typeIcons = {
-      'pit': '[v]',
-      'snare': '[#]',
-      'poison_dart': '[☣]',
-      'secret_passage': '[⊓]'
-    };
-    const icon = typeIcons[trap.subType] || '[!]';
-
+    row.className = 'row';
+    const status = trap.triggered ? 'déclenché' : trap.disarmed ? 'désamorcé' : trap.revealed ? 'révélé' : 'caché';
+    const effect = isPassage ? '' : `, ${trap.damage || 0} dégâts${trap.condition ? `, ${(RPG_CONDITIONS_CATALOGUE.find((c) => c.id === trap.condition)?.name || escapeHtml(String(trap.condition))).toLowerCase()}` : ''}`;
     row.innerHTML = `
-      <div class="flex items-center gap-2">
-        <span class="text-indigo-400 font-bold">${icon}</span>
-        <div>
-          <div class="font-cinzel font-bold text-stone-200 flex items-center gap-2">
-            <span>${trap.label || 'Piège #' + (index + 1)}</span>
-            ${statusBadge}
-          </div>
-          <div class="font-crimson italic text-[11px] text-stone-400">
-            X: ${Math.round(trap.x)} | Y: ${Math.round(trap.y)} | Rayon: ${trap.r || 25}px
-            ${isPassage ? '' : `| Dégâts: ${trap.damage || 0} ${trap.condition ? `(${trap.condition})` : ''}`}
-          </div>
-        </div>
-      </div>
-      <div class="flex items-center gap-2">
-        <div class="flex items-center gap-1 bg-stone-900 border border-stone-700 px-2 py-0.5 text-[11px]" title="Difficulté de détection par la perception passive (DD)">
-          <span class="text-stone-400 font-cinzel">DD</span>
-          <input
-            type="number"
-            min="5"
-            max="30"
-            value="${trap.dc || 12}"
-            data-trap-id="${trap.id}"
-            class="trap-dc-input w-10 bg-transparent text-center font-bold text-amber-300 focus:outline-none"
-          />
-        </div>
-        ${!isPassage ? `
-          <button
-            type="button"
-            data-action="toggle-disarm"
-            data-trap-id="${trap.id}"
-            class="px-2 py-1 text-[10px] font-cinzel font-bold bg-stone-900 border ${trap.disarmed ? 'border-amber-600 text-amber-300 hover:bg-amber-950/50' : 'border-stone-700 text-stone-300 hover:bg-stone-800'} transition cursor-pointer"
-            title="${trap.disarmed ? 'Réarmer le piège' : 'Désamorcer le piège'}"
-          >
-            ${trap.disarmed ? 'Réarmer' : 'Désamorcer'}
-          </button>
-        ` : ''}
-        <button
-          type="button"
-          data-action="toggle-reveal"
-          data-trap-id="${trap.id}"
-          class="px-2 py-1 text-[10px] font-cinzel font-bold bg-stone-900 border ${trap.revealed ? 'border-emerald-600 text-emerald-300' : 'border-stone-700 text-stone-400 hover:text-stone-200'} transition cursor-pointer"
-          title="${trap.revealed ? 'Masquer aux joueurs' : 'Révéler immédiatement aux joueurs'}"
-        >
-          ${trap.revealed ? 'Masquer' : 'Révéler'}
-        </button>
-        <button
-          type="button"
-          data-action="delete"
-          data-trap-id="${trap.id}"
-          class="px-2 py-1 text-[10px] font-cinzel font-bold bg-stone-900 border border-rose-700 text-rose-300 hover:bg-rose-950/60 transition cursor-pointer"
-          title="Supprimer ce piège"
-        >
-          [✕]
-        </button>
-      </div>
-    `;
+      ${Icons.html(TRAP_ICONS[trap.subType] || 'trap')}
+      <div class="row-main"><b>${escapeHtml(trap.label || `Piège ${index + 1}`)}</b><small>${status}${effect}</small></div>
+      <label class="inline">DD <input type="number" min="5" max="30" value="${trap.dc || 12}" data-trap-id="${trap.id}" class="input input-s trap-dc-input"></label>
+      ${isPassage ? '' : `<button type="button" data-action="toggle-disarm" data-trap-id="${trap.id}" class="btn btn-s">${trap.disarmed ? 'Réarmer' : 'Désamorcer'}</button>`}
+      <button type="button" data-action="toggle-reveal" data-trap-id="${trap.id}" class="btn btn-s">${trap.revealed ? 'Cacher' : 'Révéler'}</button>
+      <button type="button" data-action="delete" data-trap-id="${trap.id}" class="btn-icon" aria-label="Retirer ce piège" title="Retirer">${Icons.html('trash')}</button>`;
 
     const dcInput = row.querySelector('.trap-dc-input');
     if (dcInput) {
@@ -8527,7 +7850,6 @@ function initTrapsModalUI() {
 
   const btnOpen = document.getElementById('btn-open-traps-modal');
   const btnClose = document.getElementById('btn-close-modal-traps');
-  const btnCancel = document.getElementById('btn-cancel-modal-traps');
   const btnClearAll = document.getElementById('btn-modal-clear-all-traps');
   const btnClearTraps = document.getElementById('btn-clear-traps');
   const btnClearZones = document.getElementById('btn-clear-zones');
@@ -8543,12 +7865,11 @@ function initTrapsModalUI() {
 
   if (btnOpen) btnOpen.addEventListener('click', openModal);
   if (btnClose) btnClose.addEventListener('click', closeModal);
-  if (btnCancel) btnCancel.addEventListener('click', closeModal);
 
   if (btnClearAll) {
     btnClearAll.addEventListener('click', () => {
       if (!CURRENT_ROOM || CURRENT_ROLE !== 'mj') return;
-      if (confirm('Voulez-vous supprimer tous les pièges et passages secrets de la carte ?')) {
+      if (confirm('Retirer tous les pièges de la carte ?')) {
         socket.emit('map:clear_traps', { roomId: CURRENT_ROOM, role: CURRENT_ROLE });
       }
     });
@@ -8557,8 +7878,8 @@ function initTrapsModalUI() {
   if (btnClearTraps) {
     btnClearTraps.addEventListener('click', () => {
       if (!CURRENT_ROOM || CURRENT_ROLE !== 'mj') return;
-      if (confirm('Voulez-vous supprimer tous les pièges et passages secrets de la carte ?')) {
-        socket.emit('map:clear_traps', { roomId: CURRENT_ROLE, role: CURRENT_ROLE });
+      if (confirm('Retirer tous les pièges de la carte ?')) {
+        socket.emit('map:clear_traps', { roomId: CURRENT_ROOM, role: CURRENT_ROLE });
       }
     });
   }
@@ -8566,7 +7887,7 @@ function initTrapsModalUI() {
   if (btnClearZones) {
     btnClearZones.addEventListener('click', () => {
       if (!CURRENT_ROOM || CURRENT_ROLE !== 'mj') return;
-      if (confirm('Voulez-vous supprimer toutes les surfaces et zones de danger de la carte ?')) {
+      if (confirm('Retirer toutes les zones de la carte ?')) {
         socket.emit('map:clear_zones', { roomId: CURRENT_ROOM, role: CURRENT_ROLE });
       }
     });
@@ -8590,26 +7911,20 @@ function refreshSceneManagerModalUI() {
     if (badge) {
       const scenesWithBg = (scenes || []).filter((s) => Boolean(s.backgroundUrl));
       if (scenesWithBg.length === 0) {
-        badge.textContent = 'Aucun fond';
-        badge.className = 'px-1.5 py-0.5 text-[9px] bg-stone-950 border border-stone-800 text-stone-500 font-mono';
+        badge.textContent = '';
       } else {
         let readyCount = 0;
         scenesWithBg.forEach((s) => {
           const cached = preloadedScenesCache.get(s.id);
           if (cached && cached.loaded && cached.img?.complete) readyCount++;
         });
-        badge.textContent = `${readyCount}/${scenesWithBg.length} prêts`;
-        badge.className = readyCount === scenesWithBg.length
-          ? 'px-1.5 py-0.5 text-[9px] bg-emerald-950 border border-emerald-600 text-emerald-300 font-mono'
-          : 'px-1.5 py-0.5 text-[9px] bg-amber-950 border border-amber-600 text-amber-300 font-mono';
+        badge.textContent = `${readyCount}/${scenesWithBg.length} chargés`;
       }
     }
 
     if (!Array.isArray(scenes) || scenes.length === 0) {
       list.innerHTML = `
-        <div class="py-6 text-center text-stone-500 font-crimson italic text-xs">
-          Aucune scène enregistrée.
-        </div>
+        <p class="empty">Aucune scène.</p>
       `;
       return;
     }
@@ -8620,81 +7935,20 @@ function refreshSceneManagerModalUI() {
     scenes.forEach((s) => {
       const isActive = s.id === activeId;
       const row = document.createElement('div');
-      row.className = `flex flex-wrap items-center justify-between gap-2 p-2 bg-stone-950/70 border ${isActive ? 'border-cyan-600 bg-cyan-950/20' : 'border-stone-800 hover:border-cyan-800/80'} transition text-xs`;
-
+      row.className = `row${isActive ? ' is-current' : ''}`;
       const hasBg = Boolean(s.backgroundUrl);
       const cached = preloadedScenesCache.get(s.id);
-      const isLoaded = cached && cached.loaded && cached.img?.complete;
-
-      const thumbHtml = hasBg
-        ? `<img src="${s.backgroundUrl}" alt="Aperçu" class="w-10 h-10 object-cover border border-cyan-800 flex-shrink-0 bg-black" />`
-        : `<div class="w-10 h-10 border border-dashed border-stone-700 flex items-center justify-center text-stone-600 text-[10px] font-mono flex-shrink-0 bg-stone-900">[Grille]</div>`;
-
-      const ramStatusBadge = hasBg
-        ? (isLoaded
-            ? `<span class="px-1.5 py-0.5 text-[9px] bg-emerald-950/80 border border-emerald-700 text-emerald-300 font-mono" title="Image chargée en mémoire RAM (transition instantanée)">[✓ RAM]</span>`
-            : `<span class="px-1.5 py-0.5 text-[9px] bg-amber-950/80 border border-amber-700 text-amber-300 font-mono" title="En attente de préchargement">[En attente]</span>`)
-        : `<span class="px-1.5 py-0.5 text-[9px] bg-stone-900 border border-stone-800 text-stone-500 font-mono">[Défaut]</span>`;
+      const count = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
+      const facts = [count(s.tokenCount ?? 0, 'pion'), count(s.teleporterCount ?? 0, 'passage'), s.lightingMode === 'night' ? 'nuit' : 'jour'];
+      if (hasBg && !(cached?.loaded && cached.img?.complete)) facts.push('fond non chargé');
 
       row.innerHTML = `
-        <div class="flex items-center gap-2.5 min-w-0">
-          ${thumbHtml}
-          <div class="min-w-0">
-            <div class="font-cinzel font-bold text-stone-200 flex items-center gap-2 truncate">
-              <span class="truncate">${s.name || 'Scène sans titre'}</span>
-              ${isActive ? '<span class="px-1.5 py-0.5 text-[9px] bg-emerald-950 border border-emerald-600 text-emerald-300 font-bold font-cinzel">[ACTIVE]</span>' : ''}
-              ${ramStatusBadge}
-            </div>
-            <div class="font-crimson italic text-[11px] text-stone-400">
-              Pions: ${s.tokenCount ?? 0} | Téléporteurs: ${s.teleporterCount ?? 0} | Ambiance: ${s.lightingMode === 'night' ? 'Nuit' : 'Jour'}
-            </div>
-          </div>
-        </div>
-        <div class="flex items-center gap-1.5">
-          ${!isActive ? `
-            <button
-              type="button"
-              data-action="switch"
-              data-scene-id="${s.id}"
-              class="px-2 py-1 text-[10px] font-cinzel font-bold bg-cyan-950 border border-cyan-600 text-cyan-200 hover:bg-cyan-900 transition cursor-pointer active:scale-95"
-              title="Basculer la table de jeu sur cette scène"
-            >
-              [▶] Basculer
-            </button>
-          ` : ''}
-          <button
-            type="button"
-            data-action="pick-bg"
-            data-scene-id="${s.id}"
-            class="px-2 py-1 text-[10px] font-cinzel font-bold bg-stone-900 border border-cyan-800 text-cyan-300 hover:bg-cyan-950 hover:border-cyan-600 transition cursor-pointer"
-            title="Choisir une image sur le PC pour cette scène"
-          >
-            [+ Fond PC]
-          </button>
-          ${hasBg ? `
-            <button
-              type="button"
-              data-action="clear-bg"
-              data-scene-id="${s.id}"
-              class="px-1.5 py-1 text-[10px] font-cinzel font-bold bg-stone-900 border border-stone-800 text-stone-400 hover:text-amber-300 hover:border-amber-700 transition cursor-pointer"
-              title="Réinitialiser à une grille neutre sans fond"
-            >
-              [✕ Fond]
-            </button>
-          ` : ''}
-          ${!isActive && scenes.length > 1 ? `
-            <button
-              type="button"
-              data-action="delete"
-              data-scene-id="${s.id}"
-              class="px-2 py-1 text-[10px] font-cinzel font-bold bg-stone-900 border border-rose-800 text-rose-300 hover:bg-rose-950/60 transition cursor-pointer"
-              title="Supprimer cette scène"
-            >
-              [✕]
-            </button>
-          ` : ''}
-        </div>
-      `;
+        ${hasBg ? `<img src="${escapeHtml(s.backgroundUrl)}" alt="">` : '<span class="row-grid"></span>'}
+        <div class="row-main"><b>${escapeHtml(s.name || 'Scène sans nom')}</b><small>${isActive ? 'Scène en cours, ' : ''}${facts.join(', ')}</small></div>
+        ${isActive ? '' : `<button type="button" data-action="switch" data-scene-id="${s.id}" class="btn btn-s btn-primary">Ouvrir</button>`}
+        <button type="button" data-action="pick-bg" data-scene-id="${s.id}" class="btn btn-s">${hasBg ? 'Changer le fond' : 'Ajouter un fond'}</button>
+        ${hasBg ? `<button type="button" data-action="clear-bg" data-scene-id="${s.id}" class="btn btn-s">Retirer le fond</button>` : ''}
+        ${!isActive && scenes.length > 1 ? `<button type="button" data-action="delete" data-scene-id="${s.id}" class="btn-icon" aria-label="Supprimer cette scène" title="Supprimer">${Icons.html('trash')}</button>` : ''}`;
 
       const btnSwitch = row.querySelector('[data-action="switch"]');
       if (btnSwitch) {
@@ -8728,7 +7982,7 @@ function refreshSceneManagerModalUI() {
       if (btnClearBg) {
         btnClearBg.addEventListener('click', () => {
           if (!CURRENT_ROOM || CURRENT_ROLE !== 'mj') return;
-          if (confirm(`Retirer l'image de fond pour la scène "${s.name || s.id}" et revenir à la grille neutre ?`)) {
+          if (confirm(`Retirer le fond de ${s.name || 'cette scène'} ?`)) {
             socket.emit('scene:update', {
               roomId: CURRENT_ROOM,
               role: CURRENT_ROLE,
@@ -8746,7 +8000,7 @@ function refreshSceneManagerModalUI() {
       if (btnDelete) {
         btnDelete.addEventListener('click', () => {
           if (!CURRENT_ROOM || CURRENT_ROLE !== 'mj') return;
-          if (confirm(`Voulez-vous supprimer définitivement la scène "${s.name || s.id}" ?`)) {
+          if (confirm(`Supprimer définitivement ${s.name || 'cette scène'} ?`)) {
             socket.emit('scene:delete', {
               roomId: CURRENT_ROOM,
               role: CURRENT_ROLE,
@@ -8801,7 +8055,7 @@ function openTeleportConfigModal(x, y) {
       scenes.forEach((s) => {
         const opt = document.createElement('option');
         opt.value = s.id;
-        opt.textContent = `${s.name || s.id} ${s.id === activeId ? '(Scène actuelle)' : ''}`;
+        opt.textContent = `${s.name || s.id} ${s.id === activeId ? '(en cours)' : ''}`;
         if (s.id !== activeId) {
           opt.selected = true;
         }
@@ -8812,7 +8066,7 @@ function openTeleportConfigModal(x, y) {
 
   const nameInput = document.getElementById('teleport-input-name');
   if (nameInput) {
-    nameInput.value = 'Escalier / Point de passage';
+    nameInput.value = 'Escalier';
   }
 
   const targetXInput = document.getElementById('teleport-input-target-x');
@@ -8922,7 +8176,6 @@ function initSceneManagerModalUI() {
   const btnOpen = document.getElementById('btn-open-scene-manager');
   const hudScenePill = document.getElementById('hud-scene-pill');
   const btnClose = document.getElementById('btn-close-modal-scenes');
-  const btnCancel = document.getElementById('btn-cancel-modal-scenes');
   const btnCreateSubmit = document.getElementById('btn-create-scene-submit');
   const btnPreloadAll = document.getElementById('btn-preload-all-scenes');
 
@@ -8955,7 +8208,6 @@ function initSceneManagerModalUI() {
     });
   }
   if (btnClose) btnClose.addEventListener('click', closeModal);
-  if (btnCancel) btnCancel.addEventListener('click', closeModal);
 
   // Bouton de préchargement de toutes les scènes en RAM
   if (btnPreloadAll) {
@@ -8977,7 +8229,7 @@ function initSceneManagerModalUI() {
       const file = newSceneFileInput.files?.[0];
       if (!file) {
         newSceneSelectedFile = null;
-        if (newSceneFileLabel) newSceneFileLabel.textContent = 'Aucun fichier (grille par défaut)';
+        if (newSceneFileLabel) newSceneFileLabel.textContent = 'Aucune image, plan quadrillé par défaut';
         if (btnClearNewSceneFile) btnClearNewSceneFile.classList.add('hidden');
         if (previewContainer) previewContainer.classList.add('hidden');
         return;
@@ -9018,7 +8270,7 @@ function initSceneManagerModalUI() {
     btnClearNewSceneFile.addEventListener('click', () => {
       newSceneSelectedFile = null;
       if (newSceneFileInput) newSceneFileInput.value = '';
-      if (newSceneFileLabel) newSceneFileLabel.textContent = 'Aucun fichier (grille par défaut)';
+      if (newSceneFileLabel) newSceneFileLabel.textContent = 'Aucune image, plan quadrillé par défaut';
       btnClearNewSceneFile.classList.add('hidden');
       if (previewContainer) previewContainer.classList.add('hidden');
     });
@@ -9050,11 +8302,11 @@ function initSceneManagerModalUI() {
             refreshSceneManagerModalUI();
           });
         } else {
-          alert('Erreur lors du téléversement de l\'image : ' + (uploadData?.message || 'Erreur inconnue'));
+          notify('Erreur lors de l\'envoi de l\'image : ' + (uploadData?.message || 'Erreur inconnue'));
         }
       } catch (err) {
         console.error('Erreur upload fond scène :', err);
-        alert('Erreur réseau lors de l\'envoi du fichier.');
+        notify('Erreur réseau lors de l\'envoi du fichier.');
       } finally {
         sceneUpdateBgFileInput.value = '';
         activeSceneIdForBg = null;
@@ -9073,7 +8325,7 @@ function initSceneManagerModalUI() {
 
       const name = nameInput?.value.trim();
       if (!name) {
-        alert('Veuillez entrer un nom pour la nouvelle scène.');
+        notify('Donnez un nom à la scène.');
         return;
       }
 
@@ -9084,7 +8336,7 @@ function initSceneManagerModalUI() {
       // Si un fichier local PC a été sélectionné, on le téléverse au préalable
       if (newSceneSelectedFile) {
         const originalText = btnCreateSubmit.innerHTML;
-        btnCreateSubmit.innerHTML = '[⟳] Téléversement...';
+        btnCreateSubmit.innerHTML = 'Envoi de l’image';
         btnCreateSubmit.disabled = true;
 
         try {
@@ -9096,14 +8348,14 @@ function initSceneManagerModalUI() {
           if (uploadData?.success && uploadData.url) {
             backgroundUrl = uploadData.url;
           } else {
-            alert('Erreur lors du téléversement de la carte : ' + (uploadData?.message || 'Erreur inconnue'));
+            notify('Erreur lors de l\'envoi de la carte : ' + (uploadData?.message || 'Erreur inconnue'));
             btnCreateSubmit.innerHTML = originalText;
             btnCreateSubmit.disabled = false;
             return;
           }
         } catch (err) {
-          console.error('Erreur téléversement carte :', err);
-          alert('Erreur réseau lors du téléversement de la carte.');
+          console.error('Erreur envoi carte :', err);
+          notify('Erreur réseau lors de l\'envoi de la carte.');
           btnCreateSubmit.innerHTML = originalText;
           btnCreateSubmit.disabled = false;
           return;
@@ -9127,7 +8379,7 @@ function initSceneManagerModalUI() {
           if (nameInput) nameInput.value = '';
           newSceneSelectedFile = null;
           if (newSceneFileInput) newSceneFileInput.value = '';
-          if (newSceneFileLabel) newSceneFileLabel.textContent = 'Aucun fichier (grille par défaut)';
+          if (newSceneFileLabel) newSceneFileLabel.textContent = 'Aucune image, plan quadrillé par défaut';
           if (btnClearNewSceneFile) btnClearNewSceneFile.classList.add('hidden');
           if (previewContainer) previewContainer.classList.add('hidden');
 
@@ -9136,7 +8388,7 @@ function initSceneManagerModalUI() {
           }
           refreshSceneManagerModalUI();
         } else if (res?.error) {
-          alert('Erreur lors de la création de la scène : ' + res.error);
+          notify('Erreur lors de la création de la scène : ' + res.error);
         }
       });
     });
@@ -9168,8 +8420,13 @@ function isUserTyping() {
 /**
  * Vérifie si une fenêtre modale bloquante est actuellement ouverte à l'écran
  */
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape') return;
+  [...document.querySelectorAll('.modal:not(.hidden)')].pop()?.querySelector('[data-close]')?.click();
+});
+
 function isAnyModalOpen() {
-  return Boolean(document.querySelector('.modal:not(.hidden), .fixed.z-50:not(.hidden), dialog[open]'));
+  return Boolean(document.querySelector('.modal:not(.hidden), dialog[open]'));
 }
 
 /**
@@ -9220,7 +8477,7 @@ function toggleNearestDoor() {
 
   if (nearestDoor) {
     if (CURRENT_ROLE !== 'mj' && minDist > 140) {
-      showShortcutTriggerFeedback('Trop éloigné de la porte (> 2m)');
+      showShortcutTriggerFeedback('Porte trop loin, à plus de 2 m');
       return;
     }
 
@@ -9232,7 +8489,7 @@ function toggleNearestDoor() {
         requestMapRender();
         showShortcutTriggerFeedback(res.door.isOpen ? 'Porte ouverte' : 'Porte fermée');
       } else if (res?.locked) {
-        showShortcutTriggerFeedback('Porte verrouillée à clé !');
+        showShortcutTriggerFeedback('Porte verrouillée');
       }
     });
   }
@@ -9586,10 +8843,10 @@ function renderInvestigationStrings() {
     const w2 = el2.offsetWidth || 190;
 
     const x1 = (parseFloat(el1.style.left) || 0) + w1 / 2;
-    const y1 = (parseFloat(el1.style.top) || 0) + 12;
+    const y1 = (parseFloat(el1.style.top) || 0) + el1.offsetHeight / 2;
 
     const x2 = (parseFloat(el2.style.left) || 0) + w2 / 2;
-    const y2 = (parseFloat(el2.style.top) || 0) + 12;
+    const y2 = (parseFloat(el2.style.top) || 0) + el2.offsetHeight / 2;
 
     // Courbe naturelle de suspension (fléchissement réaliste du fil tendu)
     const dist = Math.hypot(x2 - x1, y2 - y1);
@@ -9600,80 +8857,44 @@ function renderInvestigationStrings() {
     // Path SVG de la ficelle
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
     path.setAttribute('d', `M ${x1} ${y1} Q ${cx} ${cy} ${x2} ${y2}`);
-    path.setAttribute('stroke', link.color || '#ef4444');
-    path.setAttribute('stroke-width', '2.5');
-    path.setAttribute('fill', 'none');
-    path.setAttribute('stroke-linecap', 'round');
-    path.setAttribute('filter', 'url(#string-shadow)');
+    path.setAttribute('class', 'string');
+    path.setAttribute('stroke', link.color || '#b3282d');
     group.appendChild(path);
 
-    // Pastilles d'attache aux deux bouts
-    const dot1 = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-    dot1.setAttribute('cx', x1);
-    dot1.setAttribute('cy', y1);
-    dot1.setAttribute('r', '3');
-    dot1.setAttribute('fill', '#f59e0b');
-    group.appendChild(dot1);
-
-    const dot2 = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-    dot2.setAttribute('cx', x2);
-    dot2.setAttribute('cy', y2);
-    dot2.setAttribute('r', '3');
-    dot2.setAttribute('fill', '#f59e0b');
-    group.appendChild(dot2);
-
-    // Étiquette au milieu de la ficelle
-    const labelX = cx;
-    const labelY = cy - 6;
-
+    // Étiquette au milieu de la ficelle : un clic coupe le lien
     const gLabel = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-    gLabel.setAttribute('transform', `translate(${labelX}, ${labelY})`);
-    gLabel.style.cursor = 'pointer';
-    gLabel.setAttribute('class', 'pointer-events-auto');
-
-    const labelText = link.label ? link.label : 'Lien';
-    const textWidth = Math.max(50, labelText.length * 7 + 22);
-
+    gLabel.setAttribute('transform', `translate(${cx}, ${(y1 + y2) / 2 + sag / 2})`);
+    gLabel.setAttribute('class', 'string-label');
+    const title = document.createElementNS('http://www.w3.org/2000/svg', 'title');
+    title.textContent = 'Couper cette ficelle';
+    const labelText = !link.label ? '×' : link.label.length > 24 ? `${link.label.slice(0, 23)}…` : link.label;
     const bgRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-    bgRect.setAttribute('x', -textWidth / 2);
-    bgRect.setAttribute('y', -10);
-    bgRect.setAttribute('width', textWidth);
-    bgRect.setAttribute('height', 18);
-    bgRect.setAttribute('rx', '3');
-    bgRect.setAttribute('fill', '#0c0a09');
-    bgRect.setAttribute('stroke', link.color || '#ef4444');
-    bgRect.setAttribute('stroke-width', '1');
-    gLabel.appendChild(bgRect);
-
     const txt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-    txt.setAttribute('x', -textWidth / 2 + 6);
-    txt.setAttribute('y', 3);
-    txt.setAttribute('fill', '#fef08a');
-    txt.setAttribute('font-size', '10');
-    txt.setAttribute('font-family', 'Cinzel, Georgia, serif');
-    txt.setAttribute('font-weight', 'bold');
-    txt.textContent = labelText.length > 18 ? labelText.substring(0, 16) + '...' : labelText;
-    gLabel.appendChild(txt);
-
-    // Bouton de coupure [✕] au bout de l'étiquette
-    const cutTxt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-    cutTxt.setAttribute('x', textWidth / 2 - 12);
-    cutTxt.setAttribute('y', 3);
-    cutTxt.setAttribute('fill', '#f87171');
-    cutTxt.setAttribute('font-size', '10');
-    cutTxt.setAttribute('font-weight', 'bold');
-    cutTxt.textContent = '✕';
-    gLabel.appendChild(cutTxt);
+    txt.textContent = labelText;
+    gLabel.append(title, bgRect, txt);
+    group.appendChild(gLabel);
+    const width = txt.getComputedTextLength() + 16;
+    bgRect.setAttribute('x', -width / 2);
+    bgRect.setAttribute('y', -12);
+    bgRect.setAttribute('width', width);
+    bgRect.setAttribute('height', 24);
 
     gLabel.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (confirm(`Couper cette ficelle reliant ces deux indices ?`)) {
+      if (confirm(`Couper cette ficelle ?`)) {
         socket.emit('investigation:delete_link', { roomId: CURRENT_ROOM, linkId: link.id });
       }
     });
-
-    group.appendChild(gLabel);
   });
+}
+
+const CLUE_STATUS = { neutral: 'neutre', suspect: 'suspect', ally: 'allié', enemy: 'ennemi', witness: 'témoin', missing: 'disparu', evidence: 'preuve' };
+
+function clueTypeLabel(clue) {
+  if (clue.type === 'npc') return `Personnage, ${CLUE_STATUS[clue.status] || 'neutre'}`;
+  if (clue.type === 'document') return 'Document';
+  if (clue.type === 'sealed') return clue.isSealed ? 'Lettre scellée' : 'Lettre ouverte';
+  return 'Note';
 }
 
 /**
@@ -9702,6 +8923,7 @@ function renderInvestigationBoard() {
     }
   }
 
+  document.getElementById('inv-empty')?.classList.toggle('hidden', clues.length > 0);
   cardsLayer.innerHTML = '';
 
   const filteredClues = clues.filter((c) => filterType === 'all' || c.type === filterType);
@@ -9714,96 +8936,24 @@ function renderInvestigationBoard() {
     const isPending = invLinkPendingFromId === clue.id;
     const isSealed = clue.type === 'sealed' && clue.isSealed;
 
-    const baseBg = clue.color || '#fef3c7';
-
-    card.className = `absolute w-48 sm:w-52 p-3 shadow-2xl border-2 transition-transform cursor-pointer select-none group ${
-      isPending ? 'border-rose-500 ring-4 ring-rose-500/50 scale-105 z-20' : 'border-stone-800 hover:border-amber-600 z-10'
-    }`;
+    card.className = `clue${isPending ? ' is-pending' : ''}`;
     card.style.left = `${clue.x}px`;
     card.style.top = `${clue.y}px`;
-    card.style.backgroundColor = baseBg;
-    card.style.color = '#1c1917';
+    card.style.setProperty('--tint', clue.color || '#fef3c7');
 
-    // Type label & badge
-    let typeBadgeText = '[NOTE]';
-    let typeBadgeColor = 'bg-amber-950 text-amber-300';
-    if (clue.type === 'npc') {
-      const statusMap = {
-        neutral: 'Neutre',
-        suspect: 'Suspect',
-        ally: 'Allié',
-        enemy: 'Ennemi',
-        witness: 'Témoin',
-        missing: 'Disparu',
-        evidence: 'Preuve'
-      };
-      typeBadgeText = `[PNJ • ${statusMap[clue.status] || 'PNJ'}]`;
-      typeBadgeColor = clue.status === 'suspect' ? 'bg-rose-950 text-rose-300' : (clue.status === 'ally' ? 'bg-emerald-950 text-emerald-300' : 'bg-stone-900 text-stone-300');
-    } else if (clue.type === 'document') {
-      typeBadgeText = '[PARCHEMIN]';
-      typeBadgeColor = 'bg-stone-900 text-amber-200';
-    } else if (clue.type === 'sealed') {
-      typeBadgeText = isSealed ? '[SCELLÉ]' : '[DÉCACHETÉ]';
-      typeBadgeColor = isSealed ? 'bg-red-950 text-red-200 font-bold' : 'bg-stone-900 text-stone-300';
-    }
-
-    const deductionsCount = Array.isArray(clue.deductions) ? clue.deductions.length : 0;
-
-    let bodyContentHtml = '';
-    if (isSealed) {
-      bodyContentHtml = `
-        <div class="my-2 p-3 bg-red-950/20 border border-red-800 text-center">
-          <div class="text-xl font-mono text-red-700 font-bold leading-tight">[✦]</div>
-          <div class="font-cinzel text-[10px] font-bold text-red-900 uppercase">Cachet de Cire Intact</div>
-          <div class="font-crimson italic text-[9px] text-red-950/80 mt-0.5">Contenu secret scellé</div>
-        </div>
-      `;
-    } else {
-      const imgHtml = clue.image
-        ? `<img src="${clue.image}" alt="Aperçu" class="w-full h-24 object-cover border border-amber-950/40 my-1 bg-black/40" />`
-        : '';
-      const textPreview = clue.content
-        ? `<p class="font-crimson text-stone-900 text-xs italic line-clamp-3 leading-snug">${clue.content}</p>`
-        : '<p class="font-crimson text-stone-500 text-xs italic">(Aucune note écrite)</p>';
-
-      bodyContentHtml = `
-        ${imgHtml}
-        <div class="my-1">${textPreview}</div>
-      `;
-    }
-
+    const deductions = Array.isArray(clue.deductions) ? clue.deductions.length : 0;
+    const body = isSealed
+      ? `<p class="clue-sealed">${Icons.html('seal')}Sceau intact</p>`
+      : `${clue.image ? `<img src="${escapeHtml(clue.image)}" alt="">` : ''}${clue.content ? `<p>${escapeHtml(clue.content)}</p>` : ''}`;
     card.innerHTML = `
-      <!-- Épingle d'accroche supérieure dorée -->
-      <div class="absolute -top-2 left-1/2 -translate-x-1/2 w-4 h-4 rounded-full bg-gradient-to-br from-amber-400 via-red-600 to-stone-950 border border-amber-300 shadow flex items-center justify-center text-[7px] text-white font-mono font-bold pointer-events-none">
-        •
-      </div>
-
-      <!-- En-tête de carte -->
-      <div class="flex items-start justify-between gap-1 mb-1 border-b border-stone-800/20 pb-1">
-        <span class="px-1.5 py-0.2 text-[9px] font-cinzel font-bold border border-black/20 ${typeBadgeColor}">
-          ${typeBadgeText}
-        </span>
-        <button type="button" data-inv-action="delete" class="text-stone-700 hover:text-red-700 text-xs font-bold px-1" title="Détacher cet indice">[✕]</button>
-      </div>
-
-      <!-- Titre de l'indice -->
-      <h4 class="font-cinzel text-xs font-bold text-stone-950 leading-tight truncate" title="${clue.title}">
-        ${clue.title}
-      </h4>
-
-      <!-- Contenu -->
-      ${bodyContentHtml}
-
-      <!-- Pied de carte -->
-      <div class="flex items-center justify-between mt-2 pt-1.5 border-t border-stone-800/20 text-[10px] font-cinzel">
-        <span class="text-stone-600 font-crimson italic truncate max-w-[90px]">${clue.author}</span>
-        <div class="flex items-center gap-1">
-          ${deductionsCount > 0 ? `<span class="px-1 py-0.2 bg-stone-900/10 text-stone-800 font-mono font-bold text-[9px]" title="${deductionsCount} déduction(s)">[? ${deductionsCount}]</span>` : ''}
-          <button type="button" data-inv-action="link" class="px-1.5 py-0.5 bg-rose-950 text-rose-200 hover:bg-rose-900 border border-rose-800 text-[9px] font-bold" title="Tendre une ficelle depuis cet indice">[~]</button>
-          <button type="button" data-inv-action="inspect" class="px-1.5 py-0.5 bg-stone-900 text-amber-200 hover:bg-stone-800 border border-stone-700 text-[9px] font-bold" title="Ouvrir le dossier complet">[✎]</button>
-        </div>
-      </div>
-    `;
+      <header><span>${clueTypeLabel(clue)}</span><button type="button" data-inv-action="delete" class="btn-icon btn-icon-s" aria-label="Supprimer cet indice" title="Supprimer">${Icons.html('close')}</button></header>
+      <h3>${escapeHtml(clue.title)}</h3>
+      ${body}
+      <footer>
+        <small>${escapeHtml(clue.author || '')}${deductions ? `, ${deductions} déduction${deductions > 1 ? 's' : ''}` : ''}</small>
+        <button type="button" data-inv-action="link" class="btn-icon btn-icon-s" aria-label="Relier cet indice" title="Relier">${Icons.html('string')}</button>
+        <button type="button" data-inv-action="inspect" class="btn-icon btn-icon-s" aria-label="Ouvrir cet indice" title="Ouvrir">${Icons.html('expand')}</button>
+      </footer>`;
 
     // Gestion du clic pour mode ficelle ou inspection
     card.addEventListener('click', (e) => {
@@ -9836,7 +8986,7 @@ function renderInvestigationBoard() {
     if (btnDelete) {
       btnDelete.addEventListener('click', (e) => {
         e.stopPropagation();
-        if (confirm(`Détacher l'indice "${clue.title}" du mur d'enquête ?`)) {
+        if (confirm(`Supprimer l’indice ${clue.title} ?`)) {
           socket.emit('investigation:delete_clue', { roomId: CURRENT_ROOM, clueId: clue.id });
         }
       });
@@ -9853,8 +9003,7 @@ function renderInvestigationBoard() {
       const startPointerX = e.clientX;
       const startPointerY = e.clientY;
 
-      card.classList.add('scale-105', 'shadow-2xl', 'z-30');
-      card.style.cursor = 'grabbing';
+      card.classList.add('is-dragged');
 
       const onPointerMove = (moveEvt) => {
         const dx = moveEvt.clientX - startPointerX;
@@ -9876,8 +9025,7 @@ function renderInvestigationBoard() {
         window.removeEventListener('pointermove', onPointerMove);
         window.removeEventListener('pointerup', onPointerUp);
 
-        card.classList.remove('scale-105', 'shadow-2xl', 'z-30');
-        card.style.cursor = 'pointer';
+        card.classList.remove('is-dragged');
         invDraggedClueId = null;
 
         // Émission du nouvel emplacement
@@ -9943,20 +9091,11 @@ function updateLinkModeNotice() {
   const btn = document.getElementById('btn-inv-toggle-link-mode');
   const btnText = document.getElementById('inv-link-mode-text');
 
-  if (invLinkModeActive) {
-    if (notice) {
-      notice.classList.remove('hidden');
-      notice.textContent = invLinkPendingFromId
-        ? '✦ Mode Ficelle : Cliquez maintenant sur le second indice à relier ✦'
-        : '✦ Mode Ficelle Rouge : Cliquez sur le premier indice puis sur le second pour les relier ✦';
-    }
-    if (btn) btn.classList.add('bg-rose-950', 'border-rose-500', 'text-rose-200');
-    if (btnText) btnText.textContent = 'Mode Ficelle Actif';
-  } else {
-    if (notice) notice.classList.add('hidden');
-    if (btn) btn.classList.remove('bg-rose-950', 'border-rose-500', 'text-rose-200');
-    if (btnText) btnText.textContent = 'Tendre Ficelle';
-  }
+  notice?.classList.toggle('hidden', !invLinkModeActive);
+  if (notice) notice.textContent = invLinkPendingFromId ? 'Cliquez sur le second indice.' : 'Cliquez sur le premier indice à relier.';
+  btn?.classList.toggle('is-active', invLinkModeActive);
+  btn?.setAttribute('aria-pressed', String(invLinkModeActive));
+  if (btnText) btnText.textContent = invLinkModeActive ? 'Annuler le lien' : 'Relier deux indices';
 }
 
 /**
@@ -10013,13 +9152,13 @@ function openClueDetailModal(clueId) {
   if (titleEl) titleEl.textContent = clue.title;
   if (metaEl) {
     const timeStr = clue.createdAt ? new Date(clue.createdAt).toLocaleDateString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
-    metaEl.textContent = `Épinglé par ${clue.author || 'Aventurier'} (${clue.authorRole === 'mj' ? 'MJ' : 'Joueur'}) • ${timeStr}`;
+    metaEl.textContent = `ajouté par ${clue.author || 'un joueur'}${timeStr ? ` le ${timeStr}` : ''}`;
   }
 
   const isSealed = clue.type === 'sealed' && clue.isSealed;
 
   if (typeBadge) {
-    typeBadge.textContent = isSealed ? '[LETTRE SCELLÉE]' : `[${clue.type.toUpperCase()}]`;
+    typeBadge.textContent = clueTypeLabel(clue).split(',')[0];
   }
 
   if (isSealed) {
@@ -10028,7 +9167,7 @@ function openClueDetailModal(clueId) {
   } else {
     if (sealedBox) sealedBox.classList.add('hidden');
     if (contentBox) contentBox.classList.remove('hidden');
-    if (contentP) contentP.textContent = clue.content || '(Aucune note écrite)';
+    if (contentP) contentP.textContent = clue.content || 'Aucun texte.';
 
     if (clue.image && imgContainer && imgEl) {
       imgEl.src = clue.image;
@@ -10040,11 +9179,7 @@ function openClueDetailModal(clueId) {
     if (clue.type === 'npc' && npcBar) {
       npcBar.classList.remove('hidden');
       if (npcBadge) {
-        npcBadge.textContent = clue.status?.toUpperCase() || 'NEUTRE';
-        npcBadge.className = `px-2 py-0.5 font-cinzel text-[10px] font-bold border ${
-          clue.status === 'suspect' ? 'bg-rose-950 border-rose-600 text-rose-300' :
-          (clue.status === 'ally' ? 'bg-emerald-950 border-emerald-600 text-emerald-300' : 'bg-stone-900 border-stone-700 text-stone-300')
-        }`;
+        npcBadge.textContent = (CLUE_STATUS[clue.status] || 'neutre').replace(/^./, (c) => c.toUpperCase());
       }
       if (npcRole) npcRole.textContent = clue.role || '';
     } else if (npcBar) {
@@ -10070,28 +9205,16 @@ function renderDeductionsList(clue) {
   if (countEl) countEl.textContent = `${deductions.length} déduction${deductions.length > 1 ? 's' : ''}`;
 
   if (deductions.length === 0) {
-    list.innerHTML = `
-      <div class="py-3 text-center text-stone-500 font-crimson italic text-xs">
-        Aucune déduction enregistrée. Proposez la première théorie ci-dessous !
-      </div>
-    `;
+    list.innerHTML = '<p class="hint">Aucune pour l’instant.</p>';
     return;
   }
 
   list.innerHTML = '';
   deductions.forEach((d) => {
     const row = document.createElement('div');
-    row.className = 'p-2 bg-stone-950/80 border border-amber-950/60 text-xs font-crimson space-y-0.5';
-
-    const timeStr = d.createdAt ? new Date(d.createdAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
-
-    row.innerHTML = `
-      <div class="flex items-center justify-between text-[10px] font-cinzel text-amber-400 font-bold">
-        <span>${d.author || 'Aventurier'} <span class="text-stone-500 font-normal">(${d.authorRole === 'mj' ? 'MJ' : 'Joueur'})</span></span>
-        <span class="text-stone-500 font-mono text-[9px]">${timeStr}</span>
-      </div>
-      <p class="text-stone-200 italic leading-snug">${d.text}</p>
-    `;
+    row.className = 'deduction';
+    const time = d.createdAt ? new Date(d.createdAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
+    row.innerHTML = `<div class="entry-head"><b>${escapeHtml(d.author || 'Un joueur')}</b><time>${time}</time></div><p>${escapeHtml(d.text)}</p>`;
     list.appendChild(row);
   });
 }
@@ -10124,7 +9247,6 @@ function initInvestigationUI() {
   // Modale Détail indice
   const modalClueDetail = document.getElementById('modal-clue-detail');
   const btnCloseClueDetail = document.getElementById('btn-close-modal-clue-detail');
-  const btnCancelClueDetail = document.getElementById('btn-cancel-modal-clue-detail');
   const btnUnsealClue = document.getElementById('btn-inv-unseal-clue');
   const btnDeleteClue = document.getElementById('btn-inv-delete-clue');
   const btnLinkFromDetail = document.getElementById('btn-inv-link-from-detail');
@@ -10192,7 +9314,7 @@ function initInvestigationUI() {
   if (btnClearBoard) {
     btnClearBoard.addEventListener('click', () => {
       if (!CURRENT_ROOM || CURRENT_ROLE !== 'mj') return;
-      if (confirm('Voulez-vous supprimer définitivement tous les indices et ficelles du tableau ?')) {
+      if (confirm('Supprimer tous les indices et toutes les ficelles ?')) {
         socket.emit('investigation:clear_all', { roomId: CURRENT_ROOM, role: CURRENT_ROLE });
       }
     });
@@ -10212,7 +9334,7 @@ function initInvestigationUI() {
         if (contentInput) contentInput.value = '';
         invNewClueSelectedImageFile = null;
         if (fileInputImage) fileInputImage.value = '';
-        if (labelImage) labelImage.textContent = 'Aucune image jointe';
+        if (labelImage) labelImage.textContent = 'Aucune image';
         if (btnClearImage) btnClearImage.classList.add('hidden');
         if (previewImgContainer) previewImgContainer.classList.add('hidden');
       }
@@ -10232,26 +9354,20 @@ function initInvestigationUI() {
       const valInput = document.getElementById('new-clue-type-val');
       if (valInput) valInput.value = type;
 
-      document.querySelectorAll('.btn-clue-type-select').forEach((b) => {
-        if (b === btn) {
-          b.className = 'btn-clue-type-select p-2 bg-stone-900 border border-amber-600 text-amber-300 font-cinzel text-[10px] font-bold text-center cursor-pointer transition';
-        } else {
-          b.className = 'btn-clue-type-select p-2 bg-stone-950 border border-stone-800 text-stone-400 font-cinzel text-[10px] font-bold text-center cursor-pointer transition hover:text-stone-200';
-        }
-      });
+      document.querySelectorAll('.btn-clue-type-select').forEach((other) => other.classList.toggle('is-active', other === btn));
 
       const npcOptions = document.getElementById('new-clue-npc-options');
       const contentLabel = document.getElementById('new-clue-content-label');
 
       if (type === 'npc') {
         if (npcOptions) npcOptions.classList.remove('hidden');
-        if (contentLabel) contentLabel.textContent = 'Notes biographiques & secrets connus sur le PNJ';
+        if (contentLabel) contentLabel.textContent = 'Ce que l’on sait';
       } else if (type === 'sealed') {
         if (npcOptions) npcOptions.classList.add('hidden');
-        if (contentLabel) contentLabel.textContent = 'Contenu secret protégé par le cachet de cire';
+        if (contentLabel) contentLabel.textContent = 'Contenu de la lettre';
       } else {
         if (npcOptions) npcOptions.classList.add('hidden');
-        if (contentLabel) contentLabel.textContent = 'Contenu de la note / Texte du parchemin';
+        if (contentLabel) contentLabel.textContent = 'Texte';
       }
     });
   });
@@ -10284,7 +9400,7 @@ function initInvestigationUI() {
     btnClearImage.addEventListener('click', () => {
       invNewClueSelectedImageFile = null;
       if (fileInputImage) fileInputImage.value = '';
-      if (labelImage) labelImage.textContent = 'Aucune image jointe';
+      if (labelImage) labelImage.textContent = 'Aucune image';
       btnClearImage.classList.add('hidden');
       if (previewImgContainer) previewImgContainer.classList.add('hidden');
     });
@@ -10304,7 +9420,7 @@ function initInvestigationUI() {
 
       const title = titleInput?.value.trim();
       if (!title) {
-        alert('Veuillez entrer un titre pour cet indice.');
+        notify('Donnez un titre à l’indice.');
         return;
       }
 
@@ -10317,7 +9433,7 @@ function initInvestigationUI() {
 
       if (invNewClueSelectedImageFile) {
         const originalText = btnSubmitAddClue.innerHTML;
-        btnSubmitAddClue.innerHTML = '[⟳] Téléversement...';
+        btnSubmitAddClue.innerHTML = 'Envoi de l’image';
         btnSubmitAddClue.disabled = true;
 
         try {
@@ -10373,7 +9489,6 @@ function initInvestigationUI() {
     invActiveDetailClueId = null;
   };
   if (btnCloseClueDetail) btnCloseClueDetail.addEventListener('click', closeClueDetail);
-  if (btnCancelClueDetail) btnCancelClueDetail.addEventListener('click', closeClueDetail);
 
   // Briser le sceau d'une lettre scellée
   if (btnUnsealClue) {
@@ -10395,7 +9510,7 @@ function initInvestigationUI() {
   if (btnDeleteClue) {
     btnDeleteClue.addEventListener('click', () => {
       if (!CURRENT_ROOM || !invActiveDetailClueId) return;
-      if (confirm('Voulez-vous détacher définitivement cet indice du mur ?')) {
+      if (confirm('Supprimer cet indice ?')) {
         socket.emit('investigation:delete_clue', {
           roomId: CURRENT_ROOM,
           clueId: invActiveDetailClueId
@@ -10605,4 +9720,4 @@ function replaceCampaignState(state, { resetView = false } = {}) {
 socket.on('room:restored', state => replaceCampaignState(state, { resetView: true }));
 socket.on('campaign:authoritative', replaceCampaignState);
 socket.on('map:authoritative', state => replaceCampaignState({ map: state.map }));
-socket.on('room:save_error', data => alert(data.error));
+socket.on('room:save_error', data => notify(data.error));

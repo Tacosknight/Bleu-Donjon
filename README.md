@@ -7,7 +7,6 @@
 [![Node.js](https://img.shields.io/badge/Node.js-v18%2B-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![Express.js](https://img.shields.io/badge/Express-v5.3-000000?logo=express&logoColor=white)](https://expressjs.com/)
 [![Socket.io](https://img.shields.io/badge/Socket.io-v4.8-010101?logo=socket.io&logoColor=white)](https://socket.io/)
-[![TailwindCSS](https://img.shields.io/badge/TailwindCSS-v3-38B2AC?logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
 [![License: ISC](https://img.shields.io/badge/License-ISC-blue.svg)](https://opensource.org/licenses/ISC)
 
 ---
@@ -16,7 +15,7 @@
 - [Français](#version-française)
   - [Présentation](#présentation)
   - [Fonctionnalités Principales](#fonctionnalités-principales)
-    - [1. Direction Artistique & Ambiance Dark Fantasy cRPG](#1-direction-artistique--ambiance-dark-fantasy-crpg)
+    - [1. Direction Artistique](#1-direction-artistique)
     - [2. Création de Héros & Suivi d'Équipe](#2-création-de-héros--suivi-déquipe)
     - [3. La Taverne & Moteur de Dés Runic](#3-la-taverne--moteur-de-dés-runiques)
     - [4. Carte Tactique & Moteur Canvas Avancé](#4-carte-tactique--moteur-canvas-avancé)
@@ -55,12 +54,12 @@ L'application assure une synchronisation multijoueur en temps réel via WebSocke
 
 ### Fonctionnalités Principales
 
-#### 1. Direction Artistique & Ambiance Dark Fantasy cRPG
-- **Design forgé, tactile et organique :** Interface évoquant un grimoire ancien cerclé de fer forgé, d'ardoise et de pierre volcanique (`#0c0a09`, `#1c1917`, `#292524`), de vélin vieilli (`#f5ebe0`, `#e6ccb2`) et d'ornements métalliques en laiton et or terni (`#d4af37`, `#78350f`).
-- **Typographies dédiées :** Cinzel Decorative (titres majeurs), Cinzel (boutons, sous-titres et runes), Crimson Pro et EB Garamond (dialogues, registres de taverne et descriptions).
-- **Fioles de sang et d'éther :** Jauges vitales modélisées comme des tubes de verre avec reflets spéculaires et remplissage liquide épais avec scintillement arcanique continu.
-- **Identités visuelles par joueur :** Choix d'une couleur distinctive personnalisant la plaque de héros, le sceau de cire, les messages de taverne et le pion tactique.
-- **Sanctuaire doré du MJ :** Réservation exclusive des teintes d'or flamboyant (`#facc15`, `#d4af37`) et du sceau de commandement au MJ.
+#### 1. Direction Artistique
+- **Module des années 1980 :** L'interface reprend les plans de donjon imprimés en bleu à l'intérieur des couvertures des vieux modules de jeu de rôle : bleu de plan (`#1f5f8b`), bleu pâle (`#dce9ef`), encre (`#14242e`) et blanc, en aplats.
+- **Typographies :** Federo pour les titres et les résultats de dés, Hanken Grotesk pour le reste, servies localement.
+- **Moutarde réservée :** `#e3b021` désigne le MJ et le tour actif, rien d'autre.
+- **Couleur par joueur :** Une bande ou une pastille sur la fiche, le pion et les messages.
+- **Sans dépendance de style :** CSS écrit à la main, sans étape de build ni CDN.
 
 #### 2. Création de Héros & Suivi d'Équipe
 - **Dix lignées et races jouables :** Humain, Elfe, Nain, Demi-Orc, Halfelin, Drakéide, Tieffelin, Gnome, Gobelin, Demi-Elfe (modificateurs de points de vie, d'énergie, vision dans le noir et passifs d'ascendance).
@@ -71,10 +70,10 @@ L'application assure une synchronisation multijoueur en temps réel via WebSocke
 - **Gestion d'inventaire avec compression :** Téléversement d'illustrations d'objets avec conversion Canvas WebP locale.
 
 #### 3. La Taverne & Moteur de Dés Runiques
-- **Chronique roleplay synchrone :** Messages horodatés gravés sur fer forgé avec badge d'auteur et couleur d'équipe.
-- **Dés polyédriques runiques :** d4, d6, d8, d10, d12, d20 (doré), d100.
+- **Journal commun :** Messages et jets de dés triés par heure, filtrables, visibles à côté de la carte, de l'équipe et de l'enquête.
+- **Dés polyédriques runiques :** d4, d6, d8, d10, d12, d20, d100.
 - **Interpréteur de commandes textuelles :** Support complet `/r` et `/roll` (ex. `/roll 2d6+3`).
-- **Effets cinématographiques d20 :** Flash doré, secousse d'écran et particules pour les réussites critiques (20 naturel) ; pulsation rouge sang et fumée sombre pour les échecs critiques (1 naturel).
+- **Effets cinématographiques d20 :** Le dé roule au centre de l'écran des joueurs ; il devient blanc avec des confettis sur un 20 naturel, rouge sur un 1 naturel.
 
 #### 4. Carte Tactique & Moteur Canvas Avancé
 * **Déplacement fluide sans grille bloquante :** Glisser-déposer naturel des pions avec échelle métrique continue (1 case = 1.5 m = 50 px).
@@ -163,7 +162,7 @@ L'application assure une synchronisation multijoueur en temps réel via WebSocke
 - **Illustrations locales depuis le PC :** Import direct d'images de décor via téléversement sécurisé.
 - **Règle tactile de portée (< 2m / 120 px) :** Les joueurs doivent s'approcher à portée pour ouvrir la fiche narrative de l'objet.
 - **Documents secrets & Notes privées :**
-  * Parchemin scellé révélable ou masqué aux joueurs en un clic (`[✦ Révéler Parchemin]`).
+  * Parchemin scellé révélable ou masqué aux joueurs en un clic (« Montrer le document »).
   * Notes secrètes réservées au MJ (pièges, trésors, conséquences).
 - **Actionnement de portes liées :** Possibilité de lier un levier à une porte du donjon et de l'actionner directement depuis la fiche (`[⊓ Actionner Porte]`).
 - **Épinglage sur le Mur d'Enquête :** Export instantané de l'objet et de ses indices vers le Carnet d'Enquête (`[# Épingler Enquête]`).
@@ -178,11 +177,20 @@ L'application assure une synchronisation multijoueur en temps réel via WebSocke
 │   └── rooms.json              # Persistance des salles, scènes, fiches, objets et enquêtes
 ├── public/
 │   ├── css/
-│   │   └── rpg-theme.css       # Thème cRPG sombre (variables, fioles, panneaux forgés)
+│   │   ├── tokens.css          # Couleurs, typographies, mesures
+│   │   ├── base.css            # Éléments HTML, focus, rôles
+│   │   ├── components.css      # Boutons, champs, fenêtres, listes
+│   │   └── screens.css         # Mise en page de chaque écran
+│   ├── fonts/                  # Federo, Hanken Grotesk (SIL OFL 1.1)
 │   ├── js/
-│   │   └── app.js              # Moteur Canvas, Ghost Pathing, Web Audio, Socket.io, raccourcis
+│   │   ├── app.js              # Moteur Canvas, Ghost Pathing, Web Audio, Socket.io, raccourcis
+│   │   ├── features/
+│   │   │   ├── campaign-ui.js  # Menu Campagne et ses fenêtres
+│   │   │   └── icons.js        # Pictogrammes SVG
+│   │   └── vendor/
+│   │       └── confetti.js     # canvas-confetti
 │   ├── uploads/                # Stockage des illustrations d'inventaire, scènes et objets
-│   └── index.html              # Vue unique SPA (Tailwind CSS, modales et menus tactiques)
+│   └── index.html              # Vue unique SPA (écrans et fenêtres)
 ├── src/
 │   ├── config/
 │   │   └── multer.js           # Configuration Multer (WebP, PNG, JPEG, SVG)
@@ -333,7 +341,7 @@ The application delivers real-time multiplayer synchronization via WebSockets wi
 
 ### Core Features
 
-* **Authentic cRPG Aesthetic:** Atmospheric UI reflecting an iron-clad grimoire with dark slate, aged vellum, forged metal trims, and glass liquid vials.
+* **Old-School Module Look:** The interface borrows from the blue dungeon plans printed inside 1980s adventure modules: plan blue, white and ink, flat colours, Federo and Hanken Grotesk. Mustard marks the GM and the active turn, nothing else. Styles, fonts and icons are served locally, with no build step.
 * **Hero Forge & Party Ledger:** 10 ancestries, 6 classes, Point Buy / 3d6 certified stat generation, origin titles, custom color signatures, and real-time vital tracking.
 * **Tavern Chat & Polyhedral Dice:** Real-time roleplay ledger, polyhedral runic dice (d4 to d100), cinematic critical animations, and text syntax support (`/roll 2d6+3`).
 * **Tactical Battlemap Canvas:** Freeform token motion (1 grid = 1.5 m = 50 px), direct trajectory ghost pathing, bounded movement radius, manual turn confirmation, and cursor-centered zoom.
@@ -357,11 +365,20 @@ The application delivers real-time multiplayer synchronization via WebSockets wi
 │   └── rooms.json              # State persistence (rooms, scenes, heroes, props, clues)
 ├── public/
 │   ├── css/
-│   │   └── rpg-theme.css       # Dark cRPG stylesheet (variables, iron frames, shaders)
+│   │   ├── tokens.css          # Colours, type, sizes
+│   │   ├── base.css            # HTML elements, focus, roles
+│   │   ├── components.css      # Buttons, fields, windows, lists
+│   │   └── screens.css         # Layout of each screen
+│   ├── fonts/                  # Federo, Hanken Grotesk (SIL OFL 1.1)
 │   ├── js/
-│   │   └── app.js              # Canvas engine, ghost pathing, Web Audio, Socket.io, shortcuts
+│   │   ├── app.js              # Canvas engine, ghost pathing, Web Audio, Socket.io, shortcuts
+│   │   ├── features/
+│   │   │   ├── campaign-ui.js  # Campaign menu and dialogs
+│   │   │   └── icons.js        # SVG icons
+│   │   └── vendor/
+│   │       └── confetti.js     # canvas-confetti
 │   ├── uploads/                # Local asset storage (inventories, maps, props, clues)
-│   └── index.html              # SPA single page with Tailwind CSS and modals
+│   └── index.html              # Single page: screens and windows
 ├── src/
 │   ├── config/
 │   │   └── multer.js           # Multer storage and file type configuration
@@ -425,3 +442,5 @@ copy .env.example .env
 ### Licence / License
 Ce projet est sous licence [ISC](https://opensource.org/licenses/ISC). Développé pour les passionnés de jeux de rôle sur table.
 Distributed under the [ISC License](https://opensource.org/licenses/ISC). Crafted for dark fantasy tabletop enthusiasts.
+
+Pictogrammes / Icons: [Game-icons.net](https://game-icons.net), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Polices / Fonts: Federo, Hanken Grotesk, [SIL OFL 1.1](public/fonts/LICENSES.txt).
