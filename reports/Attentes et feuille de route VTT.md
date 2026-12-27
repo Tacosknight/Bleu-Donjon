@@ -11,8 +11,8 @@ Les utilisateurs attendent d'un VTT gratuit et léger six choses : **rejoindre p
 | **v1.6** | Carte prête en cinq minutes | Grille, échelle, import UVTT, annulation simple | 6-10 | 26-46 |
 | **v1.7** | Toute la table | Plus de 4 joueurs, co-MJ, observateur, écran TV, aide à la connexion | 5-8 | 31-54 |
 | **v1.8** | Téléphone et tablette | Gestes tactiles, vue fiche/dés/chat, accessibilité de base | 5-9 | 36-63 |
-| **v1.9** | Préparer et réutiliser | Bibliothèque commune, dossiers, journal, déclencheurs simples | 6-10 | 42-73 |
-| **v1.10** | Second écran du MJ | Téléphone du MJ en télécommande : tour, PV, secrets, cadrage de la TV, journal | 4-7 | 46-80 |
+| **v1.9** | Préparer et réutiliser | Bibliothèque commune, dossiers, journal, déclencheurs simples, appairage du téléphone du MJ par QR code | 7-11 | 43-74 |
+| **v1.10** | Second écran du MJ | Téléphone du MJ en télécommande : tour, PV, secrets, cadrage de la TV, journal | 3-6 | 46-80 |
 | **v2.0** | N'importe quel jeu simple | Fiches à champs personnalisés reliées aux dés, PNJ réutilisables | 7-12 | 53-92 |
 
 *Portée des preuves.* La plupart des forums et sites officiels étaient bloqués : ils n'ont été lus qu'à travers des extraits de moteur de recherche, donc leurs chiffres sont à revérifier (signalés **†**). Les pages GitHub ont été ouvertes. Aucun fil Reddit n'a été lu pour les attentes générales ou les concurrents. Les votes sont petits, non représentatifs et non comparables entre plateformes. Aucune source ne mesure l'usage réel de chaque fonction. La répartition par version est mon jugement, pas un résultat de sondage.
@@ -88,16 +88,16 @@ Chaque version contient au plus un gros chantier (L). Échelle d'effort, tests c
 **Prérequis.** Outils de carte extraits d'`app.js` ; observateur de la v1.7.
 **Terminé quand.** Sur un téléphone Android et un iPad réels, un joueur rejoint, lance un dé et déplace son pion sans aide ; le même parcours, hors dessin de carte, se fait au clavier.
 
-### v1.9 : préparer et réutiliser (6-10 semaines)
-**Contenu.** Bibliothèque commune à toutes les campagnes, dossiers, étiquettes, recherche, copie et nettoyage des images ; création de jeton depuis une image ; journal partagé avec droits par joueur et liens entre notes et pions ; image montrée à tous ; pions visibles par certains joueurs ; déclencheurs simples (entrée dans une zone vers message, porte, téléportation ou révélation). Les races, classes et états reçoivent des identifiants stables.
+### v1.9 : préparer et réutiliser (7-11 semaines)
+**Contenu.** Bibliothèque commune à toutes les campagnes, dossiers, étiquettes, recherche, copie et nettoyage des images ; création de jeton depuis une image ; journal partagé avec droits par joueur et liens entre notes et pions ; image montrée à tous ; pions visibles par certains joueurs ; déclencheurs simples (entrée dans une zone vers message, porte, téléportation ou révélation). Les races, classes et états reçoivent des identifiants stables. **Appairage d'un second appareil du MJ par QR code**, avancé de la v1.10 : même identité, donc aucun participant de plus dans la liste.
+**Sécurité de l'appairage.** Le code sert une seule fois, expire en deux minutes et ne s'affiche qu'à la demande du MJ. Le téléphone reçoit tous les droits du MJ, y compris sur ses autres campagnes : le PC liste les appareils liés et peut en retirer un aussitôt.
 **Prérequis.** v1.5 pour les données, v1.7 pour les droits.
-**Terminé quand.** Une rencontre préparée dans une campagne se retrouve et se copie dans une autre en moins d'une minute ; un document destiné à un joueur reste invisible aux autres ; un déclencheur se crée sans code.
+**Terminé quand.** Une rencontre préparée dans une campagne se retrouve et se copie dans une autre en moins d'une minute ; un document destiné à un joueur reste invisible aux autres ; un déclencheur se crée sans code. Le MJ lie son téléphone en moins de trente secondes, sans participant de plus ; un test prouve qu'un code déjà utilisé ou expiré est refusé et qu'un téléphone retiré perd l'accès.
 
-### v1.10 : second écran du MJ (4-7 semaines)
+### v1.10 : second écran du MJ (3-6 semaines)
 *Ajoutée le 27 décembre 2026 à la demande du propriétaire du projet.* Le téléphone du MJ sert de télécommande pendant que le PC garde la carte.
 
 **Contenu.** Gros chantier unique : un onglet MJ pensé pour le pouce, avec tour suivant, ordre d'initiative, pause des déplacements, PV et états des créatures. S'y ajoutent :
-- appairage par QR code affiché sur le PC, sans participant de plus dans la liste (S-M) ;
 - jets cachés, messages privés et notes du MJ sur le téléphone, avec une option pour masquer sur le PC les panneaux qui y sont passés (S-M) ;
 - cadrage de l'écran de table : garder la vue du PC, montrer toute la carte ou suivre un pion (S) ;
 - ouverture du journal et image montrée aux joueurs (S, grâce à la v1.9).
@@ -116,9 +116,8 @@ Chaque version contient au plus un gros chantier (L). Échelle d'effort, tests c
 | Participants | Le téléphone compte comme un **co-MJ de plus** |
 | Connexion | Lien d'invitation à transmettre soi-même ; pas de QR code |
 
-**Prérequis.** v1.8 pour la vue téléphone ; v1.9 pour le journal et les images. L'appairage n'attend rien : il peut être livré dès la v1.9.
-**Règles de sécurité.** Le code sert une seule fois, expire en deux minutes et ne s'affiche qu'à la demande du MJ. Le téléphone reçoit tous les droits du MJ, y compris sur ses autres campagnes : le PC liste les appareils liés et peut en retirer un aussitôt.
-**Terminé quand.** Sur un vrai téléphone, le MJ se lie en moins de trente secondes, puis mène une rencontre de trois manches sans toucher au PC : tours, PV, un état, un jet caché, une réponse privée et un cadrage de la TV. La liste ne compte aucun participant de plus. Un test prouve qu'un code déjà utilisé ou expiré est refusé, qu'un téléphone retiré perd l'accès, et que rien de secret ne s'affiche sur le PC quand les panneaux y sont masqués.
+**Prérequis.** v1.8 pour la vue téléphone ; v1.9 pour l'appairage par QR code, le journal et les images.
+**Terminé quand.** Sur un vrai téléphone lié par QR code, le MJ mène une rencontre de trois manches sans toucher au PC : tours, PV, un état, un jet caché, une réponse privée et un cadrage de la TV. La liste ne compte aucun participant de plus. Un test prouve que rien de secret ne s'affiche sur le PC quand les panneaux y sont masqués.
 
 ### v2.0 : n'importe quel jeu simple (7-12 semaines)
 **Contenu.** Gros chantier unique : modèle commun pour personnages et PNJ, avec champs texte, nombre, compteur, case, liste et portrait, et des jets reliés à ces champs ; plusieurs modèles peuvent coexister dans une campagne. Livré avec **un modèle générique et un modèle 5E minimal**. Puis recueil de PNJ maison, fiche modifiable par son joueur, montrable et imprimable, et export du modèle en JSON documenté.
@@ -126,7 +125,7 @@ Chaque version contient au plus un gros chantier (L). Échelle d'effort, tests c
 **Terminé quand.** Deux jeux différents se jouent sans toucher au code ; les personnages v1.x migrent sans perte ; une bêta d'au moins trois groupes ne laisse aucun défaut bloquant.
 
 ### Pourquoi deux estimations différentes circulaient
-**9-15 mois** supposait une version toutes les 4 à 8 semaines, sans interruption, avec un découpage plus court. **12-24 mois** s'inspirait de projets comparables à deux à quatre versions par an ; [PlanarAlly](https://github.com/Kruptein/PlanarAlly/releases) en a livré trois principales par an de 2023 à 2025. La somme présente donne 12-21 mois de travail ; avec 25 % d'interruptions, **15-26 mois, soit environ avril 2028 à mars 2029 en partant de janvier 2027**. La v1.10, ajoutée après coup, compte pour 4-7 semaines. L'historique du dépôt (v1.0 en deux jours, v1.1 après 25 jours, puis 46 jours sans commit) ne permet pas de mieux calibrer. Mesurez le temps réel de la v1.2, puis corrigez toutes les durées par ce rapport. En cas de retard, reportez dans l'ordre : Docker, annulation, déclencheurs, écran TV. Ne coupez ni la v1.4 ni la v1.5.
+**9-15 mois** supposait une version toutes les 4 à 8 semaines, sans interruption, avec un découpage plus court. **12-24 mois** s'inspirait de projets comparables à deux à quatre versions par an ; [PlanarAlly](https://github.com/Kruptein/PlanarAlly/releases) en a livré trois principales par an de 2023 à 2025. La somme présente donne 12-21 mois de travail ; avec 25 % d'interruptions, **15-26 mois, soit environ avril 2028 à mars 2029 en partant de janvier 2027**. La v1.10, ajoutée après coup, compte pour 3-6 semaines, et l'appairage avancé en v1.9 pour une. L'historique du dépôt (v1.0 en deux jours, v1.1 après 25 jours, puis 46 jours sans commit) ne permet pas de mieux calibrer. Mesurez le temps réel de la v1.2, puis corrigez toutes les durées par ce rapport. En cas de retard, reportez dans l'ordre : Docker, annulation, déclencheurs, écran TV. Ne coupez ni la v1.4 ni la v1.5.
 
 ## Les conflits de priorité se résolvent ainsi
 
@@ -337,7 +336,7 @@ Le contrat de Foundry consulté ([copie de la version 11](https://github.com/amu
 | Espace de stockage réglable | Moyenne | Partiel : 200 Mo par campagne (`assetService.js:9-10`) | S | v1.5 |
 | Écran TV, second écran | Moyenne à forte | Absent | M | v1.7 |
 | Second écran du MJ : téléphone en télécommande | n. m. (demande du projet) | Partiel : téléphone invité comme co-MJ (v1.8) | L | v1.10 |
-| Appairage d'un second appareil par QR code | n. m. (demande du projet) | Absent | S-M | v1.10, possible dès la v1.9 |
+| Appairage d'un second appareil par QR code | n. m. (demande du projet) | Absent | S-M | v1.9 |
 | Téléphone : fiche, dés, chat, tour | Forte | Très partiel (`public/css/rpg-theme.css:706`) | L | v1.8 |
 | Carte tactile, iPad | Moyenne | Absent (`app.js:7654`, `7734`) | avec téléphone | v1.8 |
 | Clavier, lecteur d'écran, contraste, police | Faible en votes, réelle | Partiel, aucun `aria-*` | M | v1.8 |
