@@ -1,3 +1,5 @@
+const { getPlayerCharacter } = require('./context');
+
 /**
  * Module Socket.io pour la gestion du Chat et du Lancer de Dés
  */
@@ -142,19 +144,16 @@ function registerChatHandlers(io, socket, { roomManager, tools }) {
    */
   socket.on('dice:roll', (data, callback) => {
     try {
-      // Seul le Maître du Jeu (MJ) est autorisé à lancer les dés
-      const userRole = socket.data?.user?.role;
-      const isMJ = Boolean(userRole === 'mj');
-      if (!isMJ || (userRole && userRole !== 'mj')) {
-        throw new Error('Action non autorisée : seul le Maître du Jeu a le pouvoir de lancer les dés.');
-      }
-
-      const { roomId = 'table-ronde', sender, formula, target } = data || {};
+      const isMJ = socket.data?.user?.role === 'mj';
+      const { roomId = 'table-ronde', sender, formula } = data || {};
+      // Seul le MJ désigne un destinataire ; un joueur lance pour lui-même.
+      const target = isMJ ? data?.target : null;
+      const character = isMJ ? null : getPlayerCharacter(socket, roomId);
 
       const rollResult = parseAndRoll(formula);
       const cleanSender = (sender && typeof sender === 'string' && sender.trim())
         ? sender.trim()
-        : 'Maître du Jeu';
+        : (isMJ ? 'Maître du Jeu' : 'Aventurier');
 
       // Détermination du statut spécifique au d20
       let outcome = null;
@@ -170,7 +169,7 @@ function registerChatHandlers(io, socket, { roomManager, tools }) {
         id: `dice-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         roomId,
         sender: cleanSender,
-        color: isMJ ? '#facc15' : '#ef4444',
+        color: isMJ ? '#facc15' : (character?.color || '#ef4444'),
         target: target || null, // ex: { slot: 0, name: 'Valeros' } ou null
         isMJ,
         outcome,

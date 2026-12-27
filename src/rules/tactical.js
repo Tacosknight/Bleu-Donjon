@@ -56,13 +56,15 @@ function visionRadius(token, character, map) {
   else if(token.type==='player' && character && !token.hasTorch) n=25;
   return n;
 }
-function validateMove({map,token,character,x,y,spent=0,previouslySlowed=false}) {
+// free : déplacement par le MJ (ni vitesse, ni pièges) ; ignoreWalls : passe-muraille volontaire du MJ.
+function validateMove({map,token,character,x,y,spent=0,previouslySlowed=false,free=false,ignoreWalls=false}) {
   if(!Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(token.x)||!Number.isFinite(token.y)) throw new Error('Coordonnées invalides.');
   const a={x:token.x,y:token.y}, b={x,y}, radius=(Number(token.size)||40)/2;
-  for(const w of map.walls||[]) if(w.blocksMovement!==false && !w.isOpen) {
+  if(!ignoreWalls) for(const w of map.walls||[]) if(w.blocksMovement!==false && !w.isOpen) {
     const [c,d]=ends(w);
     if(intersects(a,b,c,d) || distanceToSegment(b,c,d)<radius || distanceToSegment(c,a,b)<radius || distanceToSegment(d,a,b)<radius) throw new Error('Mur infranchissable.');
   }
+  if(free) return {x,y,length:distance(a,b),limit:Infinity,slowed:false,trap:null};
   const slowed=previouslySlowed || (map.zones||[]).some(z=>z.type==='difficult' && segmentInZone(a,b,z));
   const length=distance(a,b), limit=speed(token,character,slowed);
   if(spent+length>limit+1e-6) throw new Error('Vitesse de déplacement dépassée.');

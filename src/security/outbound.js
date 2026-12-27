@@ -51,6 +51,7 @@ function project(value, socket, roomManager, event = '') {
       const ids = new Set(clues.map(c => c.id));
       return { clues, links: stripPrivate((input.links || []).filter(l => ids.has(l.fromId) && ids.has(l.toId))) };
     }
+    if (key === 'expiredConditions') return input.filter(c => map.tokens.some(t => t.id === c.tokenId)).map(c => pick(c, ['id', 'name', 'tokenId', 'tokenName']));
     if (key === 'currentTurn') return map.currentTurn;
     if (key === 'turnOrder') return map.turnSystem?.turnOrder || [];
     if (key === 'zone') return map.zones.find(z => z.id === input.id) || null;

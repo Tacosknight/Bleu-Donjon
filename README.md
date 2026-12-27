@@ -65,7 +65,7 @@ L'application assure une synchronisation multijoueur en temps réel via WebSocke
 #### 2. Création de Héros & Suivi d'Équipe
 - **Dix lignées et races jouables :** Humain, Elfe, Nain, Demi-Orc, Halfelin, Drakéide, Tieffelin, Gnome, Gobelin, Demi-Elfe (modificateurs de points de vie, d'énergie, vision dans le noir et passifs d'ascendance).
 - **Six classes équilibrées :** Guerrier, Mage, Voleur, Clerc, Rôdeur, Paladin.
-- **Attribution des caractéristiques (FOR, DEX, INT, CHA) :** Point Buy (20 points) ou tirage aléatoire 3d6 certifié par le serveur.
+- **Attribution des caractéristiques (FOR, DEX, INT, CHA) :** Point Buy (20 points) ou tirage aléatoire d'une répartition valide des 20 points, fait par le serveur.
 - **Titres d'origine dynamiques :** 23 statuts sociaux combinés à 27 concepts abstraits (ex. *« Fossoyeur des cendres »*, *« Héraut de la flamme noire »*).
 - **Tableau de bord d'équipe en direct :** Suivi en temps réel des jauges, inventaires et altérations avec commandes rapides pour le MJ (`-5`, `-1`, `+1`, `+5`).
 - **Gestion d'inventaire avec compression :** Téléversement d'illustrations d'objets avec conversion Canvas WebP locale.
@@ -73,12 +73,15 @@ L'application assure une synchronisation multijoueur en temps réel via WebSocke
 #### 3. La Taverne & Moteur de Dés Runiques
 - **Chronique roleplay synchrone :** Messages horodatés gravés sur fer forgé avec badge d'auteur et couleur d'équipe.
 - **Dés polyédriques runiques :** d4, d6, d8, d10, d12, d20 (doré), d100.
-- **Interpréteur de commandes textuelles :** Support complet `/r` et `/roll` (ex. `/roll 2d6+3`).
+- **Dés pour toute la table :** joueurs et MJ lancent, le résultat est calculé par le serveur et visible de tous.
+- **Commandes textuelles :** `/r` et `/roll` avec un seul type de dé et un modificateur (ex. `/roll 2d6+3`).
 - **Effets cinématographiques d20 :** Flash doré, secousse d'écran et particules pour les réussites critiques (20 naturel) ; pulsation rouge sang et fumée sombre pour les échecs critiques (1 naturel).
 
 #### 4. Carte Tactique & Moteur Canvas Avancé
 * **Déplacement fluide sans grille bloquante :** Glisser-déposer naturel des pions avec échelle métrique continue (1 case = 1.5 m = 50 px).
-* **Contrôle d'autorité et tours de combat :** Les joueurs déplacent uniquement leur héros et pendant leur tour actif ; le MJ conserve le contrôle absolu sur tous les pions.
+* **Contrôle d'autorité et tours de combat :** Hors combat, les joueurs explorent librement avec leur héros ; en combat, ils le déplacent pendant leur tour. Le MJ déplace tous les pions sans limite de vitesse (`Maj` maintenue : à travers les murs).
+* **Initiative commune :** Héros (DEX) et créatures (modificateur propre) partagent un ordre conservé d'une manche à l'autre. Le MJ corrige les valeurs, réordonne, retire, revient au tour précédent ou termine le combat.
+* **Pions modifiables :** Clic droit du MJ sur un pion pour changer PV, nom, taille, illustration ou le retirer.
 * **Moteur Ghost Pathing & Périmètre de mouvement délimité :**
   * Ligne de visée directe avec encoches métriques tous les 1.5 m.
   * Périmètre de mouvement calculé dynamiquement (vitesse de base, traits raciaux, terrains difficiles, état au sol).
@@ -93,14 +96,14 @@ L'application assure une synchronisation multijoueur en temps réel via WebSocke
 - **Torches héroïques portatives :** Rayon lumineux de 12 m activable par chaque héros (`T` ou bouton d'interface).
 - **Foyers lumineux & Braseros fixes (MJ) :** Dépôt libre de braseros de 12 m sur la carte (`L`) avec suppression au clic droit.
 - **Exploration persistante du brouillard :** Les zones explorées restent visibles en mémoire pour les aventuriers.
-- **Pinceaux de brouillard pour le MJ :** Révélation au rectangle (`F`), masquage au cercle (`H`), ou réinitialisation globale (`Shift + F`).
+- **Pinceaux de brouillard pour le MJ :** Révélation au rectangle (`F`), masquage au rectangle (`H`), ou réinitialisation globale (`Shift + F`).
 
 #### 6. Murs, Gouffres & Portes Interactives
 - **Murs de pierre (`W`) :** Segments opaques bloquant à la fois le regard et le passage physique.
 - **Gouffres & Failles (`G`) :** Précipices infranchissables pour les pions, mais transparents à la ligne de vue et à la lumière.
 - **Portes interactives (`D`) :**
   * Passages ouvrables et fermables au clic par le MJ ou par les joueurs à portée (< 2m / 120 px, touche `E`).
-  * Verrouillage à double tour par le MJ (clic droit) empêchant l'ouverture sans crochetage ou clé.
+  * Verrouillage à double tour par le MJ (clic droit) empêchant l'ouverture par les joueurs.
 - **Aimantation intelligente (Snapping) :** Jonction automatique des sommets des murs pour clore facilement des salles.
 - **Outil de démolition (`X`) :** Destruction rapide de n'importe quel segment.
 
@@ -119,7 +122,7 @@ L'application assure une synchronisation multijoueur en temps réel via WebSocke
 - **Panneau d'administration des pièges (`K`) :** Inspection, révélation manuelle, désamorçage ou réarmement par le MJ.
 
 #### 9. Conditions & Altérations d'État
-- **Règles 5e intégrées :**
+- **États inspirés de la 5e édition :**
   * *Aveuglé (Blinded) :* Champ de vision réduit à 0 case, écran plongé dans les ténèbres.
   * *Entravé (Restrained) :* Vitesse de déplacement bloquée à 0 m.
   * *Endormi (Asleep) :* Vitesse bloquée à 0 m, impossible d'agir.
@@ -134,7 +137,7 @@ L'application assure une synchronisation multijoueur en temps réel via WebSocke
 - **Préchargement complet (Preload) :** Possibilité de précharger toutes les scènes et étages du donjon en arrière-plan pour éliminer tout temps de chargement lors des transitions.
 - **Téléporteurs & Escaliers interactifs (`Shift + T`) :**
   * Pose de bornes de transition au sol (escaliers descendants, portails arcaniques, trappes).
-  * Déclenchement automatique lorsque le pion d'un joueur franchit le seuil du téléporteur : transition immédiate de toute la table vers la scène cible aux coordonnées définies.
+  * Déclenchement par le serveur lorsque le pion d'un joueur entre dans la zone du téléporteur, même si celui-ci reste invisible aux joueurs : transition immédiate de toute la table vers la scène cible aux coordonnées définies.
   * Démantèlement d'escalier via l'outil dédié (`Shift + X`).
 
 #### 11. Volet Ancré des Raccourcis Clavier Tactiques
@@ -155,7 +158,7 @@ L'application assure une synchronisation multijoueur en temps réel via WebSocke
 - **Mode Éphémère vs Permanent :**
   * *Éphémère (~5 secondes) :* Le trait disparaît tout seul avec fondu arcanique progressif.
   * *Permanent :* Le croquis reste ancré sur la carte jusqu'à son effacement.
-- **Gomme à craie (`Shift + Q`) :** Suppression au clic des traits permanents.
+- **Gomme à craie (`Shift + Q`) :** Chacun efface ses propres traits permanents ; le MJ efface tous les traits.
 - **Signaux d'attention lumineux (Pings, `Alt + Clic` ou `I`) :** Halo lumineux animé avec ondes sonores et badge de l'émetteur pour désigner un élément en une seconde.
 
 #### 14. Fiches de PNJ & Objets Personnalisables "Bac à Sable"
@@ -185,7 +188,7 @@ L'application assure une synchronisation multijoueur en temps réel via WebSocke
 │   └── index.html              # Vue unique SPA (Tailwind CSS, modales et menus tactiques)
 ├── src/
 │   ├── config/
-│   │   └── multer.js           # Configuration Multer (WebP, PNG, JPEG, SVG)
+│   │   └── multer.js           # Configuration Multer (WebP, PNG, JPEG)
 │   ├── data/
 │   │   └── rpgRules.js         # Règles, équilibrages et tables de statistiques
 │   ├── routes/
@@ -201,7 +204,6 @@ L'application assure une synchronisation multijoueur en temps réel via WebSocke
 │   │   └── index.js            # Routeur principal Socket.io
 │   └── state/
 │       └── RoomManager.js      # Gestionnaire d'état temps réel avec écriture différée
-├── nodemon.json                # Exclusion de data/ et uploads/
 ├── package.json
 └── server.js                   # Point d'entrée HTTP Express et Socket.io
 ```
@@ -211,7 +213,7 @@ L'application assure une synchronisation multijoueur en temps réel via WebSocke
 ### Prérequis et Installation
 
 #### Prérequis
-- **Node.js** (version 18.x ou supérieure / v18.x or higher) — *npm est automatiquement inclus avec l'installateur officiel.*
+- **Node.js** (version 20.9 ou supérieure / v20.9 or higher) — *npm est automatiquement inclus avec l'installateur officiel.*
 - Navigateur moderne prenant en charge WebSockets, Canvas 2D et Web Audio API.
 
 ---
@@ -268,6 +270,13 @@ Après avoir cloné ou téléchargé le projet :
 
 Accès à l'application : [http://localhost:3000](http://localhost:3000)
 
+#### Inviter des joueurs
+1. Au démarrage, le serveur affiche les adresses à partager sur le réseau local (ex. `http://192.168.1.10:3000`). Autorisez Node.js dans le pare-feu si l'on vous le demande.
+2. Dans la table, le MJ clique sur **Inviter** et envoie le lien : il sert une seule fois et expire après 24 heures. Une table accueille un MJ et quatre joueurs.
+3. Pour jouer à distance, suivez le [guide de tunnel](docs/OPERATIONS.md#jouer-à-distance-tunnel).
+
+Aucune ressource n'est chargée depuis Internet : une table locale fonctionne hors ligne.
+
 ### Guide d'Utilisation
 
 #### Démarrage du serveur
@@ -293,7 +302,9 @@ Accès par défaut : `http://localhost:3000`
 | `P` | Joueur | Confirmer et terminer son tour de jeu |
 | `M` | Tous | Réglette tactique de mesure de distance |
 | `Q` | Tous | Craie tactique (dessin libre éphémère ou permanent) |
-| `Shift + Q` | Tous | Gomme à craie permanente |
+| `Shift + Q` | Tous | Gomme à craie (ses propres traits ; tous pour le MJ) |
+| Clic droit sur un pion | MJ | Modifier ou retirer le pion |
+| `Maj` pendant un glisser | MJ | Faire traverser les murs au pion |
 | `Alt + Clic` ou `I` | Tous | Émettre un signal d'attention lumineux (Ping) |
 | `W` | MJ | Tracer un segment de mur de pierre |
 | `D` | MJ | Poser une porte interactive |
@@ -316,7 +327,7 @@ Accès par défaut : `http://localhost:3000`
 ---
 
 ### Sécurité et Anti-Triche
-- **Autorité serveur stricte :** Statistiques vitales, déplacements, brouillard de guerre, résolution des dés et inventaires validés côté backend.
+- **Autorité serveur stricte :** Statistiques vitales, déplacements, brouillard de guerre, résolution des dés et inventaires validés côté backend. Limite connue : la géométrie des murs est transmise au navigateur des joueurs pour calculer la vue.
 - **Contrôle des rôles :** Toutes les commandes d'arbitrage vérifient le rôle `mj` en mémoire.
 - **Sauvegarde à écriture différée :** Temporisation des écritures sur `data/rooms.json` pour garantir une fluidité totale même en combat intense.
 
@@ -334,9 +345,10 @@ The application delivers real-time multiplayer synchronization via WebSockets wi
 ### Core Features
 
 * **Authentic cRPG Aesthetic:** Atmospheric UI reflecting an iron-clad grimoire with dark slate, aged vellum, forged metal trims, and glass liquid vials.
-* **Hero Forge & Party Ledger:** 10 ancestries, 6 classes, Point Buy / 3d6 certified stat generation, origin titles, custom color signatures, and real-time vital tracking.
-* **Tavern Chat & Polyhedral Dice:** Real-time roleplay ledger, polyhedral runic dice (d4 to d100), cinematic critical animations, and text syntax support (`/roll 2d6+3`).
-* **Tactical Battlemap Canvas:** Freeform token motion (1 grid = 1.5 m = 50 px), direct trajectory ghost pathing, bounded movement radius, manual turn confirmation, and cursor-centered zoom.
+* **Hero Forge & Party Ledger:** 10 ancestries, 6 classes, 20-point buy or server-rolled valid spread, origin titles, custom color signatures, and real-time vital tracking.
+* **Tavern Chat & Polyhedral Dice:** Real-time roleplay ledger, polyhedral runic dice (d4 to d100), rolls for players and GM alike, cinematic critical animations, and single-dice text syntax (`/roll 2d6+3`).
+* **Shared Initiative:** Heroes and creatures (own modifier) share one persistent order; the GM can edit, reorder, step back, or end combat. Right-click a token to edit HP, name, size, or art.
+* **Tactical Battlemap Canvas:** Free exploration outside combat, unrestricted GM moves (hold `Shift` to cross walls), freeform token motion (1 grid = 1.5 m = 50 px), direct trajectory ghost pathing, bounded movement radius, manual turn confirmation, and cursor-centered zoom.
 * **Dynamic Lighting & Fog of War:** Day/Night cycle, hero torches (12 m), static braziers, raycasted obstacle shadows, and persistent fog exploration.
 * **Walls, Chasms & Doors:** Stone walls (blocking line of sight and movement), chasms (blocking movement, open sight), and interactable doors with key locking.
 * **Difficult Terrains & Hazards:** Mud, deep water, webs (-50% speed), fire, poison, and corrosive acid surfaces with one-click clearing.
@@ -380,7 +392,6 @@ The application delivers real-time multiplayer synchronization via WebSockets wi
 │   │   └── index.js            # Main socket router
 │   └── state/
 │       └── RoomManager.js      # Real-time state manager with debounced disk persistence
-├── nodemon.json
 ├── package.json
 └── server.js                   # Express and Socket.io entry point
 ```
@@ -390,7 +401,7 @@ The application delivers real-time multiplayer synchronization via WebSockets wi
 ### Prerequisites and Setup
 
 1. **Prerequisites:**
-   * Node.js (v18.x or higher)
+   * Node.js (v20.9 or higher)
    * Modern browser with Canvas 2D, WebSockets, and Web Audio API support
 
 2. **Setup:**
@@ -412,6 +423,7 @@ copy .env.example .env
 - Production: `npm start`
 - Development: `npm run dev`
 - Default URL: `http://localhost:3000`
+- LAN play: share an address printed at startup, or use the **Inviter** button for a single-use link. Works without Internet. For remote play, see the tunnel guide in `docs/OPERATIONS.md`.
 
 ---
 
@@ -423,5 +435,5 @@ copy .env.example .env
 ---
 
 ### Licence / License
-Ce projet est sous licence [ISC](https://opensource.org/licenses/ISC). Développé pour les passionnés de jeux de rôle sur table.
-Distributed under the [ISC License](https://opensource.org/licenses/ISC). Crafted for dark fantasy tabletop enthusiasts.
+Ce projet est sous licence [ISC](LICENSE). Développé pour les passionnés de jeux de rôle sur table.
+Distributed under the [ISC License](LICENSE). Crafted for dark fantasy tabletop enthusiasts.

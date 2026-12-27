@@ -33,12 +33,16 @@ function projectMap(room,viewer) {
     if(p.isDocRevealed) prop.revealedDoc=p.revealedDoc;
     return prop;
   });
-  const turnKeys=['slot','name','icon','color','roll','round','orderIndex','totalPlayers','startX','startY','timestamp'];
-  out.currentTurn=map.currentTurn ? pick(map.currentTurn,turnKeys) : null;
-  if(map.turnSystem) {
-    out.turnSystem=pick(map.turnSystem,['round','currentIndex','active']);
-    out.turnSystem.turnOrder=(map.turnSystem.turnOrder||[]).map(t=>pick(t,turnKeys));
-  }
+  // Une créature que le joueur ne voit pas ne doit révéler ni son nom, ni sa présence dans l'ordre.
+  const turnKeys=['id','type','tokenId','slot','name','icon','color','roll','round','startX','startY','timestamp'];
+  const seen=e=>e.type!=='monster' || out.tokens.some(t=>t.id===e.tokenId);
+  const order=(map.turnSystem?.turnOrder||[]).filter(seen);
+  const turn=map.currentTurn;
+  const position=turn ? order.findIndex(e=>(e.id??e.slot)===(turn.id??turn.slot)) : -1;
+  out.currentTurn=!turn ? null : seen(turn)
+    ? {...pick(turn,turnKeys),orderIndex:Math.max(0,position),totalPlayers:order.length}
+    : {type:'monster',slot:null,name:'Adversaire',icon:'',color:'#a8a29e',round:turn.round,timestamp:turn.timestamp};
+  if(map.turnSystem) out.turnSystem={...pick(map.turnSystem,['round','active']),currentIndex:position,turnOrder:order.map(e=>pick(e,turnKeys))};
   out.lights=(map.lights||[]).filter(l=>!l.hidden).map(l=>pick(l,['id','x','y','radius','color','type','label','enabled']));
   out.revealedAreas=(map.revealedAreas||[]).map(a=>{
     const area=pick(a,['id','type','x','y','w','h','r']);
@@ -47,6 +51,7 @@ function projectMap(room,viewer) {
   });
   out.drawings=(map.drawings||[]).filter(d=>!d.hidden).map(d=>{
     const drawing=pick(d,['id','author','color','width','createdAt']);
+    drawing.mine=Boolean(d.ownerId && d.ownerId===viewer?.identityId);
     drawing.points=(d.points||[]).map(p=>pick(p,['x','y']));
     return drawing;
   });

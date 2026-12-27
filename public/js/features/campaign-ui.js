@@ -66,6 +66,8 @@
     box.showModal();
     return { box, body, status };
   };
+  // Partagés avec les autres modules d'interface.
+  window.VttUI = { el, button, field, selectField, dialog, emit, run };
   const activeScene = () => {
     const { scenes: _sceneSummaries, ...scene } = tacticalMapState;
     scene.id = tacticalMapState.activeSceneId;
@@ -90,6 +92,15 @@
     invitation.control.autocomplete = 'off';
     form.insertBefore(createLabel, document.getElementById('btn-join'));
     form.insertBefore(invitation.wrapper, document.getElementById('btn-join'));
+    // Lien d'invitation : le secret reste dans le fragment, jamais envoyé au serveur par l'URL.
+    const link = new URLSearchParams(location.hash.slice(1));
+    if (link.get('invitation')) {
+      document.getElementById('roomId').value = link.get('campagne') || '';
+      invitation.control.value = link.get('invitation');
+      history.replaceState(null, '', location.pathname);
+      form.insertBefore(el('p', 'Invitation reçue : choisissez votre pseudo puis rejoignez la table.', 'text-emerald-400 text-sm'), form.firstChild);
+      document.getElementById('username')?.focus();
+    }
     const recover = button('Récupérer mon identité', () => {
       const d = dialog('Récupérer mon identité');
       const code = field('Code de récupération');
@@ -258,7 +269,26 @@
         const code = field('Code d’invitation');
         code.control.value = response.code;
         code.control.readOnly = true;
-        d.body.append(el('p', 'Transmettez ce code au joueur par un canal privé.'), code.wrapper);
+        const link = field('Lien d’invitation');
+        link.control.readOnly = true;
+        const onLocalhost = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+        const origins = onLocalhost && response.origins?.length ? response.origins : [location.origin];
+        const setLink = origin => { link.control.value = `${origin}/#${new URLSearchParams({ campagne: CURRENT_ROOM, invitation: response.code })}`; };
+        setLink(origins[0]);
+        d.body.append(el('p', 'Transmettez ce lien au joueur par un canal privé. Il sert une seule fois et expire dans 24 heures.'));
+        if (origins.length > 1) {
+          const address = selectField('Adresse du serveur', origins.map(origin => [origin, origin]));
+          address.control.addEventListener('change', () => setLink(address.control.value));
+          d.body.append(address.wrapper);
+        }
+        if (onLocalhost && !response.origins?.length) d.body.append(el('p', 'Aucune adresse réseau détectée : ce lien ne fonctionne que sur cet ordinateur.', 'text-rose-300'));
+        d.body.append(link.wrapper, button('Copier le lien', async () => {
+          link.control.select();
+          // navigator.clipboard est absent en HTTP hors localhost.
+          let copied = false;
+          try { await navigator.clipboard.writeText(link.control.value); copied = true; } catch { copied = document.execCommand('copy'); }
+          d.status.textContent = copied ? 'Lien copié.' : 'Copie impossible : sélectionnez le lien et copiez-le.';
+        }), code.wrapper);
       })();
     };
     const exportGame = () => {

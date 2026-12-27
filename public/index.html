@@ -4,16 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Foundry Lite - Table de Jeu Virtuelle</title>
-  <!-- Tailwind CSS via CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
   <!-- Client Socket.io fourni par le serveur -->
   <script src="/socket.io/socket.io.js"></script>
   <!-- Librairie Confetti pour la réussite critique -->
-  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
-  <!-- Google Fonts : Cinzel Decorative, Cinzel, Crimson Pro, EB Garamond & MedievalSharp -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@500;600;700;900&family=Crimson+Pro:ital,wght@0,400;0,600;0,700;1,400;1,600&family=EB+Garamond:ital,wght@0,400;0,600;1,400&family=MedievalSharp&display=swap" rel="stylesheet">
+  <script src="/vendor/confetti.browser.js"></script>
+  <!-- Polices servies localement -->
+  <link rel="stylesheet" href="/fonts/fonts.css">
   <!-- Stylesheet Thème Dark Fantasy cRPG -->
   <link rel="stylesheet" href="/css/rpg-theme.css">
   <style>
@@ -129,6 +125,8 @@
       animation: finalZoomImpact 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275) both;
     }
   </style>
+  <!-- Généré par `npm run build:css` ; en dernier, comme le faisait le CDN -->
+  <link rel="stylesheet" href="/css/tailwind.css">
 </head>
 <body id="app-body" class="min-h-full flex flex-col antialiased selection:bg-[#d4af37] selection:text-[#0c0a09] transition-transform">
 
@@ -157,7 +155,7 @@
         <button
           type="button"
           data-tab="home"
-          class="nav-tab rpg-btn px-3.5 py-1.5 text-xs font-cinzel font-bold flex items-center gap-1.5 transition duration-150 cursor-pointer bg-amber-500 text-slate-950 shadow"
+          class="nav-tab rpg-btn px-3.5 py-1.5 text-xs font-cinzel font-bold flex items-center gap-1.5 transition duration-150 cursor-pointer rpg-btn-gold text-slate-950 shadow"
         >
           <span>🚪</span>
           <span>Accueil</span>
@@ -897,7 +895,7 @@
               class="flex-1 overflow-y-auto space-y-2.5 p-3 font-crimson text-xs scroll-smooth"
             >
               <div class="text-xs text-stone-500 italic text-center py-4">
-                Les tirages de dés effectués par le MJ apparaîtront dans cette chronique.
+                Les tirages de dés de la table apparaîtront dans cette chronique.
               </div>
             </div>
           </div>
@@ -925,7 +923,7 @@
         </div>
 
         <!-- Rangée de Boutons Rapides de Dés (d4, d6, d8, d10, d12, d20, d100) - Réservée au MJ -->
-        <div id="mj-quick-dice-bar" class="flex items-center gap-2 mb-3 overflow-x-auto pb-1 text-stone-300">
+        <div id="quick-dice-bar" class="flex items-center gap-2 mb-3 overflow-x-auto pb-1 text-stone-300">
           <span class="font-cinzel text-[11px] uppercase font-bold text-amber-400 tracking-wider whitespace-nowrap">Lancer une Rune :</span>
           <button type="button" data-quick-dice="1d4" class="rpg-runic-die">d4</button>
           <button type="button" data-quick-dice="1d6" class="rpg-runic-die">d6</button>
@@ -1905,7 +1903,7 @@
               type="button"
               id="btn-next-turn"
               class="hidden px-2 py-0.5 rpg-btn rpg-btn-gold text-[10px] font-cinzel font-bold transition shadow cursor-pointer items-center gap-1 active:scale-95"
-              title="Passer au joueur suivant"
+              title="Passer au combattant suivant"
             >
               <span>Tour Suiv.</span>
             </button>
@@ -1914,7 +1912,7 @@
               type="button"
               id="btn-roll-initiative"
               class="hidden px-2 py-0.5 text-[10px] font-cinzel font-bold transition shadow cursor-pointer items-center gap-1 active:scale-95 bg-stone-900 border border-amber-600/70 text-amber-300 hover:bg-amber-950/60"
-              title="Lancer l'initiative d20 autonome pour tous les joueurs"
+              title="Lancer l'initiative (d20 + modificateur) des héros et des créatures de la scène"
             >
               <span>[d20] Initiative</span>
             </button>
@@ -2541,6 +2539,30 @@
               class="w-full px-3 py-1.5 bg-[#0c0a09] border border-red-950 text-rose-300 font-mono text-xs font-bold focus:outline-none focus:border-red-500 shadow-inner"
             >
           </div>
+        </div>
+
+        <!-- Taille & modificateur d'initiative -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="monster-size-input" class="block font-cinzel text-[11px] font-bold uppercase tracking-wider text-red-300 mb-1">Taille</label>
+            <select id="monster-size-input" class="w-full px-2 py-1.5 bg-[#0c0a09] border border-red-950 text-stone-100 text-xs focus:outline-none focus:border-red-500">
+              <option value="25">Petite</option>
+              <option value="40" selected>Moyenne</option>
+              <option value="90">Grande (2 cases)</option>
+              <option value="140">Énorme (3 cases)</option>
+              <option value="190">Gigantesque (4 cases)</option>
+            </select>
+          </div>
+          <div>
+            <label for="monster-init-input" class="block font-cinzel text-[11px] font-bold uppercase tracking-wider text-red-300 mb-1">Modif. d'initiative</label>
+            <input type="number" id="monster-init-input" min="-20" max="20" value="0" class="w-full px-3 py-1.5 bg-[#0c0a09] border border-red-950 text-stone-100 font-mono text-xs focus:outline-none focus:border-red-500">
+          </div>
+        </div>
+
+        <!-- Illustration -->
+        <div>
+          <label for="monster-image-input" class="block font-cinzel text-[11px] font-bold uppercase tracking-wider text-red-300 mb-1">Illustration (facultatif)</label>
+          <input type="file" id="monster-image-input" accept="image/png,image/jpeg,image/webp" class="w-full text-xs text-stone-300">
         </div>
 
         <!-- Couleur du socle -->
@@ -3868,5 +3890,6 @@
   <!-- Script Client VTT SPA -->
   <script src="/js/app.js"></script>
   <script src="/js/features/campaign-ui.js"></script>
+  <script src="/js/features/combat-ui.js"></script>
 </body>
 </html>

@@ -4,6 +4,29 @@ Toutes les modifications notables apportées à la plateforme Foundry Lite sont 
 
 ---
 
+## [v1.2.0] - 2026-12-27
+
+### Ajouté
+- Dés pour les joueurs (boutons et `/r`), lancés en leur nom.
+- Créatures dans l'initiative avec modificateur ; ordre conservé entre les manches et modifiable, tour précédent, fin de combat. Les créatures cachées ne sont pas révélées aux joueurs.
+- Édition d'un pion au clic droit : PV, nom, taille, illustration, modificateur.
+- Accès par le réseau local (`ALLOW_LAN`), adresses affichées au démarrage, lien d'invitation, guide de tunnel.
+- Fichier LICENSE (ISC).
+
+### Modifié
+- Exploration libre hors combat ; déplacements du MJ sans limite de vitesse, à travers les murs avec `Maj`.
+- Téléporteurs déclenchés par le serveur : ils fonctionnent enfin pour les joueurs, qui n'en reçoivent pas la position.
+- Chacun peut effacer ses propres traits de craie.
+- Styles, polices et confettis servis localement : aucune requête vers Internet.
+- `start.sh` et `start.bat` lancent `npm start` ; `npm run dev` utilise `node --watch` (nodemon retiré). Node.js 20.9 minimum.
+
+### Corrigé
+- Erreur `cumulativeDistPx` qui interrompait le dessin de la carte pendant un glisser.
+- Onglet actif illisible ; retour forcé à l'onglet Équipe 500 ms après la connexion.
+- Dépendances de production mises à jour (`npm audit --omit=dev` : aucune alerte).
+
+---
+
 ## [v1.1.0] - 2026-11-11
 
 - Réorganisation du stockage, des sessions et des médias ; outil hors ligne de migration des médias legacy avec simulation par défaut, formats limités et sauvegarde préalable. Voir le [guide d'exploitation](docs/OPERATIONS.md) pour les limites et précautions.

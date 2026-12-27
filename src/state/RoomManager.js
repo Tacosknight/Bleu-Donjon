@@ -2,6 +2,7 @@ const fs = require('fs/promises');
 const path = require('path');
 const crypto = require('node:crypto');
 const CampaignRepository = require('../persistence/CampaignRepository');
+const { turnMethods } = require('./turns');
 
 const ROOMS_FILE_PATH = path.join(__dirname, '../../data/rooms.json');
 const DEFAULT_DEBOUNCE_DELAY_MS = 1000;
@@ -755,7 +756,8 @@ class RoomManager {
       color: tokenData.color || '#dc2626',
       x: Number(tokenData.x) || 200,
       y: Number(tokenData.y) || 200,
-      size: Number(tokenData.size) || 40,
+      size: Math.max(20, Math.min(400, Number(tokenData.size) || 40)),
+      initiativeMod: Math.max(-20, Math.min(20, Math.trunc(Number(tokenData.initiativeMod)) || 0)),
       hp: tokenData.hp != null && tokenData.hp !== '' && Number.isFinite(Number(tokenData.hp)) ? Number(tokenData.hp) : 10,
       maxHp: tokenData.maxHp != null && tokenData.maxHp !== '' && Number.isFinite(Number(tokenData.maxHp)) ? Number(tokenData.maxHp) : 10,
       conditions: Array.isArray(tokenData.conditions) ? tokenData.conditions : []
@@ -764,6 +766,57 @@ class RoomManager {
     room.updatedAt = new Date().toISOString();
     this.triggerAutoSave();
     return newToken;
+  }
+
+  /**
+   * Modifie un pion existant (MJ). Le nom et les PV d'un héros viennent de sa fiche.
+   * @param {string} roomId 
+   * @param {string} tokenId 
+   * @param {Object} fields { name, hp, maxHp, size, color, icon, imageUrl, initiativeMod }
+   */
+  updateToken(roomId, tokenId, fields = {}) {
+    const room = this.getRoom(roomId);
+    const token = room.map.tokens.find((t) => t.id === tokenId);
+    if (!token) throw new Error('Pion introuvable.');
+    const has = (key) => fields[key] !== undefined;
+    const integer = (key, min, max, label) => {
+      const value = Number(fields[key]);
+      if (fields[key] === null || fields[key] === '' || !Number.isInteger(value) || value < min || value > max) throw new Error(`${label} : entier entre ${min} et ${max} attendu.`);
+      return value;
+    };
+    // Tout est validé avant la première modification.
+    const next = {};
+    if (has('size')) next.size = integer('size', 20, 400, 'Taille');
+    if (has('imageUrl')) {
+      if (fields.imageUrl !== null && (typeof fields.imageUrl !== 'string' || !/^\/api\/assets\/[0-9a-f-]{36}\?roomId=[^\s"'<>]+$/.test(fields.imageUrl))) throw new Error('Image de pion invalide.');
+      next.imageUrl = fields.imageUrl;
+    }
+    if (token.type === 'player') {
+      if (['name', 'hp', 'maxHp', 'color', 'icon', 'initiativeMod'].some(has)) throw new Error('Ces champs se modifient depuis la fiche du héros.');
+    } else {
+      if (has('name')) {
+        if (typeof fields.name !== 'string' || !fields.name.trim() || fields.name.length > 80) throw new Error('Nom de pion invalide (80 caractères maximum).');
+        next.name = fields.name.trim();
+      }
+      if (has('icon')) {
+        if (typeof fields.icon !== 'string' || !fields.icon.trim() || fields.icon.length > 16) throw new Error('Icône invalide.');
+        next.icon = fields.icon.trim();
+      }
+      if (has('color')) {
+        if (!/^#[0-9a-f]{6}$/i.test(fields.color)) throw new Error('Couleur invalide.');
+        next.color = fields.color;
+      }
+      if (has('initiativeMod')) next.initiativeMod = integer('initiativeMod', -20, 20, 'Modificateur');
+      if (has('maxHp')) next.maxHp = integer('maxHp', 0, 99999, 'PV maximum');
+      if (has('hp')) next.hp = integer('hp', 0, 99999, 'PV');
+      const maxHp = next.maxHp ?? token.maxHp;
+      if ((next.hp ?? token.hp) > maxHp) next.hp = maxHp;
+    }
+    Object.assign(token, next);
+    const entry = room.map.turnSystem?.turnOrder?.find((e) => e.id === tokenId);
+    if (entry) Object.assign(entry, { name: token.name, icon: token.icon, color: token.color, modifier: token.initiativeMod || 0 });
+    this._syncTurn(room);
+    return token;
   }
 
   /**
@@ -777,6 +830,7 @@ class RoomManager {
     const index = room.map.tokens.findIndex(t => t.id === tokenId);
     if (index !== -1) {
       const [removed] = room.map.tokens.splice(index, 1);
+      if (removed.type === 'monster') this._dropFromInitiative(room, tokenId);
       room.updatedAt = new Date().toISOString();
       this.triggerAutoSave();
       return removed;
@@ -1880,266 +1934,6 @@ class RoomManager {
     return spawned;
   }
 
-  /**
-   * Lance une nouvelle manche d'initiative autonome :
-   * Chaque joueur lance un d20, puis l'ordre du tour est déterminé par ordre décroissant des scores de d20.
-   * @param {string} roomId 
-   */
-  startNewRound(roomId, decrementPreviousPlayer = true) {
-    const room = this.getRoom(roomId);
-    if (!room.map) room.map = this.createDefaultMap();
-
-    const createdChars = (room.characters || []).filter((c) => c && c.created);
-    if (createdChars.length === 0) {
-      room.map.currentTurn = null;
-      if (room.map.turnSystem) {
-        room.map.turnSystem.turnOrder = [];
-        room.map.turnSystem.currentIndex = 0;
-      }
-      return null;
-    }
-
-    // Décrémenter les altérations d'état du joueur dont le tour s'achevait
-    const prevTurn = room.map.currentTurn;
-    const expiredConditions = [];
-    const updatedTokens = [];
-
-    if (prevTurn && decrementPreviousPlayer) {
-      const prevToken = (room.map.tokens || []).find(
-        (t) => t.type === 'player' && (t.slot === prevTurn.slot || (t.name && prevTurn.name && t.name.toLowerCase() === prevTurn.name.toLowerCase()))
-      );
-      if (prevToken) {
-        const decRes = this.decrementTokenConditions(roomId, prevToken.id);
-        if (decRes.expired.length > 0) expiredConditions.push(...decRes.expired);
-        if (decRes.token) updatedTokens.push(decRes.token);
-      }
-    }
-
-    // Décrémenter les altérations des monstres à chaque fin de manche
-    (prevTurn ? room.map.tokens || [] : []).forEach((t) => {
-      if (t.type === 'monster' && Array.isArray(t.conditions) && t.conditions.length > 0) {
-        const decRes = this.decrementTokenConditions(roomId, t.id);
-        if (decRes.expired.length > 0) expiredConditions.push(...decRes.expired);
-        if (decRes.token) updatedTokens.push(decRes.token);
-      }
-    });
-
-    // 1. Chaque joueur lance un d20 d'initiative
-    const orderWithRolls = createdChars.map((char) => {
-      const roll = Math.floor(Math.random() * 20) + 1;
-      const token = (room.map.tokens || []).find(
-        (t) => t.type === 'player' && (t.slot === char.slot || (t.name && char.name && t.name.toLowerCase() === char.name.toLowerCase()))
-      );
-      return {
-        slot: char.slot,
-        name: char.name,
-        icon: char.classIcon || char.raceIcon || '',
-        color: char.color || '#ef4444',
-        roll,
-        startX: token ? token.x : 0,
-        startY: token ? token.y : 0
-      };
-    });
-
-    // 2. Tri par score de d20 décroissant (ordre d'initiative)
-    orderWithRolls.sort((a, b) => {
-      if (b.roll !== a.roll) return b.roll - a.roll;
-      return a.slot - b.slot;
-    });
-
-    const currentRound = (room.map.turnSystem?.round || 0) + 1;
-
-    room.map.turnSystem = {
-      round: currentRound,
-      turnOrder: orderWithRolls,
-      currentIndex: 0,
-      active: true
-    };
-
-    const firstPlayer = orderWithRolls[0];
-    const firstToken = (room.map.tokens || []).find(
-      (t) => t.type === 'player' && (t.slot === firstPlayer.slot || (t.name && firstPlayer.name && t.name.toLowerCase() === firstPlayer.name.toLowerCase()))
-    );
-
-    room.map.currentTurn = {
-      slot: firstPlayer.slot,
-      name: firstPlayer.name,
-      icon: firstPlayer.icon,
-      color: firstPlayer.color,
-      roll: firstPlayer.roll,
-      round: currentRound,
-      orderIndex: 0,
-      totalPlayers: orderWithRolls.length,
-      startX: firstToken ? firstToken.x : firstPlayer.startX,
-      startY: firstToken ? firstToken.y : firstPlayer.startY,
-      timestamp: new Date().toISOString()
-    };
-
-    room.updatedAt = new Date().toISOString();
-    this.triggerAutoSave();
-
-    return {
-      round: currentRound,
-      turnOrder: orderWithRolls,
-      currentTurn: room.map.currentTurn,
-      isNewRound: true,
-      expiredConditions,
-      updatedTokens
-    };
-  }
-
-  /**
-   * Définit le tour de jeu actif sur un joueur spécifique
-   * @param {string} roomId 
-   * @param {number|string} slot 
-   */
-  setTurn(roomId, slot) {
-    const room = this.getRoom(roomId);
-    if (!room.map) room.map = this.createDefaultMap();
-    const slotNum = Number(slot);
-    const char = (room.characters || []).find((c) => c && c.slot === slotNum);
-    if (!char) {
-      throw new Error(`Personnage introuvable pour le slot #${slotNum}`);
-    }
-
-    const token = (room.map.tokens || []).find(
-      (t) => t.type === 'player' && (t.slot === char.slot || (t.name && char.name && t.name.toLowerCase() === char.name.toLowerCase()))
-    );
-
-    if (!room.map.turnSystem) {
-      room.map.turnSystem = { round: 1, turnOrder: [], currentIndex: 0, active: true };
-    }
-
-    const orderIndex = room.map.turnSystem.turnOrder.findIndex((p) => p.slot === slotNum);
-    if (orderIndex !== -1) {
-      room.map.turnSystem.currentIndex = orderIndex;
-    }
-
-    room.map.currentTurn = {
-      slot: char.slot,
-      name: char.name,
-      icon: char.classIcon || char.raceIcon || '[P]',
-      color: char.color || '#ef4444',
-      roll: orderIndex !== -1 ? room.map.turnSystem.turnOrder[orderIndex].roll : 10,
-      round: room.map.turnSystem.round || 1,
-      orderIndex: orderIndex !== -1 ? orderIndex : 0,
-      totalPlayers: room.map.turnSystem.turnOrder.length || 1,
-      startX: token ? token.x : 0,
-      startY: token ? token.y : 0,
-      timestamp: new Date().toISOString()
-    };
-
-    room.updatedAt = new Date().toISOString();
-    this.triggerAutoSave();
-
-    return {
-      round: room.map.turnSystem.round,
-      turnOrder: room.map.turnSystem.turnOrder,
-      currentTurn: room.map.currentTurn,
-      isNewRound: false
-    };
-  }
-
-  /**
-   * Fait avancer le tour de jeu au joueur suivant dans l'ordre d'initiative.
-   * Si tous les joueurs ont joué une fois (fin du tour d'ensemble), relance automatiquement
-   * un d20 d'initiative pour chacun et démarre la manche suivante.
-   * @param {string} roomId 
-   */
-  nextTurn(roomId) {
-    const room = this.getRoom(roomId);
-    if (!room.map) room.map = this.createDefaultMap();
-
-    const createdChars = (room.characters || []).filter((c) => c && c.created);
-    if (createdChars.length === 0) {
-      room.map.currentTurn = null;
-      return null;
-    }
-
-    // Décrémenter les altérations d'état du joueur qui vient de terminer son tour
-    const prevTurn = room.map.currentTurn;
-    const expiredConditions = [];
-    const updatedTokens = [];
-
-    if (prevTurn) {
-      const prevToken = (room.map.tokens || []).find(
-        (t) => t.type === 'player' && (t.slot === prevTurn.slot || (t.name && prevTurn.name && t.name.toLowerCase() === prevTurn.name.toLowerCase()))
-      );
-      if (prevToken) {
-        const decRes = this.decrementTokenConditions(roomId, prevToken.id);
-        if (decRes.expired.length > 0) expiredConditions.push(...decRes.expired);
-        if (decRes.token) updatedTokens.push(decRes.token);
-      }
-    }
-
-    let turnSystem = room.map.turnSystem;
-    if (!turnSystem || !Array.isArray(turnSystem.turnOrder) || turnSystem.turnOrder.length === 0) {
-      const roundRes = this.startNewRound(roomId, false);
-      if (roundRes) {
-        roundRes.expiredConditions = expiredConditions.concat(roundRes.expiredConditions || []);
-        roundRes.updatedTokens = updatedTokens.concat(roundRes.updatedTokens || []);
-      }
-      return roundRes;
-    }
-
-    // Filtrer les joueurs qui existent encore dans la salle
-    turnSystem.turnOrder = turnSystem.turnOrder.filter((p) =>
-      createdChars.some((c) => c.slot === p.slot)
-    );
-
-    if (turnSystem.turnOrder.length === 0) {
-      const roundRes = this.startNewRound(roomId, false);
-      if (roundRes) {
-        roundRes.expiredConditions = expiredConditions.concat(roundRes.expiredConditions || []);
-        roundRes.updatedTokens = updatedTokens.concat(roundRes.updatedTokens || []);
-      }
-      return roundRes;
-    }
-
-    // Si on a atteint la fin du tour d'ensemble -> Lancement autonome de la nouvelle manche !
-    if (turnSystem.currentIndex + 1 >= turnSystem.turnOrder.length) {
-      const roundRes = this.startNewRound(roomId, false);
-      if (roundRes) {
-        roundRes.expiredConditions = expiredConditions.concat(roundRes.expiredConditions || []);
-        roundRes.updatedTokens = updatedTokens.concat(roundRes.updatedTokens || []);
-      }
-      return roundRes;
-    }
-
-    // Sinon, passer au joueur suivant dans la manche en cours
-    turnSystem.currentIndex++;
-    const nextPlayer = turnSystem.turnOrder[turnSystem.currentIndex];
-    const nextToken = (room.map.tokens || []).find(
-      (t) => t.type === 'player' && (t.slot === nextPlayer.slot || (t.name && nextPlayer.name && t.name.toLowerCase() === nextPlayer.name.toLowerCase()))
-    );
-
-    room.map.currentTurn = {
-      slot: nextPlayer.slot,
-      name: nextPlayer.name,
-      icon: nextPlayer.icon,
-      color: nextPlayer.color,
-      roll: nextPlayer.roll,
-      round: turnSystem.round,
-      orderIndex: turnSystem.currentIndex,
-      totalPlayers: turnSystem.turnOrder.length,
-      startX: nextToken ? nextToken.x : 0,
-      startY: nextToken ? nextToken.y : 0,
-      timestamp: new Date().toISOString()
-    };
-
-    room.updatedAt = new Date().toISOString();
-    this.triggerAutoSave();
-
-    return {
-      round: turnSystem.round,
-      turnOrder: turnSystem.turnOrder,
-      currentTurn: room.map.currentTurn,
-      isNewRound: false,
-      expiredConditions,
-      updatedTokens
-    };
-  }
-
   // ------------------------------------------------------------
   // GESTION DU CARNET D'ENQUÊTE & TABLEAUX DE LIENS PARTAGÉS
   // ------------------------------------------------------------
@@ -2349,7 +2143,7 @@ class RoomManager {
   /**
    * Ajoute un trace de craie permanent a la scene active
    */
-  addDrawing(roomId, strokeData) {
+  addDrawing(roomId, strokeData, ownerId = null) {
     const room = this.getRoom(roomId);
     if (!room) return null;
 
@@ -2363,12 +2157,14 @@ class RoomManager {
     const drawing = {
       id: strokeData.id || `draw_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`,
       author: strokeData.author || 'Anonyme',
+      ownerId,
       color: strokeData.color || '#f8fafc',
       width: Number(strokeData.width) || 6,
       points: Array.isArray(strokeData.points) ? strokeData.points.slice(0, 500) : [],
       createdAt: strokeData.createdAt || Date.now()
     };
 
+    if (scene.drawings.some((d) => d.id === drawing.id)) return null;
     scene.drawings.push(drawing);
     // Limite de 800 traces permanents par scene pour preserver la memoire
     if (scene.drawings.length > 800) {
@@ -2381,8 +2177,9 @@ class RoomManager {
 
   /**
    * Supprime un trace de craie permanent specifique
+   * (ownerId fourni : uniquement si le trace appartient a cette identite)
    */
-  deleteDrawing(roomId, drawingId) {
+  deleteDrawing(roomId, drawingId, ownerId = null) {
     const room = this.getRoom(roomId);
     if (!room) return false;
 
@@ -2390,7 +2187,7 @@ class RoomManager {
     if (!scene || !Array.isArray(scene.drawings)) return false;
 
     const initialLen = scene.drawings.length;
-    scene.drawings = scene.drawings.filter((d) => d.id !== drawingId);
+    scene.drawings = scene.drawings.filter((d) => d.id !== drawingId || (ownerId && d.ownerId !== ownerId));
 
     if (scene.drawings.length !== initialLen) {
       this.triggerAutoSave();
@@ -2400,9 +2197,9 @@ class RoomManager {
   }
 
   /**
-   * Efface les traces de craie permanents (par auteur ou tous)
+   * Efface les traces de craie permanents (d'une identite ou tous)
    */
-  clearDrawings(roomId, { author, all = false }) {
+  clearDrawings(roomId, { ownerId, all = false }) {
     const room = this.getRoom(roomId);
     if (!room) return false;
 
@@ -2411,8 +2208,8 @@ class RoomManager {
 
     if (all) {
       scene.drawings = [];
-    } else if (author) {
-      scene.drawings = scene.drawings.filter((d) => d.author !== author);
+    } else if (ownerId) {
+      scene.drawings = scene.drawings.filter((d) => d.ownerId !== ownerId);
     } else {
       return false;
     }
@@ -2610,6 +2407,8 @@ class RoomManager {
     await this.repository.flush();
   }
 }
+
+Object.assign(RoomManager.prototype, turnMethods);
 
 const instance = new RoomManager();
 module.exports = instance;

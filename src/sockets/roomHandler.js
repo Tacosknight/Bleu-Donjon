@@ -1,5 +1,5 @@
 'use strict';
-function registerRoomHandlers(io, socket, { roomManager, roomService }) {
+function registerRoomHandlers(io, socket, { roomManager, roomService, shareableOrigins = () => [] }) {
   socket.on('room:create', async (data, callback) => {
     try {
       const roomId = String(data?.roomId || '').trim();
@@ -37,7 +37,7 @@ function registerRoomHandlers(io, socket, { roomManager, roomService }) {
     } catch (error) { callback?.({ success: false, error: error.message }); }
   });
   socket.on('room:invite', async (data, callback) => {
-    try { callback?.({ success: true, code: await roomService.invite(socket.data.roomId, socket.data.identityId, data?.characterId) }); }
+    try { callback?.({ success: true, code: await roomService.invite(socket.data.roomId, socket.data.identityId, data?.characterId), origins: shareableOrigins() }); }
     catch (error) { callback?.({ success: false, error: error.message }); }
   });
   socket.on('room:revoke', async (data, callback) => {

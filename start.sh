@@ -16,7 +16,8 @@ if [ ! -f .env ] && [ -f .env.example ]; then
 fi
 
 # 3. Installation des dépendances si nécessaire
-if [ ! -d "node_modules" ]; then
+# (relancé aussi après une mise à jour du projet)
+if [ ! -f node_modules/.package-lock.json ] || [ package-lock.json -nt node_modules/.package-lock.json ]; then
     echo "[INFO] Installation des dépendances npm..."
     npm install
 fi
@@ -24,4 +25,4 @@ fi
 # 4. Lancement
 echo "[INFO] Lancement sur http://localhost:3000..."
 which xdg-open > /dev/null && xdg-open http://localhost:3000 &
-npm run dev
+npm start

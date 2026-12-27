@@ -1,4 +1,0 @@
-{
-  "watch": ["server.js", "src/"],
-  "ignore": ["data/**", "public/**", "node_modules/**"]
-}

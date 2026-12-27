@@ -4,6 +4,12 @@
 
 // Initialisation du client Socket.io (reste ouvert en permanence entre les vues SPA)
 const socket = io({ autoConnect: false });
+
+/** Identifiant unique, y compris en HTTP sur le réseau local où crypto.randomUUID n'existe pas. */
+function newOperationId() {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  return [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
 let CURRENT_EPOCH = null;
 const sessionReady = fetch('/api/session', { credentials: 'same-origin' })
   .then(r => r.json())
@@ -37,6 +43,16 @@ let myCharacterId = null;
 function assignMyCharacter(character) {
   myCharacterId = character?.id ?? null;
   myAssignedSlot = character?.slot ?? null;
+}
+
+/** Le tour actif est-il celui de ce héros (par emplacement) ? */
+function isTurnOfSlot(turn, slot) {
+  return Boolean(turn) && Number.isInteger(turn.slot) && turn.slot === Number(slot);
+}
+
+function isTurnOfToken(turn, token) {
+  if (!turn || !token) return false;
+  return token.type === 'player' ? isTurnOfSlot(turn, token.slot) : turn.type === 'monster' && turn.tokenId === token.id;
 }
 
 function isMyPlayerToken(token) {
@@ -804,9 +820,9 @@ function switchView(tabId) {
     const isCurrent = tab.getAttribute('data-tab') === tabId;
     if (isCurrent) {
       tab.classList.remove('text-slate-400', 'hover:text-slate-200', 'hover:bg-slate-900');
-      tab.classList.add('bg-amber-500', 'text-slate-950', 'shadow');
+      tab.classList.add('rpg-btn-gold', 'text-slate-950', 'shadow');
     } else {
-      tab.classList.remove('bg-amber-500', 'text-slate-950', 'shadow');
+      tab.classList.remove('rpg-btn-gold', 'text-slate-950', 'shadow');
       tab.classList.add('text-slate-400', 'hover:text-slate-200', 'hover:bg-slate-900');
     }
   });
@@ -852,7 +868,7 @@ function setConnectionStatus(connected) {
  * Applique les restrictions d'interface :
  * - Tant qu'aucune salle n'est rejointe : les onglets Équipe, Taverne et Carte sont complètement masqués
  * - Quand une salle est rejointe : les onglets apparaissent
- * - Si l'utilisateur est Joueur : boutons +/- et crayon masqués, dés masqués
+ * - Si l'utilisateur est Joueur : boutons +/- et crayon masqués
  */
 function applyRolePermissions() {
   const isJoined = Boolean(CURRENT_ROOM);
@@ -887,12 +903,6 @@ function applyRolePermissions() {
     btn.style.display = isMJ ? '' : 'none';
   });
 
-  // 3. Barre de boutons rapides de dés dans la Taverne
-  const quickDiceBar = document.getElementById('mj-quick-dice-bar');
-  if (quickDiceBar) {
-    quickDiceBar.style.display = isMJ ? '' : 'none';
-  }
-
   // 4. Sélecteur de cible de dés
   if (mjTargetContainer) {
     mjTargetContainer.style.display = isMJ ? '' : 'none';
@@ -900,9 +910,7 @@ function applyRolePermissions() {
 
   // 5. Placeholder du chat
   if (chatInput) {
-    chatInput.placeholder = isMJ 
-      ? 'Tapez un message ou /r 1d20+3...' 
-      : 'Tapez un message pour vos compagnons et le MJ...';
+    chatInput.placeholder = 'Tapez un message ou /r 1d20+3...';
   }
 
   // 5.1 Bouton Sauvegarder la Salle (Réservé au MJ connecté dans une salle)
@@ -1242,12 +1250,7 @@ function createCharacterCardHTML(char) {
 
   const charColor = char.color || '#ef4444';
 
-  const isCurrentTurn = Boolean(
-    tacticalMapState.currentTurn && (
-      (typeof tacticalMapState.currentTurn.slot === 'number' && Number(char.slot) === Number(tacticalMapState.currentTurn.slot)) ||
-      (char.name && tacticalMapState.currentTurn.name && char.name.toLowerCase() === tacticalMapState.currentTurn.name.toLowerCase())
-    )
-  );
+  const isCurrentTurn = isTurnOfSlot(tacticalMapState.currentTurn, char.slot);
 
   return `
     <article data-slot="${char.slot}" class="stone-card rpg-panel rpg-corner-brackets ${isCurrentTurn ? 'active-turn-card' : ''} p-5 shadow-2xl flex flex-col justify-between hover:brightness-105 transition duration-200" style="border-color: ${charColor}aa; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.85), inset 0 0 25px rgba(0,0,0,0.9), 0 0 15px ${charColor}25;">
@@ -1476,12 +1479,7 @@ function renderCharacter(slot, char) {
   card.style.boxShadow = `0 10px 25px -5px rgba(0,0,0,0.85), inset 0 0 25px rgba(0,0,0,0.9), 0 0 15px ${charColor}25`;
 
   // Vérifier si c'est le tour de ce personnage
-  const isCurrentTurn = Boolean(
-    tacticalMapState.currentTurn && (
-      (typeof tacticalMapState.currentTurn.slot === 'number' && Number(slot) === Number(tacticalMapState.currentTurn.slot)) ||
-      (char.name && tacticalMapState.currentTurn.name && char.name.toLowerCase() === tacticalMapState.currentTurn.name.toLowerCase())
-    )
-  );
+  const isCurrentTurn = isTurnOfSlot(tacticalMapState.currentTurn, slot);
   if (isCurrentTurn) {
     card.classList.add('active-turn-card');
   } else {
@@ -1883,7 +1881,7 @@ function emitDiceRoll(formula) {
 
   // Récupérer la cible sélectionnée par le MJ dans le combo box
   let target = null;
-  if (diceTargetSelect) {
+  if (diceTargetSelect && CURRENT_ROLE === 'mj') {
     const selectedVal = diceTargetSelect.value;
     if (selectedVal !== 'all') {
       const slotIndex = Number(selectedVal);
@@ -1901,6 +1899,8 @@ function emitDiceRoll(formula) {
     isMJ: CURRENT_ROLE === 'mj',
     target,
     formula: formula.trim()
+  }, (res) => {
+    if (res && !res.success) alert(res.error);
   });
 }
 
@@ -2144,29 +2144,31 @@ socket.on('map:settings_updated', (settings) => {
 });
 
 // Réception du changement de tour de jeu (MJ ou système d'initiative autonome)
-socket.on('turn:changed', ({ currentTurn, round, turnOrder, isNewRound }) => {
-  if (currentTurn) {
-    tacticalMapState.currentTurn = currentTurn;
-    if (typeof round === 'number') tacticalMapState.turnRound = round;
-    if (Array.isArray(turnOrder)) tacticalMapState.turnOrder = turnOrder;
+socket.on('turn:changed', ({ currentTurn, round, turnOrder }) => {
+  tacticalMapState.currentTurn = currentTurn || null;
+  if (typeof round === 'number') tacticalMapState.turnRound = round;
+  tacticalMapState.turnSystem = { ...tacticalMapState.turnSystem, round, turnOrder: turnOrder || [], active: Boolean(currentTurn) };
+  updateTurnDisplay(tacticalMapState.currentTurn);
 
-    if (typeof updateTurnDisplay === 'function') {
-      updateTurnDisplay(currentTurn);
-    }
-
-    const isMyTurn = (CURRENT_ROLE === 'player') && (
-      (typeof myAssignedSlot === 'number' && currentTurn.slot === myAssignedSlot)
-    );
-
-    if (isMyTurn) {
-      if (typeof playTurnChime === 'function') playTurnChime();
-      if (typeof showTurnNotificationAlert === 'function') showTurnNotificationAlert(currentTurn);
-    } else {
-      if (typeof hideTurnNotificationAlert === 'function') hideTurnNotificationAlert();
-    }
-
-    if (typeof requestMapRender === 'function') requestMapRender();
+  if (CURRENT_ROLE === 'player' && isTurnOfSlot(currentTurn, myAssignedSlot ?? -1)) {
+    playTurnChime();
+    showTurnNotificationAlert(currentTurn);
+  } else {
+    hideTurnNotificationAlert();
   }
+  requestMapRender();
+});
+
+// Pion modifié par le MJ (PV, nom, taille, image)
+socket.on('map:token_updated', ({ token }) => {
+  if (!token) return;
+  const index = (tacticalMapState.tokens || []).findIndex((t) => t.id === token.id);
+  if (index !== -1) tacticalMapState.tokens[index] = token;
+  if (hoveredToken?.id === token.id) {
+    hoveredToken = token;
+    hideMapTooltip(); // rouverte à jour au prochain survol
+  }
+  requestMapRender();
 });
 
 // Réception d'une réglette ou d'un gabarit de sort émis par un autre joueur ou le MJ
@@ -2703,14 +2705,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // 3. Boutons rapides de dés (Réservé au MJ)
+  // 3. Boutons rapides de dés
   document.addEventListener('click', (event) => {
     const diceBtn = event.target.closest('button[data-quick-dice]');
     if (diceBtn) {
-      if (CURRENT_ROLE !== 'mj') {
-        alert('Seul le Maître du Jeu a le pouvoir de lancer les dés.');
-        return;
-      }
       emitDiceRoll(diceBtn.getAttribute('data-quick-dice'));
     }
   });
@@ -2724,11 +2722,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const rollMatch = text.match(/^\/(?:r|roll)\s+(.+)$/i);
       if (rollMatch) {
-        if (CURRENT_ROLE !== 'mj') {
-          alert('Seul le Maître du Jeu a le pouvoir de lancer les dés.');
-          chatInput.value = '';
-          return;
-        }
         emitDiceRoll(rollMatch[1].trim());
       } else {
         socket.emit('chat:message', {
@@ -2996,17 +2989,15 @@ document.addEventListener('DOMContentLoaded', () => {
             charNameInput.value = existingChar.name;
           }
 
-          setTimeout(() => {
-            if (CURRENT_ROLE === 'player' && !hasForgedChar) {
-              if (charNameInput && !charNameInput.value) {
-                charNameInput.value = username;
-              }
-              updateCharacterPreview();
-              switchView('create-char');
-            } else {
-              switchView('team');
+          if (CURRENT_ROLE === 'player' && !hasForgedChar) {
+            if (charNameInput && !charNameInput.value) {
+              charNameInput.value = username;
             }
-          }, 500);
+            updateCharacterPreview();
+            switchView('create-char');
+          } else {
+            switchView('team');
+          }
         } else {
           logLobby(`Erreur : ${res?.error || 'Échec lors de la connexion à la salle.'}`, 'text-rose-400 font-bold');
         }
@@ -3273,6 +3264,7 @@ let panStart = { x: 0, y: 0 };
 let cameraStart = { x: 0, y: 0 };
 
 let draggedToken = null;
+let dragIgnoresWalls = false; // MJ : Maj pressée pendant le glisser
 let dragOffset = { x: 0, y: 0 };
 let dragTokenInitialPos = { x: 0, y: 0 };
 let dragWaypoints = []; // Points de passage pour le tracé du chemin (Ghost Pathing)
@@ -5153,7 +5145,7 @@ function drawMovementHalo(ctx, token, isHover, isDrag, dragStart) {
 
     if (segDist >= 1) {
       // Détection d'obstacle (mur ou gouffre) sur ce déplacement
-      const col = checkWallCollision(p1.x, p1.y, p2.x, p2.y, tokenRadius);
+      const col = dragIgnoresWalls ? { collided: false } : checkWallCollision(p1.x, p1.y, p2.x, p2.y, tokenRadius);
       if (col.collided) {
         anyCollision = true;
         blockingWall = col.wall;
@@ -5215,8 +5207,8 @@ function drawMovementHalo(ctx, token, isHover, isDrag, dragStart) {
     ctx.restore();
 
     // D. Badge récapitulatif global au-dessus du point d'arrivée
-    const totalDistM = (cumulativeDistPx / 50) * 1.5;
-    const totalCases = cumulativeDistPx / 50;
+    const totalDistM = (segDist / 50) * 1.5;
+    const totalCases = segDist / 50;
 
     let trajColor = '#38bdf8';
     let trajBorder = '#0284c7';
@@ -5231,7 +5223,7 @@ function drawMovementHalo(ctx, token, isHover, isDrag, dragStart) {
       trajText = isChasm
         ? `✕ Trajectoire Obstruée : Gouffre Infranchissable Détecté ! ✕`
         : `✕ Trajectoire Obstruée : Mur de Pierre Détecté ! ✕`;
-    } else if (cumulativeDistPx >= speed.standardPx - 1) {
+    } else if (segDist >= speed.standardPx - 1) {
       trajColor = '#38bdf8';
       trajBorder = '#0284c7';
       trajText = speed.isSlowed
@@ -5944,12 +5936,7 @@ function drawToken(ctx, token, isHovered, isDragged) {
   }
 
   // Aura animée et voyante si c'est le tour de ce joueur/pion
-  const isCurrentTurn = Boolean(
-    tacticalMapState.currentTurn && (
-      (typeof tacticalMapState.currentTurn.slot === 'number' && token.slot === tacticalMapState.currentTurn.slot) ||
-      (token.name && tacticalMapState.currentTurn.name && token.name.toLowerCase() === tacticalMapState.currentTurn.name.toLowerCase())
-    )
-  );
+  const isCurrentTurn = isTurnOfToken(tacticalMapState.currentTurn, token);
 
   if (isCurrentTurn) {
     ctx.save();
@@ -7113,22 +7100,21 @@ function findPropAtPoint(worldX, worldY, padding = 8) {
 function canUserMoveToken(token) {
   if (!token) return false;
 
+  // Le MJ a un contrôle absolu sur tous les pions
+  if (CURRENT_ROLE === 'mj') return true;
+
   // Feature 5 : Entravé ou Endormi -> Incapable de se déplacer
   if (hasTokenCondition(token, 'restrained') || hasTokenCondition(token, 'asleep')) {
     return false;
   }
 
-  // Le MJ a un contrôle absolu sur tous les pions
-  if (CURRENT_ROLE === 'mj') return true;
-
-  // Un joueur ne peut déplacer que son propre pion et UNIQUEMENT pendant son tour actif
+  // Un joueur ne déplace que son propre pion : librement hors combat, à son tour en combat
   if (token.type === 'player') {
     const isOwner = isMyPlayerToken(token);
 
     if (!isOwner) return false;
 
-    // Vérification stricte du tour de jeu
-    if (!tacticalMapState.currentTurn) return false;
+    if (!tacticalMapState.currentTurn) return true;
     const isMyTurn = Number.isInteger(myAssignedSlot) && tacticalMapState.currentTurn.slot === myAssignedSlot;
 
     return Boolean(isMyTurn);
@@ -7656,25 +7642,10 @@ function initTacticalMapUI() {
     if (CURRENT_ROLE === 'mj') {
       const { x: worldX, y: worldY } = screenToWorld(e.clientX, e.clientY);
 
-      // Clic droit par le MJ sur n'importe quel pion : proposition de suppression rapide
+      // Clic droit par le MJ sur n'importe quel pion : édition (PV, nom, taille, image) ou retrait
       if (hoveredToken) {
-        const isPlayer = hoveredToken.type === 'player';
-        const promptMsg = isPlayer
-          ? `Voulez-vous retirer le pion de ${hoveredToken.name} de la carte ?\n(Vous pourrez le ré-invoquer à tout moment via le bouton "+ Pion Joueur")`
-          : `Voulez-vous retirer le monstre "${hoveredToken.name}" de la carte ?`;
-
-        if (confirm(promptMsg)) {
-          const tokenId = hoveredToken.id;
-          socket.emit('map:remove_token', { roomId: CURRENT_ROOM, tokenId, role: CURRENT_ROLE }, (res) => {
-            if (res?.success) {
-              tacticalMapState.tokens = (tacticalMapState.tokens || []).filter((t) => t.id !== tokenId);
-              hoveredToken = null;
-              hideMapTooltip();
-              rebuildFogCanvas();
-              requestMapRender();
-            }
-          });
-        }
+        isMapPanning = false;
+        window.openTokenEditor(hoveredToken.id);
         return;
       }
 
@@ -7767,6 +7738,10 @@ function initTacticalMapUI() {
       // Outil Gomme à Craie
       if (mapActiveTool === 'chalk-eraser') {
         const targetDrawing = findDrawingAtPoint(worldX, worldY, 15);
+        if (targetDrawing && CURRENT_ROLE !== 'mj' && !targetDrawing.mine) {
+          showShortcutTriggerFeedback('Vous ne pouvez effacer que vos propres tracés', '');
+          return;
+        }
         if (targetDrawing && CURRENT_ROOM) {
           socket.emit('draw:erase', { roomId: CURRENT_ROOM, drawingId: targetDrawing.id });
           tacticalMapState.drawings = (tacticalMapState.drawings || []).filter((d) => d.id !== targetDrawing.id);
@@ -7987,6 +7962,7 @@ function initTacticalMapUI() {
           }
           if (canUserMoveToken(clickedToken)) {
             draggedToken = clickedToken;
+            dragIgnoresWalls = false;
             dragTokenInitialPos = { x: clickedToken.x, y: clickedToken.y };
             dragOffset = { x: worldX - clickedToken.x, y: worldY - clickedToken.y };
             dragWaypoints = [];
@@ -8147,7 +8123,9 @@ function initTacticalMapUI() {
       }
 
       // Détection de collision physique contre les murs (joueurs ET monstres bloqués)
-      const collision = checkWallCollision(draggedToken.x, draggedToken.y, targetX, targetY, tokenRadius);
+      // Maj maintenue par le MJ : le pion traverse les murs.
+      dragIgnoresWalls = CURRENT_ROLE === 'mj' && (dragIgnoresWalls || e.shiftKey);
+      const collision = dragIgnoresWalls ? { collided: false } : checkWallCollision(draggedToken.x, draggedToken.y, targetX, targetY, tokenRadius);
 
       if (!collision.collided) {
         draggedToken.x = targetX;
@@ -8181,6 +8159,7 @@ function initTacticalMapUI() {
           x: draggedToken.x,
           y: draggedToken.y,
           preview: true,
+          ignoreWalls: dragIgnoresWalls,
           role: CURRENT_ROLE
         });
       }
@@ -8424,7 +8403,7 @@ function initTacticalMapUI() {
           ephemeralDrawings.push({ ...stroke, maxAge: 5000 });
         } else {
           if (!Array.isArray(tacticalMapState.drawings)) tacticalMapState.drawings = [];
-          tacticalMapState.drawings.push(stroke);
+          tacticalMapState.drawings.push({ ...stroke, mine: true });
         }
 
         socket.emit('draw:stroke', { roomId: CURRENT_ROOM, stroke });
@@ -8552,24 +8531,18 @@ function initTacticalMapUI() {
       if (CURRENT_ROOM) {
         socket.emit('map:move_token', {
           epoch: CURRENT_EPOCH,
-          operationId: crypto.randomUUID(),
+          operationId: newOperationId(),
           roomId: CURRENT_ROOM,
           tokenId: movedTokenId,
           x: draggedToken.x,
-          y: draggedToken.y
+          y: draggedToken.y,
+          ignoreWalls: dragIgnoresWalls
         }, (response) => {
           if (response?.success && response.token) {
             const index = tacticalMapState.tokens.findIndex(t => t.id === movedTokenId);
             if (index !== -1) tacticalMapState.tokens[index] = response.token;
-            const teleporter = findTeleporterAtPoint(response.token.x, response.token.y, 35);
-            if (teleporter && response.token.type === 'player') {
-              socket.emit('scene:trigger_teleporter', {
-                roomId: CURRENT_ROOM, epoch: CURRENT_EPOCH,
-                teleporterId: teleporter.id, tokenId: movedTokenId
-              });
-            }
           } else if (response?.error) {
-            console.warn('Déplacement refusé :', response.error);
+            showShortcutTriggerFeedback(response.error, 'Déplacement refusé : ');
           }
           requestMapRender();
         });
@@ -8754,9 +8727,9 @@ function initChalkUI() {
       e.preventDefault();
       const authorName = CURRENT_USER_NAME || (CURRENT_ROLE === 'mj' ? 'Maître du Jeu' : 'Aventurier');
       if (CURRENT_ROOM) {
-        socket.emit('draw:clear', { roomId: CURRENT_ROOM, author: authorName, all: false }, (res) => {
+        socket.emit('draw:clear', { roomId: CURRENT_ROOM, all: false }, (res) => {
           if (res?.success) {
-            tacticalMapState.drawings = (tacticalMapState.drawings || []).filter((d) => d.author !== authorName);
+            // Les tracés permanents sont retirés par la mise à jour du serveur.
             ephemeralDrawings = ephemeralDrawings.filter((d) => d.author !== authorName);
             requestMapRender();
           }
@@ -9266,7 +9239,7 @@ function initMonsterModalUI() {
   });
 
   // Soumission du formulaire
-  formAdd.addEventListener('submit', (e) => {
+  formAdd.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!CURRENT_ROOM || CURRENT_ROLE !== 'mj') return;
 
@@ -9279,6 +9252,13 @@ function initMonsterModalUI() {
     if (!name) {
       alert('Veuillez renseigner un nom pour la créature.');
       return;
+    }
+
+    let imageUrl = null;
+    const imageFile = document.getElementById('monster-image-input')?.files[0];
+    if (imageFile) {
+      try { imageUrl = await compressAndUploadImage(imageFile); }
+      catch (err) { alert(`Image refusée : ${err.message}`); return; }
     }
 
     // Spawn du monstre au centre de la vue courante
@@ -9297,7 +9277,9 @@ function initMonsterModalUI() {
         color,
         x: spawnX,
         y: spawnY,
-        size: 40
+        imageUrl,
+        initiativeMod: parseInt(document.getElementById('monster-init-input')?.value, 10) || 0,
+        size: parseInt(document.getElementById('monster-size-input')?.value, 10) || 40
       }
     }, (res) => {
       if (res?.success) {
@@ -9471,7 +9453,7 @@ function updateTurnDisplay(currentTurn) {
       turnNameEl.textContent = `${currentTurn.icon || '👤'} ${currentTurn.name}`;
       turnNameEl.style.color = currentTurn.color || '#f59e0b';
     } else {
-      turnNameEl.textContent = 'En attente';
+      turnNameEl.textContent = 'Exploration libre';
       turnNameEl.style.color = '#a8a29e';
     }
   }
@@ -9481,6 +9463,7 @@ function updateTurnDisplay(currentTurn) {
   if (roundEl) {
     const roundNum = tacticalMapState.turnRound || currentTurn?.round || 1;
     roundEl.textContent = `M. ${roundNum}`;
+    roundEl.classList.toggle('hidden', !currentTurn);
   }
 
   // Badge du jet d'initiative d20
@@ -9537,18 +9520,14 @@ function updateTurnDisplay(currentTurn) {
   // Mettre à jour l'aura arcanique dorée sur la fiche d'aventurier dans la vue Équipe
   document.querySelectorAll('article[data-slot]').forEach((card) => {
     const cardSlot = Number(card.getAttribute('data-slot'));
-    const isCurrent = Boolean(
-      currentTurn && (
-        (typeof currentTurn.slot === 'number' && cardSlot === currentTurn.slot) ||
-        (currentTurn.name && card.textContent && card.textContent.toLowerCase().includes(currentTurn.name.toLowerCase()))
-      )
-    );
+    const isCurrent = isTurnOfSlot(currentTurn, cardSlot);
     if (isCurrent) {
       card.classList.add('active-turn-card');
     } else {
       card.classList.remove('active-turn-card');
     }
   });
+  if (typeof window.renderInitiativePanel === 'function') window.renderInitiativePanel();
 }
 
 let turnAlertTimeout = null;
@@ -9596,10 +9575,7 @@ function initTurnControlsUI() {
         roomId: CURRENT_ROOM,
         role: CURRENT_ROLE
       }, (res) => {
-        if (res?.success && res.result?.currentTurn) {
-          updateTurnDisplay(res.result.currentTurn);
-          requestMapRender();
-        } else if (res?.error) {
+        if (res?.error) {
           alert(`Info : ${res.error}`);
         }
       });
@@ -9635,12 +9611,7 @@ function initTurnControlsUI() {
         roomId: CURRENT_ROOM,
         role: CURRENT_ROLE
       }, (res) => {
-        if (res?.success && res.result?.currentTurn) {
-          tacticalMapState.currentTurn = res.result.currentTurn;
-          tacticalMapState.turnRound = res.result.round;
-          updateTurnDisplay(res.result.currentTurn);
-          requestMapRender();
-        } else if (res?.error) {
+        if (res?.error) {
           alert(`Info : ${res.error}`);
         }
       });
@@ -10843,12 +10814,12 @@ function isAnyModalOpen() {
  * Affiche une brève notification discrète au centre du canvas lors de l'activation d'un raccourci
  */
 let shortcutToastTimeout = null;
-function showShortcutTriggerFeedback(actionName) {
+function showShortcutTriggerFeedback(actionName, prefix = 'Raccourci : ') {
   const toast = document.getElementById('hud-shortcut-toast');
   const toastText = document.getElementById('hud-shortcut-toast-text');
   if (!toast || !toastText) return;
 
-  toastText.textContent = `✦ Raccourci : ${actionName} ✦`;
+  toastText.textContent = `✦ ${prefix}${actionName} ✦`;
   toast.classList.remove('hidden');
   toast.style.opacity = '1';
 
