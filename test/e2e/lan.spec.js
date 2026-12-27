@@ -123,6 +123,7 @@ test('une rencontre complète se joue sur le réseau local, sans Internet', asyn
   await panel.getByLabel('Initiative de Ogre borgne').blur();
   await expect(panel.locator('.initiative-entry').first()).toContainText('Ogre borgne');
   await panel.getByRole('button', { name: /Ogre borgne$/ }).first().click();
+  await gm.getByRole('button', { name: 'Donner le tour' }).click();
   await expect(gm.locator('#turn-active-name')).toContainText('Ogre borgne');
   await expect(player.locator('#btn-finish-my-turn')).toBeHidden();
   await gm.locator('#btn-next-turn').click();

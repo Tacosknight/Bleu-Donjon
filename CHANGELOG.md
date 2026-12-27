@@ -4,6 +4,29 @@ Toutes les modifications notables apportées à Bleu Donjon sont consignées dan
 
 ---
 
+## [v1.10.0] - 2026-12-27
+
+Second écran du MJ.
+
+### Ajouté
+- Onglet « Diriger » sur le téléphone du MJ : tour suivant ou précédent, ordre d'initiative, pause, PV et états de chaque combattant, notes de la scène, écran de table et journal, sans passer par la carte.
+- Secrets gardés sur le téléphone lié : une case suffit pour que messages privés, jets cachés et notes n'arrivent plus sur l'ordinateur. Le serveur ne les lui envoie plus, y compris après un rechargement.
+- Dernier message privé affiché dans « Diriger », avec un bouton « Répondre ».
+- Écran de table cadré depuis le téléphone : vue de l'ordinateur, carte entière, combattant actif ou pion choisi. Un pion que la table ne voit pas ne peut pas être suivi.
+
+### Modifié
+- Toucher un nom dans l'initiative ouvre sa fiche rapide au lieu de lui donner le tour. Le bouton « Donner le tour » s'y trouve.
+- Les PV des créatures changent par pas : deux appuis rapides, ou deux appareils, s'additionnent.
+- Le cadrage de l'écran de table n'est plus transmis aux joueurs.
+
+### Corrigé
+- Un objet créé par le MJ garde son nom, sa position, son image et ses notes. Ils étaient perdus à la création.
+
+### Limites
+- Quand les secrets sont sur le téléphone, l'ordinateur montre encore les pions cachés et les pièges de la carte, dont le MJ a besoin pour jouer. Les pages du journal qui ne sont pas ouvertes à toute la table y disparaissent.
+
+---
+
 ## [v1.9.0] - 2026-12-27
 
 Préparer et réutiliser.

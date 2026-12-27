@@ -1,0 +1,28 @@
+'use strict';
+// Ordinateur « discret » : le MJ a gardé ses secrets sur son téléphone lié. Le serveur ne les envoie plus
+// aux autres navigateurs de la même identité, donc rien ne peut s'y afficher par mégarde.
+
+/** Ce navigateur est-il privé des secrets ? Jamais un appareil lié : c'est lui qui les montre. */
+function isDiscreet(socket, room) {
+  return Boolean(room && !socket.data.linked && !socket.data.asScreen && room.access?.members?.[socket.data.identityId]?.secretsOnPhone);
+}
+const privateRoll = value => 'total' in value && Boolean(value.visibility) && value.visibility !== 'public';
+/** Message ou jet que tout le monde n'a pas reçu, ou sa trace dans l'historique. */
+const isPrivate = value => Boolean(value && typeof value === 'object' && (value.whisper || privateRoll(value) || value.action === 'dice:roll'));
+
+/** Ligne du journal de table à taire. Une annonce sans identifiant ne concerne que le MJ : pièges, créatures cachées. */
+const isPrivateEntry = value => isPrivate(value) || !value.id;
+
+/** Copie sans messages privés, jets cachés, notes du MJ ni image réservée à quelques-uns. */
+function maskSecrets(value) {
+  if (Array.isArray(value)) return value.filter(item => !isPrivate(item)).map(maskSecrets);
+  if (!value || typeof value !== 'object') return value;
+  if (isPrivate(value)) return null;
+  const result = {};
+  for (const [key, item] of Object.entries(value)) {
+    if (key === 'gmNotes' || key === 'secretNotes') continue;
+    result[key] = key === 'notes' && Array.isArray(item) ? [] : key === 'shown' && item?.to ? null : maskSecrets(item);
+  }
+  return result;
+}
+module.exports = { isDiscreet, isPrivate, isPrivateEntry, maskSecrets };

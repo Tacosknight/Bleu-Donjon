@@ -6,20 +6,26 @@
   const phone = matchMedia('(max-width: 700px)');
   const toggle = document.getElementById('btn-toggle-dock');
   const tableTab = document.getElementById('nav-tab-table');
+  const leadTab = document.getElementById('nav-tab-lead');
   const card = document.getElementById('my-hero');
 
   const isOpen = () => !document.body.classList.contains('dock-closed');
   const syncTabs = () => {
     const covers = phone.matches && isOpen();
-    tableTab.classList.toggle('is-active', covers);
-    if (covers) tableTab.setAttribute('aria-current', 'page');
-    else tableTab.removeAttribute('aria-current');
+    if (!covers || CURRENT_ROLE !== 'mj') document.body.classList.remove('is-leading');
+    const leading = document.body.classList.contains('is-leading');
+    for (const [tab, active] of [[tableTab, covers && !leading], [leadTab, covers && leading]]) {
+      tab.classList.toggle('is-active', active);
+      if (active) tab.setAttribute('aria-current', 'page');
+      else tab.removeAttribute('aria-current');
+    }
     document.body.classList.toggle('table-covers', covers);
     // Sous le panneau plein écran, rien ne doit recevoir le clavier
     document.querySelector('.stage').inert = covers && document.body.dataset.view !== 'create-char';
-    if (isOpen()) { tableTab.classList.remove('has-news'); tableTab.setAttribute('aria-label', 'Jeu'); }
+    if (isOpen() && !leading) { tableTab.classList.remove('has-news'); tableTab.setAttribute('aria-label', 'Jeu'); }
   };
-  const setOpen = open => {
+  const setOpen = (open, leading = false) => {
+    document.body.classList.toggle('is-leading', leading);
     document.body.classList.toggle('dock-closed', !open);
     toggle.setAttribute('aria-expanded', String(open));
     syncTabs();
@@ -31,13 +37,15 @@
 
   toggle.addEventListener('click', () => setOpen(!isOpen()));
   tableTab.addEventListener('click', () => setOpen(true));
+  leadTab.addEventListener('click', () => { setOpen(true, true); window.renderLead(); });
+  window.addEventListener('campaign-options', () => { if (CURRENT_ROLE !== 'mj' && document.body.classList.contains('is-leading')) setOpen(false); });
   document.querySelectorAll('.nav-tab').forEach(tab => tab.addEventListener('click', () => window.showTable(false)));
   phone.addEventListener('change', () => setOpen(!phone.matches && window.innerWidth > 900));
   setOpen(window.innerWidth > 900);
 
   // Un message ou un jet arrivé pendant qu'on regarde autre chose
   const news = () => {
-    if (!phone.matches || isOpen()) return;
+    if (!phone.matches || (isOpen() && !document.body.classList.contains('is-leading'))) return;
     tableTab.classList.add('has-news');
     tableTab.setAttribute('aria-label', 'Jeu, du nouveau');
   };

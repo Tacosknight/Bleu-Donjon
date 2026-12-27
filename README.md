@@ -197,6 +197,10 @@ L'application assure une synchronisation multijoueur en temps réel via WebSocke
 - **Pions réservés :** visibles par certains joueurs, ou par le MJ seul.
 - **Second appareil du MJ (Campagne, Lier mon téléphone) :** un QR code lie son téléphone à la même identité.
 
+#### 16. Second écran du MJ
+- **Onglet Diriger (téléphone du MJ) :** tours, ordre, pause, PV, états, notes et cadrage de l'écran de table.
+- **Secrets sur le téléphone :** messages privés, jets cachés et notes ne sont plus envoyés à l'ordinateur.
+
 ---
 
 ### Architecture Technique
@@ -228,6 +232,7 @@ L'application assure une synchronisation multijoueur en temps réel via WebSocke
 │   │   │   ├── table-ui.js     # Jets, messages privés, réglages, éditeurs du MJ
 │   │   │   ├── library-ui.js   # Bibliothèque commune
 │   │   │   ├── journal-ui.js   # Journal partagé
+│   │   │   ├── lead-ui.js      # Second écran du MJ : onglet « Diriger », secrets
 │   │   │   ├── phone-ui.js     # Vue téléphone
 │   │   │   ├── accessibility-ui.js # Annonces, liste des pions, affichage, carte X
 │   │   │   └── icons.js        # Pictogrammes SVG
@@ -395,7 +400,7 @@ Accès par défaut : `http://localhost:3000`
 | `Maj` + flèches | Déplacer la vue |
 | `Maj + L` ou bouton « Pions » | Lister ce que montre la carte |
 
-- Sur téléphone, l'onglet **Jeu** réunit le héros, le tour, les dés et le chat.
+- Sur téléphone, l'onglet **Jeu** réunit le héros, le tour, les dés et le chat. Le MJ a en plus l'onglet **Diriger**.
 - **Aa** règle la taille du texte et le contraste de l'appareil.
 - **Carte X** prévient toute la table qu'il faut s'arrêter ou changer de sujet. Ni le MJ ni les joueurs ne savent qui l'a levée, et rien n'est enregistré.
 

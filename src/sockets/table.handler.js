@@ -1,5 +1,6 @@
 'use strict';
 const { isUserMJ } = require('./context');
+const { isDiscreet } = require('../security/discreet');
 
 /** Réglages de campagne et outils de préparation du MJ. */
 function registerTableHandlers(io, socket, { roomManager, undo }) {
@@ -26,6 +27,13 @@ function registerTableHandlers(io, socket, { roomManager, undo }) {
     for (const token of tokens) io.to(roomId).emit('map:token_added', { roomId, token });
     return { tokens };
   });
+  /** PV d'une créature, en plus ou en moins : deux appuis rapides, ou deux appareils, s'additionnent. */
+  on('map:adjust_hp', (roomId, { tokenId, change }) => {
+    const token = roomManager.getMapState(roomId).tokens.find(t => t.id === tokenId);
+    if (!token) throw new Error('Pion introuvable.');
+    if (!Number.isInteger(change) || Math.abs(change) > 9999) throw new Error('Changement de PV invalide.');
+    return { token: roomManager.updateToken(roomId, tokenId, { hp: Math.max(0, Math.min(token.maxHp > 0 ? token.maxHp : 9999, (Number(token.hp) || 0) + change)) }) };
+  });
   // La carte complète suit chaque commande : aucun événement propre n'est diffusé,
   // et une note du MJ ne quitte donc jamais sa projection.
   on('map:update_trap', (roomId, { trapId, fields }) => ({ trap: roomManager.updateTrap(roomId, trapId, fields) }));
@@ -36,9 +44,10 @@ function registerTableHandlers(io, socket, { roomManager, undo }) {
     return { grid, background, start, showWalls };
   });
   on('map:undo', roomId => undo.undo(roomId, socket.data.identityId));
-  on('note:add', (roomId, { note }) => ({ note: roomManager.addNote(roomId, note) }));
-  on('note:update', (roomId, { noteId, fields }) => ({ note: roomManager.updateNote(roomId, noteId, fields) }));
-  on('note:remove', (roomId, { noteId }) => { roomManager.removeNote(roomId, noteId); });
+  const notesHere = roomId => { if (isDiscreet(socket, roomManager.getRoom(roomId))) throw new Error('Vos notes sont sur votre téléphone.'); };
+  on('note:add', (roomId, { note }) => (notesHere(roomId), { note: roomManager.addNote(roomId, note) }));
+  on('note:update', (roomId, { noteId, fields }) => (notesHere(roomId), { note: roomManager.updateNote(roomId, noteId, fields) }));
+  on('note:remove', (roomId, { noteId }) => { notesHere(roomId); roomManager.removeNote(roomId, noteId); });
 
   const personal = { gm: false };
   // Carte X : la table est prévenue, jamais de qui. Ni journal, ni nom, ni trace.

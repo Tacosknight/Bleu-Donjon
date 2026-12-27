@@ -6,6 +6,7 @@ const { settingsOf } = require('../rules/settings');
 const { project } = require('../security/outbound');
 const { heroesOf } = require('../rules/party');
 const { journalSummary } = require('../state/journal');
+const { isDiscreet, maskSecrets } = require('../security/discreet');
 
 function createCampaignSync(io, services) {
   const { roomManager, roomService, sessions, shown } = services;
@@ -20,7 +21,12 @@ function createCampaignSync(io, services) {
     // Déjà réduits à ce que ce participant peut lire.
     const who = { role, identityId: viewer.data.identityId };
     const tokens = new Set(state.map.tokens.map(token => token.id));
-    return { ...state, shown: shown.for(room, who), ...(role !== 'screen' && { journal: journalSummary(room, who, id => tokens.has(id)) }) };
+    const rest = { shown: shown.for(room, who), ...(role !== 'screen' && { journal: journalSummary(room, who, id => tokens.has(id)) }) };
+    if (role !== 'mj') return { ...state, ...rest };
+    const secrets = { onPhone: Boolean(room.access.members[viewer.data.identityId]?.secretsOnPhone), linked: Boolean(viewer.data.linked) };
+    if (!isDiscreet(viewer, room)) return { ...state, ...rest, secrets };
+    // Un titre de page réservée en dit déjà trop.
+    return { ...state, ...maskSecrets(rest), journal: rest.journal.filter(page => page.shared === 'all'), secrets };
   }
 
   /** `always` : répondre même sans changement, pour annuler un déplacement affiché par avance. */
@@ -32,7 +38,7 @@ function createCampaignSync(io, services) {
     const state = stateFor(room, viewer, role);
     const previous = sent.get(viewer);
     // Restauration, changement de scène ou de rôle : repartir d'un état complet.
-    const key = [room.id, room.epoch, room.activeSceneId, role].join('|');
+    const key = [room.id, room.epoch, room.activeSceneId, role, isDiscreet(viewer, room)].join('|');
     const seq = (previous?.seq || 0) + 1;
     if (previous?.key !== key) {
       sent.set(viewer, { key, seq, state });

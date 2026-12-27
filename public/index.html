@@ -19,6 +19,7 @@
   <header class="topbar">
     <h1 class="topbar-room" id="current-room">Aucune</h1>
     <nav class="tabs" aria-label="Écrans">
+      <button type="button" class="tab phone-only gm-only" id="nav-tab-lead">Diriger</button>
       <button type="button" class="tab phone-only" id="nav-tab-table" aria-label="Jeu">Jeu</button>
       <button type="button" data-tab="map" class="nav-tab tab">Carte</button>
       <button type="button" data-tab="team" class="nav-tab tab">Équipe</button>
@@ -395,6 +396,7 @@
       </div>
       <p id="movement-paused" class="turn-paused hidden" role="status">Déplacements des joueurs suspendus.</p>
     </section>
+    <section class="lead gm-only" id="gm-lead" aria-label="Diriger la partie"></section>
     <section class="my-hero hidden" id="my-hero" aria-label="Mon héros"></section>
     <section class="initiative hidden" id="initiative-panel" aria-label="Ordre d’initiative"></section>
     <div class="party" id="party-list"></div>
@@ -630,6 +632,7 @@
   <script src="/js/features/library-ui.js"></script>
   <script src="/js/features/journal-ui.js"></script>
   <script src="/js/features/shown-ui.js"></script>
+  <script src="/js/features/lead-ui.js"></script>
   <script src="/js/features/phone-ui.js"></script>
   <script src="/js/features/accessibility-ui.js"></script>
 </body>

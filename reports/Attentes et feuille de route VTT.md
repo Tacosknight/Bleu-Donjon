@@ -118,6 +118,7 @@ Chaque version contient au plus un gros chantier (L). Échelle d'effort, tests c
 
 **Prérequis.** v1.8 pour la vue téléphone ; v1.9 pour l'appairage par QR code, le journal et les images.
 **Terminé quand.** Sur un vrai téléphone lié par QR code, le MJ mène une rencontre de trois manches sans toucher au PC : tours, PV, un état, un jet caché, une réponse privée et un cadrage de la TV. La liste ne compte aucun participant de plus. Un test prouve que rien de secret ne s'affiche sur le PC quand les panneaux y sont masqués.
+**État.** Développée le 27 décembre 2026. La rencontre de trois manches et le masquage sont vérifiés avec un téléphone simulé ; l'essai sur un vrai téléphone reste à faire.
 
 ### v2.0 : n'importe quel jeu simple (7-12 semaines)
 **Contenu.** Gros chantier unique : modèle commun pour personnages et PNJ, avec champs texte, nombre, compteur, case, liste et portrait, et des jets reliés à ces champs ; plusieurs modèles peuvent coexister dans une campagne. Livré avec **un modèle générique et un modèle 5E minimal**. Puis recueil de PNJ maison, fiche modifiable par son joueur, montrable et imprimable, et export du modèle en JSON documenté.

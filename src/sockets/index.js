@@ -34,6 +34,7 @@ function initSocketServer(httpServer, services, { isAllowedOrigin = origin => !o
     const identityId = services.sessions.fromRequest(socket.request);
     if (!identityId) return next(new Error('Session requise. Rechargez la page.'));
     socket.data.identityId = identityId;
+    socket.data.linked = services.sessions.isLinked(services.sessions.tokenFromRequest(socket.request));
     socket.data.services = services;
     next();
   });
@@ -99,6 +100,8 @@ function initSocketServer(httpServer, services, { isAllowedOrigin = origin => !o
     tell(identityId, event, payload) {
       for (const socket of io.sockets.sockets.values()) if (socket.data.identityId === identityId) socket.emit(event, payload);
     },
+    /** Navigateurs du MJ ouverts à cette table : l'ordinateur, ou les appareils liés. */
+    devicesOf: (roomId, identityId, linked) => [...io.sockets.sockets.values()].filter(s => s.data.roomId === roomId && s.data.identityId === identityId && !s.data.asScreen && Boolean(s.data.linked) === linked),
     dismiss: (roomId, identityId, message) => dismiss(roomId, message, socket => socket.data.identityId === identityId)
   };
   services.roomManager.onPersistenceError = (_error, roomId) => {
