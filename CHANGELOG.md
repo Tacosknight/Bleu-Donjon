@@ -4,6 +4,29 @@ Toutes les modifications notables apportées à la plateforme Foundry Lite sont 
 
 ---
 
+## [v1.3.0] - 2026-12-27
+
+### Ajouté
+- Formules composées, avantage, dés gardés ou retirés (`2d20kh1+5`, `1d20+1d4+2`, `4d6dl1`).
+- Plateau de dés sur tous les onglets et jets enregistrés par participant.
+- Jets publics, privés ou cachés au lanceur ; chuchotements (`/w`). Destinataires choisis par le serveur.
+- Réglages de campagne : vitesse, pièges, dégâts, vision, barres de PV, PV des créatures, pause des déplacements.
+- Barres de PV, manche et centrage dans le bandeau d'initiative.
+- Pions verrouillés, créatures dupliquées, états personnalisés, états sans limite de durée.
+- Pièges et zones réglables au clic droit, dégâts par formule.
+- Notes de carte réservées au MJ ; son du signal d'attention, désactivable.
+
+### Modifié
+- Tirages par le générateur cryptographique de Node.js.
+- L'export de campagne contient les réglages et les états personnalisés, pas les jets enregistrés.
+
+### Corrigé
+- Panneau des pièges : changer la difficulté ou masquer un piège créait un doublon ; « Réarmer » ne fonctionnait pas.
+- Un glisser de caméra au bouton droit n'ouvre plus de menu sous Windows.
+- Textes des états et pièges échappés dans l'interface.
+
+---
+
 ## [v1.2.0] - 2026-12-27
 
 ### Ajouté

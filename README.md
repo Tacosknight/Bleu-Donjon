@@ -73,15 +73,21 @@ L'application assure une synchronisation multijoueur en temps réel via WebSocke
 #### 3. La Taverne & Moteur de Dés Runiques
 - **Chronique roleplay synchrone :** Messages horodatés gravés sur fer forgé avec badge d'auteur et couleur d'équipe.
 - **Dés polyédriques runiques :** d4, d6, d8, d10, d12, d20 (doré), d100.
-- **Dés pour toute la table :** joueurs et MJ lancent, le résultat est calculé par le serveur et visible de tous.
-- **Commandes textuelles :** `/r` et `/roll` avec un seul type de dé et un modificateur (ex. `/roll 2d6+3`).
+- **Plateau de dés (bouton « Dés », sur tous les onglets) :** formule composée au clic, avantage et désavantage, jets nommés et enregistrés pour chaque participant.
+- **Formules composées :** `/r 1d20+1d4+2`, `/r 2d20kh1+5` (avantage), `/r 2d20kl1` (désavantage), `/r 4d6dl1`. `kh`/`kl` gardent les meilleurs/pires dés, `dh`/`dl` les retirent. 100 dés au plus.
+- **Visibilité d'un jet :** toute la table, lanceur et MJ, ou MJ seulement (le lanceur ne connaît pas le résultat). Le serveur choisit les destinataires. Le mode choisi dans le plateau vaut aussi pour `/r` et la barre rapide ; un cadenas le rappelle.
+- **Chuchotements :** menu à gauche du message ou `/w Nom message` (`/w mj message`). Le MJ ne voit pas ceux échangés entre joueurs.
+- **Tirage cryptographique :** générateur `crypto` de Node.js, côté serveur.
 - **Effets cinématographiques d20 :** Flash doré, secousse d'écran et particules pour les réussites critiques (20 naturel) ; pulsation rouge sang et fumée sombre pour les échecs critiques (1 naturel).
 
 #### 4. Carte Tactique & Moteur Canvas Avancé
 * **Déplacement fluide sans grille bloquante :** Glisser-déposer naturel des pions avec échelle métrique continue (1 case = 1.5 m = 50 px).
 * **Contrôle d'autorité et tours de combat :** Hors combat, les joueurs explorent librement avec leur héros ; en combat, ils le déplacent pendant leur tour. Le MJ déplace tous les pions sans limite de vitesse (`Maj` maintenue : à travers les murs).
 * **Initiative commune :** Héros (DEX) et créatures (modificateur propre) partagent un ordre conservé d'une manche à l'autre. Le MJ corrige les valeurs, réordonne, retire, revient au tour précédent ou termine le combat.
-* **Pions modifiables :** Clic droit du MJ sur un pion pour changer PV, nom, taille, illustration ou le retirer.
+* **Pions modifiables :** Clic droit du MJ sur un pion pour changer PV, nom, taille, illustration, verrouiller sa position, le dupliquer (créatures, 20 copies numérotées au plus) ou le retirer.
+* **Barres de PV** sur les pions et dans l'ordre d'initiative ; bouton `◎` pour centrer la vue sur un combattant.
+* **Notes du MJ :** menu « Objets & PNJ » → « Note du MJ ». Elles ne sont jamais transmises aux joueurs.
+* **Réglages de campagne :** le MJ active ou coupe séparément vitesse, pièges, dégâts et vision, masque les PV des créatures ou suspend les déplacements (« Pause »).
 * **Moteur Ghost Pathing & Périmètre de mouvement délimité :**
   * Ligne de visée directe avec encoches métriques tous les 1.5 m.
   * Périmètre de mouvement calculé dynamiquement (vitesse de base, traits raciaux, terrains difficiles, état au sol).
@@ -113,13 +119,14 @@ L'application assure une synchronisation multijoueur en temps réel via WebSocke
   * Flammes (`5`) : 4 dégâts continus + statut Brûlé.
   * Poison (`6`) : 3 dégâts continus + statut Empoisonné.
   * Acide (`7`) : 5 dégâts corrosifs immédiats.
+- **Zones réglables :** clic droit du MJ pour changer nom, dégâts (nombre ou formule comme `2d6+1`) et état infligé.
 - **Dissipation de zone (`8`) :** Retrait d'un clic d'une surface d'effet.
 
 #### 8. Pièges & Secrets Détectables
 - **Mécanismes dissimulés :** Fosse secrète (`Shift + 1`, DD 12), Mâchoires d'acier (`Shift + 2`, DD 13), Fléchettes empoisonnées (`Shift + 3`, DD 14), Passage secret (`Shift + 4`, DD 13).
 - **Perception Passive automatique :** Si la perception passive d'un aventurier atteint le Degré de Difficulté (DD) du piège alors qu'il se trouve dans son champ de vision, le mécanisme est automatiquement révélé.
 - **Déclenchement physique :** Si un pion franchit la case d'un piège dissimulé, son mouvement est immédiatement interrompu et l'alerte retentit.
-- **Panneau d'administration des pièges (`K`) :** Inspection, révélation manuelle, désamorçage ou réarmement par le MJ.
+- **Panneau d'administration des pièges (`K`, ou clic droit sur un piège) :** Nom, difficulté, dégâts, état infligé, révélation manuelle, désamorçage ou réarmement par le MJ.
 
 #### 9. Conditions & Altérations d'État
 - **États inspirés de la 5e édition :**
@@ -130,6 +137,7 @@ L'application assure une synchronisation multijoueur en temps réel via WebSocke
   * *Brûlé (Burning) :* Dégâts réguliers de feu.
   * *Empoisonné (Poisoned) :* Affaiblissement toxique continu.
   * *Invisible :* Pion masqué pour les autres joueurs, rendu en semi-transparence (`alpha 0.45`) pour le MJ et le propriétaire.
+- **États personnalisés :** nom, icône, couleur et description au choix du MJ ; durée en tours ou sans limite.
 - **Panneau d'administration (`A`) :** Application, retrait et décompte automatique de durée en rounds.
 
 #### 10. Gestionnaire de Scènes & Téléporteurs (Donjons Multi-Niveaux)
@@ -303,7 +311,7 @@ Accès par défaut : `http://localhost:3000`
 | `M` | Tous | Réglette tactique de mesure de distance |
 | `Q` | Tous | Craie tactique (dessin libre éphémère ou permanent) |
 | `Shift + Q` | Tous | Gomme à craie (ses propres traits ; tous pour le MJ) |
-| Clic droit sur un pion | MJ | Modifier ou retirer le pion |
+| Clic droit sur un pion, un piège, une zone ou une note | MJ | Modifier l'élément |
 | `Maj` pendant un glisser | MJ | Faire traverser les murs au pion |
 | `Alt + Clic` ou `I` | Tous | Émettre un signal d'attention lumineux (Ping) |
 | `W` | MJ | Tracer un segment de mur de pierre |
@@ -346,8 +354,9 @@ The application delivers real-time multiplayer synchronization via WebSockets wi
 
 * **Authentic cRPG Aesthetic:** Atmospheric UI reflecting an iron-clad grimoire with dark slate, aged vellum, forged metal trims, and glass liquid vials.
 * **Hero Forge & Party Ledger:** 10 ancestries, 6 classes, 20-point buy or server-rolled valid spread, origin titles, custom color signatures, and real-time vital tracking.
-* **Tavern Chat & Polyhedral Dice:** Real-time roleplay ledger, polyhedral runic dice (d4 to d100), rolls for players and GM alike, cinematic critical animations, and single-dice text syntax (`/roll 2d6+3`).
-* **Shared Initiative:** Heroes and creatures (own modifier) share one persistent order; the GM can edit, reorder, step back, or end combat. Right-click a token to edit HP, name, size, or art.
+* **Tavern Chat & Polyhedral Dice:** Real-time roleplay ledger, polyhedral runic dice (d4 to d100), rolls for players and GM alike, cinematic critical animations, compound formulas (`/roll 2d20kh1+5`, `1d20+1d4+2`), saved rolls, public, private or blind rolls, and whispers (`/w name message`).
+* **Shared Initiative:** Heroes and creatures (own modifier) share one persistent order; the GM can edit, reorder, step back, or end combat. Right-click a token to edit HP, name, size, or art, lock it, or duplicate it.
+* **Campaign Settings & GM Notes:** The GM can switch off speed limits, traps, damage, and vision separately, pause player movement, hide creature HP, and pin notes that never reach players.
 * **Tactical Battlemap Canvas:** Free exploration outside combat, unrestricted GM moves (hold `Shift` to cross walls), freeform token motion (1 grid = 1.5 m = 50 px), direct trajectory ghost pathing, bounded movement radius, manual turn confirmation, and cursor-centered zoom.
 * **Dynamic Lighting & Fog of War:** Day/Night cycle, hero torches (12 m), static braziers, raycasted obstacle shadows, and persistent fog exploration.
 * **Walls, Chasms & Doors:** Stone walls (blocking line of sight and movement), chasms (blocking movement, open sight), and interactable doors with key locking.

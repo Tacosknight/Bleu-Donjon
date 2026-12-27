@@ -887,7 +887,7 @@
                 <span class="text-base">🎲</span>
                 <span class="font-cinzel text-xs font-bold uppercase tracking-wider text-[#fde047]">Chronique des Tirages de Dés</span>
               </div>
-              <span class="font-cinzel text-[10px] text-amber-400/80">Tirages MJ</span>
+              <span class="font-cinzel text-[10px] text-amber-400/80">Toute la table</span>
             </div>
             
             <div
@@ -922,7 +922,7 @@
 
         </div>
 
-        <!-- Rangée de Boutons Rapides de Dés (d4, d6, d8, d10, d12, d20, d100) - Réservée au MJ -->
+        <!-- Rangée de Boutons Rapides de Dés (d4, d6, d8, d10, d12, d20, d100) -->
         <div id="quick-dice-bar" class="flex items-center gap-2 mb-3 overflow-x-auto pb-1 text-stone-300">
           <span class="font-cinzel text-[11px] uppercase font-bold text-amber-400 tracking-wider whitespace-nowrap">Lancer une Rune :</span>
           <button type="button" data-quick-dice="1d4" class="rpg-runic-die">d4</button>
@@ -1628,6 +1628,20 @@
                 <div class="flex flex-col">
                   <span class="font-bold">Déposer un Objet / PNJ</span>
                   <span class="text-[10px] text-stone-400 font-crimson italic">Coffre, autel, levier, cadavre, livre...</span>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                id="map-tool-note"
+                data-map-tool="note"
+                class="map-tool-btn rpg-dropdown-item"
+                title="Écrire une note visible par le MJ seulement"
+              >
+                <span class="text-amber-300 font-bold">[✎]</span>
+                <div class="flex flex-col">
+                  <span class="font-bold">Note du MJ</span>
+                  <span class="text-[10px] text-stone-400 font-crimson italic">Jamais transmise aux joueurs</span>
                 </div>
               </button>
 
@@ -2807,6 +2821,8 @@
               <option value="2">2 tours</option>
               <option value="3" selected>3 tours (défaut)</option>
               <option value="5">5 tours</option>
+              <option value="10">10 tours</option>
+              <option value="0">Sans limite</option>
             </select>
           </div>
         </div>
@@ -3891,5 +3907,6 @@
   <script src="/js/app.js"></script>
   <script src="/js/features/campaign-ui.js"></script>
   <script src="/js/features/combat-ui.js"></script>
+  <script src="/js/features/table-ui.js"></script>
 </body>
 </html>

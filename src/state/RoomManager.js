@@ -2,6 +2,7 @@ const fs = require('fs/promises');
 const path = require('path');
 const crypto = require('node:crypto');
 const CampaignRepository = require('../persistence/CampaignRepository');
+const { tableOptionMethods, resolveDamage } = require('./tableOptions');
 const { turnMethods } = require('./turns');
 
 const ROOMS_FILE_PATH = path.join(__dirname, '../../data/rooms.json');
@@ -786,6 +787,7 @@ class RoomManager {
     };
     // Tout est validé avant la première modification.
     const next = {};
+    if (has('locked')) next.locked = fields.locked === true;
     if (has('size')) next.size = integer('size', 20, 400, 'Taille');
     if (has('imageUrl')) {
       if (fields.imageUrl !== null && (typeof fields.imageUrl !== 'string' || !/^\/api\/assets\/[0-9a-f-]{36}\?roomId=[^\s"'<>]+$/.test(fields.imageUrl))) throw new Error('Image de pion invalide.');
@@ -841,8 +843,8 @@ class RoomManager {
   /**
    * Retourne le catalogue des altérations d'état disponibles
    */
-  getConditionsList() {
-    return Object.values(RPG_CONDITIONS);
+  getConditionsList(roomId) {
+    return [...Object.values(RPG_CONDITIONS), ...(roomId ? this.getRoom(roomId).customConditions || [] : [])];
   }
 
   /**
@@ -860,7 +862,7 @@ class RoomManager {
     if (!token) throw new Error(`Pion introuvable sur la carte (ID: ${tokenId})`);
 
     if (!Array.isArray(token.conditions)) token.conditions = [];
-    const def = RPG_CONDITIONS[conditionId] || { id: conditionId, name: conditionId, icon: '[?]', color: '#f59e0b', desc: '' };
+    const def = RPG_CONDITIONS[conditionId] || this._condition(room, conditionId) || { id: conditionId, name: conditionId, icon: '[?]', color: '#f59e0b', desc: '' };
 
     const condObj = {
       id: def.id,
@@ -868,7 +870,8 @@ class RoomManager {
       icon: def.icon,
       color: def.color,
       desc: def.desc || '',
-      duration: Math.max(1, Number(duration) || 3)
+      // null : sans limite de durée, retiré à la main.
+      duration: duration === null || duration === 0 ? null : Math.max(1, Number(duration) || 3)
     };
 
     const existingIdx = token.conditions.findIndex((c) => c.id === conditionId);
@@ -941,6 +944,7 @@ class RoomManager {
     const remaining = [];
 
     token.conditions.forEach((c) => {
+      if (c.duration === null) { remaining.push(c); return; }
       const dur = (c.duration || 3) - 1;
       if (dur <= 0) {
         expired.push({ ...c, tokenName: token.name, tokenId: token.id });
@@ -1458,7 +1462,7 @@ class RoomManager {
    * @param {string} trapId 
    * @param {string} tokenId 
    */
-  triggerTrap(roomId, trapId, tokenId) {
+  triggerTrap(roomId, trapId, tokenId, { effects = true } = {}) {
     const room = this.getRoom(roomId);
     if (!room.map || !Array.isArray(room.map.traps)) throw new Error('Pièges introuvables.');
 
@@ -1470,14 +1474,15 @@ class RoomManager {
 
     let affectedToken = null;
     let appliedCondition = null;
+    const damage = effects ? resolveDamage(trap.damage) : 0;
 
     if (tokenId && Array.isArray(room.map.tokens)) {
       affectedToken = room.map.tokens.find((tok) => tok.id === tokenId);
       if (affectedToken) {
         // Application des dégâts
-        if (trap.damage > 0) {
+        if (damage > 0) {
           const hp = affectedToken.hp != null && affectedToken.hp !== '' ? Number(affectedToken.hp) : NaN;
-          affectedToken.hp = Math.max(0, (Number.isFinite(hp) ? hp : 10) - trap.damage);
+          affectedToken.hp = Math.max(0, (Number.isFinite(hp) ? hp : 10) - damage);
           if (affectedToken.type === 'player' && Array.isArray(room.characters)) {
             const char = room.characters.find(
               (c) => c && (c.slot === affectedToken.slot || (c.name && affectedToken.name && c.name.toLowerCase() === affectedToken.name.toLowerCase()))
@@ -1487,7 +1492,7 @@ class RoomManager {
         }
 
         // Application de l'altération d'état
-        if (trap.condition) {
+        if (effects && trap.condition) {
           const res = this.setTokenCondition(roomId, affectedToken.id, trap.condition, 3);
           appliedCondition = res.condition;
         }
@@ -1500,7 +1505,7 @@ class RoomManager {
     return {
       trap,
       token: affectedToken,
-      damage: trap.damage,
+      damage,
       condition: appliedCondition
     };
   }
@@ -1569,7 +1574,7 @@ class RoomManager {
     const token = (room.map.tokens || []).find((t) => t.id === tokenId);
     if (!token) throw new Error('Pion introuvable.');
 
-    const dmg = Number(zone.effect?.damage) || 0;
+    const dmg = resolveDamage(zone.effect?.damage);
     const condId = zone.effect?.condition || null;
 
     if (dmg > 0) {
@@ -2408,7 +2413,7 @@ class RoomManager {
   }
 }
 
-Object.assign(RoomManager.prototype, turnMethods);
+Object.assign(RoomManager.prototype, turnMethods, tableOptionMethods);
 
 const instance = new RoomManager();
 module.exports = instance;

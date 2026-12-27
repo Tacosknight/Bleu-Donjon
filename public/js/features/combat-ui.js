@@ -22,6 +22,8 @@
     return node;
   };
 
+  const tokenOf = entry => (tacticalMapState.tokens || []).find(t => entry.tokenId ? t.id === entry.tokenId : t.type === 'player' && t.slot === entry.slot);
+
   function combatantChip(entry, isGM, turn) {
     const id = entry.id ?? `player:${entry.slot}`;
     const active = turn && (turn.id ?? `player:${turn.slot}`) === id;
@@ -29,8 +31,28 @@
     chip.dataset.id = id;
     if (active) chip.setAttribute('aria-current', 'true');
     const name = `${entry.icon || ''} ${entry.name}`.trim();
+    const token = tokenOf(entry);
+    const extras = [];
+    if (token) extras.push(small('◎', `Centrer la vue sur ${entry.name}`, () => {
+      const rect = mapCanvas.getBoundingClientRect();
+      mapCamera.x = rect.width / 2 - token.x * mapCamera.zoom;
+      mapCamera.y = rect.height / 2 - token.y * mapCamera.zoom;
+      requestMapRender();
+    }));
+    if (token?.maxHp > 0 && campaignSettings.hpBars) {
+      const hp = document.createElement('meter');
+      hp.max = token.maxHp;
+      hp.low = token.maxHp * 0.25;
+      hp.high = token.maxHp * 0.5;
+      hp.optimum = token.maxHp;
+      hp.value = token.hp;
+      hp.className = 'w-12 h-3';
+      hp.title = `${token.hp} / ${token.maxHp} PV`;
+      hp.setAttribute('aria-label', `PV de ${entry.name}`);
+      extras.push(hp);
+    }
     if (!isGM) {
-      chip.append(el('span', name, 'font-bold text-amber-100'), el('span', String(entry.roll), 'font-mono text-amber-400'));
+      chip.append(el('span', name, 'font-bold text-amber-100'), el('span', String(entry.roll), 'font-mono text-amber-400'), ...extras);
       return chip;
     }
     const give = el('button', name, 'font-bold text-amber-100 hover:underline cursor-pointer');
@@ -43,7 +65,7 @@
     roll.className = 'w-14 px-1 bg-stone-900 border border-stone-700 font-mono text-amber-300';
     roll.setAttribute('aria-label', `Initiative de ${entry.name}`);
     roll.addEventListener('change', () => { if (roll.value !== '') send('turn:edit', { id, roll: Number(roll.value) }); });
-    chip.append(give, roll,
+    chip.append(give, roll, ...extras,
       small('◀', `Avancer ${entry.name} dans l’ordre`, () => send('turn:edit', { id, move: -1 })),
       small('▶', `Reculer ${entry.name} dans l’ordre`, () => send('turn:edit', { id, move: 1 })),
       small('✕', `Retirer ${entry.name} de l’initiative`, () => send('turn:edit', { id, remove: true })));
@@ -56,7 +78,8 @@
     const order = tacticalMapState.turnSystem?.turnOrder || [];
     const isGM = CURRENT_ROLE === 'mj';
     // Évite de recréer le bandeau (et de perdre la saisie) quand rien n'a changé.
-    const signature = JSON.stringify([isGM, turn?.id, turn?.slot, turn?.timestamp, order]);
+    const signature = JSON.stringify([isGM, turn?.id, turn?.slot, turn?.timestamp, order, campaignSettings.hpBars,
+      order.map(entry => { const t = tokenOf(entry); return t && [t.id, t.hp, t.maxHp]; })]);
     if (signature === drawn) return;
     drawn = signature;
     const visible = Boolean(turn);
@@ -64,6 +87,7 @@
     panel.classList.toggle('flex', visible);
     panel.replaceChildren();
     if (!visible) return;
+    panel.append(el('span', `Manche ${tacticalMapState.turnSystem?.round || turn.round || 1}`, 'font-cinzel font-bold text-amber-400'));
     if (isGM) panel.append(small('⏮ Tour préc.', 'Revenir au combattant précédent', () => send('turn:previous')));
     order.forEach(entry => panel.append(combatantChip(entry, isGM, turn)));
     if (isGM) panel.append(small('Fin du combat', 'Terminer le combat et rendre l’exploration libre', () => {
@@ -115,9 +139,15 @@
       label.append(clearImage, document.createTextNode('Retirer l’illustration actuelle'));
       d.body.append(label);
     }
-    const actions = el('div', null, 'flex flex-wrap gap-2');
+    const lockLabel = el('label', null, 'flex items-center gap-2 text-amber-200 text-sm');
+    const lock = document.createElement('input');
+    lock.type = 'checkbox';
+    lock.checked = Boolean(token.locked);
+    lockLabel.append(lock, document.createTextNode('Verrouiller la position'));
+    d.body.append(lockLabel);
+    const actions = el('div', null, 'flex flex-wrap items-end gap-2');
     actions.append(button('Enregistrer', run(d.status, async () => {
-      const fields = { size: Number(sizeField.control.value) };
+      const fields = { size: Number(sizeField.control.value), locked: lock.checked };
       if (!isPlayer) {
         fields.name = inputs.name.control.value;
         for (const key of ['hp', 'maxHp', 'initiativeMod']) fields[key] = inputs[key].control.value === '' ? null : Number(inputs[key].control.value);
@@ -131,6 +161,17 @@
       await emit('map:remove_token', { tokenId });
       d.box.close();
     })));
+    if (!isPlayer) {
+      const count = field('Copies', 'number');
+      count.control.min = 1;
+      count.control.max = 20;
+      count.control.value = 1;
+      count.wrapper.classList.add('w-24');
+      actions.append(count.wrapper, button('Dupliquer', run(d.status, async () => {
+        const { tokens } = await emit('map:duplicate_token', { tokenId, count: Number(count.control.value) });
+        d.status.textContent = `${tokens.length} copie(s) ajoutée(s), PV au maximum.`;
+      })));
+    }
     d.body.append(actions);
   };
 })();

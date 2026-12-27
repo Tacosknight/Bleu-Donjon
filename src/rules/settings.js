@@ -1,0 +1,19 @@
+'use strict';
+// Automatisations et affichages réglables par campagne. Les valeurs par défaut
+// reproduisent le comportement des versions sans réglages.
+const DEFAULT_SETTINGS = Object.freeze({
+  speedLimit: true,      // vitesse des héros limitée par le serveur
+  traps: true,           // déclenchement et détection automatiques des pièges
+  damage: true,          // dégâts et états appliqués par pièges et zones
+  vision: true,          // vue des joueurs limitée par murs, lumière et brouillard
+  hpBars: true,          // barres de PV sur les pions
+  monsterHp: true,       // PV des créatures transmis aux joueurs
+  movementPaused: false  // déplacements des joueurs suspendus
+});
+const isFlag = (input, key) => Boolean(input) && typeof input === 'object' && typeof input[key] === 'boolean';
+
+function normalizeSettings(input, base = DEFAULT_SETTINGS) {
+  return Object.fromEntries(Object.keys(DEFAULT_SETTINGS).map(key => [key, isFlag(input, key) ? input[key] : base[key]]));
+}
+const settingsOf = room => normalizeSettings(room?.settings);
+module.exports = { DEFAULT_SETTINGS, normalizeSettings, settingsOf };

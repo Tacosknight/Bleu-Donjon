@@ -140,6 +140,10 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
         throw new Error(`Pion introuvable : ${tokenId}`);
       }
 
+      if (token.locked) throw new Error('Pion verrouillé.');
+      const settings = roomManager.getSettings(roomId);
+      if (!isMJ && settings.movementPaused) throw new Error('Le MJ a suspendu les déplacements.');
+
       // Si le client n'est pas MJ, il ne peut déplacer que son propre pion et uniquement pendant son tour
       if (!isMJ) {
         const myChar = getPlayerCharacter(socket, roomId);
@@ -175,21 +179,21 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
       const previous = byRoom.get(movementKey);
       const spent = turnKey && previous?.turnKey === turnKey ? previous.spent : 0;
       const character = getPlayerCharacter(socket, roomId);
-      const move = tactical.validateMove({ map: mapState, token, character, x, y, free: isMJ, ignoreWalls: isMJ && data?.ignoreWalls === true, spent, previouslySlowed: previous?.turnKey === turnKey && previous?.slowed });
+      const move = tactical.validateMove({ map: mapState, token, character, x, y, free: isMJ, ignoreWalls: isMJ && data?.ignoreWalls === true, speedLimit: settings.speedLimit, traps: settings.traps, spent, previouslySlowed: previous?.turnKey === turnKey && previous?.slowed });
       if (data?.preview) { if (typeof callback === 'function') callback({ success: true, preview: true, x: move.x, y: move.y, length: move.length }); return; }
       const origin = { x: token.x, y: token.y };
       const updatedToken = roomManager.moveToken(roomId, tokenId, move.x, move.y);
       if (!isMJ && turnKey) byRoom.set(movementKey, { turnKey, spent: spent + move.length, slowed: move.slowed });
       if (move.trap && !isMJ) {
-        const result = roomManager.triggerTrap(roomId, move.trap.id, tokenId);
+        const result = roomManager.triggerTrap(roomId, move.trap.id, tokenId, { effects: settings.damage });
         io.to(roomId).emit('map:trap_triggered', { roomId, trapId: move.trap.id, ...result });
       }
-      for (const zone of mapState.zones || []) if (!isMJ && zone.type === 'hazard' && tactical.pointInZone(updatedToken, zone)) {
+      for (const zone of mapState.zones || []) if (!isMJ && settings.damage && zone.type === 'hazard' && tactical.pointInZone(updatedToken, zone)) {
         const result = roomManager.applyHazardZone(roomId, zone.id, tokenId);
         io.to(roomId).emit('map:hazard_triggered', { roomId, zoneId: zone.id, tokenId, ...result });
       }
       const passive = tactical.passivePerception(character, updatedToken);
-      for (const trap of mapState.traps || []) if (!trap.revealed && !trap.triggered && !trap.disarmed && passive >= (trap.dc || 12) && tactical.distance(updatedToken, trap) <= Math.min(200, tactical.visionRadius(updatedToken, character, mapState)) && tactical.lineOfSight(updatedToken, trap, mapState.walls || [])) {
+      if (settings.traps) for (const trap of mapState.traps || []) if (!trap.revealed && !trap.triggered && !trap.disarmed && passive >= (trap.dc || 12) && tactical.distance(updatedToken, trap) <= Math.min(200, tactical.visionRadius(updatedToken, character, mapState)) && tactical.lineOfSight(updatedToken, trap, mapState.walls || [])) {
         const result = roomManager.revealTrap(roomId, trap.id, character?.name, passive, trap.dc);
         io.to(roomId).emit('map:trap_revealed', { roomId, trapId: trap.id, ...result });
       }
@@ -909,7 +913,7 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
         }
       }
 
-      const result = roomManager.setTokenCondition(roomId, tokenId, conditionId, duration || 3);
+      const result = roomManager.setTokenCondition(roomId, tokenId, conditionId, duration);
 
       io.to(roomId).emit('token:conditions_updated', {
         roomId,
@@ -921,7 +925,7 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
 
       io.to(roomId).emit('chat:broadcast', {
         sender: 'Altération d\'État',
-        text: `${result.token.name || 'Un combattant'} est désormais sous l'effet [${result.condition.name}] (${result.condition.duration} tours).`,
+        text: `${result.token.name || 'Un combattant'} est désormais sous l'effet [${result.condition.name}]${result.condition.duration ? ` (${result.condition.duration} tours)` : ''}.`,
         timestamp: new Date().toISOString(),
         color: result.condition.color || '#f59e0b',
         isMJ: isMJ
@@ -1042,7 +1046,7 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
   socket.on('token:get_conditions_catalogue', (data, callback) => {
     try {
       const cb = typeof data === 'function' ? data : callback;
-      const list = roomManager.getConditionsList();
+      const list = roomManager.getConditionsList(isUserMJ(socket, socket.data?.roomId) ? socket.data.roomId : null);
       if (typeof cb === 'function') {
         cb({ success: true, conditions: list });
       }
@@ -1737,6 +1741,7 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
       const roomId = data?.roomId || socket.data?.roomId || 'table-ronde';
       const { teleporterId, tokenId } = data || {};
       if (!isUserMJ(socket, roomId)) {
+        if (roomManager.getSettings(roomId).movementPaused) throw new Error('Le MJ a suspendu les déplacements.');
         const character = getPlayerCharacter(socket, roomId);
         const map = roomManager.getMapState(roomId);
         const token = (map.tokens || []).find(t => t.id === tokenId);

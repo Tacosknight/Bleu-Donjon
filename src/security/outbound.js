@@ -14,7 +14,7 @@ function stripPrivate(value, retainGameSecrets = false) {
   if (!value || typeof value !== 'object') return value;
   const result = {};
   for (const [key, item] of Object.entries(value)) {
-    if (/^(access|password|recoveryHash|sessions|invitations|ownerId|identityId|socketId|__proto__|constructor|prototype)$/.test(key) || (key === 'secretNotes' && !retainGameSecrets)) continue;
+    if (/^(access|password|recoveryHash|sessions|invitations|savedRolls|ownerId|identityId|socketId|__proto__|constructor|prototype)$/.test(key) || (key === 'secretNotes' && !retainGameSecrets)) continue;
     result[key] = stripPrivate(item, retainGameSecrets);
   }
   return result;
@@ -65,7 +65,7 @@ function project(value, socket, roomManager, event = '') {
     if (Array.isArray(input)) return input.map(v => walk(v));
     const out = {};
     for (const [k, item] of Object.entries(input)) {
-      if (/^(access|password|recoveryHash|sessions|invitations|secretNotes|ownerId|identityId|socketId|__proto__|constructor|prototype)$/.test(k)) continue;
+      if (/^(access|password|recoveryHash|sessions|invitations|savedRolls|secretNotes|ownerId|identityId|socketId|__proto__|constructor|prototype)$/.test(k)) continue;
       if (k === 'ownCharacterId' || k === 'ownSlot') {
         const own = (room.characters || []).find(c => viewer.identityId && c.ownerId === viewer.identityId);
         out[k] = (k === 'ownSlot' ? own?.slot : own?.id) ?? null;
@@ -84,9 +84,10 @@ function project(value, socket, roomManager, event = '') {
   return walk(value);
 }
 function createOutbound(io, roomManager, roomService, sessions) {
-  function send(target, excluded, event, payload) {
+  function send(target, excluded, event, payload, identities = null) {
     for (const socket of io.sockets.sockets.values()) {
       if (excluded === socket.id || (target && !socket.rooms.has(target) && target !== socket.id)) continue;
+      if (identities && !identities.has(socket.data.identityId)) continue;
       if (sessions && sessions.fromRequest(socket.request) !== socket.data.identityId) continue;
       const member = roomService.membership(socket.data.roomId, socket.data.identityId);
       if (!member) continue;
@@ -97,6 +98,8 @@ function createOutbound(io, roomManager, roomService, sessions) {
   }
   return {
     to: target => ({ emit: (event, payload) => send(target, null, event, payload) }),
+    // Destinataires choisis par le serveur : messages et jets privés.
+    toIdentities: (target, ids) => ({ emit: (event, payload) => send(target, null, event, payload, new Set(ids)) }),
     in: target => ({ fetchSockets: () => io.in(target).fetchSockets() }),
     emit: () => { throw new Error('Global broadcasts are forbidden'); },
     socketFor(socket) {

@@ -1,7 +1,8 @@
 'use strict';
 const {distance,lineOfSight,visionRadius} = require('../rules/tactical');
+const {settingsOf} = require('../rules/settings');
 const pick=(o,keys)=>Object.fromEntries(keys.filter(k=>o && Object.hasOwn(o,k)).map(k=>[k,o[k]]));
-const tokenKeys=['id','type','slot','name','x','y','size','color','image','imageUrl','hp','maxHp','conditions','hasTorch','torchRadius','visionRadius'];
+const tokenKeys=['id','type','slot','name','x','y','size','color','image','imageUrl','hp','maxHp','conditions','hasTorch','torchRadius','visionRadius','locked'];
 const wallKeys=['id','x1','y1','x2','y2','wallType','blocksLight','blocksMovement','isOpen','isLocked'];
 const trapKeys=['id','x','y','r','label','type','subType','revealed','triggered','disarmed'];
 const zoneKeys=['id','x','y','w','h','r','shape','type','subType','color','label'];
@@ -10,6 +11,8 @@ function own(room,viewer) {
   return (room.map?.tokens||[]).find(t=>t.type==='player' && c && t.slot===c.slot);
 }
 function visible(room,viewer,object) {
+  // Vision désactivée : le MJ montre toute la carte, hors éléments cachés.
+  if(!settingsOf(room).vision) return Number.isFinite(object?.x) && Number.isFinite(object?.y);
   const t=own(room,viewer), map=room.map||{};
   if(!t || !Number.isFinite(object?.x) || !Number.isFinite(object?.y)) return false;
   const c=(room.characters||[]).find(c=>c.slot===t.slot);
@@ -19,9 +22,12 @@ function projectMap(room,viewer) {
   const map=room?.map||{};
   if(viewer?.role==='mj'||viewer?.role==='gm') return structuredClone(map);
   const out=pick(map,['id','name','backgroundUrl','lightingMode','fogEnabled','gridSize','snapToGrid','activeSceneId']);
+  const settings=settingsOf(room);
+  if(!settings.vision) out.fogEnabled=false;
   const mine=own(room,viewer);
   out.tokens=(map.tokens||[]).filter(t=>t===mine || (!t.invisible && !t.hidden && !(t.conditions||[]).some(c=>c==='invisible' || c?.id==='invisible' || c?.type==='invisible') && visible(room,viewer,t))).map(t=>{
     const safe=pick(t,tokenKeys);
+    if(!settings.monsterHp && t.type!=='player') { delete safe.hp; delete safe.maxHp; }
     if (Array.isArray(safe.conditions)) safe.conditions=safe.conditions.map(c=>typeof c === 'string' ? c : pick(c,['id','name','icon','color','desc','duration']));
     return safe;
   });

@@ -37,8 +37,8 @@
     wrapper.append(control);
     return { wrapper, control };
   };
-  const emit = (event, data = {}) => new Promise((resolve, reject) => {
-    if (!CURRENT_ROOM || CURRENT_ROLE !== 'mj' || !socket.connected) return reject(new Error('Connexion MJ requise.'));
+  const ask = (event, data = {}) => new Promise((resolve, reject) => {
+    if (!CURRENT_ROOM || !socket.connected) return reject(new Error('Connexion requise.'));
     const timer = setTimeout(() => reject(new Error('Le serveur ne répond pas.')), 10000);
     socket.emit(event, { roomId: CURRENT_ROOM, ...data }, (response) => {
       clearTimeout(timer);
@@ -46,6 +46,10 @@
       else resolve(response);
     });
   });
+  const emit = async (event, data) => {
+    if (CURRENT_ROLE !== 'mj') throw new Error('Connexion MJ requise.');
+    return ask(event, data);
+  };
   const run = (status, action) => async () => {
     status.textContent = '';
     try { await action(); } catch (error) { status.textContent = error.message || 'Une erreur est survenue.'; }
@@ -67,7 +71,7 @@
     return { box, body, status };
   };
   // Partagés avec les autres modules d'interface.
-  window.VttUI = { el, button, field, selectField, dialog, emit, run };
+  window.VttUI = { el, button, field, selectField, dialog, ask, emit, run };
   const activeScene = () => {
     const { scenes: _sceneSummaries, ...scene } = tacticalMapState;
     scene.id = tacticalMapState.activeSceneId;

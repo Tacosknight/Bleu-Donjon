@@ -56,8 +56,9 @@ function visionRadius(token, character, map) {
   else if(token.type==='player' && character && !token.hasTorch) n=25;
   return n;
 }
+// speedLimit / traps : automatisations que le MJ peut couper pour sa campagne.
 // free : déplacement par le MJ (ni vitesse, ni pièges) ; ignoreWalls : passe-muraille volontaire du MJ.
-function validateMove({map,token,character,x,y,spent=0,previouslySlowed=false,free=false,ignoreWalls=false}) {
+function validateMove({map,token,character,x,y,spent=0,previouslySlowed=false,free=false,ignoreWalls=false,speedLimit=true,traps:useTraps=true}) {
   if(!Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(token.x)||!Number.isFinite(token.y)) throw new Error('Coordonnées invalides.');
   const a={x:token.x,y:token.y}, b={x,y}, radius=(Number(token.size)||40)/2;
   if(!ignoreWalls) for(const w of map.walls||[]) if(w.blocksMovement!==false && !w.isOpen) {
@@ -66,9 +67,9 @@ function validateMove({map,token,character,x,y,spent=0,previouslySlowed=false,fr
   }
   if(free) return {x,y,length:distance(a,b),limit:Infinity,slowed:false,trap:null};
   const slowed=previouslySlowed || (map.zones||[]).some(z=>z.type==='difficult' && segmentInZone(a,b,z));
-  const length=distance(a,b), limit=speed(token,character,slowed);
+  const length=distance(a,b), limit=speedLimit ? speed(token,character,slowed) : Infinity;
   if(spent+length>limit+1e-6) throw new Error('Vitesse de déplacement dépassée.');
-  const traps=(map.traps||[]).filter(t=>!t.triggered&&!t.disarmed && distanceToSegment(t,a,b)<=(t.r||25)+radius*0.4).map(t=>{
+  const traps=(useTraps ? map.traps||[] : []).filter(t=>!t.triggered&&!t.disarmed && distanceToSegment(t,a,b)<=(t.r||25)+radius*0.4).map(t=>{
     const dx=b.x-a.x, dy=b.y-a.y, r=(t.r||25)+radius*0.4;
     const projection=length ? ((t.x-a.x)*dx+(t.y-a.y)*dy)/length : 0;
     const perpendicular=length ? Math.abs((t.x-a.x)*dy-(t.y-a.y)*dx)/length : 0;

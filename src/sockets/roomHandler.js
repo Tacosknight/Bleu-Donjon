@@ -26,7 +26,8 @@ function registerRoomHandlers(io, socket, { roomManager, roomService, shareableO
       const characters = roomManager.getCharacters(roomId);
       io.to(roomId).emit('room:user_joined', { room, user, characters, isSaved: game.isSaved });
       io.to(roomId).emit('char:sync_all', { roomId, characters });
-      callback?.({ success: true, room, user, character, characters, map: roomManager.getMapState(roomId), isSaved: game.isSaved, epoch: game.epoch });
+      callback?.({ success: true, room, user, character, characters, map: roomManager.getMapState(roomId), isSaved: game.isSaved, epoch: game.epoch,
+        settings: roomManager.getSettings(roomId), ...(user.role === 'mj' && { customConditions: game.customConditions || [] }) });
     } catch (error) { callback?.({ success: false, error: error.message }); }
   });
   socket.on('room:save', async (data, callback) => {

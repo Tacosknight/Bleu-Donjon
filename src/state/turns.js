@@ -5,7 +5,8 @@
 // héros, l'identifiant du pion pour une créature.
 const playerId = slot => `player:${slot}`;
 const entryId = entry => entry.id || playerId(entry.slot);
-const d20 = () => Math.floor(Math.random() * 20) + 1;
+const { randomInt } = require('node:crypto');
+const d20 = () => randomInt(1, 21);
 const defeated = token => Number(token?.maxHp) > 0 && Number(token.hp) <= 0;
 
 const same = (a, b) => Boolean(a && b && a.toLowerCase() === b.toLowerCase());

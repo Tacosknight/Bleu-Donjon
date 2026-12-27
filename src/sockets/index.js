@@ -6,8 +6,10 @@ const registerChatHandlers = require('./chat.handler');
 const registerInvHandlers = require('./inv.handler');
 const registerMapHandlers = require('./map.handler');
 const registerTurnHandlers = require('./turn.handler');
+const registerTableHandlers = require('./table.handler');
 const registerTools = require('./tools.handler');
 const { installGuard } = require('../security/authorization');
+const { settingsOf } = require('../rules/settings');
 const { recordCommand } = require('../security/commandJournal');
 const { createOutbound, project } = require('../security/outbound');
 
@@ -46,12 +48,13 @@ function initSocketServer(httpServer, services, { isAllowedOrigin = origin => !o
         const own = room.characters.find(c => c.ownerId === viewer.data.identityId);
         viewer.emit('campaign:authoritative', project({
           epoch: room.epoch, ownCharacterId: own?.id ?? null, ownSlot: own?.slot ?? null,
-          characters: room.characters, map: services.roomManager.getMapState(room.id), investigation: room.investigation
+          characters: room.characters, map: services.roomManager.getMapState(room.id), investigation: room.investigation,
+          settings: settingsOf(room), ...(member.role === 'mj' && { customConditions: room.customConditions || [] })
         }, viewer, services.roomManager, 'campaign:authoritative'));
       }
     });
     const guarded = outbound.socketFor(socket);
-    for (const register of [registerRoomHandlers, registerCharHandlers, registerChatHandlers, registerInvHandlers, registerMapHandlers, registerTurnHandlers, registerTools]) register(outbound, guarded, services);
+    for (const register of [registerRoomHandlers, registerCharHandlers, registerChatHandlers, registerInvHandlers, registerMapHandlers, registerTurnHandlers, registerTableHandlers, registerTools]) register(outbound, guarded, services);
     socket.on('error', error => console.error('[Socket error]', error.message));
   });
   services.roomManager.onPersistenceError = () => {

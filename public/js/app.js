@@ -39,6 +39,19 @@ let CURRENT_ROLE = 'player';
 let CURRENT_USER_NAME = '';
 let myAssignedSlot = null;
 let myCharacterId = null;
+let myMemberId = null;
+let tableMembers = [];
+// Réglages décidés par le MJ et appliqués par le serveur ; le client s'y aligne pour l'affichage.
+let campaignSettings = { speedLimit: true, traps: true, damage: true, vision: true, hpBars: true, monsterHp: true, movementPaused: false };
+let customConditions = [];
+
+function applyCampaignOptions(state) {
+  if (state?.user?.memberId) myMemberId = state.user.memberId;
+  if (Array.isArray(state?.room?.users)) tableMembers = state.room.users;
+  if (state?.settings) campaignSettings = { ...campaignSettings, ...state.settings };
+  if (Array.isArray(state?.customConditions)) customConditions = state.customConditions;
+  window.dispatchEvent(new Event('campaign-options'));
+}
 
 function assignMyCharacter(character) {
   myCharacterId = character?.id ?? null;
@@ -1615,7 +1628,7 @@ function escapeHtml(str) {
   })[m]);
 }
 
-function appendChatMessage({ sender, text, timestamp, color, isMJ }) {
+function appendChatMessage({ sender, text, timestamp, color, isMJ, whisper, to }) {
   if (!chatHistory) return;
   const msgEl = document.createElement('div');
   msgEl.className = isMJ 
@@ -1632,6 +1645,7 @@ function appendChatMessage({ sender, text, timestamp, color, isMJ }) {
       <span class="font-bold font-cinzel text-xs flex items-center gap-1.5 msg-sender-header" style="color: ${senderColor};">
         ${mjCrownBadge}
         <span class="msg-sender-name">${escapeHtml(sender)}</span>
+        ${whisper ? `<span class="text-fuchsia-300 font-normal italic">🤫 chuchote à ${escapeHtml(to)}</span>` : ''}
       </span>
       <span class="text-[10px] text-stone-500 font-mono">${formatTime(timestamp)}</span>
     </div>
@@ -1641,21 +1655,41 @@ function appendChatMessage({ sender, text, timestamp, color, isMJ }) {
   scrollChatToBottom();
 }
 
-function appendDiceResult({ sender, formula, rolls, modifier, total, target, isCriticalSuccess, isCriticalFailure, timestamp, color, isMJ }) {
+const ROLL_VISIBILITY_LABELS = { private: '🔒 Privé (lanceur et MJ)', blind: '🙈 Caché au lanceur' };
+
+/** Détail d'un jet ; les dés écartés apparaissent barrés. */
+function diceDetailHTML(terms) {
+  return terms.map((term, index) => {
+    const sign = term.sign < 0 ? '− ' : (index ? '+ ' : '');
+    if (!term.dice) return `${sign}${term.value}`;
+    return `${sign}[ ${term.dice.map((die) => die.kept ? die.value : `<s class="opacity-50" title="Dé écarté">${die.value}</s>`).join(', ')} ]`;
+  }).join(' ');
+}
+
+function appendDiceResult(result) {
   if (!diceHistory) return;
+  const { sender, terms = [], total, target, isCriticalSuccess, isCriticalFailure, timestamp, color, isMJ } = result;
+  const formula = escapeHtml(result.formula);
   const rollEl = document.createElement('div');
   const timeStr = formatTime(timestamp);
-  const rollsDetail = `[ ${rolls.join(', ')} ]`;
-  let modStr = '';
-  if (modifier > 0) modStr = ` + ${modifier}`;
-  else if (modifier < 0) modStr = ` - ${Math.abs(modifier)}`;
+  const rollsDetail = diceDetailHTML(terms);
 
   const senderColor = isMJ ? '#facc15' : (color || '#d4af37');
   const mjCrownBadge = isMJ ? '<span class="text-xs" title="Maître du Jeu">👑</span> ' : '';
 
-  const targetBadge = target ? `<span class="ml-1.5 px-2 py-0.5 rounded bg-amber-950/80 text-amber-300 font-semibold text-[10px] border border-amber-600/50">➔ ${escapeHtml(target.name)}</span>` : '';
+  const badge = (text) => `<span class="ml-1.5 px-2 py-0.5 rounded bg-stone-900 text-fuchsia-300 font-semibold text-[10px] border border-fuchsia-800/60">${escapeHtml(text)}</span>`;
+  const targetBadge = (result.label ? badge(result.label) : '') + (ROLL_VISIBILITY_LABELS[result.visibility] ? badge(ROLL_VISIBILITY_LABELS[result.visibility]) : '') + (target ? `<span class="ml-1.5 px-2 py-0.5 rounded bg-amber-950/80 text-amber-300 font-semibold text-[10px] border border-amber-600/50">➔ ${escapeHtml(target.name)}</span>` : '');
 
-  if (isCriticalSuccess) {
+  if (result.blind) {
+    rollEl.className = 'rpg-dice-card rounded p-3 mb-2';
+    rollEl.innerHTML = `
+      <div class="flex items-center justify-between mb-1">
+        <span class="font-bold font-cinzel text-xs" style="color: ${senderColor};">🎲 ${escapeHtml(sender)} lance <span class="font-mono text-amber-300 font-bold">${formula}</span>${targetBadge}</span>
+        <span class="text-[10px] text-stone-500 font-mono">${timeStr}</span>
+      </div>
+      <p class="text-xs text-stone-400 italic">Seul le Maître du Jeu connaît le résultat.</p>
+    `;
+  } else if (isCriticalSuccess) {
     // 20 Naturel (Réussite critique)
     rollEl.className = 'rpg-dice-card-crit-success rounded p-3 mb-2';
     rollEl.innerHTML = `
@@ -1667,7 +1701,7 @@ function appendDiceResult({ sender, formula, rolls, modifier, total, target, isC
         ✨ 20 NATUREL ! RÉUSSITE CRITIQUE ! ✨
       </div>
       <div class="flex items-center justify-between mt-2 pt-1.5 border-t border-emerald-800/60 text-xs">
-        <span class="text-emerald-300/80 font-mono text-[11px]">Détail : ${rollsDetail}${modStr}</span>
+        <span class="text-emerald-300/80 font-mono text-[11px]">Détail : ${rollsDetail}</span>
         <span class="text-2xl font-black text-emerald-300 font-mono">${total}</span>
       </div>
     `;
@@ -1683,7 +1717,7 @@ function appendDiceResult({ sender, formula, rolls, modifier, total, target, isC
         💀 1 NATUREL ! ÉCHEC CRITIQUE ! 💀
       </div>
       <div class="flex items-center justify-between mt-2 pt-1.5 border-t border-rose-800/60 text-xs">
-        <span class="text-rose-300/80 font-mono text-[11px]">Détail : ${rollsDetail}${modStr}</span>
+        <span class="text-rose-300/80 font-mono text-[11px]">Détail : ${rollsDetail}</span>
         <span class="text-2xl font-black text-rose-300 font-mono">${total}</span>
       </div>
     `;
@@ -1696,7 +1730,7 @@ function appendDiceResult({ sender, formula, rolls, modifier, total, target, isC
         <span class="text-[10px] text-stone-500 font-mono">${timeStr}</span>
       </div>
       <div class="flex items-center justify-between mt-1 text-xs">
-        <span class="text-stone-400 font-mono text-[11px]">Détail : <span class="text-stone-200">${rollsDetail}</span>${modStr}</span>
+        <span class="text-stone-400 font-mono text-[11px]">Détail : <span class="text-stone-200">${rollsDetail}</span></span>
         <span class="text-lg font-bold text-amber-400 font-mono px-2.5 py-0.5 rounded bg-stone-950 border border-stone-800">${total}</span>
       </div>
     `;
@@ -1715,11 +1749,11 @@ let slotMachineInterval = null;
 function triggerDiceSuspenseAnimation(dice) {
   // Le MJ ne doit pas être ralenti par l'animation de suspense : il doit rester réactif
   if (CURRENT_ROLE === 'mj') return;
-  if (!suspenseOverlay) return;
+  if (!suspenseOverlay || dice.blind) return;
 
-  const d20Val = dice.rolls && dice.rolls.length > 0 ? dice.rolls[0] : dice.total;
-  const isD20 = dice.sides === 20 && dice.count === 1;
-  const sides = dice.sides || 20;
+  const isD20 = Number.isInteger(dice.natural);
+  const d20Val = isD20 ? dice.natural : dice.total;
+  const sides = isD20 ? 20 : dice.sides || 20;
 
   // Réinitialiser tout timeout ou intervalle précédent
   if (suspenseTimeout) {
@@ -1876,7 +1910,7 @@ function triggerDiceSuspenseAnimation(dice) {
   }, 2000); // 2 secondes d'attente avec machine à sous
 }
 
-function emitDiceRoll(formula) {
+function emitDiceRoll(formula, { visibility = window.diceVisibility?.() || 'public', label } = {}) {
   if (!formula) return;
 
   // Récupérer la cible sélectionnée par le MJ dans le combo box
@@ -1898,6 +1932,8 @@ function emitDiceRoll(formula) {
     sender: getSenderName(),
     isMJ: CURRENT_ROLE === 'mj',
     target,
+    visibility,
+    label,
     formula: formula.trim()
   }, (res) => {
     if (res && !res.success) alert(res.error);
@@ -1918,7 +1954,7 @@ socket.on('connect', () => {
       username: CURRENT_ROLE === 'mj' ? 'Maître du Jeu' : (CURRENT_USER_NAME || 'Joueur'),
       role: CURRENT_ROLE
     }, (res) => {
-      if (res?.success) { CURRENT_ROLE = res.user.role; CURRENT_EPOCH = res.epoch; assignMyCharacter(res.character); applyRolePermissions(); }
+      if (res?.success) { CURRENT_ROLE = res.user.role; CURRENT_EPOCH = res.epoch; assignMyCharacter(res.character); applyRolePermissions(); applyCampaignOptions(res); }
       if (res?.characters) {
         updateCharactersGrid(res.characters);
       }
@@ -1958,7 +1994,8 @@ socket.on('char:sync_all', ({ characters }) => {
   }
 });
 
-socket.on('room:user_joined', ({ user, characters }) => {
+socket.on('room:user_joined', ({ room, characters }) => {
+  applyCampaignOptions({ room });
   if (Array.isArray(characters)) {
     updateCharactersGrid(characters);
     if (typeof syncTokensFromCharacters === 'function') {
@@ -1967,7 +2004,8 @@ socket.on('room:user_joined', ({ user, characters }) => {
   }
 });
 
-socket.on('room:user_left', ({ user, characters }) => {
+socket.on('room:user_left', ({ room, characters }) => {
+  applyCampaignOptions({ room });
   if (Array.isArray(characters)) {
     updateCharactersGrid(characters);
     if (typeof syncTokensFromCharacters === 'function') {
@@ -2040,6 +2078,7 @@ socket.on('chat:rename_sender', ({ oldName, newName, color }) => {
 // Réception des résultats de dés
 socket.on('dice:result', (result) => {
   appendDiceResult(result);
+  window.showDiceToast?.(result);
   // Déclenche l'animation centrale cinématographique
   triggerDiceSuspenseAnimation(result);
 });
@@ -2452,6 +2491,7 @@ socket.on('map:ping', ({ ping }) => {
     createdAt: Date.now(),
     maxAge: 3500
   });
+  playPingSound();
   if (typeof requestMapRender === 'function') requestMapRender();
 });
 
@@ -2724,12 +2764,20 @@ document.addEventListener('DOMContentLoaded', () => {
       if (rollMatch) {
         emitDiceRoll(rollMatch[1].trim());
       } else {
+        const whisper = window.resolveWhisper?.(text) || { text };
+        if (whisper.error) {
+          alert(whisper.error);
+          return;
+        }
         socket.emit('chat:message', {
           roomId: CURRENT_ROOM,
           sender: getSenderName(),
-          text,
+          text: whisper.text,
+          whisperTo: whisper.to,
           color: CURRENT_ROLE === 'mj' ? '#facc15' : currentSelectedColor,
           isMJ: CURRENT_ROLE === 'mj'
+        }, (res) => {
+          if (res && !res.success) alert(res.error);
         });
       }
 
@@ -2954,6 +3002,7 @@ document.addEventListener('DOMContentLoaded', () => {
           CURRENT_ROLE = res.user.role;
           CURRENT_EPOCH = res.epoch;
           assignMyCharacter(res.character);
+          applyCampaignOptions(res);
           logLobby(`Succès ! Salle "${roomId}" rejointe. Total connectés : ${res.room.users.length}`, 'text-emerald-400 font-bold');
           
           // Mise à jour de l'affichage de la salle dans la navbar
@@ -3401,6 +3450,8 @@ function updateTacticalMapState(newMap) {
     updateTurnDisplay(tacticalMapState.currentTurn);
   }
 
+  refreshTrapsModalUI();
+  refreshConditionsModalUI();
   updateMapSettingsUI();
   rebuildFogCanvas();
   if (CURRENT_ROLE !== 'mj') {
@@ -4426,6 +4477,9 @@ function renderTacticalMap() {
     }
   }
 
+  // 5b. Notes de préparation : le serveur ne les transmet qu'au MJ
+  drawGmNotes(mapCtx, tacticalMapState.notes);
+
   // 6. Prévisualisation en direct lors du tracé de brouillard par le MJ
   if (fogDrawState.isDrawing && CURRENT_ROLE === 'mj') {
     mapCtx.save();
@@ -4869,6 +4923,29 @@ function isPathCrossingDifficultTerrain(path) {
 /**
  * Recherche une zone située sous le curseur (x, y)
  */
+function findNoteAtPoint(x, y) {
+  return (tacticalMapState.notes || []).findLast((note) => Math.hypot(note.x - x, note.y - y) <= 18) || null;
+}
+
+function drawGmNotes(ctx, notes) {
+  (notes || []).forEach((note) => {
+    ctx.save();
+    ctx.fillStyle = '#fde68a';
+    ctx.strokeStyle = '#78350f';
+    ctx.lineWidth = 2;
+    ctx.fillRect(note.x - 12, note.y - 12, 24, 24);
+    ctx.strokeRect(note.x - 12, note.y - 12, 24, 24);
+    ctx.fillStyle = '#78350f';
+    ctx.font = 'bold 16px serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('✎', note.x, note.y + 1);
+    ctx.restore();
+    const title = note.text.split('\n')[0];
+    drawMapBadge(ctx, note.x, note.y + 26, title.length > 28 ? `${title.slice(0, 27)}…` : title, 'rgba(12, 10, 9, 0.94)', '#fde68a', '#fde68a');
+  });
+}
+
 function findZoneAtPoint(x, y) {
   const zones = tacticalMapState.zones || [];
   for (let i = zones.length - 1; i >= 0; i--) {
@@ -5017,6 +5094,9 @@ function getTokenSpeed(token, checkPath = null) {
     standardPx = Math.floor(standardPx * 0.5);
   }
 
+  // Limite coupée par le MJ : les états bloquants gardent leur effet.
+  if (!campaignSettings.speedLimit && standardPx > 0) standardPx = Infinity;
+
   const standardM = (standardPx / 50) * 1.5;
   const dashPx = standardPx * 2;
   const dashM = standardM * 2;
@@ -5071,6 +5151,7 @@ function drawMovementHalo(ctx, token, isHover, isDrag, dragStart) {
   ctx.save();
 
   if (isHover && !isDrag) {
+    if (!Number.isFinite(speed.standardPx)) { ctx.restore(); return; }
     const pulse = Math.sin(Date.now() / 300) * 3;
     const r = speed.standardPx + pulse;
 
@@ -5126,15 +5207,17 @@ function drawMovementHalo(ctx, token, isHover, isDrag, dragStart) {
     ctx.setLineDash([]);
 
     // 2. Périmètre de déplacement autorisé (Zone Bleue délimitée)
-    ctx.beginPath();
-    ctx.arc(dragStart.x, dragStart.y, speed.standardPx, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(56, 189, 248, 0.12)';
-    ctx.fill();
-    ctx.strokeStyle = '#38bdf8';
-    ctx.lineWidth = 2;
-    ctx.setLineDash([6, 5]);
-    ctx.stroke();
-    ctx.setLineDash([]);
+    if (Number.isFinite(speed.standardPx)) {
+      ctx.beginPath();
+      ctx.arc(dragStart.x, dragStart.y, speed.standardPx, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.12)';
+      ctx.fill();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 5]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
 
     // 3. Tracé du Chemin direct de déplacement
     const p1 = dragStart;
@@ -5212,7 +5295,9 @@ function drawMovementHalo(ctx, token, isHover, isDrag, dragStart) {
 
     let trajColor = '#38bdf8';
     let trajBorder = '#0284c7';
-    let trajText = speed.isSlowed
+    let trajText = !Number.isFinite(speed.standardPx)
+      ? `✦ Mouvement libre : ${totalDistM.toFixed(1)} m (${totalCases.toFixed(1)} c) ✦`
+      : speed.isSlowed
       ? `✦ Mouvement Ralenti (50%) : ${totalDistM.toFixed(1)} m / ${speed.standardM.toFixed(1)} m (${totalCases.toFixed(1)} c) ✦`
       : `✦ Mouvement Normal : ${totalDistM.toFixed(1)} m / ${speed.standardM.toFixed(1)} m (${totalCases.toFixed(1)} c) ✦`;
 
@@ -5879,6 +5964,19 @@ function drawToken(ctx, token, isHovered, isDragged) {
 
   ctx.fillStyle = '#fef08a';
   ctx.fillText(nameText, token.x, badgeY + badgeH / 2 + 1);
+
+  if (campaignSettings.hpBars && token.maxHp > 0 && typeof token.hp === 'number') {
+    const ratio = Math.max(0, Math.min(1, token.hp / token.maxHp));
+    const barW = Math.max(36, radius * 1.6), barX = token.x - barW / 2, barY = badgeY + badgeH + 3;
+    ctx.fillStyle = 'rgba(12, 10, 9, 0.94)';
+    ctx.fillRect(barX - 1, barY - 1, barW + 2, 7);
+    ctx.fillStyle = ratio > 0.5 ? '#10b981' : (ratio > 0.25 ? '#f59e0b' : '#e11d48');
+    ctx.fillRect(barX, barY, barW * ratio, 5);
+  }
+  if (token.locked) {
+    ctx.font = '13px sans-serif';
+    ctx.fillText('🔒', token.x - radius, token.y + radius * 0.7);
+  }
 
   // Badge [INVISIBLE] si le pion est invisible
   if (isInvisible) {
@@ -7098,10 +7196,11 @@ function findPropAtPoint(worldX, worldY, padding = 8) {
  * Vérifie si le client connecté a le droit de déplacer ce pion
  */
 function canUserMoveToken(token) {
-  if (!token) return false;
+  if (!token || token.locked) return false;
 
   // Le MJ a un contrôle absolu sur tous les pions
   if (CURRENT_ROLE === 'mj') return true;
+  if (campaignSettings.movementPaused) return false;
 
   // Feature 5 : Entravé ou Endormi -> Incapable de se déplacer
   if (hasTokenCondition(token, 'restrained') || hasTokenCondition(token, 'asleep')) {
@@ -7166,7 +7265,7 @@ function showMapTooltip(token, clientX, clientY) {
       condContainer.classList.remove('hidden');
       condList.innerHTML = activeConds.map((c) => {
         const durText = typeof c.duration === 'number' ? ` (${c.duration}t)` : '';
-        return `<span class="px-1.5 py-0.5 text-[9px] font-mono border rounded-none font-bold" style="color: ${c.color || '#f59e0b'}; border-color: ${c.color || '#f59e0b'}66; background: ${c.color || '#f59e0b'}18">${c.icon || '[?]'} ${c.name}${durText}</span>`;
+        return `<span class="px-1.5 py-0.5 text-[9px] font-mono border rounded-none font-bold" style="color: ${c.color || '#f59e0b'}; border-color: ${c.color || '#f59e0b'}66; background: ${c.color || '#f59e0b'}18">${escapeHtml(c.icon || '[?]')} ${escapeHtml(c.name)}${durText}</span>`;
       }).join('');
     } else {
       condContainer.classList.add('hidden');
@@ -7238,6 +7337,7 @@ function setMapTool(toolName) {
     const toolNames = {
       'select': 'Déplacer Pions',
       'pan': 'Vue Caméra',
+      'note': 'Note du MJ',
       'measure': 'Réglette Tactique',
       'aoe-circle': 'Sphère AoE',
       'aoe-cone': 'Cône AoE',
@@ -7404,6 +7504,7 @@ function setMapTool(toolName) {
     toolName === 'light' ||
     toolName === 'teleport' ||
     toolName === 'prop' ||
+    toolName === 'note' ||
     toolName === 'chalk' ||
     toolName === 'ping' ||
     (toolName.startsWith('zone-') && toolName !== 'zone-delete') ||
@@ -7639,6 +7740,8 @@ function initTacticalMapUI() {
   // 2. Événements Souris sur le Canvas
   mapCanvas.addEventListener('contextmenu', (e) => {
     e.preventDefault();
+    // Sous Windows, ce menu arrive après un glisser de caméra au bouton droit : rien à ouvrir.
+    if (Math.hypot(e.clientX - panStart.x, e.clientY - panStart.y) > 5) return;
     if (CURRENT_ROLE === 'mj') {
       const { x: worldX, y: worldY } = screenToWorld(e.clientX, e.clientY);
 
@@ -7699,6 +7802,12 @@ function initTacticalMapUI() {
         openPropEditModal(clickedPropRight);
         return;
       }
+
+      const editable = findNoteAtPoint(worldX, worldY) || findTrapAtPoint(worldX, worldY, 30) || findZoneAtPoint(worldX, worldY);
+      if (editable) {
+        isMapPanning = false;
+        window.openMapElementEditor(editable);
+      }
     }
   });
 
@@ -7724,6 +7833,11 @@ function initTacticalMapUI() {
       // Outil Signal d'Attention (Ping)
       if (mapActiveTool === 'ping') {
         sendMapPing(worldX, worldY);
+        return;
+      }
+
+      if (mapActiveTool === 'note' && CURRENT_ROLE === 'mj') {
+        window.openNoteEditor({ x: Math.round(worldX), y: Math.round(worldY) });
         return;
       }
 
@@ -7969,7 +8083,11 @@ function initTacticalMapUI() {
             mapCanvas.style.cursor = 'grabbing';
             hideMapTooltip();
           } else {
-            if (hasTokenCondition(clickedToken, 'restrained')) {
+            if (clickedToken.locked) {
+              showShortcutTriggerFeedback('Pion verrouillé', '');
+            } else if (CURRENT_ROLE !== 'mj' && campaignSettings.movementPaused) {
+              showShortcutTriggerFeedback('Le MJ a suspendu les déplacements', '');
+            } else if (hasTokenCondition(clickedToken, 'restrained')) {
               alert('Action impossible : Ce pion est entravé et ne peut pas se déplacer !');
             } else if (hasTokenCondition(clickedToken, 'asleep')) {
               alert('Action impossible : Ce pion est plongé dans un profond sommeil magique !');
@@ -7983,6 +8101,12 @@ function initTacticalMapUI() {
               }
             }
           }
+          return;
+        }
+
+        const clickedNote = CURRENT_ROLE === 'mj' && findNoteAtPoint(worldX, worldY);
+        if (clickedNote) {
+          window.openNoteEditor(clickedNote);
           return;
         }
 
@@ -9408,7 +9532,34 @@ function initMapBgModalUI() {
 /**
  * Joue un carillon fantastique clair via la Web Audio API sans aucun asset audio externe
  */
+const soundsEnabled = () => localStorage.getItem('vtt-sounds') !== 'off';
+let pingAudio = null;
+
+function playPingSound() {
+  if (!soundsEnabled()) return;
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    pingAudio ||= new AudioCtx();
+    if (pingAudio.state === 'suspended') pingAudio.resume().catch(() => {});
+    const now = pingAudio.currentTime;
+    const osc = pingAudio.createOscillator();
+    const gain = pingAudio.createGain();
+    osc.frequency.setValueAtTime(1320, now);
+    osc.frequency.exponentialRampToValueAtTime(660, now + 0.25);
+    gain.gain.setValueAtTime(0.18, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.45);
+    osc.connect(gain);
+    gain.connect(pingAudio.destination);
+    osc.start(now);
+    osc.stop(now + 0.45);
+  } catch {
+    // Audio refusé par le navigateur avant le premier geste de l'utilisateur.
+  }
+}
+
 function playTurnChime() {
+  if (!soundsEnabled()) return;
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
@@ -9855,15 +10006,15 @@ function refreshConditionsModalUI() {
       return `
         <div class="flex items-center justify-between bg-[#14100c] border border-[#78350f]/60 px-2.5 py-1.5 shadow-sm">
           <div class="flex items-center gap-2">
-            <span class="font-bold text-xs" style="color: ${c.color || '#f59e0b'}">${c.icon || '[?]'}</span>
+            <span class="font-bold text-xs" style="color: ${c.color || '#f59e0b'}">${escapeHtml(c.icon || '[?]')}</span>
             <div>
-              <div class="text-xs font-cinzel font-bold" style="color: ${c.color || '#fef08a'}">${c.name}</div>
-              <div class="text-[10px] text-stone-400 font-crimson italic">${c.desc || ''}</div>
+              <div class="text-xs font-cinzel font-bold" style="color: ${c.color || '#fef08a'}">${escapeHtml(c.name)}</div>
+              <div class="text-[10px] text-stone-400 font-crimson italic">${escapeHtml(c.desc || '')}</div>
             </div>
           </div>
           <div class="flex items-center gap-2">
             <span class="px-2 py-0.5 text-[10px] font-mono font-bold bg-stone-900 border border-stone-700 text-amber-200">
-              ${c.duration} ${c.duration > 1 ? 'tours' : 'tour'}
+              ${typeof c.duration === 'number' ? `${c.duration} ${c.duration > 1 ? 'tours' : 'tour'}` : 'Sans limite'}
             </span>
             <button
               type="button"
@@ -9893,15 +10044,15 @@ function refreshConditionsModalUI() {
   }
 
   // 2. Grille du catalogue
-  grid.innerHTML = RPG_CONDITIONS_CATALOGUE.map((def) => {
+  grid.innerHTML = [...RPG_CONDITIONS_CATALOGUE, ...customConditions].map((def) => {
     const isAlreadyActive = activeConds.some((c) => c.id === def.id);
     return `
       <div class="flex items-center justify-between bg-[#14100c] border border-stone-800 hover:border-amber-700/60 p-2 shadow transition">
         <div class="flex items-center gap-2">
-          <span class="text-sm font-bold" style="color: ${def.color}">${def.icon}</span>
+          <span class="text-sm font-bold" style="color: ${def.color}">${escapeHtml(def.icon)}</span>
           <div>
-            <div class="text-xs font-cinzel font-bold" style="color: ${def.color}">${def.name}</div>
-            <div class="text-[10px] text-stone-400 font-crimson italic leading-tight line-clamp-1">${def.desc}</div>
+            <div class="text-xs font-cinzel font-bold" style="color: ${def.color}">${escapeHtml(def.name)}</div>
+            <div class="text-[10px] text-stone-400 font-crimson italic leading-tight line-clamp-1">${escapeHtml(def.desc)}</div>
           </div>
         </div>
         <button
@@ -10046,12 +10197,12 @@ function refreshTrapsModalUI() {
         <span class="text-indigo-400 font-bold">${icon}</span>
         <div>
           <div class="font-cinzel font-bold text-stone-200 flex items-center gap-2">
-            <span>${trap.label || 'Piège #' + (index + 1)}</span>
+            <span>${escapeHtml(trap.label) || 'Piège #' + (index + 1)}</span>
             ${statusBadge}
           </div>
           <div class="font-crimson italic text-[11px] text-stone-400">
             X: ${Math.round(trap.x)} | Y: ${Math.round(trap.y)} | Rayon: ${trap.r || 25}px
-            ${isPassage ? '' : `| Dégâts: ${trap.damage || 0} ${trap.condition ? `(${trap.condition})` : ''}`}
+            ${isPassage ? '' : `| Dégâts: ${escapeHtml(String(trap.damage || 0))} ${trap.condition ? `(${trap.condition})` : ''}`}
           </div>
         </div>
       </div>
@@ -10089,6 +10240,14 @@ function refreshTrapsModalUI() {
         </button>
         <button
           type="button"
+          data-action="edit"
+          class="px-2 py-1 text-[10px] font-cinzel font-bold bg-stone-900 border border-stone-700 text-stone-300 hover:bg-stone-800 transition cursor-pointer"
+          title="Nom, difficulté, dégâts et état infligé"
+        >
+          Régler
+        </button>
+        <button
+          type="button"
           data-action="delete"
           data-trap-id="${trap.id}"
           class="px-2 py-1 text-[10px] font-cinzel font-bold bg-stone-900 border border-rose-700 text-rose-300 hover:bg-rose-950/60 transition cursor-pointer"
@@ -10104,20 +10263,19 @@ function refreshTrapsModalUI() {
       dcInput.addEventListener('change', () => {
         const newDc = parseInt(dcInput.value, 10);
         if (!isNaN(newDc) && newDc >= 5) {
-          trap.dc = newDc;
-          if (CURRENT_ROOM) {
-            socket.emit('map:add_trap', { roomId: CURRENT_ROOM, role: CURRENT_ROLE, trap });
-          }
+          if (CURRENT_ROOM) socket.emit('map:update_trap', { roomId: CURRENT_ROOM, trapId: trap.id, fields: { dc: newDc } });
         }
       });
     }
+
+    row.querySelector('[data-action="edit"]').addEventListener('click', () => window.openMapElementEditor(trap));
 
     const btnDisarm = row.querySelector('[data-action="toggle-disarm"]');
     if (btnDisarm) {
       btnDisarm.addEventListener('click', () => {
         if (!CURRENT_ROOM) return;
         const willDisarm = !trap.disarmed;
-        socket.emit('map:disarm_trap', { roomId: CURRENT_ROOM, role: CURRENT_ROLE, trapId: trap.id, disarmed: willDisarm });
+        socket.emit('map:disarm_trap', { roomId: CURRENT_ROOM, role: CURRENT_ROLE, trapId: trap.id, isDisarmed: willDisarm });
       });
     }
 
@@ -10126,8 +10284,7 @@ function refreshTrapsModalUI() {
       btnReveal.addEventListener('click', () => {
         if (!CURRENT_ROOM) return;
         if (trap.revealed) {
-          trap.revealed = false;
-          socket.emit('map:add_trap', { roomId: CURRENT_ROOM, role: CURRENT_ROLE, trap });
+          socket.emit('map:update_trap', { roomId: CURRENT_ROOM, trapId: trap.id, fields: { revealed: false } });
         } else {
           socket.emit('map:reveal_trap', {
             roomId: CURRENT_ROOM,
@@ -12249,6 +12406,7 @@ function initInvestigationUI() {
 // Authoritative full replacement (restoration and visibility changes).
 function replaceCampaignState(state, { resetView = false } = {}) {
   CURRENT_EPOCH = state.epoch || CURRENT_EPOCH;
+  if (state.settings || state.customConditions) applyCampaignOptions(state);
   if (Object.hasOwn(state, 'ownCharacterId')) {
     myCharacterId = state.ownCharacterId;
     myAssignedSlot = state.ownSlot;
@@ -12271,5 +12429,6 @@ function replaceCampaignState(state, { resetView = false } = {}) {
 }
 socket.on('room:restored', state => replaceCampaignState(state, { resetView: true }));
 socket.on('campaign:authoritative', replaceCampaignState);
+socket.on('campaign:settings_updated', ({ settings }) => { applyCampaignOptions({ settings }); requestMapRender(); });
 socket.on('map:authoritative', state => replaceCampaignState({ map: state.map }));
 socket.on('room:save_error', data => alert(data.error));
