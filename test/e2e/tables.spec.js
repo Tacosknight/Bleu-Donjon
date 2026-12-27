@@ -113,6 +113,8 @@ test('le MJ entoure des pions, les déplace, les blesse et les copie dans une au
   await box(gm).getByRole('button', { name: 'Dégâts' }).click();
   await expect.poll(() => [token('Loup').hp, token('Loup 2').hp, token('Ours').hp]).toEqual([6, 6, 10]);
   await box(gm).getByRole('button', { name: 'Fermer' }).click();
+  // Réseau lent : ce qui est demandé avant la réponse à « Copier » n'est pas perdu.
+  await gm.evaluate(() => { const emit = socket.emit; socket.emit = function (event, data, done) { return emit.call(this, event, data, ...(event === 'group:copy' ? [reply => setTimeout(done, 1200, reply)] : done ? [done] : [])); }; });
   await bar.getByRole('button', { name: 'Copier' }).click();
   await gm.locator('#tactical-map-canvas').focus();
   await gm.keyboard.press('Control+z');

@@ -7,11 +7,12 @@
   let gesture = null;  // { kind: 'frame' | 'move', from, to, moved }
   let shift = null;    // décalage montré pendant et juste après un déplacement
   let refused = null;  // déplacement arrêté par un mur, à refaire au travers si le MJ insiste
-  let copies = 0, tapped = null, table = '', busy = false;
+  let copies = 0, tapped = null, table = '', pending = 0, last = Promise.resolve();
 
   const isMaster = () => CURRENT_ROLE === 'mj' && Boolean(CURRENT_ROOM);
   const tokens = () => (tacticalMapState.tokens || []).filter(token => chosen.has(token.id));
   const ids = () => tokens().map(token => token.id);
+  const those = wanted => (tacticalMapState.tokens || []).filter(token => wanted.includes(token.id));
   const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
 
   // --- Barre d'actions -----------------------------------------------------------------------
@@ -19,18 +20,20 @@
   bar.setAttribute('role', 'toolbar');
   bar.setAttribute('aria-label', 'Pions choisis');
   size.setAttribute('role', 'status');
-  const act = action => async () => {
-    if (busy) return;
-    busy = true;
-    try { await action(); } catch (error) { notify(error.message); } finally { busy = false; }
+  /** Une action à la fois, dans l'ordre demandé, sur les pions choisis au moment de l'appui : rien n'est perdu quand le réseau est lent. */
+  const act = action => () => {
+    const chosenNow = ids();
+    pending++;
+    last = last.then(() => action(chosenNow)).catch(error => notify(error.message)).finally(() => { pending--; });
+    return last;
   };
-  const list = button('Liste', openList), care = button('PV et états', openCare), hide = button('', act(async () => {
-    const hidden = tokens().some(token => !token.visibleTo || token.visibleTo.length);
-    await emit('group:hide', { tokenIds: ids(), hidden });
+  const list = button('Liste', openList), care = button('PV et états', openCare), hide = button('', act(async tokenIds => {
+    const hidden = those(tokenIds).some(token => !token.visibleTo || token.visibleTo.length);
+    await emit('group:hide', { tokenIds, hidden });
     notify(hidden ? 'Les joueurs ne voient plus ces pions.' : 'Tous les joueurs peuvent voir ces pions.');
   }));
   const copy = button('Copier', act(copyThem)), paste = button('Coller', act(pasteThem)), remove = button('Supprimer', act(removeThem));
-  const cross = button('Traverser les murs', act(() => shiftBy(refused, true)));
+  const cross = button('Traverser les murs', act(moving => shiftBy(moving, refused, true)));
   const close = button('', () => { clear(); if (mapActiveTool === 'group') setMapTool('select'); });
   close.className = 'btn-icon';
   close.innerHTML = Icons.html('close');
@@ -58,8 +61,7 @@
   function toggle(token) { refused = null; chosen.has(token.id) ? chosen.delete(token.id) : chosen.add(token.id); redraw(); }
 
   // --- Actions ---------------------------------------------------------------------------------
-  async function shiftBy(by, ignoreWalls = false) {
-    const moving = ids();
+  async function shiftBy(moving, by, ignoreWalls = false) {
     if (!by || !moving.length) return;
     shift = by;
     refused = null;
@@ -68,14 +70,14 @@
       const { locked } = await emit('group:move', { tokenIds: moving, dx: by.x, dy: by.y, ignoreWalls });
       if (locked) notify(`${plural(locked, 'pion')} verrouillé${locked > 1 ? 's' : ''} : resté${locked > 1 ? 's' : ''} en place.`);
       const step = snapped(by); // en attendant l'état complet
-      for (const token of tokens()) if (moving.includes(token.id) && !token.locked) Object.assign(token, landed(token, step));
+      for (const token of those(moving)) if (!token.locked) Object.assign(token, landed(token, step));
     } catch (error) { if (/mur/.test(error.message) && !ignoreWalls) refused = by; throw error; } finally { shift = null; redraw(); }
   }
   const snapped = by => mapGrid().snap ? { x: Math.round(by.x / Grid.CELL) * Grid.CELL, y: Math.round(by.y / Grid.CELL) * Grid.CELL } : { x: Math.round(by.x), y: Math.round(by.y) };
   const landed = (token, by) => { const to = { x: token.x + by.x, y: token.y + by.y }; return mapGrid().snap ? Grid.snapToken(to, token.size) : to; };
-  async function copyThem() {
-    const heroes = tokens().filter(token => token.type === 'player').length;
-    ({ count: copies } = await emit('group:copy', { tokenIds: ids() }));
+  async function copyThem(tokenIds) {
+    const heroes = those(tokenIds).filter(token => token.type === 'player').length;
+    ({ count: copies } = await emit('group:copy', { tokenIds }));
     notify(`${plural(copies, 'pion')} copié${copies > 1 ? 's' : ''}${heroes ? ', sans les héros' : ''}. Collez-les ici ou dans une autre scène.`);
     sync();
   }
@@ -86,11 +88,12 @@
     window.announce(`${plural(tokenIds.length, 'pion')} collé${tokenIds.length > 1 ? 's' : ''}.`);
     redraw();
   }
-  async function removeThem() {
-    const heroes = tokens().filter(token => token.type === 'player');
+  async function removeThem(tokenIds) {
+    if (!those(tokenIds).length) return; // deux appuis de suite
+    const heroes = those(tokenIds).filter(token => token.type === 'player');
     if (heroes.length && !confirm(`Retirer aussi ${heroes.map(token => token.name).join(', ')} de la carte ? Les fiches restent.`)) return;
-    const { count } = await emit('group:remove', { tokenIds: ids() });
-    chosen.clear();
+    const { count } = await emit('group:remove', { tokenIds });
+    for (const id of tokenIds) chosen.delete(id);
     notify(`${plural(count, 'pion')} retiré${count > 1 ? 's' : ''}. « Annuler ma dernière action » les rétablit.`);
     redraw();
   }
@@ -177,7 +180,7 @@
       const by = shift;
       shift = null;
       if (!done.moved) { if (token) toggle(token); }
-      else if (by && (by.x || by.y)) act(() => shiftBy(by, throughWalls))();
+      else if (by && (by.x || by.y)) act(moving => shiftBy(moving, by, throughWalls))();
     } else if (!done.moved) { if (!done.adds) clear(); }
     else {
       const [left, right] = [done.from.x, done.to.x].sort((a, b) => a - b), [top, bottom] = [done.from.y, done.to.y].sort((a, b) => a - b);
@@ -192,7 +195,8 @@
   /** Flèches : le groupe avance d'une case. */
   function step([dx, dy]) {
     if (!isMaster() || !chosen.size || !tokens().length) return false;
-    act(async () => { await shiftBy({ x: dx * Grid.CELL, y: dy * Grid.CELL }); window.announce(`${plural(tokens().length, 'pion')}, avancé${tokens().length > 1 ? 's' : ''} d’une case.`); })();
+    if (pending) return true; // touche maintenue : pas de pas en réserve
+    act(async moving => { await shiftBy(moving, { x: dx * Grid.CELL, y: dy * Grid.CELL }); window.announce(`${plural(tokens().length, 'pion')}, avancé${tokens().length > 1 ? 's' : ''} d’une case.`); })();
     return true;
   }
 
