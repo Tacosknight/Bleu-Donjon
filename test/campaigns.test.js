@@ -148,9 +148,9 @@ test('retirer un joueur, puis confier son héros à un autre', async t => {
   await ok(gm, 'chat:message', { text: 'après son départ' });
   await settle(bob);
   assert.equal(ada.received.length, seen);
-  await ok(gm, 'room:assign', { memberId: by('Bob').memberId, characterId: hero.id });
+  await ok(gm, 'room:assign', { memberId: by('Bob').memberId, characterIds: [hero.id] });
   await settle(bob);
-  assert.equal(bob.view.state.ownCharacterId, hero.id);
+  assert.deepEqual(bob.view.state.ownSlots, [hero.slot]);
   assert.equal(room.characters.filter(c => c.ownerId).length, 1);
 });
 

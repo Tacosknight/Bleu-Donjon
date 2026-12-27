@@ -1,7 +1,8 @@
 const tactical = require('../rules/tactical');
 const { projectMap } = require('../security/projections');
 const { assertUnchanged } = require('../rules/conflicts');
-const { isUserMJ, getPlayerCharacter } = require('./context');
+const { isUserMJ, ownHero } = require('./context');
+const { heroAt, heroOfToken } = require('../rules/party');
 const movements = new WeakMap();
 const operations = new WeakMap();
 
@@ -78,14 +79,10 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
     const settings = roomManager.getSettings(roomId);
     if (!isMJ) {
       if (settings.movementPaused) throw new Error('Le MJ a suspendu les déplacements.');
-      const myChar = getPlayerCharacter(socket, roomId);
-      if (!myChar) throw new Error('Vous devez avoir un personnage actif pour déplacer un pion.');
-      // Un joueur ne déplace que son propre pion, et uniquement pendant son tour
-      if (token.type !== 'player' || myChar.slot == null || token.slot !== myChar.slot) {
-        throw new Error('Action refusée : vous ne pouvez déplacer que votre propre pion.');
-      }
+      // Un joueur ne déplace que ses propres pions, chacun pendant son tour
+      if (!ownHero(socket, roomId, token)) throw new Error('Action refusée : vous ne pouvez déplacer que votre propre pion.');
       const currentTurn = mapState.currentTurn;
-      if (currentTurn && currentTurn.slot !== myChar.slot) {
+      if (currentTurn && currentTurn.slot !== token.slot) {
         throw new Error(`Ce n'est pas votre tour d'agir ! (Tour actif : ${projectMap(room, { role: 'player', identityId: socket.data.identityId }).currentTurn?.name || 'autre combattant'})`);
       }
     }
@@ -96,7 +93,7 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
   function exploreFrom(roomId, tokenId) {
     const map = roomManager.getMapState(roomId);
     const token = map.tokens.find((t) => t.id === tokenId && t.type === 'player');
-    const character = token && roomManager.getRoom(roomId).characters.find((c) => c.slot === token.slot);
+    const character = token && heroAt(roomManager.getRoom(roomId), token.slot);
     if (!character?.ownerId) return false;
     const online = [...(socket.nsp?.sockets?.values() || [])].some((s) => s.data.roomId === roomId && s.data.identityId === character.ownerId);
     const area = online && tactical.explorationPolygon(token, character, map);
@@ -112,7 +109,7 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
       const mapState = roomManager.getMapState(roomId);
       if (typeof callback === 'function') {
         const room = roomManager.getRoom(roomId);
-        callback({ success: true, map: projectMap({ ...room, map: mapState }, { role: isUserMJ(socket, roomId) ? 'mj' : 'player', identityId: socket.data.identityId }) });
+        callback({ success: true, map: projectMap({ ...room, map: mapState }, { role: socket.data.user.role, identityId: socket.data.identityId }) });
       }
     } catch (err) {
       console.error('[MapHandler Error] map:get_state :', err.message);
@@ -189,7 +186,7 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
       const movementKey = `${roomId}:${tokenId}`;
       const previous = byRoom.get(movementKey);
       const spent = turnKey && previous?.turnKey === turnKey ? previous.spent : 0;
-      const character = getPlayerCharacter(socket, roomId);
+      const character = heroOfToken(room, token);
       const move = tactical.validateMove({ map: mapState, token, character, x, y, free: isMJ, ignoreWalls: isMJ && data?.ignoreWalls === true, speedLimit: settings.speedLimit, traps: settings.traps, spent, previouslySlowed: previous?.turnKey === turnKey && previous?.slowed });
       if (data?.preview) { if (typeof callback === 'function') callback({ success: true, preview: true, x: move.x, y: move.y, length: move.length }); return; }
       const origin = { x: token.x, y: token.y };
@@ -350,10 +347,9 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
   socket.on('map:explore_fog', (data, callback) => {
     try {
       const { roomId } = socket.data;
-      const character = getPlayerCharacter(socket, roomId);
-      const token = character && roomManager.getMapState(roomId).tokens.find(t => t.type === 'player' && t.slot === character.slot);
-      if (!token) throw new Error('Pion joueur requis.');
-      callback?.({ success: true, changed: exploreFrom(roomId, token.id) });
+      const tokens = roomManager.getMapState(roomId).tokens.filter(t => ownHero(socket, roomId, t));
+      if (!tokens.length) throw new Error('Pion joueur requis.');
+      callback?.({ success: true, changed: tokens.map(t => exploreFrom(roomId, t.id)).some(Boolean) });
     } catch (err) {
       callback?.({ success: false, error: err.message });
     }
@@ -600,13 +596,16 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
     try {
       const roomId = data?.roomId || socket.data?.roomId || 'table-ronde';
       const { doorId, role } = data || {};
-      const myChar = getPlayerCharacter(socket, roomId);
       const isMJ = isUserMJ(socket, roomId, role);
+      let myChar = null;
       if (!isMJ) {
+        // Le plus proche de ses héros actionne la porte.
         const map = roomManager.getMapState(roomId);
-        const token = (map.tokens || []).find(t => t.type === 'player' && myChar?.slot != null && t.slot === myChar.slot);
         const door = (map.walls || []).find(w => w.id === doorId);
-        if (!token || !door || tactical.distanceToSegment(token, {x:door.x1,y:door.y1}, {x:door.x2,y:door.y2}) > 75) throw new Error('Porte inaccessible.');
+        const reach = t => tactical.distanceToSegment(t, {x:door.x1,y:door.y1}, {x:door.x2,y:door.y2});
+        const [token] = door ? map.tokens.filter(t => ownHero(socket, roomId, t)).sort((a, b) => reach(a) - reach(b)) : [];
+        if (!token || reach(token) > 120) throw new Error('Porte inaccessible.');
+        myChar = ownHero(socket, roomId, token);
       }
 
       const result = roomManager.toggleDoor(
@@ -839,9 +838,8 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
       const { tokenId, role } = data || {};
       const isMJ = isUserMJ(socket, roomId, role);
       if (!isMJ) {
-        const character = getPlayerCharacter(socket, roomId);
         const token = roomManager.getMapState(roomId).tokens.find(t => t.id === tokenId);
-        if (!character || character.slot == null || token?.type !== 'player' || token.slot !== character.slot) throw new Error('Pion non autorisé.');
+        if (!ownHero(socket, roomId, token)) throw new Error('Pion non autorisé.');
       }
 
       const result = roomManager.toggleTokenTorch(roomId, tokenId);
@@ -885,16 +883,12 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
       const roomId = data?.roomId || socket.data?.roomId || 'table-ronde';
       const { tokenId, conditionId, duration, role } = data || {};
       const isMJ = isUserMJ(socket, roomId, role);
-      const myChar = getPlayerCharacter(socket, roomId);
       const room = roomManager.getRoom(roomId);
       const token = (room.map?.tokens || []).find((t) => t.id === tokenId);
       if (!token) throw new Error('Pion introuvable sur la carte.');
 
-      if (!isMJ) {
-        if (!myChar || (token.type === 'player' && token.slot !== myChar.slot)) {
-          throw new Error('Seul le Maître du Jeu peut appliquer des altérations sur d\'autres pions.');
-        }
-      }
+      if (!isMJ && !ownHero(socket, roomId, token)) throw new Error('Seul le Maître du Jeu peut appliquer des altérations sur d\'autres pions.');
+
 
       const result = roomManager.setTokenCondition(roomId, tokenId, conditionId, duration);
 
@@ -933,16 +927,12 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
       const roomId = data?.roomId || socket.data?.roomId || 'table-ronde';
       const { tokenId, conditionId, role } = data || {};
       const isMJ = isUserMJ(socket, roomId, role);
-      const myChar = getPlayerCharacter(socket, roomId);
       const room = roomManager.getRoom(roomId);
       const token = (room.map?.tokens || []).find((t) => t.id === tokenId);
       if (!token) throw new Error('Pion introuvable sur la carte.');
 
-      if (!isMJ) {
-        if (!myChar || (token.type === 'player' && token.slot !== myChar.slot)) {
-          throw new Error('Seul le Maître du Jeu peut soigner les altérations d\'autres pions.');
-        }
-      }
+      if (!isMJ && !ownHero(socket, roomId, token)) throw new Error('Seul le Maître du Jeu peut soigner les altérations d\'autres pions.');
+
 
       const result = roomManager.removeTokenCondition(roomId, tokenId, conditionId);
 
@@ -983,16 +973,12 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
       const roomId = data?.roomId || socket.data?.roomId || 'table-ronde';
       const { tokenId, role } = data || {};
       const isMJ = isUserMJ(socket, roomId, role);
-      const myChar = getPlayerCharacter(socket, roomId);
       const room = roomManager.getRoom(roomId);
       const token = (room.map?.tokens || []).find((t) => t.id === tokenId);
       if (!token) throw new Error('Pion introuvable sur la carte.');
 
-      if (!isMJ) {
-        if (!myChar || (token.type === 'player' && token.slot !== myChar.slot)) {
-          throw new Error('Seul le Maître du Jeu peut purifier d\'autres pions.');
-        }
-      }
+      if (!isMJ && !ownHero(socket, roomId, token)) throw new Error('Seul le Maître du Jeu peut purifier d\'autres pions.');
+
 
       const result = roomManager.clearTokenConditions(roomId, tokenId);
 
@@ -1725,12 +1711,11 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
       const { teleporterId, tokenId } = data || {};
       if (!isUserMJ(socket, roomId)) {
         if (roomManager.getSettings(roomId).movementPaused) throw new Error('Le MJ a suspendu les déplacements.');
-        const character = getPlayerCharacter(socket, roomId);
         const map = roomManager.getMapState(roomId);
         const token = (map.tokens || []).find(t => t.id === tokenId);
         const portal = (map.teleporters || []).find(t => t.id === teleporterId);
-        if (map.currentTurn && map.currentTurn.slot !== character?.slot) throw new Error('Ce n\'est pas votre tour d\'agir !');
-        if (!character || character.slot == null || token?.type !== 'player' || token.slot !== character.slot || !portal || tactical.distance(token, portal) > (portal.r || 25) + (token.size || 40) / 2) throw new Error('Téléporteur inaccessible.');
+        if (map.currentTurn && map.currentTurn.slot !== token?.slot) throw new Error('Ce n\'est pas votre tour d\'agir !');
+        if (!ownHero(socket, roomId, token) || !portal || tactical.distance(token, portal) > (portal.r || 25) + (token.size || 40) / 2) throw new Error('Téléporteur inaccessible.');
       }
 
       const res = useTeleporter(roomId, teleporterId, tokenId);

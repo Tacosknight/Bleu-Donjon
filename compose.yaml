@@ -1,0 +1,16 @@
+services:
+  foundry-lite:
+    build: .
+    image: foundry-lite
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      # Adresses publiques admises, séparées par des virgules : https://ma-table.exemple.fr
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:3000}
+      SECURE_COOKIES: ${SECURE_COOKIES:-false}
+    volumes:
+      - campagnes:/data
+    stop_grace_period: 30s
+volumes:
+  campagnes:

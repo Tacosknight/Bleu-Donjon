@@ -19,12 +19,12 @@ class AssetService {
     this.queue = Promise.resolve();
   }
   async init() { await fs.mkdir(this.directory, { recursive: true, mode: 0o700 }); }
-  authorize(roomId, identityId) {
+  authorize(roomId, identityId, writing = true) {
     if (typeof roomId !== 'string' || !roomId || typeof identityId !== 'string' || !identityId) throw fail(403, 'Accès refusé');
     // getRoom creates rooms; never use it for an untrusted ID.
     const room = this.roomManager.rooms.get(roomId);
     const member = room && this.roomService.membership(roomId, identityId);
-    if (!room || !member || !['mj', 'player'].includes(member.role)) throw fail(403, 'Accès refusé');
+    if (!room || !member || (writing && !['mj', 'player'].includes(member.role))) throw fail(403, 'Accès refusé');
     return { room, member };
   }
   async upload(roomId, identityId, file) {
@@ -64,9 +64,9 @@ class AssetService {
     return { assetId: id, url: urlFor(roomId, id), width: info.width, height: info.height, reduced };
   }
   async get(roomId, identityId, id) {
-    const { room, member } = this.authorize(roomId, identityId);
+    const { room, member } = this.authorize(roomId, identityId, false);
     if (!validId(id) || !Object.hasOwn(room.assets || {}, id)) throw fail(404, 'Asset introuvable');
-    if (member.role !== 'mj' && !this.visible(room, identityId, urlFor(roomId, id))) throw fail(404, 'Asset introuvable');
+    if (member.role !== 'mj' && !this.visible(room, { role: member.role, identityId }, urlFor(roomId, id))) throw fail(404, 'Asset introuvable');
     try { return await fs.readFile(path.join(this.directory, `${id}.webp`)); }
     catch (error) { if (error.code === 'ENOENT') throw fail(404, 'Asset introuvable'); throw error; }
   }
@@ -87,10 +87,10 @@ class AssetService {
     return { id, size: buffer.length, contentType: 'image/webp', createdAt: new Date().toISOString() };
   }
   async removeFiles(ids) { for (const id of ids) if (validId(id)) await fs.rm(this.fileOf(id), { force: true }); }
-  visible(room, identityId, url) {
-    const map = projectMap(room, { role: 'player', identityId });
+  visible(room, viewer, url) {
+    const map = projectMap(room, viewer);
     if (map.backgroundUrl === url) return true;
-    const own = (room.characters || []).filter(c => c.ownerId === identityId);
+    const own = (room.characters || []).filter(c => c.ownerId === viewer.identityId);
     if (own.some(c => [c.image, c.imageUrl, c.portrait, c.portraitUrl, c.avatar, c.avatarUrl].includes(url))) return true;
     if ((map.tokens || []).some(t => [t.image, t.imageUrl].includes(url))) return true;
     // Character inventories are already shared in the player character projection.

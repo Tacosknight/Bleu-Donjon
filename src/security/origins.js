@@ -34,7 +34,8 @@ function createOriginCheck({ allowedOrigins = [], allowLan = false } = {}) {
 function shareableOrigins({ allowedOrigins = [], allowLan = false, port, interfaces = os.networkInterfaces() } = {}) {
   const isLoopback = origin => /^https?:\/\/(localhost|127\.|\[::1\])/.test(origin);
   const result = allowedOrigins.filter(origin => origin && !isLoopback(origin));
-  if (allowLan && port) for (const addresses of Object.values(interfaces)) for (const address of addresses || []) {
+  if (allowLan && port) for (const [name, addresses] of Object.entries(interfaces)) for (const address of addresses || []) {
+    if (/^(docker|br-|veth|virbr|vboxnet|vmnet)/.test(name)) continue; // réseaux internes à la machine
     if (!address.internal && address.family === 'IPv4' && isPrivateHost(address.address)) result.push(`http://${address.address}:${port}`);
   }
   return [...new Set(result)];

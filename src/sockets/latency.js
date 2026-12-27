@@ -14,7 +14,7 @@ function startLatencyMonitor(io, { interval = INTERVAL, timeout = Math.min(TIMEO
       : members.reduce((map, s) => map.set(s.data.roomId, [...(map.get(s.data.roomId) || []), s]), new Map());
     for (const sockets of rooms.values()) {
       const gms = sockets.filter(s => s.data.user.role === 'mj');
-      const players = sockets.filter(s => s.data.user.role !== 'mj');
+      const players = sockets.filter(s => ['player', 'observer'].includes(s.data.user.role));
       if (!gms.length || !players.length) continue;
       Promise.all(players.map(async s => ({ memberId: s.data.user.memberId, username: s.data.user.username, ms: await measure(s) })))
         .then(list => gms.forEach(gm => { if (gm.connected && gm.data.user?.role === 'mj') gm.emit('net:latency', { players: list }); }));

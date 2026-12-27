@@ -4,6 +4,30 @@ Toutes les modifications notables apportées à la plateforme Foundry Lite sont 
 
 ---
 
+## [v1.7.0] - 2026-12-27
+
+Toute la table.
+
+### Ajouté
+- Jusqu'à douze joueurs et vingt-quatre héros, au lieu de quatre emplacements fixes. Au-delà de sept héros, deux peuvent porter la même couleur.
+- Plusieurs héros par joueur : confiés par le MJ dans Campagne, Participants, ou créés par le joueur si le réglage l'autorise. Chacun voit, bouge et joue à son tour.
+- Co-MJ : tous les droits de jeu. Seul le propriétaire nomme un co-MJ, change les rôles et supprime la campagne.
+- Observateur : regarde par les yeux du groupe et écrit dans le chat, sans dés ni action.
+- Écran de table pour une télévision ou un projecteur : la carte seule, le tour en cours, aucun message ni secret. Le MJ le cadre d'un bouton ou avec Maj + E.
+- Assistant de lien : le serveur teste l'adresse à partager et dit pourquoi elle échoue (nom introuvable, port fermé, pare-feu, certificat, relais, adresse non déclarée).
+- « Tester ma connexion » sur l'accueil : serveur, adresse, cookie, temps réel et latence.
+- Image Docker et `compose.yaml`.
+- Suppression d'un héros par le MJ, avec point de sauvegarde automatique.
+
+### Sécurité
+- Politique de sécurité du navigateur (CSP) : aucun script, cadre ou envoi vers un autre site.
+- L'écran de table n'a que les droits d'un écran, même ouvert dans le navigateur du MJ.
+
+### Corrigé
+- La touche E ouvre de nouveau la porte la plus proche.
+- La portée d'une porte est la même partout : 120 pixels, soit 2,4 cases.
+- Les réseaux internes de Docker ne sont plus proposés comme adresses à partager.
+
 ## [v1.6.0] - 2026-12-27
 
 Carte prête en cinq minutes.

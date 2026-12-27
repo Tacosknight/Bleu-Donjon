@@ -21,13 +21,12 @@ function fixture() {
 
 test('authoritative player replacement removes hidden entities and preserves visible links', () => {
   const { room, manager, player } = fixture();
-  const result = project({ map: room.map, scenes: room.scenes, characters: room.characters, investigation: room.investigation, ownCharacterId: 'wrong', ownSlot: 999 }, player, manager);
+  const result = project({ map: room.map, scenes: room.scenes, characters: room.characters, investigation: room.investigation, ownSlots: ['wrong']}, player, manager);
   const text = JSON.stringify(result);
   for (const secret of ['TOKEN_SENTINEL', 'TRAP_SENTINEL', 'PROP_SENTINEL', 'SCENE_SENTINEL', 'CLUE_SENTINEL', 'SEALED_SENTINEL', 'NOTE_SENTINEL', 'DOC_SENTINEL', 'identity', 'sock']) assert.ok(!text.includes(secret), secret);
   assert.deepEqual(result.investigation.links.map(l => l.id), ['ok']);
   assert.equal(result.characters[0].name, 'Hero');
-  assert.equal(result.ownCharacterId, 'mine');
-  assert.equal(result.ownSlot, 1);
+  assert.deepEqual(result.ownSlots, [1]);
   assert.equal(result.map.tokens[0].id, 'hero');
 });
 
@@ -63,7 +62,7 @@ test('outbound sends viewer-specific projected payload', () => {
   const emitted = [];
   player.rooms = new Set(['r']);
   player.emit = (event, value) => emitted.push([event, value]);
-  const outbound = createOutbound({ sockets: { sockets: new Map([['s', player]]) } }, manager, { membership: () => ({ role: 'player' }) });
+  const outbound = createOutbound({ sockets: { sockets: new Map([['s', player]]) } }, manager, { roleOf: () => 'player' });
   outbound.to('r').emit('map:sync', { map: room.map });
   assert.equal(emitted.length, 1);
   assert.ok(!JSON.stringify(emitted).includes('PROP_SENTINEL'));

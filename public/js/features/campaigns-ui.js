@@ -64,7 +64,7 @@
       const row = el('li');
       const open = button('', () => openCampaign(campaign));
       open.className = 'campaign-open';
-      const players = campaign.role === 'mj' ? `MJ, ${campaign.players} joueur${campaign.players > 1 ? 's' : ''}` : 'Joueur';
+      const players = campaign.role === 'mj' ? `${campaign.owner ? 'MJ' : 'Co-MJ'}, ${campaign.players} joueur${campaign.players > 1 ? 's' : ''}` : ROLE_LABELS[campaign.role] || 'Joueur';
       open.append(el('b', campaign.name), el('span', `${players}${campaign.savedAt ? `, ${when(campaign.savedAt)}` : ''}`));
       row.append(open);
       if (campaign.owner) {
@@ -154,38 +154,83 @@
   function membersUI() {
     const d = dialog('Participants');
     const list = el('div', null, 'dialog-list'), foot = el('div', null, 'stack');
-    const draw = ({ members, heroes, pendingInvites, media }) => {
-      list.replaceChildren(...members.map(member => {
-        const row = el('div', null, 'dialog-row member');
-        const who = el('span');
-        who.append(el('b', member.name), el('small', `${member.role === 'mj' ? 'MJ' : 'Joueur'}${member.connected ? ', à la table' : ''}`));
-        row.append(who);
-        if (member.role === 'player') {
-          const hero = selectField('Héros', [['', 'Aucun'], ...heroes.map(h => [h.id, h.name])]);
-          hero.control.value = member.characterId || '';
-          hero.control.setAttribute('aria-label', `Héros de ${member.name}`);
-          hero.control.addEventListener('change', run(d.status, async () => draw({ media, ...await emit('room:assign', { memberId: member.memberId, characterId: hero.control.value || null }) })));
-          row.append(hero.wrapper);
+    const heroList = el('div', null, 'dialog-list');
+    let media;
+    const act = (event, data) => run(d.status, async () => draw(await emit(event, data())));
+    const memberRow = (member, heroes, owned) => {
+      const row = el('div', null, 'dialog-row member');
+      const who = el('span');
+      who.append(el('b', member.name), el('small', `${member.owner ? 'MJ, propriétaire' : member.role === 'mj' ? 'Co-MJ' : ROLE_LABELS[member.role]}${member.connected ? ', à la table' : ''}`));
+      row.append(who);
+      if (member.role === 'player' && heroes.length) {
+        const box = el('details', null, 'hero-picks');
+        const mine = heroes.filter(h => member.characterIds.includes(h.id));
+        const summary = el('summary', mine.length ? mine.map(h => h.name).join(', ') : 'Aucun héros');
+        summary.setAttribute('aria-label', `Héros de ${member.name}`);
+        box.append(summary);
+        box.open = opened === member.memberId;
+        box.addEventListener('toggle', () => { if (box.open) opened = member.memberId; else if (opened === member.memberId) opened = null; });
+        for (const hero of heroes) {
+          const label = el('label', null, 'check'), pick = document.createElement('input');
+          pick.type = 'checkbox';
+          pick.checked = member.characterIds.includes(hero.id);
+          pick.addEventListener('change', act('room:assign', () => ({ memberId: member.memberId, characterIds: pick.checked ? [...member.characterIds, hero.id] : member.characterIds.filter(id => id !== hero.id) })));
+          const holder = owned.get(hero.id);
+          label.append(pick, el('span', hero.name + (holder && holder !== member ? ` (à ${holder.name})` : '')));
+          box.append(label);
         }
-        if (!member.owner) {
-          const remove = danger(button('Retirer', run(d.status, async () => {
-            if (!confirm(`Retirer ${member.name} de la campagne ? Son héros reste et pourra être confié à quelqu’un d’autre.`)) return;
-            draw({ media, ...await emit('room:revoke', { memberId: member.memberId }) });
-          })));
-          remove.setAttribute('aria-label', `Retirer ${member.name}`);
-          row.append(remove);
-        }
+        row.append(box);
+      }
+      if (!member.owner && amOwner) {
+        const role = selectField('Rôle', [['player', 'Joueur'], ['mj', 'Co-MJ'], ['observer', 'Observateur'], ['screen', 'Écran de table']]);
+        role.control.value = member.role;
+        role.control.setAttribute('aria-label', `Rôle de ${member.name}`);
+        role.control.addEventListener('change', run(d.status, async () => {
+          const next = role.control.value;
+          role.control.value = member.role;
+          if (next === 'mj' && !confirm(`Faire de ${member.name} un co-MJ ? Cette personne verra tous vos secrets et pourra tout modifier, sauf les rôles et la suppression de la campagne.`)) return;
+          draw(await emit('room:set_role', { memberId: member.memberId, as: next }));
+        }));
+        row.append(role.wrapper);
+      }
+      if (!member.owner && (amOwner || member.role !== 'mj')) {
+        const remove = danger(button('Retirer', run(d.status, async () => {
+          if (!confirm(`Retirer ${member.name} de la campagne ? Ses héros restent et pourront être confiés à quelqu’un d’autre.`)) return;
+          draw(await emit('room:revoke', { memberId: member.memberId }));
+        })));
+        remove.setAttribute('aria-label', `Retirer ${member.name}`);
+        row.append(remove);
+      }
+      return row;
+    };
+    let opened = null;
+    const draw = result => {
+      const { members, heroes, pendingInvites } = result;
+      media = result.media || media;
+      const owned = new Map(members.flatMap(m => m.characterIds.map(id => [id, m])));
+      list.replaceChildren(...members.map(member => memberRow(member, heroes, owned)));
+      heroList.replaceChildren(...heroes.map(hero => {
+        const row = el('div', null, 'dialog-row member'), who = el('span');
+        who.append(el('b', hero.name), el('small', owned.has(hero.id) ? `Joué par ${owned.get(hero.id).name}` : 'Sans joueur'));
+        const remove = danger(button('Supprimer', run(d.status, async () => {
+          if (!confirm(`Supprimer ${hero.name}, sa fiche et ses pions ? L’état actuel est d’abord gardé comme point de sauvegarde.`)) return;
+          await emit('char:delete', { slot: hero.slot });
+          draw(await emit('room:members:list'));
+        })));
+        remove.setAttribute('aria-label', `Supprimer ${hero.name}`);
+        row.append(who, remove);
         return row;
       }));
+      if (!heroes.length) heroList.append(el('p', 'Aucun héros pour l’instant.', 'hint'));
       foot.replaceChildren();
       if (pendingInvites) {
         const row = el('div', null, 'dialog-row');
-        row.append(el('span', `${pendingInvites} invitation${pendingInvites > 1 ? 's' : ''} en attente`), button('Annuler', run(d.status, async () => draw({ media, ...await emit('room:revoke', { invitations: true }) }))));
+        row.append(el('span', `${pendingInvites} invitation${pendingInvites > 1 ? 's' : ''} en attente`), button('Annuler', run(d.status, async () => draw(await emit('room:revoke', { invitations: true })))));
         foot.append(row);
       }
       if (media) foot.append(el('p', `Images de la campagne : ${megabytes(media.used)} sur ${megabytes(media.quota)}.`, 'hint'));
     };
-    d.body.append(list, foot);
+    d.body.append(list, foot, el('h3', 'Héros'), heroList);
     run(d.status, async () => draw(await emit('room:members:list')))();
   }
 

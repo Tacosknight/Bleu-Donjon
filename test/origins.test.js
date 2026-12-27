@@ -21,5 +21,7 @@ test('adresses privées', () => {
 test('adresses à partager', () => {
   const interfaces = { lo: [{ address: '127.0.0.1', family: 'IPv4', internal: true }], eth: [{ address: '192.168.1.10', family: 'IPv4', internal: false }] };
   assert.deepEqual(shareableOrigins({ allowedOrigins: ['http://localhost:3000', 'https://a.example'], allowLan: true, port: 3000, interfaces }), ['https://a.example', 'http://192.168.1.10:3000']);
+  const inner = [{ address: '172.17.0.1', family: 'IPv4', internal: false }];
+  assert.deepEqual(shareableOrigins({ allowLan: true, port: 3000, interfaces: { docker0: inner, 'br-1a2b': inner } }), [], 'réseaux internes de Docker');
   assert.deepEqual(shareableOrigins({ allowedOrigins: ['http://localhost:3000'], port: 3000, interfaces }), []);
 });

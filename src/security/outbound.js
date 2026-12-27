@@ -1,8 +1,10 @@
 'use strict';
 const { projectMap, visible } = require('./projections');
+const { heroesOf } = require('../rules/party');
 const pick = (o, keys) => Object.fromEntries(keys.filter(k => o && Object.hasOwn(o, k)).map(k => [k, structuredClone(o[k])]));
 const CHARACTER = ['id','slot','name','title','created','raceId','race','raceIcon','classId','class','classIcon','hp','maxHp','energy','maxEnergy','attributes','stats','color','inventory','portraitUrl','imageUrl','movementSpeed','speed','perception'];
 const CLUE = ['id','type','title','content','author','authorRole','color','x','y','image','status','isSealed','sealedBy','unsealedBy','unsealedAt','deductions','createdAt','updatedAt'];
+const SCREEN_EVENTS = new Set(['campaign:authoritative', 'map:token_dragged', 'map:ping', 'map:measured', 'map:measure_cleared', 'scene:switched', 'room:restored', 'campaign:settings_updated', 'screen:framed']);
 function safeClue(c) {
   if (!c || c.hidden) return null;
   const out = pick(c, CLUE);
@@ -23,6 +25,8 @@ function project(value, socket, roomManager, event = '') {
   if (!value || typeof value !== 'object') return value;
   const room = roomManager.rooms.get(socket.data.roomId);
   const viewer = { role: socket.data.user?.role, identityId: socket.data.identityId };
+  // L'écran de table est vu de tous : il ne reçoit que ce qu'il affiche, jamais les messages.
+  if (viewer.role === 'screen' && event && !SCREEN_EVENTS.has(event)) return null;
   if (!room) return stripPrivate(value);
   if (viewer.role === 'mj') return stripPrivate(value, true);
   // La projection de la carte est coûteuse : calculée une seule fois, et seulement si besoin.
@@ -44,12 +48,13 @@ function project(value, socket, roomManager, event = '') {
     if (!mapView().tokens.some(t => t.id === value.tokenId)) return null;
     return value.end || visible(room, viewer, value) ? stripPrivate(value) : { tokenId: value.tokenId, end: true };
   }
+  const sheet = viewer.role === 'screen' ? CHARACTER.filter(k => k !== 'inventory') : CHARACTER;
   const walk = (input, key = '') => {
     if (input == null || typeof input !== 'object') return input;
     if (key === 'map' || key === 'scene') return structuredClone(mapView());
     if (key === 'room') return { id: room.id, users: stripPrivate(input.users || []) };
-    if (key === 'character') return pick(input, CHARACTER);
-    if (key === 'characters') return input.map(c => pick(c, CHARACTER));
+    if (key === 'character') return pick(input, sheet);
+    if (key === 'characters') return input.map(c => pick(c, sheet));
     if (key === 'scenes') return [{ id: room.activeSceneId, name: room.map.name }];
     if (key === 'clue') return safeClue(input);
     if (key === 'clues') return input.map(safeClue).filter(Boolean);
@@ -72,12 +77,9 @@ function project(value, socket, roomManager, event = '') {
     if (Array.isArray(input)) return input.map(v => walk(v));
     const out = {};
     for (const [k, item] of Object.entries(input)) {
+      if (viewer.role === 'screen' && k === 'investigation') continue;
       if (/^(access|password|recoveryHash|sessions|invitations|savedRolls|secretNotes|ownerId|identityId|socketId|__proto__|constructor|prototype)$/.test(k)) continue;
-      if (k === 'ownCharacterId' || k === 'ownSlot') {
-        const own = (room.characters || []).find(c => viewer.identityId && c.ownerId === viewer.identityId);
-        out[k] = (k === 'ownSlot' ? own?.slot : own?.id) ?? null;
-        continue;
-      }
+      if (k === 'ownSlots') { out[k] = heroesOf(room, viewer.identityId).map(c => c.slot); continue; }
       if (k === 'revealedDoc' && !input.isDocRevealed) continue;
       if ((k === 'content' || k === 'image' || k === 'deductions') && input.isSealed) continue;
       out[k] = walk(item, k);
@@ -96,9 +98,9 @@ function createOutbound(io, roomManager, roomService, sessions, record = (_targe
       if (excluded === socket.id || (target && !socket.rooms.has(target) && target !== socket.id)) continue;
       if (identities && !identities.has(socket.data.identityId)) continue;
       if (sessions && sessions.fromRequest(socket.request) !== socket.data.identityId) continue;
-      const member = roomService.membership(socket.data.roomId, socket.data.identityId);
-      if (!member) continue;
-      socket.data.user.role = member.role;
+      const role = roomService.roleOf(socket);
+      if (!role) continue;
+      socket.data.user.role = role;
       const safe = project(payload, socket, roomManager, event);
       if (safe !== null) socket.emit(event, safe);
     }

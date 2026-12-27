@@ -1,5 +1,5 @@
 'use strict';
-const { isUserMJ, getPlayerCharacter } = require('./context');
+const { isUserMJ, heroesOfSocket } = require('./context');
 
 /** Initiative et tours de combat. */
 function registerTurnHandlers(io, socket, { roomManager }) {
@@ -66,9 +66,7 @@ function registerTurnHandlers(io, socket, { roomManager }) {
     const turn = roomManager.getRoom(roomId).map.currentTurn;
     const name = turn?.name || 'Aventurier';
     if (!isUserMJ(socket, roomId)) {
-      const character = getPlayerCharacter(socket, roomId);
-      if (!character) throw new Error('Vous devez avoir un personnage actif.');
-      if (turn?.slot !== character.slot) throw new Error('Ce n\'est pas votre tour de jeu.');
+      if (!turn || !heroesOfSocket(socket, roomId).some(c => c.slot === turn.slot)) throw new Error('Ce n\'est pas votre tour de jeu.');
     }
     const result = roomManager.nextTurn(roomId);
     announce(roomId, result, result && !result.isNewRound ? { sender: 'Arbitre de Tour', text: `${name} a conclu son tour. C'est au tour de ${result.currentTurn.name} d'agir !` } : {});

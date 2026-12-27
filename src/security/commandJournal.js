@@ -1,4 +1,5 @@
 'use strict';
+const { heroAt } = require('../rules/party');
 
 // Movement retries return the exact cached response object from map.handler. Weak
 // references follow that cache's lifetime and do not invent a second eviction policy.
@@ -22,7 +23,7 @@ function captureBefore(event, data = {}, room) {
   if (!room) return null;
   const map = room.map;
   if (event === 'char:update_vitals' || event === 'char:update_full') {
-    const character = room.characters?.[parseInt(data.slot, 10)];
+    const character = heroAt(room, data.slot);
     return { characterId: text(character?.id), slot: number(character?.slot), vitals: vitals(character) };
   }
   if (event === 'map:move_token' || event.startsWith('token:')) {

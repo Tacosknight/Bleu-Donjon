@@ -114,7 +114,8 @@ test('données en sécurité : archive, corbeille, participants, sauvegardes et 
     await invite(gm, ada, 'Crypte bis', 'Ada');
     await expect(ada.locator('#btn-roll-stats')).toBeVisible();
     await menu(gm, 'Participants');
-    await gm.getByLabel('Héros de Ada').selectOption({ label: 'Ysolde' });
+    await gm.getByLabel('Héros de Ada').click();
+    await gm.getByRole('checkbox', { name: 'Ysolde' }).check();
     await expect(ada.locator('#view-map')).toBeVisible();
     await expect.poll(() => ada.evaluate(() => getMyCharacter()?.name)).toBe('Ysolde');
     await gm.keyboard.press('Escape');

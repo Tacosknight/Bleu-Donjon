@@ -58,7 +58,7 @@
       <div class="home-panel">
         <div>
           <h1>Foundry Lite</h1>
-          <p>Une table de jeu de rôle en ligne : un MJ, jusqu’à quatre joueurs, une carte partagée.</p>
+          <p>Une table de jeu de rôle en ligne : un MJ, ses joueurs, une carte partagée.</p>
         </div>
         <div id="recovery-slot"></div>
         <div id="my-campaigns"></div>
@@ -82,6 +82,7 @@
         <div class="home-foot">
           <p id="lobby-status" class="home-status" role="status"></p>
           <button type="button" id="btn-restore-archive" class="link">Restaurer une archive de campagne</button>
+          <button type="button" id="btn-test-connection" class="link">Tester ma connexion</button>
           <button type="button" id="btn-recover" class="link">Récupérer mon identité</button>
           <details>
             <summary>Journal de connexion</summary>
@@ -101,6 +102,7 @@
               <input type="text" id="char-name-input" name="charName" class="input input-l" required maxlength="30" autocomplete="off" placeholder="Valérian Brise-Fer">
             </div>
             <p id="rename-notice-box" class="hint hidden">Vos anciens messages prendront aussi le nouveau nom.</p>
+            <button type="button" id="btn-forge-another" class="link hidden">Créer un autre héros</button>
           </div>
 
           <div id="full-forge-steps">
@@ -337,6 +339,7 @@
             <button type="button" id="btn-toggle-my-torch" aria-pressed="false"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-torch"></use></svg><span id="torch-status-text">Allumer ma torche</span></button>
           </div>
           <div class="map-bar">
+            <button type="button" id="btn-frame-screen" class="gm-only hidden" title="Montrer ma vue sur l’écran de table (Maj + E)">Cadrer l’écran</button>
             <span id="hud-coordinates"></span>
             <button type="button" id="btn-map-zoom-out" aria-label="Zoom arrière"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-minus"></use></svg></button>
             <span id="map-zoom-display">100%</span>
@@ -604,5 +607,7 @@
   <script src="/js/features/combat-ui.js"></script>
   <script src="/js/features/table-ui.js"></script>
   <script src="/js/features/map-setup-ui.js"></script>
+  <script src="/js/features/connection-ui.js"></script>
+  <script src="/js/features/screen-ui.js"></script>
 </body>
 </html>

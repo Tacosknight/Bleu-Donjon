@@ -155,8 +155,18 @@ function computeVisibilityPolygon(originX, originY, maxRadius, walls) {
  * Récupère le pion correspondant au joueur connecté
  */
 function getMyPlayerToken() {
-  const tokens = tacticalMapState.tokens || [];
-  return tokens.find(isMyPlayerToken) || null;
+  const mine = getMyPlayerTokens();
+  return mine.find((t) => t.slot === myAssignedSlot) || mine[0] || null;
+}
+
+/** Tous mes pions, si je joue plusieurs héros */
+function getMyPlayerTokens() {
+  return (tacticalMapState.tokens || []).filter(isMyPlayerToken);
+}
+
+/** Pions par lesquels je vois : les miens, ou tout le groupe pour le MJ et les spectateurs */
+function getViewTokens() {
+  return CURRENT_ROLE === 'player' ? getMyPlayerTokens() : (tacticalMapState.tokens || []).filter((t) => t.type === 'player');
 }
 
 /**
@@ -214,9 +224,10 @@ function isPointInMyLiveVision(px, py) {
   if (CURRENT_ROLE === 'mj') return true;
   if (!tacticalMapState.fogEnabled) return true;
 
-  const myToken = getMyPlayerToken();
-  if (!myToken) return false;
+  return getViewTokens().some((token) => isPointSeenBy(token, px, py));
+}
 
+function isPointSeenBy(myToken, px, py) {
   const walls = (tacticalMapState.walls || []).filter((w) => w.blocksLight !== false);
 
   // Vérifier si la ligne de vue directe est bloquée par un mur ou une porte fermée
@@ -285,9 +296,9 @@ function isTokenVisibleToCurrentClient(token) {
  */
 function exploreCurrentPosition() {
   if (CURRENT_ROLE === 'mj' || !CURRENT_ROOM) return;
-  const myToken = getMyPlayerToken();
-  if (!myToken) return;
-  const from = [tacticalMapState.id, myToken.id, getTokenVisionRadius(myToken)].join('|');
+  const mine = getMyPlayerTokens();
+  if (!mine.length) return;
+  const from = [tacticalMapState.id, ...mine.map((t) => `${t.id}:${getTokenVisionRadius(t)}`)].join('|');
   if (from === lastExploredFrom) return;
   lastExploredFrom = from;
   socket.emit('map:explore_fog', {});
@@ -323,9 +334,8 @@ function tracePolygon(ctx, points) {
 /** Points de vue actifs : héros (le sien, ou tous pour le MJ), lumières et torches. */
 function activeViewpoints() {
   const tokens = tacticalMapState.tokens || [];
-  const eyes = CURRENT_ROLE === 'mj' ? tokens.filter((t) => t.type === 'player') : [getMyPlayerToken()].filter(Boolean);
   return [
-    ...eyes.map((t) => [t.x, t.y, getTokenVisionRadius(t)]),
+    ...getViewTokens().map((t) => [t.x, t.y, getTokenVisionRadius(t)]),
     ...(tacticalMapState.lights || []).filter((l) => l.enabled !== false).map((l) => [l.x, l.y, l.radius || 400]),
     ...tokens.filter((t) => t.hasTorch).map((t) => [t.x, t.y, t.torchRadius || 400])
   ];

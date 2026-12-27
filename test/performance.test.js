@@ -1,5 +1,6 @@
 'use strict';
-// Budget de la v1.4 : MJ, 4 joueurs, 60 murs et 100 explorations.
+// Budget de la v1.4, tenu par la table de la v1.7 : MJ, co-MJ, 8 joueurs, écran de table,
+// 60 murs et 100 explorations.
 // Un déplacement doit prendre moins de 100 ms et coûter moins de 20 Ko par joueur.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -12,7 +13,8 @@ const tactical = require('../src/rules/tactical');
 
 const MAX_MS = 100;
 const MAX_BYTES = 20 * 1024;
-const MOVES = 12;
+const MOVES = 16;
+const PLAYERS = 8;
 const call = (socket, event, data = {}) => new Promise((resolve, reject) => {
   socket.timeout(4000).emit(event, data, (error, result) => error ? reject(error) : resolve(result));
 });
@@ -44,13 +46,19 @@ test('un déplacement reste sous 100 ms et 20 Ko par joueur', async t => {
   await call(gm.socket, 'room:create', { roomId: 'perf' });
   await call(gm.socket, 'room:join', { roomId: 'perf', username: 'MJ' });
   const slots = [];
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < PLAYERS; i++) {
     const player = await client();
     const { code } = await call(gm.socket, 'room:invite');
     assert.equal((await call(player.socket, 'room:join', { roomId: 'perf', username: `J${i}`, invitationCode: code })).success, true);
-    const created = await call(player.socket, 'char:create', { name: `Héros ${i}`, color: ['#ef4444', '#3b82f6', '#10b981', '#a855f7'][i], raceId: 'humain', classId: 'guerrier', attributes: { force: 18, dexterite: 18, intelligence: 8, charisme: 8 } });
+    const created = await call(player.socket, 'char:create', { name: `Héros ${i}`, color: ['#ef4444', '#3b82f6', '#10b981', '#a855f7', '#f97316', '#06b6d4', '#f43f5e', '#ef4444'][i], raceId: 'humain', classId: 'guerrier', attributes: { force: 18, dexterite: 18, intelligence: 8, charisme: 8 } });
     assert.equal(created.success, true, created.error);
     slots.push(created.character.slot);
+  }
+  for (const role of ['mj', 'screen']) {
+    const guest = await client();
+    const { code } = await call(gm.socket, 'room:invite', { as: role });
+    const joined = await call(guest.socket, 'room:join', { roomId: 'perf', username: role, invitationCode: code, ...(role === 'screen' && { view: 'screen' }) });
+    assert.equal(joined.user?.role, role, joined.error);
   }
 
   const manager = app.services.roomManager;
@@ -75,10 +83,10 @@ test('un déplacement reste sous 100 ms et 20 Ko par joueur', async t => {
   for (let i = 0; i < MOVES; i++) {
     // Une fois sur trois, le héros découvre une carte entièrement recouverte : le pire cas.
     if (i % 3 === 0) { await call(gm.socket, 'map:reset_fog'); await new Promise(resolve => setTimeout(resolve, 50)); }
-    const mover = clients[1 + i % 4];
+    const mover = clients[1 + i % PLAYERS];
     for (const c of clients) c.bytes = c.last = 0;
     const start = performance.now();
-    const moved = await call(mover.socket, 'map:move_token', { tokenId: `hero${i % 4}`, x: 60 + 30 * (1 + (i >> 2)), y: 60 + (i % 4) * 60, operationId: `op${i}` });
+    const moved = await call(mover.socket, 'map:move_token', { tokenId: `hero${i % PLAYERS}`, x: 60 + 30 * (1 + Math.floor(i / PLAYERS)), y: 60 + (i % PLAYERS) * 60, operationId: `op${i}` });
     assert.equal(moved.success, true, moved.error);
     // Laisse le temps à tous les messages qui en découlent d'arriver.
     await new Promise(resolve => setTimeout(resolve, 150));
@@ -86,7 +94,7 @@ test('un déplacement reste sous 100 ms et 20 Ko par joueur', async t => {
     bytes.push(Math.max(...clients.slice(1).map(c => c.bytes)));
   }
   t.diagnostic(`déplacement complet : médiane ${median(times).toFixed(1)} ms, maximum ${Math.max(...times).toFixed(1)} ms`);
-  t.diagnostic(`trafic par joueur : médiane ${(median(bytes) / 1024).toFixed(1)} Ko, maximum ${(Math.max(...bytes) / 1024).toFixed(1)} Ko`);
+  t.diagnostic(`trafic par participant : médiane ${(median(bytes) / 1024).toFixed(1)} Ko, maximum ${(Math.max(...bytes) / 1024).toFixed(1)} Ko`);
   assert.ok(median(times) < MAX_MS, `${median(times).toFixed(1)} ms par déplacement`);
   assert.ok(Math.max(...bytes) < MAX_BYTES, `${Math.max(...bytes)} octets par déplacement`);
 });
