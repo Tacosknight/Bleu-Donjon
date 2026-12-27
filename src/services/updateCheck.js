@@ -1,7 +1,7 @@
 'use strict';
 // Signale une version publiée plus récente. Rien n'est téléchargé ni installé.
 const { version } = require('../../package.json');
-const LATEST = 'https://api.github.com/repos/Tacosknight/FoundryLite/releases/latest';
+const LATEST = 'https://api.github.com/repos/Tacosknight/Bleu-Donjon/releases/latest';
 const DAY = 86400000;
 
 const parts = value => String(value).match(/^v?(\d+)\.(\d+)(?:\.(\d+))?$/)?.slice(1).map(n => Number(n || 0));

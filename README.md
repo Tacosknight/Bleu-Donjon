@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Tacosknight/FoundryLite/actions/workflows/ci.yml"><img src="https://github.com/Tacosknight/FoundryLite/actions/workflows/ci.yml/badge.svg?branch=main" alt="État des tests"></a>
+  <a href="https://github.com/Tacosknight/Bleu-Donjon/actions/workflows/ci.yml"><img src="https://github.com/Tacosknight/Bleu-Donjon/actions/workflows/ci.yml/badge.svg?branch=main" alt="État des tests"></a>
   <img src="https://img.shields.io/badge/version-2.8.0-1f5f8b" alt="Version 2.8.0">
   <img src="https://img.shields.io/badge/Node.js-20.9%2B-1f5f8b" alt="Node.js 20.9 ou plus récent">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-ISC-1f5f8b" alt="Licence ISC"></a>
@@ -99,7 +99,7 @@ Rien à installer d'avance : au premier lancement, Bleu Donjon télécharge ce q
 
 **1. Téléchargez le projet**
 
-[Téléchargez le ZIP](https://github.com/Tacosknight/FoundryLite/archive/refs/heads/main.zip), puis décompressez-le.
+[Téléchargez le ZIP](https://github.com/Tacosknight/Bleu-Donjon/archive/refs/heads/main.zip), puis décompressez-le.
 
 **2. Lancez-le**
 
@@ -179,7 +179,7 @@ Les réglages (port, dossier des données, adresses autorisées) sont expliqués
 | [Journal des versions](CHANGELOG.md) | Ce qui a changé |
 | [Feuille de route](reports/Attentes%20et%20feuille%20de%20route%20VTT.md) | Ce qui vient ensuite |
 
-Une erreur, une idée ? [Ouvrez un ticket](https://github.com/Tacosknight/FoundryLite/issues).
+Une erreur, une idée ? [Ouvrez un ticket](https://github.com/Tacosknight/Bleu-Donjon/issues).
 
 ## Licences
 
