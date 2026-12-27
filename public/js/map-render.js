@@ -56,6 +56,7 @@ function requestMapRender() {
     mapAnimationId = null;
     renderTacticalMap();
     window.mapImages.drawFrame(mapCtx);
+    window.drawSpellAim(mapCtx);
     window.onMapDrawn();
   });
 }
@@ -1017,6 +1018,8 @@ function drawToken(ctx, token, isHovered, isDragged) {
     ctx.setLineDash([]);
   }
 
+  ctx.save();
+  window.poseToken(ctx, token);
   // Socle : liseré blanc pour les héros, encre pour les monstres
   ctx.beginPath();
   ctx.arc(token.x, token.y, radius, 0, Math.PI * 2);
@@ -1056,6 +1059,10 @@ function drawToken(ctx, token, isHovered, isDragged) {
       ctx.fillText(icon, token.x, token.y + 1);
     }
   }
+
+  window.shadeToken(ctx, token, radius);
+  ctx.restore();
+  window.drawTokenLife(ctx, token, radius);
 
   // États : pastilles autour du socle, avec le nombre de tours restants
   const conditions = getTokenConditions(token).filter((c) => c && c.id !== 'invisible').slice(0, 7);
@@ -1379,8 +1386,8 @@ function drawWalls(ctx, walls, isGM) {
     if (hovered) {
       const state = isOpen ? 'Porte ouverte' : isLocked ? 'Porte verrouillée' : 'Porte fermée';
       const help = isGM
-        ? `. Clic : ${isOpen ? 'fermer' : 'ouvrir'}. Clic droit : ${isLocked ? 'déverrouiller' : 'verrouiller'}`
-        : (isLocked && !isOpen ? '' : `. Clic : ${isOpen ? 'fermer' : 'ouvrir'}`);
+        ? `. Clic : ${isOpen ? 'fermer' : 'ouvrir'}. Clic droit : serrure`
+        : (isLocked && !isOpen ? (w.canPick ? '. Clic : crocheter' : '') : `. Clic : ${isOpen ? 'fermer' : 'ouvrir'}`);
       drawMapBadge(ctx, midX, midY - 26, state + help);
     }
   });

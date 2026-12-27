@@ -195,6 +195,7 @@
   const open = new Set();
   let awaited = null;
   window.refreshSheets = () => {
+    window.dispatchEvent(new Event('spells'));
     if (awaited && actorOf(awaited) && readable(actorOf(awaited), awaited)) { const target = awaited; awaited = null; window.openSheet(target); }
     for (const sheet of [...open]) sheet();
   };
@@ -252,6 +253,8 @@
     d.body.append(tools, actions);
     if (gm && target.npcId) d.body.append(npcSettings(target, d));
     d.body.append(content);
+    const spells = editable && window.spellList(target, d.status);
+    if (spells) d.body.append(spells.node);
 
     let drawn = null, views = [];
     const refresh = () => {
@@ -279,6 +282,7 @@
         mode.wrapper.classList.toggle('hidden', !JSON.stringify(template).includes('d20') && !JSON.stringify(actor.values || {}).includes('d20'));
       }
       for (const view of views) view.sync();
+      if (spells) spells.sync();
     };
     open.add(refresh);
     d.box.addEventListener('close', () => open.delete(refresh));

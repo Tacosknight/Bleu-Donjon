@@ -1,0 +1,45 @@
+'use strict';
+const { randomInt, randomUUID } = require('node:crypto');
+const Parts = require('../../public/js/shared/spell-parts');
+const { readSpell } = require('../rules/spells');
+const { tokenOfHero } = require('../rules/party');
+
+const LIMIT = 100000; // coordonnées de carte
+
+/** Sorts des fiches. `target` : { slot } pour un héros, { npcId } pour un PNJ, comme pour la fiche. */
+const spellMethods = {
+  /** `gm` : lui seul choisit un son. Un joueur garde celui qui est posé. */
+  saveSpell(roomId, target, input, { gm = false, canUse = () => true } = {}) {
+    const room = this.getRoom(roomId), { actor } = this.findActor(room, target), list = actor.spells || [];
+    if (!input || typeof input !== 'object') throw new Error('Sort invalide.');
+    const index = input.id === undefined ? -1 : list.findIndex(spell => spell.id === input.id);
+    if (input.id !== undefined && index === -1) throw new Error('Ce sort n’existe plus.');
+    if (index === -1 && list.length >= Parts.MAX_SPELLS) throw new Error(`${Parts.MAX_SPELLS} sorts maximum par fiche.`);
+    const before = list[index], next = readSpell({ ...before, ...input, soundId: gm && input.soundId !== undefined ? input.soundId : before?.soundId }, before);
+    if (next.imageUrl && next.imageUrl !== before?.imageUrl && !canUse(next.imageUrl)) throw new Error('Image introuvable.');
+    if (gm && next.soundId && next.soundId !== before?.soundId && !(room.sounds?.list || []).some(sound => sound.id === next.soundId && sound.kind === 'effect')) throw new Error('Choisissez un bruitage de la campagne.');
+    actor.spells = index === -1 ? [...list, next] : list.with(index, next);
+    this._touch(room);
+    return next;
+  },
+  deleteSpell(roomId, target, spellId) {
+    const room = this.getRoom(roomId), { actor } = this.findActor(room, target);
+    if (!actor.spells?.some(spell => spell.id === spellId)) throw new Error('Ce sort n’existe plus.');
+    actor.spells = actor.spells.filter(spell => spell.id !== spellId);
+    this._touch(room);
+  },
+  /** Prépare un lancer. Rien n'est modifié dans la partie. */
+  readCast(roomId, target, { spellId, to, tokenId }) {
+    const room = this.getRoom(roomId), { actor, npc } = this.findActor(room, target), spell = (actor.spells || []).find(item => item.id === spellId);
+    if (!spell) throw new Error('Ce sort n’existe plus.');
+    const tokens = npc ? (room.map.tokens || []).filter(token => token.npcId === actor.id) : [tokenOfHero(room.map, actor)].filter(Boolean);
+    const token = tokens.find(item => item.id === tokenId) || tokens[0];
+    if (!token) throw new Error(`${actor.name} n’a pas de pion sur cette scène.`);
+    const from = { x: token.x, y: token.y }, aimed = Parts.needsAim(spell.form);
+    if (aimed && (!Number.isFinite(to?.x) || !Number.isFinite(to?.y) || Math.abs(to.x) > LIMIT || Math.abs(to.y) > LIMIT)) throw new Error('Visez un point de la carte.');
+    const { id, soundId, name, ...look } = spell;
+    // Un PNJ dont la fiche est cachée ne donne pas le nom de son sort.
+    return { cast: { id: randomUUID(), seed: randomInt(0, 2 ** 32), ...look, name: !npc || actor.sheetShared ? name : null, tokenId: token.id, from, to: aimed ? { x: Math.round(to.x), y: Math.round(to.y) } : from }, soundId };
+  }
+};
+module.exports = { spellMethods };

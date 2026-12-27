@@ -836,6 +836,9 @@ function replaceCampaignState(state, { resetView = false } = {}) {
   window.renderScenes();
   window.mapImages.refresh();
   window.noticeFalls();
+  window.followSpells();
+  window.followTokens();
+  window.dispatchEvent(new Event('locks'));
 }
 socket.on('room:restored', state => replaceCampaignState(state, { resetView: true }));
 socket.on('campaign:settings_updated', ({ settings }) => { applyCampaignOptions({ settings }); requestMapRender(); });

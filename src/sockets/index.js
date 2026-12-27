@@ -10,6 +10,8 @@ const registerTableHandlers = require('./table.handler');
 const registerJournalHandlers = require('./journal.handler');
 const registerSoundHandlers = require('./sound.handler');
 const registerSheetHandlers = require('./sheet.handler');
+const registerSpellHandlers = require('./spell.handler');
+const registerLockHandlers = require('./lock.handler');
 const registerTools = require('./tools.handler');
 const { installGuard } = require('../security/authorization');
 const { createCampaignSync } = require('./campaignSync');
@@ -48,7 +50,7 @@ function initSocketServer(httpServer, services, { isAllowedOrigin = origin => !o
     if (!room) return;
     if (event === 'campaign:sync') return sync.reset(room, socket);
     const readOnly = /(:get|:read|:get_all|:get_state|:get_conditions_catalogue|:list|:export)$/.test(event);
-    if (readOnly || /^(chat:|dice:|safety:|map:(measure|clear_measure|ping|drag_token)$)/.test(event)) return;
+    if (readOnly || /^(chat:|dice:|safety:|spell:cast$|lock:(?!set|restore)|map:(measure|clear_measure|ping|drag_token)$)/.test(event)) return;
     // Un déplacement refusé est aussi confirmé, pour annuler la position affichée par avance.
     if (result?.success === false && event !== 'map:move_token') return;
     sync.push(room, socket);
@@ -63,7 +65,7 @@ function initSocketServer(httpServer, services, { isAllowedOrigin = origin => !o
       }
     });
     const guarded = outbound.socketFor(socket);
-    for (const register of [registerRoomHandlers, registerCharHandlers, registerChatHandlers, registerInvHandlers, registerMapHandlers, registerTurnHandlers, registerTableHandlers, registerJournalHandlers, registerSoundHandlers, registerSheetHandlers, registerTools]) register(outbound, guarded, services);
+    for (const register of [registerRoomHandlers, registerCharHandlers, registerChatHandlers, registerInvHandlers, registerMapHandlers, registerTurnHandlers, registerTableHandlers, registerJournalHandlers, registerSoundHandlers, registerSheetHandlers, registerSpellHandlers, registerLockHandlers, registerTools]) register(outbound, guarded, services);
     guarded.on('campaign:sync', () => {});
     // Écran fermé : l'ordinateur qui l'affichait reprend le son.
     socket.on('disconnect', () => { if (socket.data.asScreen) services.live.refresh(socket.data.roomId); });
@@ -94,6 +96,7 @@ function initSocketServer(httpServer, services, { isAllowedOrigin = origin => !o
     async close(roomId, message) {
       services.screenFrames.delete(roomId);
       services.shown.delete(roomId);
+      services.casts.close(roomId);
       services.sounds.close(roomId);
       services.openChats.delete(roomId);
       await dismiss(roomId, message);
@@ -109,6 +112,12 @@ function initSocketServer(httpServer, services, { isAllowedOrigin = origin => !o
     /** Navigateurs du MJ ouverts à cette table : l'ordinateur, ou les appareils liés. */
     devicesOf: (roomId, identityId, linked) => [...io.sockets.sockets.values()].filter(s => s.data.roomId === roomId && s.data.identityId === identityId && !s.data.asScreen && Boolean(s.data.linked) === linked),
     dismiss: (roomId, identityId, message) => dismiss(roomId, message, socket => socket.data.identityId === identityId)
+  };
+  services.locks.services = services;
+  services.locks.onOpen = (room, text) => {
+    // Sans identifiant, l'annonce ne va qu'au MJ : les autres voient la porte s'ouvrir s'ils la voient.
+    outbound.to(room.id).emit('chat:broadcast', { sender: 'Serrure', text, color: '#f59e0b', isMJ: false, timestamp: new Date().toISOString() });
+    services.live.refresh(room.id);
   };
   services.roomManager.onPersistenceError = (_error, roomId) => {
     for (const socket of io.sockets.sockets.values()) if (services.roomService.roleOf(socket) === 'mj' && (!roomId || socket.data.roomId === roomId)) socket.emit('room:save_error', { error: 'Échec de sauvegarde disque. Les dernières modifications ne sont pas garanties.' });

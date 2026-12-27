@@ -851,6 +851,46 @@ body:not(.is-joined) :is(.shown-image, .shown-again), body.is-screen .shown-imag
 /* Météo, transition de scène et moments forts : jamais au-dessus des commandes -- */
 .weather { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .weather.hidden { display: none; }
+
+/* Sorts ------------------------------------------------------------------- */
+.spells { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.spell-bar { position: absolute; z-index: 25; bottom: 12px; left: 50%; display: flex; flex-wrap: wrap; align-items: end; gap: 8px 10px; width: max-content; max-width: calc(100% - 24px); padding: 10px 14px; border: var(--line-strong); background: var(--paper); transform: translateX(-50%); }
+.spell-bar.hidden, .spell-bar .hidden { display: none; }
+.spell-bar p { flex: 1 1 100%; margin: 0; font-weight: 600; }
+.spell-bar .field { flex: 1 1 10rem; }
+.spell-preview { position: sticky; z-index: 1; top: 0; width: 100%; height: 210px; background: var(--plan); }
+.spell-picks { min-width: 0; margin: 0; padding: 0; border: 0; }
+.spell-picks legend { padding: 0; font-weight: 600; }
+.spell-picks > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.2rem, 1fr)); gap: 6px; margin-top: 4px; }
+.spell-picks label { position: relative; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 10px; border: 1px solid #6f95a9; border-radius: var(--radius); background: var(--paper); font-size: var(--text-s); font-weight: 600; cursor: pointer; }
+.spell-picks input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.spell-picks label:has(:checked) { border-color: var(--plan); background: var(--plan); color: var(--paper); }
+.spell-picks label:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: 2px; }
+.spell-icon { display: grid; }
+.spell-swatch { flex: none; width: 20px; height: 20px; border: 2px solid var(--ink); border-radius: 50%; }
+.spell-color { display: flex; align-items: end; gap: 10px; }
+.spell-color .field { width: 8rem; }
+.spell-color + .cols .label { display: flex; justify-content: space-between; }
+.dialog input[type='range'] { width: 100%; accent-color: var(--plan); }
+.spell-list { display: grid; margin: 0; padding: 0; list-style: none; }
+.spell-list li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 4px 12px; padding: 8px 0; border-top: var(--line); }
+.spell-list li:first-child { border-top: 0; }
+.spell-list small { display: block; color: var(--ink-soft); }
+.spell-list .actions { gap: 4px 12px; }
+.my-open { display: flex; gap: 6px; }
+
+/* Crochetage -------------------------------------------------------------- */
+.lock-view { width: 100%; height: min(300px, 42vh); border: var(--line-strong); background: var(--plan); touch-action: none; cursor: crosshair; }
+.lock-facts { display: flex; justify-content: space-between; margin: 0; }
+.lock-wear { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 12px; font-size: var(--text-s); }
+.lock-wear .gauge { height: 12px; }
+.lock-wear .gauge > * { transition: none; }
+.lock-hold { width: 100%; min-height: 56px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.lock-hold.is-held { background: var(--ink); }
+.lock-tries, .lock-detail { display: grid; justify-items: start; gap: 8px; }
+.lock-tries.hidden, .lock-detail.hidden { display: none; }
+.lock-tries p { margin: 0; }
+@media (max-width: 700px) { .spell-preview { height: 150px; } }
 .curtain { position: absolute; z-index: 50; inset: 0; display: grid; place-items: center; overflow: hidden; pointer-events: none; }
 .curtain.hidden { display: none; }
 .curtain canvas { position: absolute; inset: 0; width: 100%; height: 100%; }

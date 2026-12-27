@@ -24,6 +24,8 @@ const { LibraryService } = require('./services/libraryService');
 const { ImageCleaner } = require('./services/imageCleaner');
 const { SoundService } = require('./services/soundService');
 const { createSoundRouter } = require('./routes/soundRoutes');
+const { CastImages } = require('./services/castImages');
+const { LockService } = require('./services/lockService');
 const { ShownImages } = require('./services/shownImages');
 const { PairingService } = require('./services/pairingService');
 const { createLinkCheck } = require('./services/linkCheck');
@@ -36,8 +38,8 @@ async function createServer({ dataDirectory, allowedOrigins = ['http://localhost
   const roomService = new RoomService(roomManager);
   const sessions = new SessionService(path.join(directory, 'identities.json'), { secure: secureCookies });
   await Promise.all([roomManager.init(), sessions.init()]);
-  const shown = new ShownImages();
-  const assetService = new AssetService({ shown, directory: path.join(directory, 'assets'), roomManager, roomService, ...(mediaQuota && { quota: mediaQuota }) });
+  const shown = new ShownImages(), casts = new CastImages();
+  const assetService = new AssetService({ shown, casts, directory: path.join(directory, 'assets'), roomManager, roomService, ...(mediaQuota && { quota: mediaQuota }) });
   await assetService.init();
   const sounds = new SoundService({ directory: path.join(directory, 'sounds'), roomManager, assetService });
   await sounds.init();
@@ -55,7 +57,7 @@ async function createServer({ dataDirectory, allowedOrigins = ['http://localhost
   const chatLog = new ChatLog(roomManager.repository);
   const archives = new ArchiveService({ roomManager, roomService, assetService, tools, library, sounds });
   const undo = new UndoService(roomManager);
-  const services = { roomManager, roomService, sessions, pairing: new PairingService(sessions), assetService, tools, archives, chatLog, undo, library, images: new ImageCleaner({ roomManager, assetService, undo, shown }), shown, sounds, openChats: new Map(), screenFrames: new Map() };
+  const services = { roomManager, roomService, sessions, pairing: new PairingService(sessions), assetService, tools, archives, chatLog, undo, library, images: new ImageCleaner({ roomManager, assetService, undo, shown }), shown, sounds, casts, locks: new LockService({ roomManager }), openChats: new Map(), screenFrames: new Map() };
   sounds.onAdvance = roomId => services.live?.refresh(roomId);
   const isAllowedOrigin = createOriginCheck({ allowedOrigins, allowLan });
   const instanceId = randomUUID(); // reconnaître ce serveur derrière une adresse à partager

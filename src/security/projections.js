@@ -45,7 +45,8 @@ function projectMap(room,viewer) {
     if (Array.isArray(safe.conditions)) safe.conditions=safe.conditions.map(c=>typeof c === 'string' ? c : pick(c,['id','name','icon','color','desc','duration']));
     return safe;
   });
-  out.walls=(map.walls||[]).map(w=>pick(w,wallKeys));
+  // Qu'une porte se crochète se voit en l'essayant ; sa difficulté n'est dite qu'à ce moment.
+  out.walls=(map.walls||[]).map(w=>({...pick(w,wallKeys),...(w.isLocked && w.lockLevel && {canPick:true})}));
   out.traps=(map.traps||[]).filter(t=>t.revealed && visible(room,viewer,t)).map(t=>pick(t,trapKeys));
   // Un déclencheur ne se devine pas : ni sa zone s'il n'est que cela, ni ses effets (zoneKeys) sinon.
   out.zones=(map.zones||[]).filter(z=>!z.hidden && z.type!=='trigger' && zonePoints(z).some(p=>visible(room,viewer,p))).map(z=>pick(z,zoneKeys));
@@ -55,6 +56,7 @@ function projectMap(room,viewer) {
   out.props=(map.props||[]).filter(p=>!p.hidden && visible(room,viewer,p)).map(p=>{
     const prop=pick(p,['id','x','y','name','type','imageUrl','description','icon','size','stateLabel','interactionRadius','isDocRevealed']);
     if(p.isDocRevealed) prop.revealedDoc=p.revealedDoc;
+    if(p.lock?.locked) prop.canPick=true;
     return prop;
   });
   // Une créature que le joueur ne voit pas ne doit révéler ni son nom, ni sa présence dans l'ordre.

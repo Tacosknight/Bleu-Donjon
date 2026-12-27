@@ -111,7 +111,7 @@ L'application assure une synchronisation multijoueur en temps réel via WebSocke
 - **Fenêtres (`Shift + W`) :** On voit au travers, on ne passe pas.
 - **Portes interactives (`D`) :**
   * Passages ouvrables et fermables au clic par le MJ ou par les joueurs à portée (< 2m / 120 px, touche `E`).
-  * Verrouillage à double tour par le MJ (clic droit) empêchant l'ouverture par les joueurs.
+  * Verrouillage par le MJ (clic droit, réglages de la porte) empêchant l'ouverture par les joueurs. Une difficulté peut rendre la serrure crochetable.
 - **Aimantation intelligente (Snapping) :** Jonction automatique des sommets des murs, et des murs sur la grille si la scène est aimantée.
 - **Outil de démolition (`X`) :** Destruction rapide de n'importe quel segment.
 
@@ -222,6 +222,18 @@ L'application assure une synchronisation multijoueur en temps réel via WebSocke
 - **Mes dés :** l'icône à côté des dés rapides ouvre le choix de la matière : Pierre, Braise, Glace, Foudre ou Ronces.
 - **Charger le lancer :** cochez l'option, touchez un dé, secouez le téléphone, puis arrêtez-vous : les dés partent. Sans adresse en `https://`, frottez les dés du doigt.
 - **Sans tricherie :** le serveur tire le résultat ; la force ne change que l'élan. Toute la table et l'écran de table voient le même lancer.
+
+#### 21. Sorts en briques & pions vivants
+- **Composer :** sur la fiche, « Nouveau sort » assemble une forme (8), une matière (12) et un effet final (7), avec couleur, taille et durée. L'aperçu se met à jour aussitôt. Sans réglage : un cercle de runes neutre. Image au choix ; le MJ peut ajouter un de ses bruitages.
+- **Lancer :** « Sorts » sur le téléphone, ou l'orbe du rail. Touchez la cible puis « Lancer » ; à la souris, un clic ; au clavier, flèches puis `Entrée`, `Échap` annule.
+- **Sans effet sur les règles :** un sort ne change ni PV, ni état, ni jet. Un lanceur caché ou une cible hors de vue ne se devinent pas.
+- **Pions vivants :** ils tressaillent sous un coup, s'éclairent avec un soin, signalent un nouvel état et se couchent à 0 PV.
+
+#### 22. Crochetage
+- **Jouer :** cliquez sur une porte verrouillée proche, ou ouvrez un coffre. Orientez le crochet, maintenez pour tourner : plus la serrure tourne, plus l'angle est bon. Relâchez quand elle tremble, sinon le crochet casse.
+- **Essais :** trois, puis il faut attendre son tour suivant. Hors combat, le MJ les redonne.
+- **MJ :** clic droit sur la porte, ou fiche de l'objet, pour choisir parmi cinq difficultés. Un coffre peut montrer son document et ouvrir une porte.
+- **Aux dés :** « Lancer les dés à la place » joue un d20 (plus Dextérité si la fiche en a une). Chaque jet coûte un essai.
 
 ---
 
@@ -389,7 +401,7 @@ Accès par défaut : `http://localhost:3000`
 | `M` | Tous | Réglette tactique de mesure de distance |
 | `Q` | Tous | Craie tactique (dessin libre éphémère ou permanent) |
 | `Shift + Q` | Tous | Gomme à craie (ses propres traits ; tous pour le MJ) |
-| Clic droit sur un pion, un piège, une zone ou une note | MJ | Modifier l'élément |
+| Clic droit sur un pion, une porte, un piège, une zone ou une note | MJ | Modifier l'élément |
 | `Maj` pendant un glisser | MJ | Faire traverser les murs au pion |
 | `Alt` pendant un glisser | Tous | Ignorer l'aimantation à la grille |
 | `Alt + Clic` ou `I` | Tous | Émettre un signal d'attention lumineux (Ping) |
@@ -473,6 +485,8 @@ The application delivers real-time multiplayer synchronization via WebSockets wi
 * **Sheets for Any Simple Game:** Built-in classic, generic and minimal 5E templates, or build your own without code: text, numbers, counters, checkboxes, lists, computed values, portrait, and rolls that read the sheet. Players edit their own sheet, share it or print it. NPC roster with tokens. Templates export as documented JSON.
 * **Sounds & Music:** The GM uploads music and sound effects, then plays them from a phone, to the whole table or the table screen only. Everyone sets their own volume or mutes. Playlists loop or shuffle, with adjustable crossfades.
 * **Scene Mood:** Each scene can carry a playlist, a light setting and animated weather. The GM switches scenes from a phone and the table screen follows, with a fade to black and the place name. Everyone can turn animations off.
+* **Brick-Built Spells & Living Tokens:** Combine a shape, a matter and an ending, aim by finger, mouse or keyboard, and the whole table sees it. Purely visual: never changes rules or results. Tokens flinch, glow, and fall at 0 HP.
+* **Lockpicking:** Angle the pick, hold to turn, let go before it snaps. Three tries, five difficulties, doors or chests, and a dice alternative. The right angle never leaves the server.
 * **3D Rune Dice:** Carved stone dice with real physics, in five materials. Players can shake their phone to charge a throw (HTTPS required; rubbing the dice works everywhere). The server always draws the result.
 * **Images on the Map:** The GM drops an image on the scene, then moves, resizes, rotates, hides or deletes it in place.
 * **Investigation Board (Detective Wall):** Shared conspiracy pinboard with clue cards, evidence linking red strings, and PC image uploads.

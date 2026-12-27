@@ -47,7 +47,7 @@ let myMemberId = null;
 let amOwner = false;            // propriétaire de la campagne, et non co-MJ
 let tableMembers = [];
 // Réglages décidés par le MJ et appliqués par le serveur ; le client s'y aligne pour l'affichage.
-let campaignSettings = { speedLimit: true, traps: true, damage: true, vision: true, hpBars: true, monsterHp: true, severalHeroes: false, movementPaused: false, sceneAmbience: true, moments: true };
+let campaignSettings = { speedLimit: true, traps: true, damage: true, vision: true, hpBars: true, monsterHp: true, severalHeroes: false, movementPaused: false, sceneAmbience: true, moments: true, spells: true };
 let customConditions = [];
 
 function applyCampaignOptions(state) {
@@ -2468,6 +2468,7 @@ function setMapTool(toolName) {
     measureNotice.classList.toggle('hidden', !TOOL_HINTS[toolName]);
   }
 
+  window.spellAim.toolChanged(toolName);
   if (!mapCanvas) return;
   if (toolName === 'pan') mapCanvas.style.cursor = 'grab';
   else if (toolName === 'select') mapCanvas.style.cursor = 'default';
@@ -2850,6 +2851,8 @@ function openPropDetailModal(prop) {
     if (imgBox) imgBox.classList.add('hidden');
   }
 
+  window.showPropLock(prop);
+
   // Document secret / Parchemin
   const docBox = document.getElementById('prop-detail-doc-box');
   const docText = document.getElementById('prop-detail-doc-text');
@@ -2955,6 +2958,8 @@ function openPropEditModal(prop = null, defaultCoords = null) {
 
   const docInput = document.getElementById('prop-edit-doc');
   if (docInput) docInput.value = prop?.revealedDoc || '';
+
+  window.fillPropLock(prop);
 
   const radiusSelect = document.getElementById('prop-edit-radius');
   if (radiusSelect) radiusSelect.value = String(prop?.interactionRadius || 120);
@@ -3095,6 +3100,7 @@ function initPropsUI() {
       const linkedDoorId = document.getElementById('prop-edit-door-select')?.value || null;
       const interactionRadius = parseInt(document.getElementById('prop-edit-radius')?.value, 10) || 120;
       const secretNotes = document.getElementById('prop-edit-secret')?.value.trim() || '';
+      const lock = window.readPropLock();
 
       if (selectedPropForEdit) {
         const updates = {
@@ -3108,7 +3114,8 @@ function initPropsUI() {
           revealedDoc,
           linkedDoorId,
           interactionRadius,
-          secretNotes
+          secretNotes,
+          lock
         };
         socket.emit('prop:update', {
           roomId: CURRENT_ROOM,
@@ -3131,7 +3138,8 @@ function initPropsUI() {
           revealedDoc,
           linkedDoorId,
           interactionRadius,
-          secretNotes
+          secretNotes,
+          lock
         };
         socket.emit('prop:add', {
           roomId: CURRENT_ROOM,
@@ -4692,6 +4700,7 @@ function toggleNearestDoor() {
       showShortcutTriggerFeedback(`Porte trop loin, à plus de ${formatDistance(120)}`);
       return;
     }
+    if (CURRENT_ROLE !== 'mj' && nearestDoor.canPick) { window.pickLock({ doorId: nearestDoor.id }); return; }
 
     socket.emit('map:toggle_door', { roomId: CURRENT_ROOM, doorId: nearestDoor.id, role: CURRENT_ROLE }, (res) => {
       if (res?.success && res.door) {

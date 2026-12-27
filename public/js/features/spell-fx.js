@@ -1,0 +1,477 @@
+'use strict';
+
+// Dessin des sorts : une forme, une matière, un effet final. Tout est tracé ici, sans fichier d'image.
+// Chaque scène a son propre canevas : animer un sort ne redessine jamais la carte.
+window.SpellFx = (() => {
+  const TAU = Math.PI * 2, CELL = 50;
+  const clamp = (value, low = 0, high = 1) => Math.max(low, Math.min(high, value));
+  const ease = k => 1 - (1 - clamp(k)) ** 3;
+  const rgba = (hex, alpha) => `rgba(${[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(',')},${alpha})`;
+  /** Suite de nombres tirée d'une graine : mêmes formes sur tous les écrans. */
+  const sequence = seed => { let a = seed >>> 0; return () => { a = a + 0x6d2b79f5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
+
+  // --- Matières --------------------------------------------------------------------------------
+  // shape : grain ; lift : montée (négatif) ou chute ; spread : dispersion ; life : secondes ; glow : lumineuse ; strand : trait d'un rayon ou d'un mur.
+  const STUFF = {
+    none: { shape: 'rune', lift: -22, spread: 14, life: 1.3, glow: true, strand: 'beam' },
+    fire: { shape: 'flame', lift: -95, spread: 34, life: 0.75, glow: true, strand: 'beam', rate: 1.5 },
+    ice: { shape: 'shard', lift: -6, spread: 40, life: 0.95, glow: true, strand: 'shards' },
+    lightning: { shape: 'spark', lift: 0, spread: 190, life: 0.3, glow: true, strand: 'bolt' },
+    brambles: { shape: 'leaf', lift: 4, spread: 26, life: 1.2, strand: 'vine' },
+    stone: { shape: 'rock', lift: 70, spread: 46, life: 0.8, strand: 'rocks' },
+    water: { shape: 'drop', lift: 60, spread: 60, life: 0.8, strand: 'wave' },
+    wind: { shape: 'swirl', lift: -10, spread: 150, life: 0.8, strand: 'wave' },
+    light: { shape: 'spark', lift: -30, spread: 30, life: 1, glow: true, strand: 'beam' },
+    shadow: { shape: 'smoke', lift: -14, spread: 26, life: 1.5, strand: 'wave' },
+    poison: { shape: 'bubble', lift: -36, spread: 24, life: 1.2, strand: 'wave' },
+    blood: { shape: 'drop', lift: 46, spread: 44, life: 0.95, strand: 'wave' },
+    arcane: { shape: 'rune', lift: -30, spread: 24, life: 1.2, glow: true, strand: 'beam' }
+  };
+  const GLYPHS = [
+    [[0, -1, 0, 1], [0, -1, 0.7, -0.3]], [[-0.5, -1, -0.5, 1], [-0.5, 0, 0.6, -0.8], [-0.5, 0, 0.6, 0.8]], [[0, -1, 0, 1], [-0.6, -0.4, 0.6, 0.4]],
+    [[-0.6, 1, 0, -1], [0, -1, 0.6, 1]], [[-0.6, -1, 0.6, 0], [0.6, 0, -0.6, 1]], [[-0.5, -1, -0.5, 1], [0.5, -1, 0.5, 1], [-0.5, -0.3, 0.5, 0.3]],
+    [[0, -1, 0.7, 0], [0.7, 0, 0, 1], [0, 1, -0.7, 0], [-0.7, 0, 0, -1]], [[0, 1, 0, -0.2], [0, -0.2, -0.6, -1], [0, -0.2, 0.6, -1]]
+  ];
+  function glyph(ctx, index, x, y, size, angle = 0) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.beginPath();
+    for (const [a, b, c, d] of GLYPHS[index % GLYPHS.length]) { ctx.moveTo(a * size, b * size); ctx.lineTo(c * size, d * size); }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // --- Dessins préparés une fois ------------------------------------------------------------------
+  const cache = new Map();
+  /** Petit dessin gardé en mémoire : le poser cent fois ne coûte presque rien. */
+  function kept(key, side, paint) {
+    let image = cache.get(key);
+    if (!image) {
+      image = document.createElement('canvas');
+      image.width = image.height = side;
+      const ctx = image.getContext('2d');
+      ctx.translate(side / 2, side / 2);
+      paint(ctx, side / 2);
+      if (cache.size > 120) cache.delete(cache.keys().next().value);
+      cache.set(key, image);
+    }
+    return image;
+  }
+  const halo = color => kept(`halo${color}`, 128, (ctx, r) => {
+    const shade = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+    for (const [at, alpha] of [[0, 1], [0.25, 0.62], [0.6, 0.16], [1, 0]]) shade.addColorStop(at, rgba(color, alpha));
+    ctx.fillStyle = shade;
+    ctx.fillRect(-r, -r, 2 * r, 2 * r);
+  });
+  const PAINT = {
+    flame(ctx, r, [body, core]) {
+      for (const [size, color] of [[0.9, body], [0.5, core]]) {
+        ctx.fillStyle = rgba(color, 0.9);
+        ctx.beginPath();
+        ctx.moveTo(0, -r * size);
+        ctx.bezierCurveTo(r * size * 0.9, 0, r * size * 0.5, r * size, 0, r * size);
+        ctx.bezierCurveTo(-r * size * 0.5, r * size, -r * size * 0.9, 0, 0, -r * size);
+        ctx.fill();
+      }
+    },
+    shard(ctx, r, [body, core]) {
+      for (const [side, color] of [[1, body], [-1, core]]) { ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(0, -r * 0.95); ctx.lineTo(side * r * 0.34, r * 0.1); ctx.lineTo(0, r * 0.8); ctx.fill(); }
+    },
+    spark(ctx, r, [, core]) {
+      ctx.fillStyle = core;
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) { const a = i * TAU / 8, d = i % 2 ? r * 0.16 : r * 0.9; ctx.lineTo(Math.cos(a) * d, Math.sin(a) * d); }
+      ctx.fill();
+    },
+    leaf(ctx, r, [body, core]) {
+      ctx.fillStyle = body;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r * 0.38, r * 0.85, 0, 0, TAU);
+      ctx.fill();
+      ctx.strokeStyle = core;
+      ctx.lineWidth = r * 0.12;
+      ctx.beginPath(); ctx.moveTo(0, -r * 0.7); ctx.lineTo(0, r * 0.9); ctx.stroke();
+    },
+    rock(ctx, r, [body, core]) {
+      const points = [[-0.8, 0.2], [-0.4, -0.7], [0.3, -0.8], [0.85, -0.1], [0.5, 0.75], [-0.3, 0.8]];
+      ctx.fillStyle = body;
+      ctx.beginPath(); points.forEach(([x, y]) => ctx.lineTo(x * r, y * r)); ctx.fill();
+      ctx.fillStyle = core;
+      ctx.beginPath(); [points[1], points[2], [0.05, -0.1]].forEach(([x, y]) => ctx.lineTo(x * r, y * r)); ctx.fill();
+    },
+    drop(ctx, r, [body, core]) {
+      ctx.fillStyle = body;
+      ctx.beginPath(); ctx.moveTo(0, -r * 0.9); ctx.quadraticCurveTo(r * 0.75, r * 0.2, 0, r * 0.75); ctx.quadraticCurveTo(-r * 0.75, r * 0.2, 0, -r * 0.9); ctx.fill();
+      ctx.fillStyle = core;
+      ctx.beginPath(); ctx.arc(-r * 0.12, r * 0.2, r * 0.15, 0, TAU); ctx.fill();
+    },
+    swirl(ctx, r, [body, core]) {
+      ctx.lineCap = 'round';
+      for (const [size, color, width] of [[0.8, body, 0.16], [0.5, core, 0.12]]) { ctx.strokeStyle = color; ctx.lineWidth = r * width; ctx.beginPath(); ctx.arc(0, 0, r * size, 0.4, 3.6); ctx.stroke(); }
+    },
+    smoke(ctx, r, [body]) {
+      const shade = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+      shade.addColorStop(0, rgba(body, 0.75)); shade.addColorStop(0.55, rgba(body, 0.4)); shade.addColorStop(1, rgba(body, 0));
+      ctx.fillStyle = shade;
+      ctx.fillRect(-r, -r, 2 * r, 2 * r);
+    },
+    bubble(ctx, r, [body, core]) {
+      ctx.fillStyle = rgba(body, 0.55);
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.7, 0, TAU); ctx.fill();
+      ctx.strokeStyle = body; ctx.lineWidth = r * 0.16; ctx.stroke();
+      ctx.fillStyle = core;
+      ctx.beginPath(); ctx.arc(-r * 0.25, -r * 0.25, r * 0.18, 0, TAU); ctx.fill();
+    },
+    rune(ctx, r, [body, core], variant) {
+      ctx.lineCap = 'round';
+      for (const [width, color] of [[0.42, rgba(body, 0.55)], [0.17, core]]) { ctx.strokeStyle = color; ctx.lineWidth = r * width; glyph(ctx, variant, 0, 0, r * 0.62); }
+    }
+  };
+  const grain = (matter, colors, variant) => kept(`${matter}${colors}${variant}`, 48, (ctx, r) => PAINT[STUFF[matter].shape](ctx, r, colors, variant));
+  /** Cercle de runes. Sa figure dépend de la graine. */
+  const sigil = (seed, colors) => kept(`sigil${seed}${colors}`, 512, (ctx, r) => {
+    const random = sequence(seed), sides = 3 + Math.floor(random() * 5), count = 8 + Math.floor(random() * 5), step = sides > 4 ? 2 : 1;
+    ctx.lineCap = ctx.lineJoin = 'round';
+    // D'abord un halo large, puis le trait clair : lisible sur une carte sombre comme sur une carte claire.
+    for (const [color, width] of [[rgba(colors[0], 0.55), 15], [colors[1], 5]]) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      for (const k of [0.94, 0.72]) { ctx.beginPath(); ctx.arc(0, 0, r * k, 0, TAU); ctx.stroke(); }
+      ctx.beginPath();
+      for (let i = 0; i <= sides; i++) { const a = i * step * TAU / sides; ctx.lineTo(Math.sin(a) * r * 0.72, -Math.cos(a) * r * 0.72); }
+      ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.24, 0, TAU); ctx.stroke();
+      ctx.lineWidth = width * 0.8;
+      const letters = sequence(seed + 1);
+      for (let i = 0; i < count; i++) { const a = i * TAU / count; glyph(ctx, Math.floor(letters() * GLYPHS.length), Math.sin(a) * r * 0.83, -Math.cos(a) * r * 0.83, r * 0.062, a); }
+    }
+  });
+
+  // --- Un sort en cours -----------------------------------------------------------------------------
+  const DEPLOY = { ray: 0.14, cone: 0.35, wall: 0.4, circle: 0.35, aura: 0.35, self: 0.35, teleport: 0.4 };
+  function prepare(cast) {
+    const { from, to } = cast, colors = SpellParts.colorsOf(cast), radius = cast.size * CELL / 2;
+    const effect = { ...cast, colors, radius, stuff: STUFF[cast.matter], random: sequence(cast.seed), grains: [], owed: 0, marks: null };
+    const distance = from && to ? Math.hypot(to.x - from.x, to.y - from.y) : 0;
+    effect.distance = distance;
+    effect.angle = distance > 1 ? Math.atan2(to.y - from.y, to.x - from.x) : cast.angle ?? -Math.PI / 2;
+    effect.gather = from ? 0.45 : 0;
+    // La cible est hors de vue : on ne voit que le lanceur qui incante.
+    if (!to) { effect.gather = 1; effect.deploy = effect.hold = 0; effect.end = 0.3; return effect; }
+    effect.at = cast.form === 'cone' ? { x: (from || to).x + Math.cos(effect.angle) * cast.size * CELL * (from ? 0.65 : 0), y: (from || to).y + Math.sin(effect.angle) * cast.size * CELL * (from ? 0.65 : 0) } : to;
+    effect.deploy = cast.form === 'projectile' ? (from ? clamp(distance / 900, 0.25, 0.95) : 0) : DEPLOY[cast.form];
+    effect.hold = cast.form === 'projectile' ? 0 : cast.duration;
+    effect.end = cast.ending === 'none' ? 0.5 : cast.ending === 'mark' ? Math.max(4, cast.duration) : cast.form === 'projectile' ? Math.max(1.1, cast.duration) : 1.1;
+    effect.reach = cast.form === 'projectile' || cast.form === 'ray' ? Math.max(35, radius) : cast.form === 'wall' ? radius * 0.7 : radius;
+    return effect;
+  }
+  const lasts = effect => effect.gather + effect.deploy + effect.hold + effect.end;
+
+  function image(ctx, picture, x, y, radius, alpha) {
+    if (!(alpha > 0) || radius <= 0) return;
+    ctx.globalAlpha = clamp(alpha);
+    ctx.drawImage(picture, x - radius, y - radius, radius * 2, radius * 2);
+    ctx.globalAlpha = 1;
+  }
+  function turned(ctx, picture, x, y, radius, angle, alpha) {
+    if (!(alpha > 0) || radius <= 0) return;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    image(ctx, picture, 0, 0, radius, alpha);
+    ctx.restore();
+  }
+  /** Rayon, mur ou liane entre deux points. */
+  function strand(ctx, effect, a, b, width, clock, alpha) {
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    if (length < 2 || !(alpha > 0)) return;
+    const [body, core] = effect.colors, { strand: style } = effect.stuff;
+    ctx.save();
+    ctx.translate(a.x, a.y);
+    ctx.rotate(Math.atan2(b.y - a.y, b.x - a.x));
+    ctx.globalAlpha = clamp(alpha);
+    ctx.lineCap = ctx.lineJoin = 'round';
+    const line = (color, thick, path) => { ctx.strokeStyle = color; ctx.lineWidth = thick; ctx.beginPath(); path(); ctx.stroke(); };
+    if (style === 'bolt') {
+      // Un éclair se retrace plusieurs fois par seconde.
+      const random = sequence(effect.seed + Math.floor(clock * 14)), steps = Math.max(3, Math.round(length / 28)), points = [];
+      for (let i = 0; i <= steps; i++) points.push([length * i / steps, i && i < steps ? (random() - 0.5) * width * 2.2 : 0]);
+      const main = () => points.forEach(([x, y]) => ctx.lineTo(x, y));
+      line(rgba(body, 0.35), width, main); line(body, width * 0.4, main); line(core, width * 0.17, main);
+      for (const [x, y] of points) if (random() < 0.4) { const [dx, dy] = [14 + random() * 26, (random() - 0.5) * 70]; line(core, width * 0.1, () => { ctx.moveTo(x, y); ctx.lineTo(x + dx * 0.5, y + dy * 0.7); ctx.lineTo(x + dx, y + dy); }); }
+    } else if (style === 'vine') {
+      const random = sequence(effect.seed);
+      for (let k = 0; k < 3; k++) {
+        const phase = random() * TAU, swing = width * (0.45 + 0.25 * k), at = x => Math.sin(x / 34 + phase) * swing;
+        const path = () => { for (let x = 0; x <= length; x += 8) ctx.lineTo(x, at(x)); };
+        line(SpellParts.mix(body, '#000000', 0.45), width * 0.36, path); line(body, width * 0.22, path);
+        ctx.fillStyle = core;
+        for (let x = 10 + k * 7; x < length; x += 26) { const side = random() < 0.5 ? -1 : 1, y = at(x); ctx.beginPath(); ctx.moveTo(x - 3, y); ctx.lineTo(x + 3, y); ctx.lineTo(x + 2, y + side * width * 0.42); ctx.fill(); }
+      }
+    } else if (style === 'rocks' || style === 'shards') {
+      const random = sequence(effect.seed), picture = grain(effect.matter, effect.colors, 0);
+      line(rgba(body, 0.4), width * 1.1, () => { ctx.moveTo(0, 0); ctx.lineTo(length, 0); });
+      const pace = Math.max(8, width * 0.55), size = Math.max(10, width * 0.85);
+      for (let x = pace / 2; x < length; x += pace) turned(ctx, picture, x, (random() - 0.5) * width * 0.7, size * (0.7 + random() * 0.6), style === 'shards' ? (random() - 0.5) * 1.6 : random() * TAU, alpha);
+    } else if (style === 'wave') {
+      [[body, 1, 0.45], [body, 0.55, 0.9], [core, 0.18, 0.95]].forEach(([color, thick, strength], k) => line(rgba(color, strength), width * thick, () => { for (let x = 0; x <= length; x += 7) ctx.lineTo(x, Math.sin(x / 26 - clock * 7 + k * 1.3) * width * 0.35); }));
+    } else {
+      const pulse = 1 + Math.sin(clock * 22) * 0.08, path = () => { ctx.moveTo(0, 0); ctx.lineTo(length, 0); };
+      line(rgba(body, 0.28), width * 1.9 * pulse, path); line(rgba(body, 0.85), width * pulse, path); line(core, width * 0.42 * pulse, path);
+    }
+    ctx.restore();
+  }
+
+  /** Ajoute un grain. `x, y` : départ ; `dx, dy` : élan en plus de celui de la matière. */
+  function sow(effect, x, y, dx = 0, dy = 0, scale = 1) {
+    const { stuff, random } = effect, a = random() * TAU, push = stuff.spread * random();
+    effect.grains.push({ x, y, vx: Math.cos(a) * push + dx, vy: Math.sin(a) * push + dy, age: 0, life: stuff.life * (0.6 + random() * 0.7), size: (7 + random() * 8) * scale, angle: stuff.shape === 'flame' || stuff.shape === 'drop' ? (random() - 0.5) * 0.5 : random() * TAU, spin: (random() - 0.5) * 3, variant: stuff.shape === 'rune' ? Math.floor(random() * GLYPHS.length) : 0 });
+  }
+  const inside = (effect, radius) => { const a = effect.random() * TAU, d = Math.sqrt(effect.random()) * radius; return [Math.cos(a) * d, Math.sin(a) * d]; };
+  /** Grains semés pendant ce pas, selon la forme. */
+  function spawn(effect, phase, k, seconds, density) {
+    const { form, from, to, radius, random, angle, stuff } = effect, rate = (stuff.rate || 1) * density;
+    const due = perSecond => { effect.owed += perSecond * rate * seconds; const n = Math.min(12, Math.floor(effect.owed)); effect.owed -= n; return n; };
+    if (phase === 'gather') { for (let n = due(26); n--;) { const a = random() * TAU, d = 24 + random() * 26; sow(effect, from.x + Math.cos(a) * d, from.y + Math.sin(a) * d, -Math.cos(a) * d * 1.6, -Math.sin(a) * d * 1.6, 0.6); } return; }
+    if (form === 'projectile') { if (phase === 'deploy') { const x = from.x + (to.x - from.x) * k, y = from.y + (to.y - from.y) * k; for (let n = due(80); n--;) sow(effect, x, y, -Math.cos(angle) * 90, -Math.sin(angle) * 90, 0.7 + effect.size * 0.08); } return; }
+    if (form === 'ray') { const start = from || to; for (let n = due(24 + effect.distance / 12); n--;) { const at = random() * (phase === 'deploy' ? k : 1); sow(effect, start.x + (to.x - start.x) * at, start.y + (to.y - start.y) * at, 0, 0, 0.8); } return; }
+    if (form === 'cone') { const start = from || to; for (let n = due(28 + effect.size * 10); n--;) { const a = angle + (random() - 0.5) * 0.9, speed = effect.size * CELL * (0.7 + random() * 0.5); sow(effect, start.x + Math.cos(a) * 18, start.y + Math.sin(a) * 18, Math.cos(a) * speed, Math.sin(a) * speed, 0.9); } return; }
+    if (form === 'wall') { for (let n = due(16 + effect.size * 8); n--;) { const at = (random() - 0.5) * effect.size * CELL * (phase === 'deploy' ? k : 1); sow(effect, to.x - Math.sin(angle) * at, to.y + Math.cos(angle) * at, 0, 0, 0.9); } return; }
+    if (form === 'teleport') { for (const place of [from, to]) if (place) for (let n = due(20); n--;) { const [x, y] = inside(effect, radius * 0.8); sow(effect, place.x + x, place.y + y, 0, -40, 0.8); } return; }
+    for (let n = due(14 + effect.size * 7); n--;) {
+      if (form === 'aura') { const a = random() * TAU; sow(effect, to.x + Math.cos(a) * radius * 0.9, to.y + Math.sin(a) * radius * 0.9, -Math.sin(a) * 40, Math.cos(a) * 40); }
+      else { const [x, y] = inside(effect, radius * (form === 'self' ? 0.5 : 0.9)); sow(effect, to.x + x, to.y + y, 0, form === 'self' ? -50 : 0); }
+    }
+  }
+  function burst(effect, count, speed, scale = 1) {
+    const { x, y } = effect.at;
+    for (let i = 0; i < count; i++) { const a = effect.random() * TAU, push = speed * (0.35 + effect.random() * 0.8); sow(effect, x, y, Math.cos(a) * push, Math.sin(a) * push, scale); }
+  }
+  function drawGrains(ctx, effect, seconds) {
+    const { stuff, colors, matter } = effect;
+    if (stuff.glow) ctx.globalCompositeOperation = 'lighter';
+    effect.grains = effect.grains.filter(item => {
+      item.age += seconds;
+      const k = item.age / item.life;
+      if (k >= 1) return false;
+      const slow = Math.max(0, 1 - 1.8 * seconds);
+      item.vx *= slow; item.vy *= slow;
+      item.vy += stuff.lift * seconds * 2.2;
+      item.x += item.vx * seconds; item.y += item.vy * seconds;
+      item.angle += (stuff.shape === 'flame' || stuff.shape === 'drop' ? 0 : item.spin) * seconds;
+      const size = item.size * (stuff.shape === 'smoke' ? 1.4 + k * 1.6 : 1 - k * 0.45), alpha = k < 0.15 ? k / 0.15 : 1 - (k - 0.15) / 0.85;
+      turned(ctx, grain(matter, colors, item.variant), item.x, item.y, size, item.angle, alpha * (stuff.shape === 'smoke' ? 0.8 : 1));
+      return true;
+    });
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  /** Corps du sort. `k` : déploiement de 0 à 1 ; `alpha` : présence. */
+  function body(ctx, effect, k, alpha, clock) {
+    const { form, from, to, radius, colors, seed, angle, size } = effect, glow = halo(colors[0]), grow = ease(k), spin = clock * 0.5;
+    if (form === 'projectile') {
+      if (!from || k >= 1) return;
+      const x = from.x + (to.x - from.x) * k, y = from.y + (to.y - from.y) * k, r = 11 + size * 4;
+      image(ctx, glow, x, y, r * 2.6, 0.95);
+      image(ctx, halo(colors[1]), x, y, r * 1.1, 1);
+      if (effect.picture) image(ctx, effect.picture, x, y, r * 1.3, 1);
+      else turned(ctx, grain(effect.matter, colors, seed % GLYPHS.length), x, y, r * 1.15, effect.stuff.shape === 'flame' ? angle - Math.PI / 2 : effect.stuff.shape === 'shard' ? angle + Math.PI / 2 : clock * 9, 1);
+      return;
+    }
+    if (form === 'ray') {
+      const start = from || to;
+      strand(ctx, effect, start, { x: start.x + (to.x - start.x) * grow, y: start.y + (to.y - start.y) * grow }, 8 + size * 2.6, clock, alpha);
+      image(ctx, glow, start.x + (to.x - start.x) * grow, start.y + (to.y - start.y) * grow, 20 + size * 8, alpha * 0.9);
+    } else if (form === 'wall') {
+      const half = size * CELL / 2 * grow, dx = -Math.sin(angle) * half, dy = Math.cos(angle) * half;
+      strand(ctx, effect, { x: to.x - dx, y: to.y - dy }, { x: to.x + dx, y: to.y + dy }, 24, clock, alpha);
+    } else if (form === 'cone') {
+      const start = from || to, reach = size * CELL * grow, half = 0.47;
+      ctx.save();
+      ctx.translate(start.x, start.y);
+      ctx.rotate(angle);
+      ctx.globalAlpha = clamp(alpha);
+      const shade = ctx.createRadialGradient(0, 0, 0, 0, 0, Math.max(1, reach));
+      shade.addColorStop(0, rgba(colors[1], 0.85)); shade.addColorStop(0.35, rgba(colors[0], 0.6)); shade.addColorStop(1, rgba(colors[0], 0.12));
+      ctx.fillStyle = shade;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, reach, -half, half); ctx.fill();
+      ctx.strokeStyle = colors[1];
+      for (let i = 0; i < 3; i++) { const at = (clock * 0.9 + i / 3) % 1; ctx.globalAlpha = clamp(alpha * (1 - at) * 0.9); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, reach * at, -half, half); ctx.stroke(); }
+      ctx.restore();
+      if (['bolt', 'vine', 'rocks', 'shards'].includes(effect.stuff.strand)) for (const turn of [-0.3, 0, 0.3]) strand(ctx, { ...effect, seed: seed + Math.round(turn * 10) + 7 }, start, { x: start.x + Math.cos(angle + turn) * reach * 0.95, y: start.y + Math.sin(angle + turn) * reach * 0.95 }, 9, clock, alpha);
+    } else if (form === 'teleport') {
+      for (const [place, share] of [[from, 1 - k * 0.35], [to, grow]]) if (place) {
+        image(ctx, glow, place.x, place.y, radius * 1.4 * share, alpha * 0.8);
+        turned(ctx, sigil(seed, colors), place.x, place.y, radius * share, spin * 3, alpha);
+        ctx.globalAlpha = clamp(alpha * 0.55);
+        const column = ctx.createLinearGradient(0, place.y - radius * 2, 0, place.y);
+        column.addColorStop(0, rgba(colors[1], 0)); column.addColorStop(1, rgba(colors[1], 0.9));
+        ctx.fillStyle = column;
+        const half = radius * 0.45 * share;
+        ctx.beginPath(); ctx.ellipse(place.x, place.y, half, half * 0.35, 0, 0, Math.PI); ctx.lineTo(place.x - half, place.y - radius * 2); ctx.lineTo(place.x + half, place.y - radius * 2); ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+    } else {
+      const r = radius * grow;
+      if (r < 1) return;
+      const shade = ctx.createRadialGradient(to.x, to.y, 0, to.x, to.y, r);
+      const [middle, rim] = form === 'aura' ? [0.04, 0.6] : [0.45, 0.26];
+      shade.addColorStop(0, rgba(colors[0], middle)); shade.addColorStop(0.7, rgba(colors[0], (middle + rim) / 2)); shade.addColorStop(1, rgba(colors[0], rim));
+      ctx.globalAlpha = clamp(alpha);
+      ctx.fillStyle = shade;
+      ctx.beginPath(); ctx.arc(to.x, to.y, r, 0, TAU); ctx.fill();
+      ctx.globalAlpha = 1;
+      turned(ctx, sigil(seed, colors), to.x, to.y, r, spin, alpha);
+      if (form === 'self') { ctx.globalCompositeOperation = 'lighter'; image(ctx, halo(colors[1]), to.x, to.y - radius * 0.3, radius * (0.8 + Math.sin(clock * 6) * 0.06), alpha * 0.55); ctx.globalCompositeOperation = 'source-over'; }
+      if (['bolt', 'vine'].includes(effect.stuff.strand) && form !== 'self') for (let i = 0; i < 3; i++) { const a = i * TAU / 3 + seed % 7; strand(ctx, { ...effect, seed: seed + i }, { x: to.x + Math.cos(a) * r, y: to.y + Math.sin(a) * r }, { x: to.x + Math.cos(a + 2.1) * r, y: to.y + Math.sin(a + 2.1) * r }, 10, clock, alpha * 0.9); }
+    }
+    if (effect.picture && form !== 'projectile') { const { x, y } = effect.at; image(ctx, effect.picture, x, y, effect.reach * 0.8, alpha); }
+  }
+
+  /** Effet final. `k` va de 0 à 1. */
+  function finale(ctx, effect, k, clock) {
+    const { ending, at, reach, colors, seed } = effect, [main, core] = colors, fade = 1 - k;
+    const ring = (radius, width, color, alpha) => { if (radius <= 0 || alpha <= 0) return; ctx.globalAlpha = clamp(alpha); ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath(); ctx.arc(at.x, at.y, radius, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1; };
+    if (ending === 'explosion') {
+      const grow = ease(k * 1.6);
+      image(ctx, halo(main), at.x, at.y, reach * (0.8 + grow * 1.6), fade * 1.1);
+      image(ctx, halo(core), at.x, at.y, reach * (0.5 + grow * 0.7), 1 - k * 1.8);
+      ring(reach * (0.3 + grow * 1.2), 12 * fade, core, fade);
+    } else if (ending === 'wave') {
+      for (let i = 0; i < 3; i++) { const own = clamp(k * 1.5 - i * 0.22); ring(reach * 1.6 * ease(own), 9 * (1 - own), i % 2 ? core : main, (1 - own) * (own > 0 ? 1 : 0)); }
+    } else if (ending === 'heal') {
+      image(ctx, halo(core), at.x, at.y, reach * 1.3, Math.sin(k * Math.PI) * 0.6);
+      ctx.strokeStyle = core;
+      ctx.lineCap = 'round';
+      const random = sequence(seed + 3);
+      for (let i = 0; i < 9; i++) {
+        const a = random() * TAU, d = Math.sqrt(random()) * reach * 0.85, own = clamp(k * 1.5 - random() * 0.5), size = 6 + random() * 7, x = at.x + Math.cos(a) * d, y = at.y + Math.sin(a) * d - own * 60;
+        ctx.globalAlpha = Math.sin(own * Math.PI);
+        for (const [color, width] of [[main, 7], [core, 3]]) { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath(); ctx.moveTo(x - size, y); ctx.lineTo(x + size, y); ctx.moveTo(x, y - size); ctx.lineTo(x, y + size); ctx.stroke(); }
+      }
+      ctx.globalAlpha = 1;
+    } else if (ending === 'bind') {
+      const tight = ease(k * 2), r = reach * (1.4 - tight * 0.75), alpha = k > 0.75 ? (1 - k) * 4 : 1;
+      for (let i = 0; i < 4; i++) { const a = i * Math.PI / 4 + 0.3; strand(ctx, { ...effect, seed: seed + i }, { x: at.x + Math.cos(a) * r, y: at.y + Math.sin(a) * r }, { x: at.x - Math.cos(a) * r, y: at.y - Math.sin(a) * r }, 9, clock, alpha * tight); }
+      ring(r, 7, main, alpha); ring(r, 2.5, core, alpha);
+    } else if (ending === 'summon') {
+      const rise = ease(k * 1.8), alpha = k > 0.6 ? (1 - k) * 2.5 : 1, half = reach * 0.6 * rise;
+      turned(ctx, sigil(seed + 9, colors), at.x, at.y, reach * (0.4 + rise * 0.8), -clock * 2.4, alpha);
+      const column = ctx.createLinearGradient(at.x - half, 0, at.x + half, 0);
+      column.addColorStop(0, rgba(main, 0)); column.addColorStop(0.5, rgba(core, 0.95)); column.addColorStop(1, rgba(main, 0));
+      ctx.globalAlpha = clamp(alpha);
+      ctx.fillStyle = column;
+      if (half > 1) { ctx.beginPath(); ctx.ellipse(at.x, at.y, half, half * 0.35, 0, 0, Math.PI); ctx.lineTo(at.x - half, at.y - reach * 2.4 * rise); ctx.lineTo(at.x + half, at.y - reach * 2.4 * rise); ctx.fill(); }
+      ctx.globalAlpha = 1;
+    } else if (ending === 'vanish') {
+      const shrink = 1 - ease(k * 1.2);
+      image(ctx, halo(main), at.x, at.y, reach * 1.6 * shrink, 0.9 * fade);
+      turned(ctx, sigil(seed, colors), at.x, at.y, reach * 1.2 * shrink, k * 7, fade);
+      ring(reach * 1.5 * shrink, 5, core, fade);
+      if (k > 0.65) image(ctx, halo(core), at.x, at.y, reach * 0.5 * Math.sin((k - 0.65) / 0.35 * Math.PI), 1);
+    } else if (ending === 'mark') {
+      const alpha = Math.min(1, k * 12, (1 - k) * 2.5), dark = SpellParts.mix(main, '#000000', 0.6);
+      const blot = kept(`blot${seed}${dark}`, 256, (paint, r) => {
+        const random = sequence(seed + 5);
+        for (let i = 0; i < 26; i++) { const a = random() * TAU, d = random() * r * 0.62, s = r * (0.14 + random() * 0.22); paint.drawImage(halo(dark), Math.cos(a) * d - s, Math.sin(a) * d - s, 2 * s, 2 * s); }
+      });
+      image(ctx, blot, at.x, at.y, reach * 1.25, alpha);
+      turned(ctx, sigil(seed, [dark, main]), at.x, at.y, reach * 0.8, 0.4, alpha * 0.55);
+    }
+  }
+
+  const DENSE = 420; // grains au plus, tous sorts confondus
+  /**
+   * Scène de sorts posée sur un canevas. `view()` rend { x, y, zoom } : où se trouve la carte dans ce canevas.
+   * `over(ctx, sort, secondes)` dessine par-dessus, dans le repère de la carte.
+   */
+  function stage(canvas, view, { over } = {}) {
+    const ctx = canvas.getContext('2d');
+    let effects = [], loop = 0, before = 0, density = 1, frames = 0, late = 0;
+    function paint(now, seconds) {
+      const ratio = Math.min(window.devicePixelRatio || 1, 1.5) * (density < 0.5 ? 0.7 : 1), width = Math.round(canvas.clientWidth * ratio), height = Math.round(canvas.clientHeight * ratio);
+      if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
+      const { x, y, zoom } = view();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+      ctx.setTransform(ratio * zoom, 0, 0, ratio * zoom, ratio * x, ratio * y);
+      const still = !window.motionAllowed();
+      effects = effects.filter(effect => {
+        // L'image peut être plus ancienne que le départ : jamais de temps négatif.
+        const t = Math.max(0, now - effect.start) / 1000, total = still ? Math.max(2, effect.duration) : lasts(effect);
+        if (t >= total) return false;
+        if (still) freeze(effect); else play(effect, t, seconds);
+        ctx.globalAlpha = 1;
+        over?.(ctx, effect, t);
+        return true;
+      });
+      canvas.dataset.casts = effects.length;
+    }
+    function play(effect, t, seconds) {
+      const { gather, deploy, hold, end } = effect, room = effects.reduce((sum, item) => sum + item.grains.length, 0) < DENSE * density;
+      let phase = 'gather', k = gather ? t / gather : 1;
+      if (t >= gather) { phase = 'deploy'; k = deploy ? (t - gather) / deploy : 1; }
+      if (t >= gather + deploy) { phase = 'hold'; k = hold ? (t - gather - deploy) / hold : 1; }
+      if (t >= gather + deploy + hold) { phase = 'end'; k = (t - gather - deploy - hold) / end; }
+      if (effect.from && t < gather + 0.35) {
+        const own = t / (gather + 0.35), alpha = own < 0.2 ? own * 5 : 1 - (own - 0.2) / 0.8;
+        image(ctx, halo(effect.colors[0]), effect.from.x, effect.from.y, 62, alpha * 0.7);
+        turned(ctx, sigil(effect.seed + 2, effect.colors), effect.from.x, effect.from.y, 44, own * 2.4, alpha);
+      }
+      if (phase === 'end' && effect.ending === 'mark') finale(ctx, effect, k, t);
+      if (effect.to && phase !== 'gather') {
+        if (phase === 'deploy') body(ctx, effect, k, 1, t);
+        else if (phase === 'hold') body(ctx, effect, 1, 1, t);
+        else if (effect.form !== 'projectile') body(ctx, effect, 1, 1 - k * end / 0.45, t);
+      }
+      if (phase === 'end') {
+        if (!effect.marks) {
+          effect.marks = true;
+          const amount = { explosion: 46, wave: 14, heal: 16, bind: 10, summon: 34, vanish: 8, mark: 10, none: effect.form === 'projectile' ? 12 : 0 }[effect.ending];
+          if (room && effect.to) burst(effect, Math.round(amount * density), effect.reach * (effect.ending === 'explosion' ? 4.5 : 1.6), 1.1);
+        }
+        if (effect.to && effect.ending !== 'mark') finale(ctx, effect, k, t);
+      } else if (room) spawn(effect, phase, k, seconds, density);
+      drawGrains(ctx, effect, seconds);
+    }
+    /** Animations coupées : le sort se montre, sans bouger. */
+    function freeze(effect) {
+      if (!effect.to) return turned(ctx, sigil(effect.seed + 2, effect.colors), effect.from.x, effect.from.y, 44, 0, 1);
+      if (effect.form === 'projectile') { if (effect.from) strand(ctx, { ...effect, stuff: { ...effect.stuff, strand: 'beam' } }, effect.from, effect.to, 6, 0, 0.8); image(ctx, halo(effect.colors[0]), effect.to.x, effect.to.y, effect.reach, 0.9); if (effect.picture) image(ctx, effect.picture, effect.to.x, effect.to.y, effect.reach * 0.7, 1); }
+      else body(ctx, effect, 1, 1, 0);
+      if (effect.ending !== 'none') finale(ctx, effect, 0.4, 0);
+    }
+    function tick(now) {
+      loop = 0;
+      const since = before ? now - before : 16;
+      before = now;
+      if (since < 1000 && window.motionAllowed()) {
+        frames++;
+        if (since > 40) late++;
+        // Appareil à la peine : moins de grains plutôt qu'une carte saccadée.
+        if (frames >= 30) { if (late > 10 && density > 0.3) density *= 0.65; frames = late = 0; }
+      }
+      paint(now, Math.min(since, 60) / 1000);
+      if (!effects.length) { before = 0; return; }
+      if (window.motionAllowed()) loop = requestAnimationFrame(tick);
+      else setTimeout(() => { if (!loop && effects.length) loop = requestAnimationFrame(tick); }, 200);
+    }
+    const wake = () => { if (!loop && effects.length) loop = requestAnimationFrame(tick); };
+    return {
+      cast(spell) {
+        const effect = prepare(spell);
+        effect.start = performance.now();
+        if (spell.imageUrl) { const picture = new Image(); picture.onload = () => { effect.picture = picture; }; picture.src = spell.imageUrl; }
+        effects = [...effects.slice(-5), effect]; // six à la fois au plus
+        wake();
+        return effect;
+      },
+      clear() { effects = []; wake(); paint(performance.now(), 0); },
+      /** Immobiles, ils suivent quand même la carte qu'on déplace. */
+      redraw() { if (effects.length && !window.motionAllowed()) paint(performance.now(), 0); },
+      status: () => ({ casts: effects.map(({ id, form, matter, ending, from, to, name }) => ({ id, form, matter, ending, from, to, name })), grains: effects.reduce((sum, item) => sum + item.grains.length, 0), moving: Boolean(loop) && window.motionAllowed(), density })
+    };
+  }
+  return { stage, lasts: spell => lasts(prepare(spell)), beforeEnd: spell => { const { gather, deploy, hold } = prepare(spell); return gather + deploy + hold; } };
+})();

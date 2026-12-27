@@ -8,7 +8,7 @@ const TRACKED = {
   tokens: { 'map:move_token': 'déplacement', 'map:update_token': 'modification du pion', 'map:adjust_hp': 'PV de la créature', 'map:remove_token': 'pion retiré', 'map:add_token': 'pion ajouté',
     'map:duplicate_token': 'copies de pion', 'map:spawn_player_token': 'héros placé', 'map:spawn_all_players': 'héros placés', 'map:toggle_torch': 'torche', 'npc:place': 'PNJ placé',
     'token:set_condition': 'état ajouté', 'token:remove_condition': 'état retiré', 'token:clear_conditions': 'états retirés' },
-  walls: { 'map:add_wall': 'mur tracé', 'map:remove_wall': 'mur retiré', 'map:clear_walls': 'murs retirés' },
+  walls: { 'map:add_wall': 'mur tracé', 'map:remove_wall': 'mur retiré', 'map:clear_walls': 'murs retirés', 'lock:set': 'serrure' },
   lights: { 'map:add_light': 'lumière posée', 'map:remove_light': 'lumière retirée', 'map:clear_lights': 'lumières retirées', 'map:update_light': 'réglage de la lumière' },
   zones: { 'map:add_zone': 'zone tracée', 'map:remove_zone': 'zone retirée', 'map:clear_zones': 'zones retirées', 'map:update_zone': 'réglage de la zone' },
   traps: { 'map:add_trap': 'piège posé', 'map:remove_trap': 'piège retiré', 'map:clear_traps': 'pièges retirés', 'map:update_trap': 'réglage du piège' },
@@ -16,7 +16,7 @@ const TRACKED = {
   images: { 'image:add': 'image posée', 'image:update': 'modification de l’image', 'image:remove': 'image retirée' },
   notes: { 'note:add': 'note ajoutée', 'note:update': 'note modifiée', 'note:remove': 'note retirée' },
   teleporters: { 'scene:add_teleporter': 'passage posé', 'scene:remove_teleporter': 'passage retiré' },
-  characters: { 'char:update_vitals': 'PV ou énergie', 'char:update_full': 'fiche du héros', 'sheet:set': 'fiche', 'sheet:assign': 'modèle de fiche' },
+  characters: { 'char:update_vitals': 'PV ou énergie', 'char:update_full': 'fiche du héros', 'sheet:set': 'fiche', 'sheet:assign': 'modèle de fiche', 'spell:save': 'sort', 'spell:delete': 'sort supprimé' },
   npcs: { 'npc:save': 'PNJ', 'npc:delete': 'PNJ supprimé', 'npc:duplicate': 'copie de PNJ' }
 };
 const COMMANDS = new Map(Object.entries(TRACKED).flatMap(([list, events]) => Object.entries(events).map(([event, label]) => [event, { list, label }])));

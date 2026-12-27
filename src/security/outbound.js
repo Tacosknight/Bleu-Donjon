@@ -1,12 +1,13 @@
 'use strict';
 const { projectMap, visible } = require('./projections');
+const { castFor } = require('../rules/spells');
 const { heroesOf } = require('../rules/party');
 const { heroSheetFor, discreetSheet } = require('../state/sheets');
 const { isDiscreet, isPrivate, isPrivateEntry, maskSecrets } = require('./discreet');
 const pick = (o, keys) => Object.fromEntries(keys.filter(k => o && Object.hasOwn(o, k)).map(k => [k, structuredClone(o[k])]));
 const CHARACTER = ['id','slot','name','title','created','raceId','race','raceIcon','classId','class','classIcon','hp','maxHp','energy','maxEnergy','attributes','stats','color','inventory','portraitUrl','imageUrl','movementSpeed','speed','perception'];
 const CLUE = ['id','type','title','content','author','authorRole','color','x','y','image','status','isSealed','sealedBy','unsealedBy','unsealedAt','deductions','createdAt','updatedAt'];
-const SCREEN_EVENTS = new Set(['campaign:authoritative', 'map:token_dragged', 'map:ping', 'map:measured', 'map:measure_cleared', 'scene:switched', 'room:restored', 'campaign:settings_updated', 'screen:framed', 'sound:effect', 'sound:hush', 'table:moment', 'dice:result']);
+const SCREEN_EVENTS = new Set(['campaign:authoritative', 'map:token_dragged', 'map:ping', 'map:measured', 'map:measure_cleared', 'scene:switched', 'room:restored', 'campaign:settings_updated', 'screen:framed', 'sound:effect', 'sound:hush', 'table:moment', 'dice:result', 'spell:cast']);
 function safeClue(c) {
   if (!c || c.hidden) return null;
   const out = pick(c, CLUE);
@@ -18,7 +19,7 @@ function stripPrivate(value, retainGameSecrets = false) {
   if (!value || typeof value !== 'object') return value;
   const result = {};
   for (const [key, item] of Object.entries(value)) {
-    if (/^(access|password|recoveryHash|sessions|invitations|savedRolls|ownerId|identityId|socketId|__proto__|constructor|prototype)$/.test(key) || (key === 'secretNotes' && !retainGameSecrets)) continue;
+    if (/^(access|password|recoveryHash|sessions|invitations|savedRolls|picks|ownerId|identityId|socketId|__proto__|constructor|prototype)$/.test(key) || (key === 'secretNotes' && !retainGameSecrets)) continue;
     result[key] = stripPrivate(item, retainGameSecrets);
   }
   return result;
@@ -35,6 +36,12 @@ function project(value, socket, roomManager, event = '') {
   if (viewer.role === 'screen' && event === 'dice:result' && value?.visibility !== 'public') return null;
   if (!room) return stripPrivate(value);
   if (event === 'sound:effect' && value.output === 'screen' && viewer.role !== 'screen') return null;
+  if (event === 'spell:cast') {
+    const { sound, ...cast } = value, heard = sound && (sound.output !== 'screen' || viewer.role === 'screen') ? { sound } : {};
+    if (viewer.role === 'mj') return { ...cast, ...heard };
+    const { tokens } = projectMap(room, viewer), shown = castFor(cast, { seesCaster: tokens.some(token => token.id === cast.tokenId), sees: point => visible(room, viewer, point) });
+    return shown && { ...shown, ...heard };
+  }
   if (viewer.role === 'mj') {
     const all = stripPrivate(value, true);
     if (!isDiscreet(socket, room)) return all;

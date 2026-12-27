@@ -71,6 +71,14 @@ La table est sur `http://localhost:3000`, et sur `http://<adresse de la machine>
 - **Limites.** 40 modèles, 150 champs par modèle et 500 PNJ par campagne.
 - **Revenir à la v1.11.** Aucune commande. Elle ignore modèles, valeurs et PNJ ; un héros créé avec un autre modèle y apparaît sans race ni classe. Une archive exportée depuis la v1.11 perd modèles et PNJ. Sauvegardez avant.
 
+## Sorts et crochetage (v2.3)
+
+- **« N'a pas de pion sur cette scène. »** Un sort part d'un pion : placez le héros ou le PNJ sur la carte.
+- **Couper les sorts des joueurs.** Campagne, Réglages, « Laisser les joueurs lancer des sorts animés ». Le MJ garde les siens.
+- **Porte verrouillée impossible à crocheter.** Clic droit (ou appui long) sur la porte, puis choisissez une difficulté sous « Crochetage ». Les portes d'avant la v2.3 restent à clé.
+- **Trois crochets cassés hors combat.** Même fenêtre, « Redonner les essais ». Pour un coffre : ouvrez l'objet.
+- **Revenir à la v2.2.** Aucune commande. Les sorts et les serrures n'y apparaissent pas.
+
 ## Dés 3D (v2.2)
 
 - **Secouer ne fait rien.** Le navigateur n'ouvre le capteur de mouvement qu'à une adresse en `https://` (Tailscale ou Cloudflare, voir « Jouer à distance »). Sur `http://192.168…`, frottez les dés du doigt.

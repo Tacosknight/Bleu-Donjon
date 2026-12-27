@@ -132,7 +132,7 @@ class ArchiveService {
     }
     const list = [...current.list, ...added];
     // Les scènes désignent leur liste de lecture par son identifiant : il est conservé.
-    return { missing, sounds: { ...current, list, playlists: importPlaylists(current.playlists, playlists, ids, list) } };
+    return { missing, ids, sounds: { ...current, list, playlists: importPlaylists(current.playlists, playlists, ids, list) } };
   }
 
   async applyTo(room, identityId, file, options = {}) {
@@ -158,6 +158,8 @@ class ArchiveService {
         const heard = await this.readSounds(room, archive, addedSounds, used - this.assetService.used(room));
         missing += heard.missing;
         const game = mapUrls(data.game, id => urls.get(id) || null);
+        // Un son importé a pu changer d'identifiant.
+        for (const actor of [game.characters, game.sheets?.npcs].filter(Array.isArray).flat()) for (const spell of Array.isArray(actor?.spells) ? actor.spells : []) if (spell?.soundId) spell.soundId = heard.ids?.get(spell.soundId) || null;
         try { return { result: await this.tools.applyGame(room, game, { ...options, assets, ...(heard.sounds && { sounds: heard.sounds }) }), missing }; }
         catch (error) { throw error.code ? error : fail(error.status || 400, error.message); }
       }).then(({ result, missing }) => ({ ...result, missing: result.missing + missing }));

@@ -14,6 +14,8 @@ const { MAX_HEROES, heroAt, heroOfToken, nextSlot, repairSlots, stableIds } = re
 const HeroTraits = require('../../public/js/shared/hero-traits');
 const { sceneMethods, buildWall, buildLight, landing } = require('./sceneSetup');
 const { settingsOf } = require('../rules/settings');
+const { readLock } = require('../rules/locks');
+const { spellMethods } = require('./spells');
 
 const ROOMS_FILE_PATH = path.join(__dirname, '../../data/rooms.json');
 const DEFAULT_DEBOUNCE_DELAY_MS = 1000;
@@ -2103,6 +2105,7 @@ class RoomManager {
       revealedDoc: (propData.revealedDoc || '').trim(),
       isDocRevealed: Boolean(propData.isDocRevealed),
       linkedDoorId: propData.linkedDoorId || null,
+      lock: readLock(propData.lock),
       stateLabel: (propData.stateLabel || 'Intact').trim(),
       interactionRadius: Math.max(40, Number(propData.interactionRadius) || 120), // Rayon d'interaction ~2m
       createdAt: propData.createdAt || Date.now()
@@ -2130,7 +2133,7 @@ class RoomManager {
       'name', 'icon', 'imageUrl', 'x', 'y', 'size',
       'description', 'secretNotes', 'revealedDoc',
       'isDocRevealed', 'linkedDoorId', 'stateLabel',
-      'interactionRadius'
+      'interactionRadius', 'lock'
     ];
 
     allowed.forEach((field) => {
@@ -2139,6 +2142,8 @@ class RoomManager {
           prop[field] = Math.round(Number(updates[field]));
         } else if (field === 'size' || field === 'interactionRadius') {
           prop[field] = Number(updates[field]);
+        } else if (field === 'lock') {
+          prop.lock = readLock(updates.lock);
         } else if (field === 'isDocRevealed') {
           prop[field] = Boolean(updates[field]);
         } else {
@@ -2244,7 +2249,7 @@ class RoomManager {
   }
 }
 
-Object.assign(RoomManager.prototype, turnMethods, tableOptionMethods, sceneMethods, journalMethods, sheetMethods);
+Object.assign(RoomManager.prototype, turnMethods, tableOptionMethods, sceneMethods, journalMethods, sheetMethods, spellMethods);
 
 const instance = new RoomManager();
 module.exports = instance;
