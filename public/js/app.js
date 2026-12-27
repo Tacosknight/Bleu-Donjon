@@ -4132,6 +4132,11 @@ function resizeMapCanvas() {
   const h = Math.floor(rect.height);
   const ratio = Math.min(window.devicePixelRatio || 1, 2);
   if (w > 0 && h > 0 && (mapCanvas.width !== Math.round(w * ratio) || mapCanvas.height !== Math.round(h * ratio))) {
+    // Garder le même point au centre quand le panneau s'ouvre ou que l'écran change
+    if (cameraInitialized) {
+      mapCamera.x += (w - (parseFloat(mapCanvas.style.width) || w)) / 2;
+      mapCamera.y += (h - (parseFloat(mapCanvas.style.height) || h)) / 2;
+    }
     mapCanvas.style.width = `${w}px`;
     mapCanvas.style.height = `${h}px`;
     mapCanvas.width = Math.round(w * ratio);
