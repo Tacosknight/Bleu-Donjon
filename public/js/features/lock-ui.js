@@ -4,8 +4,8 @@
 // Cet appareil ne connaît jamais le bon angle.
 (() => {
   const { el, button, selectField, dialog, ask, emit, run } = window.VttUI;
-  const LEVELS = [['easy', 'Très facile'], ['simple', 'Facile'], ['medium', 'Moyenne'], ['hard', 'Difficile'], ['master', 'Maître']];
-  const WAITS = { turn: 'Vos trois crochets sont cassés. Réessayez à votre prochain tour.', gm: 'Vos trois crochets sont cassés. Demandez au MJ de vous en redonner.' };
+  const LEVELS = [['easy', tr('Très facile')], ['simple', tr('Facile')], ['medium', tr('Moyenne')], ['hard', tr('Difficile')], ['master', tr('Maître')]];
+  const WAITS = { turn: tr('Vos trois crochets sont cassés. Réessayez à votre prochain tour.'), gm: tr('Vos trois crochets sont cassés. Demandez au MJ de vous en redonner.') };
   const buzz = pattern => { if (window.motionAllowed()) navigator.vibrate?.(pattern); };
   let game = null; // serrure en cours
 
@@ -89,23 +89,23 @@
     if (game) return;
     const d = dialog(start.name), canvas = el('canvas', null, 'lock-view'), state = game = { target, ...start, angle: 0, held: false, turning: null, turned: 0, brokenAt: 0, over: false };
     canvas.setAttribute('aria-hidden', 'true');
-    const facts = el('p', null, 'lock-facts'), left = el('strong'), wearBox = el('div', null, 'gauge'), wearBar = el('div'), wearLabel = el('span', 'Usure du crochet');
+    const facts = el('p', null, 'lock-facts'), left = el('strong'), wearBox = el('div', null, 'gauge'), wearBar = el('div'), wearLabel = el('span', tr('Usure du crochet'));
     wearBox.setAttribute('role', 'progressbar');
-    wearBox.setAttribute('aria-label', 'Usure du crochet');
+    wearBox.setAttribute('aria-label', tr('Usure du crochet'));
     wearBox.setAttribute('aria-valuemin', 0);
     wearBox.setAttribute('aria-valuemax', 100);
     wearBox.append(wearBar);
-    facts.append(el('span', `Difficulté : ${start.level}`), left);
-    const orient = el('label', null, 'field'), slider = el('input'), hold = button('Maintenir pour tourner', () => {}), dice = button('Lancer les dés à la place', () => {}), again = button('Réessayer', () => {});
+    facts.append(el('span', tr`Difficulté : ${start.level}`), left);
+    const orient = el('label', null, 'field'), slider = el('input'), hold = button(tr('Maintenir pour tourner'), () => {}), dice = button(tr('Lancer les dés à la place'), () => {}), again = button(tr('Réessayer'), () => {});
     Object.assign(slider, { type: 'range', min: -start.range, max: start.range, step: 0.5, value: 0 });
-    orient.append(el('span', 'Orientation du crochet', 'label'), slider);
+    orient.append(el('span', tr('Orientation du crochet'), 'label'), slider);
     hold.classList.add('btn-primary', 'lock-hold');
     again.classList.add('hidden');
     const wear = el('div', null, 'lock-wear'), actions = el('div', null, 'actions');
     wear.append(wearLabel, wearBox);
     actions.append(dice, again);
-    const help = el('p', matchMedia('(pointer: coarse)').matches ? 'Glissez le doigt sur la serrure pour orienter le crochet, puis maintenez le bouton. Plus elle tourne, plus l’angle est bon. Relâchez quand elle tremble.'
-      : 'Bougez la souris pour orienter le crochet, maintenez le clic pour tourner. Au clavier : flèches, puis Espace maintenu. Plus la serrure tourne, plus l’angle est bon. Relâchez quand elle tremble.', 'hint');
+    const help = el('p', matchMedia('(pointer: coarse)').matches ? tr('Glissez le doigt sur la serrure pour orienter le crochet, puis maintenez le bouton. Plus elle tourne, plus l’angle est bon. Relâchez quand elle tremble.')
+      : tr('Bougez la souris pour orienter le crochet, maintenez le clic pour tourner. Au clavier : flèches, puis Espace maintenu. Plus la serrure tourne, plus l’angle est bon. Relâchez quand elle tremble.'), 'hint');
     d.body.append(canvas, facts, wear, orient, hold, help, actions);
     const say = text => { d.status.textContent = text; };
 
@@ -133,7 +133,7 @@
     }
     const wake = () => { if (!loop) loop = requestAnimationFrame(frame); };
     const sync = () => {
-      left.textContent = `${state.left} ${state.left > 1 ? 'essais' : 'essai'}`;
+      left.textContent = `${state.left} ${state.left > 1 ? tr('essais') : tr('essai')}`;
       const busy = state.over || state.rolling;
       slider.disabled = hold.disabled = dice.disabled = busy;
       again.classList.toggle('hidden', !state.over || Boolean(state.opened));
@@ -148,7 +148,7 @@
       if (next === state.angle) return;
       state.angle = next;
       slider.value = next;
-      slider.setAttribute('aria-valuetext', `${Math.abs(next)} degrés ${next < 0 ? 'à gauche' : next > 0 ? 'à droite' : ''}`);
+      slider.setAttribute('aria-valuetext', tr`${Math.abs(next)} degrés ${next < 0 ? tr('à gauche') : next > 0 ? tr('à droite') : ''}`);
       if (Math.abs(next - lastTick) >= 6) { lastTick = next; window.soundLock('tick'); }
       wake();
     }
@@ -164,7 +164,7 @@
         Object.assign(state, { wear: used, turning: { at: performance.now(), limit } });
         window.soundLock('turn');
         // Dit à voix haute ce que l'œil lit sur la serrure.
-        setTimeout(() => { if (mine === press && state.turning) say(limit >= 1 ? 'La serrure tourne.' : limit <= 0 ? 'La serrure ne bouge pas : l’angle est loin.' : limit < 0.4 ? 'La serrure bouge un peu.' : limit < 0.8 ? 'La serrure tourne à moitié : vous approchez.' : 'La serrure tourne presque : tout près.'); }, state.turnMs * limit);
+        setTimeout(() => { if (mine === press && state.turning) say(limit >= 1 ? tr('La serrure tourne.') : limit <= 0 ? tr('La serrure ne bouge pas : l’angle est loin.') : limit < 0.4 ? tr('La serrure bouge un peu.') : limit < 0.8 ? tr('La serrure tourne à moitié : vous approchez.') : tr('La serrure tourne presque : tout près.')); }, state.turnMs * limit);
         wake();
       } catch (error) { if (mine === press) { state.held = false; say(error.message); sync(); } }
     }
@@ -219,20 +219,20 @@
         const result = await ask('lock:roll', { cast });
         await new Promise(resolve => window.afterDice(resolve));
         const text = `${result.total} (${result.formula})`;
-        if (result.opened) opened(`${text} : la serrure cède.`);
-        else broken(result, `${text} : le crochet casse.`);
+        if (result.opened) opened(tr`${text} : la serrure cède.`);
+        else broken(result, tr`${text} : le crochet casse.`);
       } catch (error) { say(error.message); }
       finally { window.throwDone(); state.rolling = false; sync(); }
     });
     again.addEventListener('click', run(d.status, async () => {
       Object.assign(state, await ask('lock:begin', { target }), { over: false, turned: 0, brokenAt: 0 });
-      say('Vous avez de nouveaux crochets.');
+      say(tr('Vous avez de nouveaux crochets.'));
       sync();
       hold.focus();
     }));
 
     function stop() { state.held = false; press++; state.turning = null; }
-    function opened(text = 'La serrure cède.') {
+    function opened(text = tr('La serrure cède.')) {
       stop();
       Object.assign(state, { opened: true, over: true });
       window.soundLock('open');
@@ -246,12 +246,12 @@
         if (prop?.isDocRevealed && prop.revealedDoc) openPropDetailModal(prop);
       }, 1100);
     }
-    function broken({ left: remaining, wait }, text = 'Le crochet casse.') {
+    function broken({ left: remaining, wait }, text = tr('Le crochet casse.')) {
       stop();
       Object.assign(state, { left: remaining, wear: 0, turned: 0, brokenAt: performance.now(), over: remaining <= 0 });
       window.soundLock('snap');
       buzz([70, 40, 140]);
-      say(remaining ? `${text} Il vous en reste ${remaining}.` : `${text} ${WAITS[wait] || WAITS.gm}`);
+      say(remaining ? tr`${text} Il vous en reste ${remaining}.` : `${text} ${WAITS[wait] || WAITS.gm}`);
       sync();
       if (!remaining) again.focus();
     }
@@ -268,15 +268,15 @@
   window.lockStatus = () => game && { angle: game.angle, turned: game.turned, limit: game.turning?.limit ?? null, wear: game.wear, left: game.left, over: game.over };
 
   // --- Côté MJ -----------------------------------------------------------------------------------------
-  const levelField = () => selectField('Crochetage', [['', 'Impossible, il faut la clé'], ...LEVELS]);
+  const levelField = () => selectField(tr('Crochetage'), [['', tr('Impossible, il faut la clé')], ...LEVELS]);
   /** Essais en cours sur une serrure, et de quoi les rendre. */
   function triesOf(target, status) {
-    const node = el('div', null, 'lock-tries'), text = el('p', null, 'hint'), give = button('Redonner les essais', run(status, async () => { await emit('lock:restore', { target }); await refresh(); status.textContent = 'Trois essais redonnés.'; }));
+    const node = el('div', null, 'lock-tries'), text = el('p', null, 'hint'), give = button(tr('Redonner les essais'), run(status, async () => { await emit('lock:restore', { target }); await refresh(); status.textContent = tr('Trois essais redonnés.'); }));
     async function refresh() {
       const { heroes, locked } = await emit('lock:status', { target });
       const spent = heroes.filter(hero => hero.left < 3);
       node.classList.toggle('hidden', !locked);
-      text.textContent = spent.length ? spent.map(hero => `${hero.name} : ${hero.left} ${hero.left > 1 ? 'essais' : 'essai'}`).join(', ') : 'Personne n’a entamé ses trois essais.';
+      text.textContent = spent.length ? spent.map(hero => tr`${hero.name} : ${hero.left} ${hero.left > 1 ? tr('essais') : tr('essai')}`).join(', ') : tr('Personne n’a entamé ses trois essais.');
       give.disabled = !spent.length;
     }
     node.append(text, give);
@@ -284,7 +284,7 @@
   }
   /** Réglages d'une porte, au clic droit ou à l'appui long. */
   window.openDoorEditor = door => {
-    const d = dialog('Porte'), target = { doorId: door.id }, find = () => (tacticalMapState.walls || []).find(wall => wall.id === door.id);
+    const d = dialog(tr('Porte')), target = { doorId: door.id }, find = () => (tacticalMapState.walls || []).find(wall => wall.id === door.id);
     const state = el('p'), swing = button('', run(d.status, () => change('map:toggle_door', { doorId: door.id }))), lock = button('', run(d.status, () => change('lock:set', { target, locked: !find().isLocked })));
     const level = levelField(), tries = triesOf(target, d.status), actions = el('div', null, 'actions');
     level.control.value = door.lockLevel || '';
@@ -298,16 +298,16 @@
     function sync() {
       const now = find();
       if (!now) return d.box.close();
-      state.textContent = now.isOpen ? 'Ouverte.' : now.isLocked ? 'Fermée et verrouillée.' : 'Fermée.';
-      swing.textContent = now.isOpen ? 'Fermer' : 'Ouvrir';
-      lock.textContent = now.isLocked ? 'Déverrouiller' : 'Verrouiller';
+      state.textContent = now.isOpen ? tr('Ouverte.') : now.isLocked ? tr('Fermée et verrouillée.') : tr('Fermée.');
+      swing.textContent = now.isOpen ? tr('Fermer') : tr('Ouvrir');
+      lock.textContent = now.isLocked ? tr('Déverrouiller') : tr('Verrouiller');
       level.control.value = now.lockLevel || '';
       tries.refresh().catch(error => { d.status.textContent = error.message; });
     }
-    const remove = button('Retirer la porte', run(d.status, async () => { if (confirm('Retirer cette porte ?')) { await emit('map:remove_wall', { wallId: door.id }); d.box.close(); } }));
+    const remove = button(tr('Retirer la porte'), run(d.status, async () => { if (confirm(tr('Retirer cette porte ?'))) { await emit('map:remove_wall', { wallId: door.id }); d.box.close(); } }));
     remove.classList.add('btn-danger');
     actions.append(swing, lock);
-    d.body.append(state, actions, level.wrapper, el('p', 'Un joueur proche d’une porte verrouillée la crochète en cliquant dessus. Trois essais, puis il attend son tour suivant, ou que vous les lui redonniez.', 'hint'), tries.node, remove);
+    d.body.append(state, actions, level.wrapper, el('p', tr('Un joueur proche d’une porte verrouillée la crochète en cliquant dessus. Trois essais, puis il attend son tour suivant, ou que vous les lui redonniez.'), 'hint'), tries.node, remove);
     window.addEventListener('locks', sync);
     d.box.addEventListener('close', () => window.removeEventListener('locks', sync));
     sync();
@@ -321,13 +321,13 @@
     const gm = CURRENT_ROLE === 'mj', show = gm ? Boolean(prop.lock) : Boolean(prop.canPick);
     detail.classList.toggle('hidden', !show);
     if (!show) return;
-    if (!gm) { detail.append(button('Crocheter la serrure', () => { document.getElementById('modal-prop-detail').classList.add('hidden'); window.pickLock({ propId: prop.id }); })); return; }
+    if (!gm) { detail.append(button(tr('Crocheter la serrure'), () => { document.getElementById('modal-prop-detail').classList.add('hidden'); window.pickLock({ propId: prop.id }); })); return; }
     const status = el('p', null, 'hint'), tries = triesOf({ propId: prop.id }, status);
-    detail.append(el('p', `Serrure : ${LEVELS.find(([id]) => id === prop.lock.level)[1].toLowerCase()}, ${prop.lock.locked ? 'verrouillée' : 'ouverte'}.`), tries.node, status);
+    detail.append(el('p', tr`Serrure : ${LEVELS.find(([id]) => id === prop.lock.level)[1].toLowerCase()}, ${prop.lock.locked ? tr('verrouillée') : tr('ouverte')}.`), tries.node, status);
     tries.refresh().catch(error => { status.textContent = error.message; });
   };
   const level = document.getElementById('prop-edit-lock'), locked = document.getElementById('prop-edit-locked'), reveal = document.getElementById('prop-edit-lock-reveal'), extra = document.getElementById('prop-edit-lock-options');
-  level.append(...[['', 'Aucune'], ...LEVELS].map(([value, text]) => { const option = el('option', text); option.value = value; return option; }));
+  level.append(...[['', tr('Aucune')], ...LEVELS].map(([value, text]) => { const option = el('option', text); option.value = value; return option; }));
   const syncProp = () => extra.classList.toggle('hidden', !level.value);
   level.addEventListener('change', () => { if (level.value) locked.checked = true; syncProp(); });
   window.fillPropLock = prop => { level.value = prop?.lock?.level || ''; locked.checked = prop?.lock ? prop.lock.locked : true; reveal.checked = prop?.lock ? prop.lock.reveal : true; syncProp(); };

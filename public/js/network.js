@@ -14,7 +14,7 @@ socket.on('connect', () => {
   if (CURRENT_ROOM && CURRENT_ROLE) {
     socket.emit('room:join', {
       roomId: CURRENT_ROOM,
-      username: CURRENT_USER_NAME || (CURRENT_ROLE === 'mj' ? 'Maître du Jeu' : 'Joueur'),
+      username: CURRENT_USER_NAME || (CURRENT_ROLE === 'mj' ? tr('Maître du Jeu') : tr('Joueur')),
       ...(SCREEN_VIEW && { view: 'screen' })
     }, (res) => {
       if (res?.success) { CURRENT_ROLE = res.user.role; CURRENT_EPOCH = res.epoch; setMySlots(res.ownSlots); applyRolePermissions(); applyCampaignOptions(res); window.onJoined?.(res); window.loadChatHistory?.(); }
@@ -79,7 +79,7 @@ socket.on('room:user_left', ({ room, characters }) => {
 
 // Événement déclenché lorsque le MJ quitte ou ferme la table
 socket.on('room:closed_by_mj', ({ message }) => {
-  notify(message || 'Le MJ a fermé la table.');
+  notify(tr.server(message) || tr('Le MJ a fermé la table.'));
   // Réinitialiser l'état client et renvoyer à l'accueil
   CURRENT_ROOM = null;
   CURRENT_ROLE = null;
@@ -87,7 +87,7 @@ socket.on('room:closed_by_mj', ({ message }) => {
   window.resetJournal();
   window.onShown(null);
   const currentRoomEl = document.getElementById('current-room');
-  if (currentRoomEl) currentRoomEl.textContent = 'Aucune';
+  if (currentRoomEl) currentRoomEl.textContent = tr('Aucune');
   applyRolePermissions();
   document.querySelectorAll('dialog.dialog').forEach((box) => box.close());
   setConnectionStatus(socket.connected);
@@ -97,18 +97,18 @@ socket.on('room:closed_by_mj', ({ message }) => {
 
 // Événement de confirmation de sauvegarde de la partie
 socket.on('room:saved', ({ roomId, timestamp }) => {
-  const timeStr = new Date(timestamp).toLocaleTimeString();
+  const timeStr = new Date(timestamp).toLocaleTimeString(LOCALE);
   const btnSaveRoom = document.getElementById('btn-save-room');
   if (btnSaveRoom) {
-    btnSaveRoom.textContent = 'Partie enregistrée';
+    btnSaveRoom.textContent = tr('Partie enregistrée');
     setTimeout(() => {
-      btnSaveRoom.textContent = 'Enregistrer la partie';
+      btnSaveRoom.textContent = tr('Enregistrer la partie');
     }, 2500);
   }
   // Message de confirmation discret dans le chat si présent
   appendChatMessage({
-    sender: 'Table',
-    text: `Partie enregistrée à ${timeStr}.`,
+    sender: tr('Table'),
+    text: tr`Partie enregistrée à ${timeStr}.`,
     timestamp,
     color: '#10b981',
     isMJ: false
@@ -518,7 +518,7 @@ socket.on('map:ping', ({ ping }) => {
     x: Number(ping.x) || 0,
     y: Number(ping.y) || 0,
     color: ping.color || MAP_THEME.line,
-    author: ping.author || 'Aventurier',
+    author: ping.author || tr('Aventurier'),
     createdAt: Date.now(),
     maxAge: 3500
   });
@@ -609,7 +609,7 @@ socket.on('scene:switched', ({ scene, scenes, activeSceneId, transportedTokens }
 
   const hudSceneName = document.getElementById('hud-scene-name');
   if (hudSceneName && scene?.name) {
-    hudSceneName.textContent = scene.name;
+    hudSceneName.textContent = tr.given(scene.name);
   }
 
   if (CURRENT_ROLE !== 'mj') {
@@ -645,7 +645,7 @@ socket.on('scene:updated', ({ scene, scenes }) => {
     if (scene.name) {
       tacticalMapState.sceneName = scene.name;
       const hudSceneName = document.getElementById('hud-scene-name');
-      if (hudSceneName) hudSceneName.textContent = scene.name;
+      if (hudSceneName) hudSceneName.textContent = tr.given(scene.name);
     }
     if (scene.backgroundUrl !== undefined) {
       tacticalMapState.backgroundUrl = scene.backgroundUrl;
@@ -780,7 +780,7 @@ function changeRole(role) {
   setConnectionStatus(socket.connected);
   if (role !== 'player' && document.body.dataset.view === 'create-char') switchView('map');
   if (role === 'screen') centerMapCamera();
-  else notify(`Votre rôle à cette table : ${ROLE_LABELS[role]}.`);
+  else notify(tr`Votre rôle à cette table : ${ROLE_LABELS[role]}.`);
   window.dispatchEvent(new Event('campaign-options'));
 }
 
@@ -845,7 +845,7 @@ function replaceCampaignState(state, { resetView = false } = {}) {
 socket.on('room:restored', state => replaceCampaignState(state, { resetView: true }));
 socket.on('campaign:settings_updated', ({ settings }) => { applyCampaignOptions({ settings }); requestMapRender(); });
 socket.on('map:authoritative', state => replaceCampaignState({ map: state.map }));
-socket.on('room:save_error', data => notify(data.error));
+socket.on('room:save_error', data => notify(tr.server(data.error)));
 
 // ============================================================
 // 5.3 GLISSEMENTS EN DIRECT ET LATENCE
@@ -876,7 +876,7 @@ socket.on('net:latency', ({ players }) => {
     item.className = ms === null || ms > 300 ? 'is-slow' : '';
     item.append(`${username} `);
     const value = document.createElement('strong');
-    value.textContent = ms === null ? 'sans réponse' : `${ms} ms`;
+    value.textContent = ms === null ? tr('sans réponse') : `${ms} ms`;
     item.append(value);
     return item;
   }));

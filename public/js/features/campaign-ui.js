@@ -38,21 +38,21 @@
     return { wrapper, control };
   };
   const ask = (event, data = {}) => new Promise((resolve, reject) => {
-    if (!CURRENT_ROOM || !socket.connected) return reject(new Error('Connexion requise.'));
-    const timer = setTimeout(() => reject(new Error('Le serveur ne répond pas.')), 10000);
+    if (!CURRENT_ROOM || !socket.connected) return reject(new Error(tr('Connexion requise.')));
+    const timer = setTimeout(() => reject(new Error(tr('Le serveur ne répond pas.'))), 10000);
     socket.emit(event, { roomId: CURRENT_ROOM, ...data }, (response) => {
       clearTimeout(timer);
-      if (!response?.success) reject(Object.assign(new Error(response?.error || 'Action impossible.'), { response }));
+      if (!response?.success) reject(Object.assign(new Error(response?.error || tr('Action impossible.')), { response }));
       else resolve(response);
     });
   });
   const emit = async (event, data) => {
-    if (CURRENT_ROLE !== 'mj') throw new Error('Connexion MJ requise.');
+    if (CURRENT_ROLE !== 'mj') throw new Error(tr('Connexion MJ requise.'));
     return ask(event, data);
   };
   const run = (status, action) => async () => {
     status.textContent = '';
-    try { await action(); } catch (error) { status.textContent = error.message || 'Une erreur est survenue.'; }
+    try { await action(); } catch (error) { status.textContent = error.message || tr('Une erreur est survenue.'); }
   };
   const dialog = (title) => {
     const box = el('dialog', null, 'dialog');
@@ -63,7 +63,7 @@
     const status = el('p', '', 'dialog-status');
     status.setAttribute('role', 'status');
     const body = el('div', null, 'dialog-body');
-    const close = button('Fermer', () => box.close());
+    const close = button(tr('Fermer'), () => box.close());
     box.append(heading, status, body, close);
     document.body.append(box);
     box.addEventListener('close', () => box.remove(), { once: true });
@@ -84,24 +84,24 @@
       document.getElementById('roomId').value = link.get('campagne') || '';
       document.getElementById('campaign-invitation').value = link.get('invitation');
       history.replaceState(null, '', location.pathname);
-      document.getElementById('invitation-hint').textContent = 'Invitation reçue : choisissez votre pseudo puis rejoignez la table.';
+      document.getElementById('invitation-hint').textContent = tr('Invitation reçue : choisissez votre pseudo puis rejoignez la table.');
       document.getElementById('username')?.focus();
     }
     document.getElementById('btn-recover')?.addEventListener('click', () => {
-      const d = dialog('Récupérer mon identité');
-      const code = field('Code de récupération');
+      const d = dialog(tr('Récupérer mon identité'));
+      const code = field(tr('Code de récupération'));
       code.control.autocomplete = 'off';
-      const submit = button('Récupérer', run(d.status, async () => {
-        if (!code.control.value.trim()) throw new Error('Saisissez votre code de récupération.');
+      const submit = button(tr('Récupérer'), run(d.status, async () => {
+        if (!code.control.value.trim()) throw new Error(tr('Saisissez votre code de récupération.'));
         const response = await fetch('/api/session/recover', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: code.control.value.trim() }) });
         const result = await response.json();
-        if (!response.ok) throw new Error(result.error || 'Récupération impossible.');
+        if (!response.ok) throw new Error(tr.server(result.error) || tr('Récupération impossible.'));
         d.body.replaceChildren();
-        d.body.append(el('p', 'Identité récupérée. Le code précédent est invalidé. Conservez le nouveau code ci-dessous avant de recharger.'));
-        const newCode = field('Nouveau code de récupération');
+        d.body.append(el('p', tr('Identité récupérée. Le code précédent est invalidé. Conservez le nouveau code ci-dessous avant de recharger.')));
+        const newCode = field(tr('Nouveau code de récupération'));
         newCode.control.value = result.recoveryCode || '';
         newCode.control.readOnly = true;
-        d.body.append(newCode.wrapper, button('Recharger', () => location.reload()));
+        d.body.append(newCode.wrapper, button(tr('Recharger'), () => location.reload()));
         d.status.textContent = '';
       }));
       d.body.append(code.wrapper, submit);
@@ -110,32 +110,32 @@
   }
 
   function sceneUI() {
-    const d = dialog('Dupliquer une scène');
-    const name = field('Nom de la copie (facultatif)');
+    const d = dialog(tr('Dupliquer une scène'));
+    const name = field(tr('Nom de la copie (facultatif)'));
     run(d.status, async () => {
       const all = await scenes();
-      if (!all.length) throw new Error('Aucune scène disponible.');
-      const choice = selectField('Scène', all.map(scene => [scene.id, scene.name || scene.id]));
-      d.body.append(choice.wrapper, name.wrapper, button('Dupliquer', run(d.status, async () => {
+      if (!all.length) throw new Error(tr('Aucune scène disponible.'));
+      const choice = selectField(tr('Scène'), all.map(scene => [scene.id, tr.given(scene.name) || scene.id]));
+      d.body.append(choice.wrapper, name.wrapper, button(tr('Dupliquer'), run(d.status, async () => {
         await emit('scene:duplicate', { sceneId: choice.control.value, name: name.control.value.trim() || undefined });
-        d.status.textContent = 'Scène dupliquée.';
+        d.status.textContent = tr('Scène dupliquée.');
       })));
     })();
   }
 
   function historyUI() {
-    const d = dialog('Historique des actions');
+    const d = dialog(tr('Historique des actions'));
     const list = el('ol', null, 'dialog-list');
     const paging = el('div', null, 'dialog-row');
     let offset = 0;
     const refresh = async () => {
       const { result } = await emit('history:list', { offset, limit: 50 });
       list.replaceChildren();
-      (result.entries || []).forEach(entry => list.append(el('li', `${new Date(entry.timestamp).toLocaleString('fr-FR')}, ${entry.actor} : ${entry.action}`)));
-      if (!result.entries.length) list.append(el('li', 'Aucune entrée.'));
+      (result.entries || []).forEach(entry => list.append(el('li', `${new Date(entry.timestamp).toLocaleString(LOCALE)}, ${entry.actor}${tr(' : ')}${tr.server(entry.action)}`)));
+      if (!result.entries.length) list.append(el('li', tr('Aucune entrée.')));
       paging.replaceChildren();
-      if (offset > 0) paging.append(button('Plus récent', run(d.status, async () => { offset = Math.max(0, offset - 50); await refresh(); })));
-      if (offset + 50 < result.total) paging.append(button('Plus ancien', run(d.status, async () => { offset += 50; await refresh(); })));
+      if (offset > 0) paging.append(button(tr('Plus récent'), run(d.status, async () => { offset = Math.max(0, offset - 50); await refresh(); })));
+      if (offset + 50 < result.total) paging.append(button(tr('Plus ancien'), run(d.status, async () => { offset += 50; await refresh(); })));
     };
     d.body.append(list, paging);
     run(d.status, refresh)();
@@ -146,7 +146,7 @@
     if (!save) return;
     const tools = document.getElementById('campaign-menu-items');
     const entry = (text, action) => { const node = button(text, action); node.className = 'menu-item'; return node; };
-    tools.append(entry('Inviter', () => window.inviteUI()), entry('Bibliothèque', () => window.libraryUI()), entry('Dupliquer une scène', sceneUI), entry('Historique', historyUI));
+    tools.append(entry(tr('Inviter'), () => window.inviteUI()), entry(tr('Bibliothèque'), () => window.libraryUI()), entry(tr('Dupliquer une scène'), sceneUI), entry(tr('Historique'), historyUI));
   }
   initLogin();
   initTools();

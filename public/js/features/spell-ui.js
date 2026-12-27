@@ -39,7 +39,7 @@
     const now = `${CURRENT_ROOM}|${tacticalMapState.activeSceneId}`;
     if (place !== null && place !== now) { scene.clear(); if (aim) setMapTool('select'); }
     place = now;
-    if (aim && (!spellOf(aim.target, aim.spell.id) || !casterOf(aim))) { setMapTool('select'); notify('Le lancer est annulé : le sort ou le pion n’est plus là.'); }
+    if (aim && (!spellOf(aim.target, aim.spell.id) || !casterOf(aim))) { setMapTool('select'); notify(tr('Le lancer est annulé : le sort ou le pion n’est plus là.')); }
     requestAim();
   };
   socket.on('spell:cast', cast => {
@@ -48,7 +48,7 @@
     if (cast.sound) window.playSound(cast.sound);
     else window.soundSpell(cast);
     const caster = (tacticalMapState.tokens || []).find(token => token.id === cast.tokenId);
-    window.announce(caster ? `${caster.name} lance ${cast.name || 'un sort'} : ${SpellParts.describe(cast)}.` : `Un sort apparaît : ${SpellParts.describe(cast)}.`);
+    window.announce(caster ? tr`${caster.name} lance ${cast.name || tr('un sort')} : ${SpellParts.describe(cast)}.` : tr`Un sort apparaît : ${SpellParts.describe(cast)}.`);
   });
 
   // --- Viser ----------------------------------------------------------------------------------------
@@ -56,10 +56,10 @@
   const spellOf = (target, id) => actorOf(target)?.spells?.find(spell => spell.id === id);
   const tokensOf = target => (tacticalMapState.tokens || []).filter(token => (target.npcId ? token.npcId === target.npcId : token.type === 'player' && token.slot === Number(target.slot)));
   const casterOf = ({ target, tokenId }) => { const tokens = tokensOf(target); return tokens.find(token => token.id === tokenId) || tokens[0]; };
-  const bar = el('div', null, 'spell-bar hidden'), title = el('p'), aimed = selectField('Viser', []), caster = selectField('Lancé par', []);
+  const bar = el('div', null, 'spell-bar hidden'), title = el('p'), aimed = selectField(tr('Viser'), []), caster = selectField(tr('Lancé par'), []);
   bar.setAttribute('role', 'group');
-  bar.setAttribute('aria-label', 'Viser');
-  const go = button('Lancer', () => send()), stop = button('Annuler', () => setMapTool('select'));
+  bar.setAttribute('aria-label', tr('Viser'));
+  const go = button(tr('Lancer'), () => send()), stop = button(tr('Annuler'), () => setMapTool('select'));
   go.classList.add('btn-primary');
   bar.append(title, caster.wrapper, aimed.wrapper, go, stop);
   document.getElementById('map-canvas-container').append(bar);
@@ -67,7 +67,7 @@
   const targets = () => (tacticalMapState.tokens || []).filter(isTokenVisibleToCurrentClient);
   function syncBar() {
     const tokens = tokensOf(aim.target), from = casterOf(aim);
-    title.textContent = `${aim.spell.name}. ${matchMedia('(pointer: coarse)').matches ? 'Touchez la cible ou glissez le doigt.' : 'Cliquez sur la cible, ou flèches puis Entrée.'}`;
+    title.textContent = `${aim.spell.name}. ${matchMedia('(pointer: coarse)').matches ? tr('Touchez la cible ou glissez le doigt.') : tr('Cliquez sur la cible, ou flèches puis Entrée.')}`;
     const fill = (control, items, value) => {
       const signature = JSON.stringify(items);
       if (control.dataset.items !== signature) { control.dataset.items = signature; control.replaceChildren(...items.map(([id, text]) => { const option = el('option', text); option.value = id; return option; })); }
@@ -76,7 +76,7 @@
     fill(caster.control, tokens.map((token, i) => [token.id, tokens.length > 1 ? `${token.name} ${i + 1}` : token.name]), from?.id);
     caster.wrapper.classList.toggle('hidden', tokens.length < 2);
     const at = targets().find(token => token.x === aim.to.x && token.y === aim.to.y);
-    fill(aimed.control, [['', 'Un point de la carte'], ...targets().map(token => [token.id, token.name || 'Pion'])], at?.id || '');
+    fill(aimed.control, [['', tr('Un point de la carte')], ...targets().map(token => [token.id, token.name || tr('Pion')])], at?.id || '');
   }
   aimed.control.addEventListener('change', () => { const token = targets().find(item => item.id === aimed.control.value); if (token) { aim.to = { x: token.x, y: token.y }; keepInView(aim.to); } requestAim(); });
   caster.control.addEventListener('change', () => { aim.tokenId = caster.control.value; requestAim(); });
@@ -91,8 +91,8 @@
   /** Pose `target` en position de viser ce sort ; sans cible à choisir, il part aussitôt. */
   window.castSpell = (target, spell) => {
     const tokens = tokensOf(target), chosen = tokens.find(token => token.id === chosenTokenId) || tokens[0];
-    if (!chosen) return notify(`${actorOf(target)?.name || 'Ce personnage'} n’a pas de pion sur cette scène.`);
-    if (!campaignSettings.spells && CURRENT_ROLE !== 'mj') return notify('Le MJ a coupé les effets de sorts.');
+    if (!chosen) return notify(tr`${actorOf(target)?.name || tr('Ce personnage')} n’a pas de pion sur cette scène.`);
+    if (!campaignSettings.spells && CURRENT_ROLE !== 'mj') return notify(tr('Le MJ a coupé les effets de sorts.'));
     document.querySelectorAll('dialog[open]').forEach(box => box.close());
     switchView('map');
     window.showTable(false);
@@ -105,7 +105,7 @@
     keepInView(aim.to);
     bar.classList.remove('hidden');
     mapCanvas.focus({ preventScroll: true });
-    window.announce(`${spell.name} : choisissez la cible.`);
+    window.announce(tr`${spell.name} : choisissez la cible.`);
   };
   async function send() {
     const { target, spell, tokenId, to } = aim;
@@ -125,7 +125,7 @@
       setAim(at.x + dx * Grid.CELL, at.y + dy * Grid.CELL);
       keepInView(aim.to);
       const token = targets().find(item => item.x === aim.to.x && item.y === aim.to.y);
-      window.announce(token ? `Vise ${token.name}.` : `Vise ${cellOf(aim.to)}.`);
+      window.announce(token ? tr`Vise ${token.name}.` : tr`Vise ${cellOf(aim.to)}.`);
     },
     toolChanged(tool) { if (tool !== 'spell' && aim) { aim = null; bar.classList.add('hidden'); } }
   };
@@ -192,7 +192,7 @@
     return { cast: { ...base, from: { x: 0, y: 0 }, to: { x: span, y: 0 } }, left: -Math.max(70, span ? 0 : spread, spell.form === 'teleport' ? spread : 0), right: span + (spell.form === 'cone' ? 40 : spread), tall };
   }
   window.composeSpell = (target, spell = null) => {
-    const d = dialog(spell ? 'Modifier le sort' : 'Nouveau sort'), gm = CURRENT_ROLE === 'mj';
+    const d = dialog(spell ? tr('Modifier le sort') : tr('Nouveau sort')), gm = CURRENT_ROLE === 'mj';
     d.box.classList.add('dialog-wide');
     const draft = { ...SpellParts.NEUTRAL, soundId: null, ...spell }, sent = {};
     const preview = el('canvas', null, 'spell-preview');
@@ -206,7 +206,7 @@
       clearTimeout(again);
       if (!d.box.isConnected) return;
       shown = sample(draft);
-      preview.setAttribute('aria-label', `Aperçu : ${SpellParts.describe(draft)}`);
+      preview.setAttribute('aria-label', tr`Aperçu : ${SpellParts.describe(draft)}`);
       stage.clear();
       stage.cast(shown.cast);
       again = setTimeout(replay, window.SpellFx.lasts(shown.cast) * 1000 + 500);
@@ -214,27 +214,27 @@
     let waiting = null;
     const set = (key, value) => { draft[key] = sent[key] = value; clearTimeout(waiting); waiting = setTimeout(replay, 120); syncColor(); };
 
-    const name = field('Nom du sort');
-    Object.assign(name.control, { maxLength: SpellParts.MAX_NAME, value: draft.name, placeholder: 'Sort sans nom' });
+    const name = field(tr('Nom du sort'));
+    Object.assign(name.control, { maxLength: SpellParts.MAX_NAME, value: draft.name, placeholder: tr('Sort sans nom') });
     name.control.addEventListener('input', () => { sent.name = name.control.value; });
-    const forms = picks('Forme', Object.entries(SpellParts.FORMS), draft.form, key => { const mark = el('span', null, 'spell-icon'); mark.innerHTML = Icons.html(FORM_ICONS[key]); return mark; }, value => set('form', value));
-    const matters = picks('Matière', Object.entries(SpellParts.MATTERS).map(([key, matter]) => [key, key === 'none' ? 'Aucune' : matter.name]), draft.matter, key => swatch({ matter: key, color: null }), value => set('matter', value));
-    const endings = picks('Effet final', Object.entries(SpellParts.ENDINGS), draft.ending, null, value => set('ending', value));
-    const color = field('Couleur', 'color'), natural = button('Celle de la matière', () => set('color', null));
+    const forms = picks(tr('Forme'), Object.entries(SpellParts.FORMS), draft.form, key => { const mark = el('span', null, 'spell-icon'); mark.innerHTML = Icons.html(FORM_ICONS[key]); return mark; }, value => set('form', value));
+    const matters = picks(tr('Matière'), Object.entries(SpellParts.MATTERS).map(([key, matter]) => [key, key === 'none' ? tr('Aucune') : matter.name]), draft.matter, key => swatch({ matter: key, color: null }), value => set('matter', value));
+    const endings = picks(tr('Effet final'), Object.entries(SpellParts.ENDINGS), draft.ending, null, value => set('ending', value));
+    const color = field(tr('Couleur'), 'color'), natural = button(tr('Celle de la matière'), () => set('color', null));
     color.control.addEventListener('input', () => set('color', color.control.value));
     const colors = el('div', null, 'spell-color');
     colors.append(color.wrapper, natural);
     const syncColor = () => { color.control.value = SpellParts.colorsOf(draft)[0]; natural.disabled = !draft.color; };
     syncColor();
-    const size = range('Taille', SpellParts.SIZE, draft.size, n => `${n} ${n > 1 ? 'cases' : 'case'}`, value => set('size', value));
-    const duration = range('Durée', SpellParts.DURATION, draft.duration, n => `${n} s`, value => set('duration', value));
+    const size = range(tr('Taille'), SpellParts.SIZE, draft.size, n => `${n} ${n > 1 ? tr('cases') : tr('case')}`, value => set('size', value));
+    const duration = range(tr('Durée'), SpellParts.DURATION, draft.duration, n => `${n} s`, value => set('duration', value));
 
-    const image = window.VttUI.imageField('Image au centre du sort (facultatif)'), remove = button('Retirer l’image', () => { set('imageUrl', null); syncImage(); });
+    const image = window.VttUI.imageField(tr('Image au centre du sort (facultatif)')), remove = button(tr('Retirer l’image'), () => { set('imageUrl', null); syncImage(); });
     const syncImage = () => remove.classList.toggle('hidden', !draft.imageUrl);
     syncImage();
     image.control.addEventListener('change', run(d.status, async () => {
       if (!image.control.files[0]) return;
-      d.status.textContent = 'Envoi de l’image';
+      d.status.textContent = tr('Envoi de l’image');
       set('imageUrl', await window.uploadImage(image.control.files[0], { maxSide: 512 }));
       image.control.value = '';
       d.status.textContent = '';
@@ -242,19 +242,19 @@
     }));
     const extras = [image.wrapper, remove];
     if (gm) {
-      const sound = selectField('Son', [['', 'Son de la matière'], ...window.campaignEffects().map(item => [item.id, item.name])]);
+      const sound = selectField(tr('Son'), [['', tr('Son de la matière')], ...window.campaignEffects().map(item => [item.id, item.name])]);
       sound.control.value = draft.soundId || '';
       sound.control.addEventListener('change', () => { draft.soundId = sent.soundId = sound.control.value || null; });
       extras.push(sound.wrapper);
-    } else if (draft.hasSound) extras.push(el('p', 'Le MJ a choisi un son pour ce sort.', 'hint'));
-    const save = button(spell ? 'Enregistrer' : 'Ajouter à la fiche', run(d.status, async () => {
+    } else if (draft.hasSound) extras.push(el('p', tr('Le MJ a choisi un son pour ce sort.'), 'hint'));
+    const save = button(spell ? tr('Enregistrer') : tr('Ajouter à la fiche'), run(d.status, async () => {
       await ask('spell:save', { target, spell: { ...(spell ? { id: spell.id } : draft), ...sent } });
       d.box.close();
     }));
     save.classList.add('btn-primary');
     const settings = el('div', null, 'cols');
     settings.append(size, duration);
-    d.body.append(preview, name.wrapper, forms, matters, endings, colors, settings, ...extras, el('p', 'Un sort est une image : il ne change ni les points de vie, ni les états, ni les jets.', 'hint'), save);
+    d.body.append(preview, name.wrapper, forms, matters, endings, colors, settings, ...extras, el('p', tr('Un sort est une image : il ne change ni les points de vie, ni les états, ni les jets.'), 'hint'), save);
     d.box.addEventListener('close', () => { clearTimeout(again); clearTimeout(waiting); stage.clear(); });
     replay();
   };
@@ -267,18 +267,18 @@
   // --- Sur la fiche ---------------------------------------------------------------------------------------
   /** Liste des sorts d'une fiche : { node, sync }. */
   window.spellList = (target, status) => {
-    const node = el('section', null, 'sheet-section'), list = el('ul', null, 'spell-list'), empty = el('p', 'Aucun sort. Composez-en un : forme, matière et effet final.', 'hint');
-    const add = button('Nouveau sort', () => window.composeSpell(target));
-    node.append(el('h3', 'Sorts'), empty, list, add);
+    const node = el('section', null, 'sheet-section'), list = el('ul', null, 'spell-list'), empty = el('p', tr('Aucun sort. Composez-en un : forme, matière et effet final.'), 'hint');
+    const add = button(tr('Nouveau sort'), () => window.composeSpell(target));
+    node.append(el('h3', tr('Sorts')), empty, list, add);
     let drawn = null;
     const row = spell => {
       const item = el('li'), text = el('div'), actions = el('div', null, 'actions');
-      text.append(el('strong', spell.name), el('small', `${SpellParts.describe(spell)}, ${spell.size} ${spell.size > 1 ? 'cases' : 'case'}, ${spell.duration} s`));
-      const cast = button('Lancer', () => window.castSpell(target, spell));
-      cast.setAttribute('aria-label', `Lancer ${spell.name}`);
+      text.append(el('strong', spell.name), el('small', `${SpellParts.describe(spell)}, ${spell.size} ${spell.size > 1 ? tr('cases') : tr('case')}, ${spell.duration} s`));
+      const cast = button(tr('Lancer'), () => window.castSpell(target, spell));
+      cast.setAttribute('aria-label', tr`Lancer ${spell.name}`);
       const link = (label, act) => { const control = el('button', label, 'link'); control.type = 'button'; control.setAttribute('aria-label', `${label} ${spell.name}`); control.addEventListener('click', act); return control; };
-      actions.append(cast, link('Modifier', () => window.composeSpell(target, spellOf(target, spell.id) || spell)), link('Supprimer', run(status, async () => {
-        if (confirm(`Supprimer le sort « ${spell.name} » ?`)) await ask('spell:delete', { target, spellId: spell.id });
+      actions.append(cast, link(tr('Modifier'), () => window.composeSpell(target, spellOf(target, spell.id) || spell)), link(tr('Supprimer'), run(status, async () => {
+        if (confirm(tr`Supprimer le sort « ${spell.name} » ?`)) await ask('spell:delete', { target, spellId: spell.id });
       })));
       item.append(swatch(spell), text, actions);
       return item;
@@ -297,13 +297,13 @@
   document.getElementById('btn-my-spells').addEventListener('click', () => {
     const hero = getMyCharacter();
     if (hero?.created) window.openSpells({ slot: hero.slot });
-    else notify('Créez d’abord votre héros.');
+    else notify(tr('Créez d’abord votre héros.'));
   });
   /** Accès direct aux sorts, sans ouvrir la fiche entière. */
   window.openSpells = target => {
     const actor = actorOf(target);
     if (!actor) return;
-    const d = dialog(`Sorts de ${actor.name}`), view = window.spellList(target, d.status);
+    const d = dialog(tr`Sorts de ${actor.name}`), view = window.spellList(target, d.status);
     view.node.querySelector('h3').remove();
     d.body.append(view.node);
     window.addEventListener('spells', view.sync);

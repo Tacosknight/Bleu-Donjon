@@ -4,6 +4,25 @@ Toutes les modifications notables apportées à Bleu Donjon sont consignées dan
 
 ---
 
+## [v2.5.0] - 2026-12-27
+
+Interface en anglais, au choix de chaque appareil.
+
+### Ajouté
+- Toute l'interface en anglais : accueil, carte, fiches, menus, messages d'erreur et annonces du jeu dans le journal.
+- Langue de départ : celle du navigateur (français, sinon anglais). Pour la changer : lien « English » ou « Français » de l'accueil, ou Affichage (« Aa »), « Langue ».
+- Une même table peut mélanger les deux langues : chaque appareil traduit pour lui-même.
+- `npm test` signale un texte ajouté sans traduction.
+
+### Compatibilité
+- Rien à migrer. Un navigateur réglé dans une autre langue que le français s'ouvre maintenant en anglais.
+- Les noms de race et de classe s'écrivent aussi en anglais sur une fiche classique (« Rogue » vaut « Voleur »).
+
+### Limites
+- Ce que la table écrit (messages, noms, notes, pages) n'est jamais traduit. Un nom créé depuis l'interface anglaise, comme celui d'un piège ou d'un jet, reste en anglais pour tous.
+- Un nom identique à un nom fourni par le jeu, comme « Passage Secret », s'affiche traduit en anglais.
+- Les distances restent en mètres, sauf unité changée dans la grille de la scène.
+
 ## [v2.4.0] - 2026-12-27
 
 Tables aléatoires, machine à sous et sélection de plusieurs pions.

@@ -33,7 +33,7 @@
     const rest = [...heroes, ...creatures.filter(id => !order.length || !entries.has(id))].filter(key => !order.includes(key));
     return { order: order.map(find).filter(Boolean), rest: rest.map(find).filter(Boolean) };
   }
-  const hpText = ({ vitals }) => vitals?.maxHp > 0 ? `${vitals.hp ?? 0} / ${vitals.maxHp} PV` : typeof vitals?.hp === 'number' ? `${vitals.hp} PV` : '';
+  const hpText = ({ vitals }) => vitals?.maxHp > 0 ? tr`${vitals.hp ?? 0} / ${vitals.maxHp} PV` : typeof vitals?.hp === 'number' ? tr`${vitals.hp} PV` : '';
   const gauge = ({ vitals }) => {
     const box = el('div', null, 'gauge'), fill = el('div');
     fill.style.width = `${percentOf(vitals.hp || 0, vitals.maxHp)}%`;
@@ -64,20 +64,20 @@
     const signature = JSON.stringify([turn && [keyOf(turn), tacticalMapState.turnRound], paused, tacticalMapState.sceneName, [...order, ...rest].map(w => [w.key, w.name, w.hero?.color, hpText(w), w.active, w.conditions.map(lasting)])]);
     if (signature === drawn) return;
     drawn = signature;
-    round.textContent = turn ? `Manche ${tacticalMapState.turnRound || turn.round || 1}` : 'Exploration libre';
-    current.textContent = turn ? turn.name : tacticalMapState.sceneName || 'Scène';
+    round.textContent = turn ? tr`Manche ${tacticalMapState.turnRound || turn.round || 1}` : tr('Exploration libre');
+    current.textContent = turn ? turn.name : tr.given(tacticalMapState.sceneName) || tr('Scène');
     const focused = document.activeElement?.dataset?.key;
     list.replaceChildren(...order.map(row));
     if (rest.length) {
-      if (order.length) list.append(el('h3', 'Hors du combat'));
+      if (order.length) list.append(el('h3', tr('Hors du combat')));
       list.append(...rest.map(row));
     }
-    if (!order.length && !rest.length) list.append(el('p', 'Aucun héros ni créature sur cette scène.', 'hint'));
+    if (!order.length && !rest.length) list.append(el('p', tr('Aucun héros ni créature sur cette scène.'), 'hint'));
     if (focused) [...list.children].find(node => node.dataset.key === focused)?.focus({ preventScroll: true });
     list.querySelector('.is-turn')?.scrollIntoView({ block: 'nearest' });
-    pause.textContent = paused ? 'Reprendre' : 'Pause';
+    pause.textContent = paused ? tr('Reprendre') : tr('Pause');
     pause.setAttribute('aria-pressed', String(Boolean(paused)));
-    pause.setAttribute('aria-label', paused ? 'Rendre les déplacements aux joueurs' : 'Suspendre les déplacements des joueurs');
+    pause.setAttribute('aria-label', paused ? tr('Rendre les déplacements aux joueurs') : tr('Suspendre les déplacements des joueurs'));
   };
 
   /** Fiche rapide d'un combattant : PV, états, tour. Elle suit la partie tant qu'elle est ouverte. */
@@ -95,39 +95,39 @@
     })();
     const steps = el('div', null, 'segments sheet-steps');
     steps.setAttribute('role', 'group');
-    steps.setAttribute('aria-label', 'Ajuster les PV');
+    steps.setAttribute('aria-label', tr('Ajuster les PV'));
     for (const change of [-10, -5, -1, 1, 5, 10]) steps.append(button(change > 0 ? `+${change}` : `−${-change}`, () => adjust(change)));
-    const amount = field('Autre montant', 'number');
+    const amount = field(tr('Autre montant'), 'number');
     Object.assign(amount.control, { min: 1, max: 9999, inputMode: 'numeric' });
     const apply = sign => () => {
       const value = Math.floor(Number(amount.control.value));
-      if (!(value > 0)) { d.status.textContent = 'Indiquez un nombre de PV.'; return amount.control.focus(); }
+      if (!(value > 0)) { d.status.textContent = tr('Indiquez un nombre de PV.'); return amount.control.focus(); }
       amount.control.value = '';
       adjust(sign * value);
     };
     const custom = el('div', null, 'sheet-amount');
-    custom.append(amount.wrapper, button('Dégâts', apply(-1)), button('Soins', apply(1)));
+    custom.append(amount.wrapper, button(tr('Dégâts'), apply(-1)), button(tr('Soins'), apply(1)));
 
-    const state = selectField('Ajouter un état', [...RPG_CONDITIONS_CATALOGUE, ...customConditions].map(c => [c.id, c.name]));
-    const lasts = selectField('Durée', [['1', '1 tour'], ['3', '3 tours'], ['5', '5 tours'], ['10', '10 tours'], ['', 'Sans limite']]);
+    const state = selectField(tr('Ajouter un état'), [...RPG_CONDITIONS_CATALOGUE, ...customConditions].map(c => [c.id, c.name]));
+    const lasts = selectField(tr('Durée'), [['1', tr('1 tour')], ['3', tr('3 tours')], ['5', tr('5 tours')], ['10', tr('10 tours')], ['', tr('Sans limite')]]);
     lasts.control.value = '3';
     const add = el('div', null, 'sheet-amount');
-    add.append(state.wrapper, lasts.wrapper, button('Ajouter', run(d.status, () => emit('token:set_condition', { tokenId: find(key).token.id, conditionId: state.control.value, duration: lasts.control.value ? Number(lasts.control.value) : null }))));
+    add.append(state.wrapper, lasts.wrapper, button(tr('Ajouter'), run(d.status, () => emit('token:set_condition', { tokenId: find(key).token.id, conditionId: state.control.value, duration: lasts.control.value ? Number(lasts.control.value) : null }))));
 
-    const give = big('Donner le tour', run(d.status, async () => { await emit('turn:set', { id: key }); d.box.close(); }));
+    const give = big(tr('Donner le tour'), run(d.status, async () => { await emit('turn:set', { id: key }); d.box.close(); }));
     const actions = el('div', null, 'actions');
     actions.append(give);
     if (first.token) {
       const { token } = first;
-      actions.append(button('Suivre sur l’écran de table', run(d.status, async () => { d.status.textContent = await window.frameTable({ follow: token.id }); })),
-        button('Voir sur la carte', () => { d.box.close(); switchView('map'); window.showTable(false); centerCameraOnToken(find(key)?.token || token); }));
-      if (window.hasPages(token.id)) actions.append(button('Pages du journal', () => { d.box.close(); window.showTable(false); window.openTokenPages(token.id); }));
+      actions.append(button(tr('Suivre sur l’écran de table'), run(d.status, async () => { d.status.textContent = await window.frameTable({ follow: token.id }); })),
+        button(tr('Voir sur la carte'), () => { d.box.close(); switchView('map'); window.showTable(false); centerCameraOnToken(find(key)?.token || token); }));
+      if (window.hasPages(token.id)) actions.append(button(tr('Pages du journal'), () => { d.box.close(); window.showTable(false); window.openTokenPages(token.id); }));
       const sheet = first.hero ? { slot: first.hero.slot } : window.sheetState().npcs.some(npc => npc.id === token.npcId) && { npcId: token.npcId };
-      if (sheet) actions.append(button('Fiche', () => { d.box.close(); window.openSheet(sheet); }));
-      if (!first.hero) actions.append(button('Modifier le pion', () => { d.box.close(); window.openTokenEditor(token.id); }));
+      if (sheet) actions.append(button(tr('Fiche'), () => { d.box.close(); window.openSheet(sheet); }));
+      if (!first.hero) actions.append(button(tr('Modifier le pion'), () => { d.box.close(); window.openTokenEditor(token.id); }));
     }
     d.body.append(vitals, steps, custom);
-    if (first.token) d.body.append(el('h3', 'États'), states, add);
+    if (first.token) d.body.append(el('h3', tr('États')), states, add);
     d.body.append(actions);
 
     let shown = '';
@@ -137,17 +137,17 @@
       const signature = JSON.stringify([hpText(who), who.active, Boolean(who.entry), who.conditions]);
       if (signature === shown) return;
       shown = signature;
-      vitals.replaceChildren(el('b', hpText(who) || 'PV non indiqués'));
+      vitals.replaceChildren(el('b', hpText(who) || tr('PV non indiqués')));
       if (who.vitals?.maxHp > 0) vitals.append(gauge(who));
       give.classList.toggle('hidden', !who.entry || who.active);
       states.replaceChildren(...who.conditions.map(condition => {
         const item = el('li', null, 'dialog-row');
-        const remove = button('Retirer', run(d.status, () => emit('token:remove_condition', { tokenId: who.token.id, conditionId: condition.id })));
-        remove.setAttribute('aria-label', `Retirer ${condition.name}`);
+        const remove = button(tr('Retirer'), run(d.status, () => emit('token:remove_condition', { tokenId: who.token.id, conditionId: condition.id })));
+        remove.setAttribute('aria-label', tr`Retirer ${condition.name}`);
         item.append(el('span', lasting(condition)), remove);
         return item;
       }));
-      if (!who.conditions.length) states.append(el('li', 'Aucun état.', 'hint'));
+      if (!who.conditions.length) states.append(el('li', tr('Aucun état.'), 'hint'));
     };
     d.box.addEventListener('close', () => { refreshSheet = null; });
     refreshSheet();
@@ -155,11 +155,11 @@
 
   // --- Notes et secrets de la scène ------------------------------------------------------
   function notesUI() {
-    const d = dialog('Notes de la scène');
+    const d = dialog(tr('Notes de la scène'));
     const { notes = [], props = [] } = tacticalMapState, entries = el('ul', null, 'dialog-list lead-notes');
     for (const note of notes) {
       const item = el('li', null, 'dialog-row');
-      item.append(el('span', note.text), button('Modifier', () => { d.box.close(); window.openNoteEditor(note); }));
+      item.append(el('span', note.text), button(tr('Modifier'), () => { d.box.close(); window.openNoteEditor(note); }));
       entries.append(item);
     }
     for (const prop of props.filter(p => p.secretNotes?.trim())) {
@@ -168,8 +168,8 @@
       item.append(text);
       entries.append(item);
     }
-    if (!entries.children.length) entries.append(el('li', 'Aucune note sur cette scène.', 'hint'));
-    d.body.append(entries, button('Nouvelle note', () => { d.box.close(); window.openNoteEditor({ ...window.VttUI.viewCenter(), text: '' }); }));
+    if (!entries.children.length) entries.append(el('li', tr('Aucune note sur cette scène.'), 'hint'));
+    d.body.append(entries, button(tr('Nouvelle note'), () => { d.box.close(); window.openNoteEditor({ ...window.VttUI.viewCenter(), text: '' }); }));
   }
 
   // --- Dernier secret reçu, avec réponse ----------------------------------------------------
@@ -177,33 +177,33 @@
     if (CURRENT_ROLE !== 'mj') return;
     const from = tableMembers.find(user => user.username === sender && user.memberId !== myMemberId && ['player', 'observer'].includes(user.role));
     const actions = el('div', null, 'actions');
-    if (from) actions.append(button('Répondre', () => {
+    if (from) actions.append(button(tr('Répondre'), () => {
       window.showTable(true);
       document.getElementById('chat-whisper').value = from.memberId;
       document.getElementById('chat-input').focus();
     }));
-    actions.append(button('Vu', () => secret.classList.add('hidden')));
+    actions.append(button(tr('Vu'), () => secret.classList.add('hidden')));
     secret.replaceChildren(el('p', text), actions);
     secret.classList.remove('hidden');
   }
   secret.setAttribute('role', 'status');
   socket.on('chat:broadcast', message => {
-    if (message.whisper && tableMembers.find(user => user.memberId === myMemberId)?.username !== message.sender) showSecret(`${message.sender}, en privé : ${message.text}`, message.sender);
+    if (message.whisper && tableMembers.find(user => user.memberId === myMemberId)?.username !== message.sender) showSecret(tr`${tr.message(message).sender}, en privé : ${tr.message(message).text}`, message.sender);
   });
   socket.on('dice:result', result => {
-    if (!result.isMJ && !result.blind && result.visibility && result.visibility !== 'public') showSecret(`${result.sender}, jet privé${result.label ? ` (${result.label})` : ''} : ${result.formula} = ${result.total}`, result.sender);
+    if (!result.isMJ && !result.blind && result.visibility && result.visibility !== 'public') showSecret(tr`${result.sender}, jet privé${result.label ? ` (${tr.server(result.label, 10)})` : ''} : ${result.formula} = ${result.total}`, result.sender);
   });
 
   // --- Secrets gardés sur le téléphone ----------------------------------------------------------
   let secrets = { onPhone: false, linked: false };
   const keep = el('label', null, 'check'), box = el('input');
   box.type = 'checkbox';
-  keep.append(box, el('span', 'Garder messages privés, jets cachés et notes sur ce téléphone, et les masquer sur l’ordinateur'));
+  keep.append(box, el('span', tr('Garder messages privés, jets cachés et notes sur ce téléphone, et les masquer sur l’ordinateur')));
   const setSecrets = onPhone => emit('device:secrets', { onPhone });
   box.addEventListener('change', () => setSecrets(box.checked).catch(error => { box.checked = secrets.onPhone; notify(error.message); }));
   const away = el('div', null, 'secrets-away hidden');
-  away.append(el('span', 'Messages privés, jets cachés et notes : sur votre téléphone.'), button('Réafficher ici', () => {
-    if (confirm('Réafficher vos messages privés, jets cachés et notes sur cet ordinateur ? Vérifiez que personne ne regarde l’écran.')) say(setSecrets(false));
+  away.append(el('span', tr('Messages privés, jets cachés et notes : sur votre téléphone.')), button(tr('Réafficher ici'), () => {
+    if (confirm(tr('Réafficher vos messages privés, jets cachés et notes sur cet ordinateur ? Vérifiez que personne ne regarde l’écran.'))) say(setSecrets(false));
   }));
   away.lastChild.classList.add('btn-s');
   document.getElementById('map-turn-banner').after(away);
@@ -231,15 +231,15 @@
   };
 
   // --- Panneau --------------------------------------------------------------------------------------
-  const pause = big('Pause', press('btn-pause-movement'));
-  const previous = big('Précédent', press('btn-previous-turn'), 'in-combat');
-  const next = big('Tour suivant', press('btn-next-turn'), 'btn-gm in-combat lead-next');
-  const start = big('Lancer l’initiative', press('btn-roll-initiative'), 'out-of-combat lead-next');
-  previous.setAttribute('aria-label', 'Revenir au combattant précédent');
+  const pause = big(tr('Pause'), press('btn-pause-movement'));
+  const previous = big(tr('Précédent'), press('btn-previous-turn'), 'in-combat');
+  const next = big(tr('Tour suivant'), press('btn-next-turn'), 'btn-gm in-combat lead-next');
+  const start = big(tr('Lancer l’initiative'), press('btn-roll-initiative'), 'out-of-combat lead-next');
+  previous.setAttribute('aria-label', tr('Revenir au combattant précédent'));
   const scroll = el('div', null, 'lead-scroll');
   const more = el('div', null, 'lead-more'), thumb = el('div', null, 'lead-thumb');
   // Les scènes et les sons remplacent la liste des combattants ; « Tour suivant » reste sous le pouce.
-  const boards = [['Scènes', window.sceneBoard()], ['Sons', window.soundBoard()]].map(([name, board]) => {
+  const boards = [[tr('Scènes'), window.sceneBoard()], [tr('Sons'), window.soundBoard()]].map(([name, board]) => {
     board.classList.add('hidden');
     const tab = big(name, () => show(board));
     tab.setAttribute('aria-pressed', 'false');
@@ -257,7 +257,7 @@
     keep.classList.toggle('hidden', open || !secrets.linked);
     scroll.scrollTop = 0;
   }
-  more.append(...boards.map(({ tab }) => tab), big('Tables', () => window.tablesUI()), big('Notes', notesUI), big('Écran', () => window.screenUI()), big('Journal', () => switchView('journal')));
+  more.append(...boards.map(({ tab }) => tab), big(tr('Tables'), () => window.tablesUI()), big(tr('Notes'), notesUI), big(tr('Écran'), () => window.screenUI()), big(tr('Journal'), () => switchView('journal')));
   more.lastChild.addEventListener('click', () => window.showTable(false));
   thumb.append(previous, pause, next, start);
   const foot = el('div', null, 'lead-foot');

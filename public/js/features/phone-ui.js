@@ -22,7 +22,7 @@
     document.body.classList.toggle('table-covers', covers);
     // Sous le panneau plein écran, rien ne doit recevoir le clavier
     document.querySelector('.stage').inert = covers && document.body.dataset.view !== 'create-char';
-    if (isOpen() && !leading) { tableTab.classList.remove('has-news'); tableTab.setAttribute('aria-label', 'Jeu'); }
+    if (isOpen() && !leading) { tableTab.classList.remove('has-news'); tableTab.setAttribute('aria-label', tr('Jeu')); }
   };
   const setOpen = (open, leading = false) => {
     document.body.classList.toggle('is-leading', leading);
@@ -47,7 +47,7 @@
   const news = () => {
     if (!phone.matches || (isOpen() && !document.body.classList.contains('is-leading'))) return;
     tableTab.classList.add('has-news');
-    tableTab.setAttribute('aria-label', 'Jeu, du nouveau');
+    tableTab.setAttribute('aria-label', tr('Jeu, du nouveau'));
   };
   socket.on('chat:broadcast', news);
   socket.on('dice:result', news);
@@ -67,14 +67,14 @@
       return row;
     };
     const stats = el('p', window.heroStats(hero).map(({ label, value }) => `${label} ${value}`).join('  '), 'my-stats');
-    const sheet = window.VttUI.button('Ma fiche', () => window.openSheet({ slot: hero.slot }));
-    const spells = window.VttUI.button('Sorts', () => window.openSpells({ slot: hero.slot })), open = el('div', null, 'my-open');
+    const sheet = window.VttUI.button(tr('Ma fiche'), () => window.openSheet({ slot: hero.slot }));
+    const spells = window.VttUI.button(tr('Sorts'), () => window.openSpells({ slot: hero.slot })), open = el('div', null, 'my-open');
     sheet.classList.add('btn-s');
     spells.classList.add('btn-s');
     open.append(sheet, spells);
     const token = getMyPlayerToken();
     const conditions = token ? getTokenConditions(token).map(condition => condition.name).join(', ') : '';
-    const short = { 'Points de vie': 'PV' };
+    const short = { [tr('Points de vie')]: tr('PV') };
     card.replaceChildren(name, open, stats, ...window.heroVitals(hero).map(({ type, label, value, max }) => gauge(short[label] || label, value, max, type === 'energy' ? 'is-energy' : undefined)));
     if (conditions) card.append(el('p', conditions, 'my-conditions'));
   };

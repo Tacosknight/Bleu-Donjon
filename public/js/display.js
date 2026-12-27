@@ -1,6 +1,6 @@
 'use strict';
 
-// Taille du texte, contraste et animations, propres à cet appareil. Chargé dans <head> :
+// Langue, taille du texte, contraste et animations, propres à cet appareil. Chargé dans <head> :
 // la page s'affiche directement avec les bons réglages.
 (() => {
   const KEY = 'vtt-display';
@@ -27,7 +27,7 @@
   apply();
 
   window.vttDisplay = {
-    get: () => ({ text: SIZES[saved.text] === undefined ? 'normal' : saved.text, contrast: ['more', 'normal'].includes(saved.contrast) ? saved.contrast : 'auto', motion: saved.motion === 'off' ? 'off' : 'auto' }),
+    get: () => ({ language: ['fr', 'en'].includes(saved.language) ? saved.language : 'auto', text: SIZES[saved.text] === undefined ? 'normal' : saved.text, contrast: ['more', 'normal'].includes(saved.contrast) ? saved.contrast : 'auto', motion: saved.motion === 'off' ? 'off' : 'auto' }),
     set(changes) {
       saved = { ...saved, ...changes };
       try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (_) { /* Valable jusqu'au rechargement. */ }

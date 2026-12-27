@@ -43,7 +43,7 @@
     return audio;
   }
   // Les navigateurs refusent le son avant un premier geste sur la page.
-  const unlock = button('Activer le son', () => wake());
+  const unlock = button(tr('Activer le son'), () => wake());
   unlock.classList.add('btn-primary', 'sound-unlock', 'hidden');
   document.body.append(unlock);
   let missedEffect = false;
@@ -104,7 +104,7 @@
     player.addEventListener('error', () => {
       if (!playing(deck) || unreadable === state.music?.id) return;
       unreadable = state.music?.id;
-      notify('La musique ne peut pas être lue sur cet appareil.');
+      notify(tr('La musique ne peut pas être lue sur cet appareil.'));
     });
   }
   function clear(deck) {
@@ -181,7 +181,7 @@
   let hushed = 0;
   async function bufferOf(url) {
     if (!buffers.has(url)) {
-      const loading = fetch(url).then(response => { if (!response.ok) throw new Error('Son introuvable.'); return response.arrayBuffer(); }).then(data => audio.ctx.decodeAudioData(data));
+      const loading = fetch(url).then(response => { if (!response.ok) throw new Error(tr('Son introuvable.')); return response.arrayBuffer(); }).then(data => audio.ctx.decodeAudioData(data));
       buffers.set(url, loading);
       loading.catch(() => buffers.delete(url));
       if (buffers.size > 24) buffers.delete(buffers.keys().next().value);
@@ -208,7 +208,7 @@
       source.addEventListener('ended', () => sounding.delete(source));
       audio.effects.gain.value = level(device().volume);
       source.start();
-    } catch { notify('Un bruitage ne peut pas être lu sur cet appareil.'); }
+    } catch { notify(tr('Un bruitage ne peut pas être lu sur cet appareil.')); }
   }
   function hush() {
     hushed++;
@@ -383,12 +383,12 @@
     return label;
   };
   document.getElementById('btn-sound').addEventListener('click', () => {
-    const d = dialog('Son de cet appareil');
-    d.body.append(checkbox('Couper musiques et bruitages', device().muted, muted => setDevice({ muted })),
-      slider('Volume', device().volume, volume => setDevice({ volume })).wrapper,
-      checkbox('Signaux de tour et de ping', soundsEnabled(), on => localStorage.setItem('vtt-sounds', on ? 'on' : 'off')));
-    const why = state.elsewhere ? 'L’écran de table est ouvert dans ce navigateur : c’est lui qui joue le son.'
-      : CURRENT_ROLE === 'mj' && state.output === 'screen' ? 'Les sons sortent seulement sur l’écran de table.' : 'Ces réglages ne concernent que cet appareil.';
+    const d = dialog(tr('Son de cet appareil'));
+    d.body.append(checkbox(tr('Couper musiques et bruitages'), device().muted, muted => setDevice({ muted })),
+      slider(tr('Volume'), device().volume, volume => setDevice({ volume })).wrapper,
+      checkbox(tr('Signaux de tour et de ping'), soundsEnabled(), on => localStorage.setItem('vtt-sounds', on ? 'on' : 'off')));
+    const why = state.elsewhere ? tr('L’écran de table est ouvert dans ce navigateur : c’est lui qui joue le son.')
+      : CURRENT_ROLE === 'mj' && state.output === 'screen' ? tr('Les sons sortent seulement sur l’écran de table.') : tr('Ces réglages ne concernent que cet appareil.');
     d.body.append(el('p', why, 'hint'));
   });
 
@@ -402,24 +402,24 @@
   }
   window.soundBoard = ({ prepare = true } = {}) => {
     const node = el('div', null, 'sound-board'), effects = el('div', null, 'sound-effects'), tracks = el('div', null, 'sound-tracks');
-    const effectsTitle = el('h3', 'Bruitages'), tracksTitle = el('h3', 'Musiques'), lists = el('div', null, 'sound-tracks'), listsTitle = el('h3', 'Listes de lecture'), now = el('div', null, 'sound-now hidden'), empty = el('p', 'Aucun son pour l’instant.', 'hint'), warning = el('p', null, 'notice hidden');
-    const quiet = button('Tout couper', () => send('sound:stop', { all: true }));
-    const music = slider('Volume de la musique', state.musicVolume, paced(musicVolume => send('sound:configure', { musicVolume })));
-    const effect = slider('Volume des bruitages', state.effectVolume ?? 80, paced(effectVolume => send('sound:configure', { effectVolume })));
-    const fade = slider('Fondu entre deux musiques', state.fade ?? 3, paced(value => send('sound:configure', { fade: value })), { max: 10, step: 1, unit: 's' });
-    const nowName = el('strong'), next = button('Morceau suivant', () => send('sound:next'));
+    const effectsTitle = el('h3', tr('Bruitages')), tracksTitle = el('h3', tr('Musiques')), lists = el('div', null, 'sound-tracks'), listsTitle = el('h3', tr('Listes de lecture')), now = el('div', null, 'sound-now hidden'), empty = el('p', tr('Aucun son pour l’instant.'), 'hint'), warning = el('p', null, 'notice hidden');
+    const quiet = button(tr('Tout couper'), () => send('sound:stop', { all: true }));
+    const music = slider(tr('Volume de la musique'), state.musicVolume, paced(musicVolume => send('sound:configure', { musicVolume })));
+    const effect = slider(tr('Volume des bruitages'), state.effectVolume ?? 80, paced(effectVolume => send('sound:configure', { effectVolume })));
+    const fade = slider(tr('Fondu entre deux musiques'), state.fade ?? 3, paced(value => send('sound:configure', { fade: value })), { max: 10, step: 1, unit: 's' });
+    const nowName = el('strong'), next = button(tr('Morceau suivant'), () => send('sound:next'));
     now.append(nowName, next);
     const output = el('div', null, 'segments');
     output.setAttribute('role', 'group');
-    output.setAttribute('aria-label', 'Sortie du son');
-    for (const [value, text] of [['all', 'Toute la table'], ['screen', 'Écran de table']]) {
+    output.setAttribute('aria-label', tr('Sortie du son'));
+    for (const [value, text] of [['all', tr('Toute la table')], ['screen', tr('Écran de table')]]) {
       const choice = button(text, () => send('sound:configure', { output: value }));
       choice.dataset.output = value;
       output.append(choice);
     }
     const foot = el('div', null, 'actions');
-    foot.append(quiet, ...(prepare ? [button('Préparer les sons', () => window.soundsUI())] : []));
-    node.append(warning, empty, now, effectsTitle, effects, listsTitle, lists, tracksTitle, tracks, foot, music.wrapper, effect.wrapper, fade.wrapper, el('span', 'Sortie', 'label'), output);
+    foot.append(quiet, ...(prepare ? [button(tr('Préparer les sons'), () => window.soundsUI())] : []));
+    node.append(warning, empty, now, effectsTitle, effects, listsTitle, lists, tracksTitle, tracks, foot, music.wrapper, effect.wrapper, fade.wrapper, el('span', tr('Sortie'), 'label'), output);
 
     let drawn = '';
     node.refresh = () => {
@@ -429,7 +429,7 @@
       if (document.activeElement !== fade.control) fade.set(state.fade ?? 3);
       for (const choice of output.children) { const on = choice.dataset.output === state.output; choice.classList.toggle('is-active', on); choice.setAttribute('aria-pressed', String(on)); }
       const silent = state.output === 'screen' && !screens;
-      warning.textContent = silent ? 'Aucun écran de table n’est ouvert : personne n’entend les sons.' : '';
+      warning.textContent = silent ? tr('Aucun écran de table n’est ouvert : personne n’entend les sons.') : '';
       warning.classList.toggle('hidden', !silent);
       const signature = JSON.stringify([list, playlists, playing?.soundId, playing?.playlistId]);
       if (signature === drawn) return;
@@ -467,10 +467,10 @@
   const durationOf = source => new Promise((resolve, reject) => {
     const probe = new Audio(), url = typeof source === 'string' ? source : URL.createObjectURL(source);
     const done = action => { clearTimeout(timer); if (url !== source) URL.revokeObjectURL(url); probe.removeAttribute('src'); action(); };
-    const timer = setTimeout(() => done(() => reject(new Error('fichier illisible'))), 10000);
+    const timer = setTimeout(() => done(() => reject(new Error(tr('fichier illisible')))), 10000);
     probe.preload = 'metadata';
     probe.addEventListener('loadedmetadata', () => done(() => resolve(probe.duration)));
-    probe.addEventListener('error', () => done(() => reject(new Error('format non lu par ce navigateur'))));
+    probe.addEventListener('error', () => done(() => reject(new Error(tr('format non lu par ce navigateur')))));
     probe.src = url;
   });
   // Musiques ajoutées avant la v2.1 : leur durée manque pour enchaîner les morceaux. Le navigateur du MJ la mesure.
@@ -484,27 +484,27 @@
     }
   }
   async function sendSound(file) {
-    if (file.size > 30 * 1024 * 1024) throw new Error('30 Mo maximum');
+    if (file.size > 30 * 1024 * 1024) throw new Error(tr('30 Mo maximum'));
     const duration = await durationOf(file), body = new FormData();
     body.append('file', file, 'son');
-    const query = new URLSearchParams({ roomId: CURRENT_ROOM, name: file.name.replace(/\.[^.]+$/, '').replace(/_/g, ' ').slice(0, 80) || 'Son', kind: duration < 20 ? 'effect' : 'music', ...(Number.isFinite(duration) && { duration }) });
+    const query = new URLSearchParams({ roomId: CURRENT_ROOM, name: file.name.replace(/\.[^.]+$/, '').replace(/_/g, ' ').slice(0, 80) || tr('Son'), kind: duration < 20 ? 'effect' : 'music', ...(Number.isFinite(duration) && { duration }) });
     let response;
-    try { response = await fetch(`/api/sounds?${query}`, { method: 'POST', body }); } catch { throw new Error('le serveur ne répond pas'); }
+    try { response = await fetch(`/api/sounds?${query}`, { method: 'POST', body }); } catch { throw new Error(tr('le serveur ne répond pas')); }
     const result = await response.json().catch(() => null);
-    if (!result?.success) throw new Error(result?.error || 'envoi refusé');
+    if (!result?.success) throw new Error(tr.server(result?.error) || tr('envoi refusé'));
   }
   /** Une liste de lecture : nom, ordre, morceaux. Chaque changement est enregistré aussitôt. */
   function playlistUI(id) {
     const find = () => state.playlists?.find(item => item.id === id), first = find();
     if (!first) return;
-    const d = dialog('Liste de lecture');
+    const d = dialog(tr('Liste de lecture'));
     const save = fields => run(d.status, () => emit('sound:playlist:save', { playlist: { id, ...fields } }))();
-    const name = window.VttUI.field('Nom', 'text', first.name), order = selectField('Lecture', [['loop', 'Dans l’ordre, en boucle'], ['shuffle', 'Aléatoire']]);
+    const name = window.VttUI.field(tr('Nom'), 'text', first.name), order = selectField(tr('Lecture'), [['loop', tr('Dans l’ordre, en boucle')], ['shuffle', tr('Aléatoire')]]);
     name.control.maxLength = 80;
     name.control.addEventListener('change', () => save({ name: name.control.value }));
     order.control.value = first.order;
     order.control.addEventListener('change', () => save({ order: order.control.value }));
-    const holder = el('section', null, 'playlist'), chosen = el('ol', null, 'dialog-list'), others = el('ul', null, 'dialog-list'), othersTitle = el('h3', 'Ajouter'), none = el('p', null, 'hint');
+    const holder = el('section', null, 'playlist'), chosen = el('ol', null, 'dialog-list'), others = el('ul', null, 'dialog-list'), othersTitle = el('h3', tr('Ajouter')), none = el('p', null, 'hint');
     const act = (text, label, action) => { const b = button(text, action); b.setAttribute('aria-label', label); return b; };
     let drawn = '';
     holder.refresh = () => {
@@ -518,19 +518,19 @@
       const line = (sound, ...actions) => { const row = el('li', null, 'dialog-row'); row.append(el('span', sound.name, 'dialog-row-name'), ...actions); return row; };
       chosen.replaceChildren(...soundIds.map((soundId, at) => {
         const sound = music.find(item => item.id === soundId);
-        const up = act('Monter', `Monter ${sound.name}`, () => { const next = [...soundIds]; [next[at - 1], next[at]] = [next[at], next[at - 1]]; save({ soundIds: next }); });
+        const up = act(tr('Monter'), tr`Monter ${sound.name}`, () => { const next = [...soundIds]; [next[at - 1], next[at]] = [next[at], next[at - 1]]; save({ soundIds: next }); });
         up.disabled = at === 0;
-        return line(sound, up, act('Retirer', `Retirer ${sound.name}`, () => save({ soundIds: soundIds.filter(item => item !== soundId) })));
+        return line(sound, up, act(tr('Retirer'), tr`Retirer ${sound.name}`, () => save({ soundIds: soundIds.filter(item => item !== soundId) })));
       }));
       const rest = music.filter(sound => !soundIds.includes(sound.id));
-      others.replaceChildren(...rest.map(sound => line(sound, act('Ajouter', `Ajouter ${sound.name}`, () => save({ soundIds: [...soundIds, sound.id] })))));
+      others.replaceChildren(...rest.map(sound => line(sound, act(tr('Ajouter'), tr`Ajouter ${sound.name}`, () => save({ soundIds: [...soundIds, sound.id] })))));
       othersTitle.classList.toggle('hidden', !rest.length);
-      none.textContent = !music.length ? 'Ajoutez d’abord des musiques dans « Sons ».' : !soundIds.length ? 'Aucun morceau dans cette liste.' : '';
+      none.textContent = !music.length ? tr('Ajoutez d’abord des musiques dans « Sons ».') : !soundIds.length ? tr('Aucun morceau dans cette liste.') : '';
       if (focused) [...holder.querySelectorAll('button')].find(node => node.getAttribute('aria-label') === focused && !node.disabled)?.focus({ preventScroll: true });
     };
-    holder.append(el('h3', 'Morceaux'), none, chosen, othersTitle, others);
+    holder.append(el('h3', tr('Morceaux')), none, chosen, othersTitle, others);
     boards.add(holder);
-    const remove = button('Supprimer la liste', run(d.status, async () => { if (confirm(`Supprimer la liste « ${find().name} » ? Les musiques restent.`)) { await emit('sound:playlist:delete', { playlistId: id }); d.box.close(); } }));
+    const remove = button(tr('Supprimer la liste'), run(d.status, async () => { if (confirm(tr`Supprimer la liste « ${find().name} » ? Les musiques restent.`)) { await emit('sound:playlist:delete', { playlistId: id }); d.box.close(); } }));
     remove.classList.add('btn-danger');
     d.body.append(name.wrapper, order.wrapper, holder, remove);
     holder.refresh();
@@ -538,8 +538,8 @@
   /** Les listes, dans la préparation des sons. */
   function playlistsSection(status) {
     const holder = el('section'), list = el('ul', null, 'dialog-list');
-    const create = button('Nouvelle liste de lecture', run(status, async () => {
-      const { playlistId } = await emit('sound:playlist:save', { playlist: { name: `Liste ${(state.playlists || []).length + 1}` } });
+    const create = button(tr('Nouvelle liste de lecture'), run(status, async () => {
+      const { playlistId } = await emit('sound:playlist:save', { playlist: { name: tr`Liste ${(state.playlists || []).length + 1}` } });
       for (let i = 0; i < 40 && !state.playlists?.some(item => item.id === playlistId); i++) await new Promise(resolve => setTimeout(resolve, 50));
       playlistUI(playlistId);
     }));
@@ -549,63 +549,63 @@
       if (signature === drawn) return;
       drawn = signature;
       list.replaceChildren(...(state.playlists || []).map(item => {
-        const row = el('li', null, 'dialog-row'), count = item.soundIds.length, change = button('Modifier', () => playlistUI(item.id));
-        change.setAttribute('aria-label', `Modifier la liste ${item.name}`);
-        row.append(el('span', item.name, 'dialog-row-name'), el('small', `${count} morceau${count > 1 ? 'x' : ''}${item.order === 'shuffle' ? ', aléatoire' : ''}`), change);
+        const row = el('li', null, 'dialog-row'), count = item.soundIds.length, change = button(tr('Modifier'), () => playlistUI(item.id));
+        change.setAttribute('aria-label', tr`Modifier la liste ${item.name}`);
+        row.append(el('span', item.name, 'dialog-row-name'), el('small', tr`${count} morceau${count > 1 ? 'x' : ''}${item.order === 'shuffle' ? tr(', aléatoire') : ''}`), change);
         return row;
       }));
     };
-    holder.append(el('h3', 'Listes de lecture'), list, create);
+    holder.append(el('h3', tr('Listes de lecture')), list, create);
     boards.add(holder);
     holder.refresh();
     return holder;
   }
   window.playlists = () => state.playlists || [];
   window.soundsUI = () => {
-    const d = dialog('Sons');
+    const d = dialog(tr('Sons'));
     d.box.classList.add('dialog-wide');
     const wide = !matchMedia('(max-width: 700px)').matches;
-    const add = window.VttUI.field('Ajouter des musiques et des bruitages', 'file');
+    const add = window.VttUI.field(tr('Ajouter des musiques et des bruitages'), 'file');
     Object.assign(add.control, { multiple: true, accept: 'audio/*,.mp3,.ogg,.wav,.m4a' });
     add.control.addEventListener('change', async () => {
       const files = [...add.control.files], problems = [];
       add.control.disabled = true;
       for (const [index, file] of files.entries()) {
-        d.status.textContent = `Envoi ${index + 1} sur ${files.length} : ${file.name}`;
-        try { await sendSound(file); } catch (error) { problems.push(`${file.name} : ${error.message}`); }
+        d.status.textContent = tr`Envoi ${index + 1} sur ${files.length} : ${file.name}`;
+        try { await sendSound(file); } catch (error) { problems.push(tr`${file.name} : ${error.message}`); }
       }
       add.control.disabled = false;
       add.control.value = '';
       const sent = files.length - problems.length;
-      d.status.textContent = [sent && `${sent} son${sent > 1 ? 's' : ''} ajouté${sent > 1 ? 's' : ''}.`, ...problems].filter(Boolean).join(' ');
+      d.status.textContent = [sent && tr`${sent} son${sent > 1 ? 's' : ''} ajouté${sent > 1 ? 's' : ''}.`, ...problems].filter(Boolean).join(' ');
     });
     const list = el('ul', null, 'dialog-list'), preview = new Audio();
     let listening = null;
-    const stopPreview = () => { preview.pause(); if (listening) listening.textContent = 'Écouter'; listening = null; };
+    const stopPreview = () => { preview.pause(); if (listening) listening.textContent = tr('Écouter'); listening = null; };
     preview.addEventListener('ended', stopPreview);
     d.box.addEventListener('close', stopPreview);
     const line = sound => {
       const row = el('li', null, 'dialog-row sound-line'), name = el('input', null, 'input');
       name.value = sound.name;
       name.maxLength = 80;
-      name.setAttribute('aria-label', `Nom de ${sound.name}`);
+      name.setAttribute('aria-label', tr`Nom de ${sound.name}`);
       name.addEventListener('change', run(d.status, () => emit('sound:update', { soundId: sound.id, fields: { name: name.value } })));
-      const kind = selectField('', [['effect', 'Bruitage'], ['music', 'Musique']]).control;
+      const kind = selectField('', [['effect', tr('Bruitage')], ['music', tr('Musique')]]).control;
       kind.value = sound.kind;
-      kind.setAttribute('aria-label', `Type de ${sound.name}`);
+      kind.setAttribute('aria-label', tr`Type de ${sound.name}`);
       kind.addEventListener('change', run(d.status, () => emit('sound:update', { soundId: sound.id, fields: { kind: kind.value } })));
-      const listen = button('Écouter', () => {
+      const listen = button(tr('Écouter'), () => {
         const again = listening === listen;
         stopPreview();
         if (again) return;
         preview.src = sound.url;
-        preview.play().catch(() => { stopPreview(); d.status.textContent = 'Ce son ne peut pas être lu sur cet appareil.'; });
+        preview.play().catch(() => { stopPreview(); d.status.textContent = tr('Ce son ne peut pas être lu sur cet appareil.'); });
         listening = listen;
-        listen.textContent = 'Arrêter';
+        listen.textContent = tr('Arrêter');
       });
-      listen.setAttribute('aria-label', `Écouter ${sound.name} sur cet appareil`);
-      const remove = button('Supprimer', run(d.status, async () => { if (confirm(`Supprimer « ${sound.name} » ?`)) { stopPreview(); await emit('sound:delete', { soundId: sound.id }); } }));
-      remove.setAttribute('aria-label', `Supprimer ${sound.name}`);
+      listen.setAttribute('aria-label', tr`Écouter ${sound.name} sur cet appareil`);
+      const remove = button(tr('Supprimer'), run(d.status, async () => { if (confirm(tr`Supprimer « ${sound.name} » ?`)) { stopPreview(); await emit('sound:delete', { soundId: sound.id }); } }));
+      remove.setAttribute('aria-label', tr`Supprimer ${sound.name}`);
       remove.classList.add('btn-danger');
       row.append(name, kind, el('small', megabytes(sound.size)), listen, remove);
       return row;
@@ -621,11 +621,11 @@
     };
     holder.append(list);
     boards.add(holder);
-    d.body.append(add.wrapper, el('p', 'MP3 de préférence, lu par tous les téléphones. OGG, WAV et M4A sont acceptés. 30 Mo maximum par son. N’ajoutez que des sons que vous avez le droit d’utiliser.', 'hint'), holder, playlistsSection(d.status));
+    d.body.append(add.wrapper, el('p', tr('MP3 de préférence, lu par tous les téléphones. OGG, WAV et M4A sont acceptés. 30 Mo maximum par son. N’ajoutez que des sons que vous avez le droit d’utiliser.'), 'hint'), holder, playlistsSection(d.status));
     if (wide) d.body.append(window.soundBoard({ prepare: false }));
     holder.refresh();
   };
-  const entry = button('Sons', () => window.soundsUI());
+  const entry = button(tr('Sons'), () => window.soundsUI());
   entry.className = 'menu-item';
-  [...document.querySelectorAll('#campaign-menu-items .menu-item')].find(node => node.textContent === 'Bibliothèque').after(entry);
+  [...document.querySelectorAll('#campaign-menu-items .menu-item')].find(node => node.textContent === tr('Bibliothèque')).after(entry);
 })();

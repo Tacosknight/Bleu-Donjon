@@ -13,12 +13,12 @@
   const tokens = () => (tacticalMapState.tokens || []).filter(token => chosen.has(token.id));
   const ids = () => tokens().map(token => token.id);
   const those = wanted => (tacticalMapState.tokens || []).filter(token => wanted.includes(token.id));
-  const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
+  const plural = tr.count;
 
   // --- Barre d'actions -----------------------------------------------------------------------
   const bar = el('div', null, 'group-bar hidden'), size = el('strong');
   bar.setAttribute('role', 'toolbar');
-  bar.setAttribute('aria-label', 'Pions choisis');
+  bar.setAttribute('aria-label', tr('Pions choisis'));
   size.setAttribute('role', 'status');
   /** Une action à la fois, dans l'ordre demandé, sur les pions choisis au moment de l'appui : rien n'est perdu quand le réseau est lent. */
   const act = action => () => {
@@ -27,17 +27,17 @@
     last = last.then(() => action(chosenNow)).catch(error => notify(error.message)).finally(() => { pending--; });
     return last;
   };
-  const list = button('Liste', openList), care = button('PV et états', openCare), hide = button('', act(async tokenIds => {
+  const list = button(tr('Liste'), openList), care = button(tr('PV et états'), openCare), hide = button('', act(async tokenIds => {
     const hidden = those(tokenIds).some(token => !token.visibleTo || token.visibleTo.length);
     await emit('group:hide', { tokenIds, hidden });
-    notify(hidden ? 'Les joueurs ne voient plus ces pions.' : 'Tous les joueurs peuvent voir ces pions.');
+    notify(hidden ? tr('Les joueurs ne voient plus ces pions.') : tr('Tous les joueurs peuvent voir ces pions.'));
   }));
-  const copy = button('Copier', act(copyThem)), paste = button('Coller', act(pasteThem)), remove = button('Supprimer', act(removeThem));
-  const cross = button('Traverser les murs', act(moving => shiftBy(moving, refused, true)));
+  const copy = button(tr('Copier'), act(copyThem)), paste = button(tr('Coller'), act(pasteThem)), remove = button(tr('Supprimer'), act(removeThem));
+  const cross = button(tr('Traverser les murs'), act(moving => shiftBy(moving, refused, true)));
   const close = button('', () => { clear(); if (mapActiveTool === 'group') setMapTool('select'); });
   close.className = 'btn-icon';
   close.innerHTML = Icons.html('close');
-  close.setAttribute('aria-label', 'Ne plus choisir de pions');
+  close.setAttribute('aria-label', tr('Ne plus choisir de pions'));
   cross.classList.add('btn-primary');
   bar.append(size, cross, list, care, hide, copy, paste, remove, close);
   document.getElementById('map-canvas-container').append(bar);
@@ -48,13 +48,13 @@
     const all = tokens(), on = isMaster() && (all.length > 0 || mapActiveTool === 'group');
     bar.classList.toggle('hidden', !on);
     if (!on) return;
-    const text = all.length ? plural(all.length, 'pion') : matchMedia('(pointer: coarse)').matches ? 'Touchez les pions à choisir' : 'Entourez des pions, ou cliquez dessus';
+    const text = all.length ? plural(all.length, 'pion') : matchMedia('(pointer: coarse)').matches ? tr('Touchez les pions à choisir') : tr('Entourez des pions, ou cliquez dessus');
     if (size.textContent !== text) size.textContent = text;
     for (const node of [care, hide, copy, remove]) node.classList.toggle('hidden', !all.length);
     list.classList.toggle('hidden', mapActiveTool !== 'group');
     paste.classList.toggle('hidden', !copies);
     cross.classList.toggle('hidden', !refused || !all.length);
-    hide.textContent = all.some(token => !token.visibleTo || token.visibleTo.length) ? 'Cacher' : 'Montrer';
+    hide.textContent = all.some(token => !token.visibleTo || token.visibleTo.length) ? tr('Cacher') : tr('Montrer');
   }
   const redraw = () => { sync(); requestMapRender(); };
   function clear() { if (!chosen.size && !refused) return; chosen.clear(); refused = null; redraw(); }
@@ -68,75 +68,75 @@
     redraw();
     try {
       const { locked } = await emit('group:move', { tokenIds: moving, dx: by.x, dy: by.y, ignoreWalls });
-      if (locked) notify(`${plural(locked, 'pion')} verrouillé${locked > 1 ? 's' : ''} : resté${locked > 1 ? 's' : ''} en place.`);
+      if (locked) notify(tr`${plural(locked, 'pion')} verrouillé${locked > 1 ? 's' : ''} : resté${locked > 1 ? 's' : ''} en place.`);
       const step = snapped(by); // en attendant l'état complet
       for (const token of those(moving)) if (!token.locked) Object.assign(token, landed(token, step));
-    } catch (error) { if (/mur/.test(error.message) && !ignoreWalls) refused = by; throw error; } finally { shift = null; redraw(); }
+    } catch (error) { if (/mur|wall/.test(error.message) && !ignoreWalls) refused = by; throw error; } finally { shift = null; redraw(); }
   }
   const snapped = by => mapGrid().snap ? { x: Math.round(by.x / Grid.CELL) * Grid.CELL, y: Math.round(by.y / Grid.CELL) * Grid.CELL } : { x: Math.round(by.x), y: Math.round(by.y) };
   const landed = (token, by) => { const to = { x: token.x + by.x, y: token.y + by.y }; return mapGrid().snap ? Grid.snapToken(to, token.size) : to; };
   async function copyThem(tokenIds) {
     const heroes = those(tokenIds).filter(token => token.type === 'player').length;
     ({ count: copies } = await emit('group:copy', { tokenIds }));
-    notify(`${plural(copies, 'pion')} copié${copies > 1 ? 's' : ''}${heroes ? ', sans les héros' : ''}. Collez-les ici ou dans une autre scène.`);
+    notify(tr`${plural(copies, 'pion')} copié${copies > 1 ? 's' : ''}${heroes ? tr(', sans les héros') : ''}. Collez-les ici ou dans une autre scène.`);
     sync();
   }
   async function pasteThem() {
     const { tokenIds } = await emit('group:paste', { center: viewCenter() });
     chosen.clear();
     for (const id of tokenIds) chosen.add(id);
-    window.announce(`${plural(tokenIds.length, 'pion')} collé${tokenIds.length > 1 ? 's' : ''}.`);
+    window.announce(tr`${plural(tokenIds.length, 'pion')} collé${tokenIds.length > 1 ? 's' : ''}.`);
     redraw();
   }
   async function removeThem(tokenIds) {
     if (!those(tokenIds).length) return; // deux appuis de suite
     const heroes = those(tokenIds).filter(token => token.type === 'player');
-    if (heroes.length && !confirm(`Retirer aussi ${heroes.map(token => token.name).join(', ')} de la carte ? Les fiches restent.`)) return;
+    if (heroes.length && !confirm(tr`Retirer aussi ${heroes.map(token => token.name).join(', ')} de la carte ? Les fiches restent.`)) return;
     const { count } = await emit('group:remove', { tokenIds });
     for (const id of tokenIds) chosen.delete(id);
-    notify(`${plural(count, 'pion')} retiré${count > 1 ? 's' : ''}. « Annuler ma dernière action » les rétablit.`);
+    notify(tr`${plural(count, 'pion')} retiré${count > 1 ? 's' : ''}. « Annuler ma dernière action » les rétablit.`);
     redraw();
   }
 
   /** PV et états, appliqués à tous les pions choisis. */
   function openCare() {
-    const targets = ids(), d = dialog(plural(targets.length, 'pion')), amount = field('PV', 'number'), row = el('div', null, 'sheet-amount');
+    const targets = ids(), d = dialog(plural(targets.length, 'pion')), amount = field(tr('PV'), 'number'), row = el('div', null, 'sheet-amount');
     Object.assign(amount.control, { min: 1, max: 9999, inputMode: 'numeric' });
     const names = tokens().map(token => token.name);
     const apply = (sign, word) => run(d.status, async () => {
       const value = Math.floor(Number(amount.control.value));
-      if (!(value > 0)) { amount.control.focus(); throw new Error('Indiquez un nombre de PV.'); }
+      if (!(value > 0)) { amount.control.focus(); throw new Error(tr('Indiquez un nombre de PV.')); }
       const { count } = await emit('group:adjust_hp', { tokenIds: targets, change: sign * value });
-      d.status.textContent = `${value} PV ${word} : ${plural(count, 'pion')}.`;
+      d.status.textContent = tr`${value} PV ${word} : ${plural(count, 'pion')}.`;
     });
-    row.append(amount.wrapper, button('Dégâts', apply(-1, 'perdus')), button('Soins', apply(1, 'rendus')));
-    const state = selectField('État', [...RPG_CONDITIONS_CATALOGUE, ...customConditions].map(c => [c.id, c.name])), lasts = field('Durée en tours', 'number'), marks = el('div', null, 'actions');
+    row.append(amount.wrapper, button(tr('Dégâts'), apply(-1, tr('perdus'))), button(tr('Soins'), apply(1, tr('rendus'))));
+    const state = selectField(tr('État'), [...RPG_CONDITIONS_CATALOGUE, ...customConditions].map(c => [c.id, c.name])), lasts = field(tr('Durée en tours'), 'number'), marks = el('div', null, 'actions');
     Object.assign(lasts.control, { min: 1, max: 99, value: 3 });
     const mark = (event, word) => run(d.status, async () => {
       const { count } = await emit(event, { tokenIds: targets, conditionId: state.control.value, ...(event === 'group:set_condition' && { duration: Math.max(1, Math.floor(Number(lasts.control.value)) || 1) }) });
-      d.status.textContent = `${state.control.selectedOptions[0].textContent} ${word} : ${plural(count, 'pion')}.`;
+      d.status.textContent = tr`${state.control.selectedOptions[0].textContent} ${word} : ${plural(count, 'pion')}.`;
     });
-    marks.append(button('Ajouter l’état', mark('group:set_condition', 'ajouté')), button('Retirer l’état', mark('group:remove_condition', 'retiré')));
+    marks.append(button(tr('Ajouter l’état'), mark('group:set_condition', tr('ajouté'))), button(tr('Retirer l’état'), mark('group:remove_condition', tr('retiré'))));
     const cols = el('div', null, 'cols');
     cols.append(state.wrapper, lasts.wrapper);
-    d.body.append(el('p', `${names.slice(0, 6).join(', ')}${names.length > 6 ? ` et ${names.length - 6} de plus` : ''}.`, 'hint'), row, cols, marks);
+    d.body.append(el('p', `${names.slice(0, 6).join(', ')}${names.length > 6 ? tr` et ${names.length - 6} de plus` : ''}.`, 'hint'), row, cols, marks);
     amount.control.focus();
   }
   /** Choisir sans viser : au clavier, au lecteur d'écran, ou quand les pions se chevauchent. */
   function openList() {
-    const d = dialog('Choisir des pions'), items = tacticalMapState.tokens || [], set = el('fieldset', null, 'dialog-set'), all = el('div', null, 'actions');
-    set.append(el('legend', 'Pions de la scène'));
+    const d = dialog(tr('Choisir des pions')), items = tacticalMapState.tokens || [], set = el('fieldset', null, 'dialog-set'), all = el('div', null, 'actions');
+    set.append(el('legend', tr('Pions de la scène')));
     const boxes = items.map(token => {
       const label = el('label', null, 'check'), box = el('input');
       Object.assign(box, { type: 'checkbox', checked: chosen.has(token.id), value: token.id });
       box.addEventListener('change', () => { box.checked ? chosen.add(token.id) : chosen.delete(token.id); redraw(); });
-      label.append(box, el('span', token.name || 'Pion'));
+      label.append(box, el('span', token.name || tr('Pion')));
       set.append(label);
       return [box, token];
     });
     const only = test => () => { for (const [box, token] of boxes) { box.checked = test(token); box.checked ? chosen.add(token.id) : chosen.delete(token.id); } redraw(); };
-    all.append(button('Toutes les créatures', only(token => token.type !== 'player')), button('Tous les pions', only(() => true)), button('Aucun', only(() => false)));
-    d.body.append(...items.length ? [all, set] : [el('p', 'Aucun pion sur cette scène.', 'hint')]);
+    all.append(button(tr('Toutes les créatures'), only(token => token.type !== 'player')), button(tr('Tous les pions'), only(() => true)), button(tr('Aucun'), only(() => false)));
+    d.body.append(...items.length ? [all, set] : [el('p', tr('Aucun pion sur cette scène.'), 'hint')]);
   }
 
   // --- Gestes, appelés par map-input.js ----------------------------------------------------------
@@ -196,7 +196,7 @@
   function step([dx, dy]) {
     if (!isMaster() || !chosen.size || !tokens().length) return false;
     if (pending) return true; // touche maintenue : pas de pas en réserve
-    act(async moving => { await shiftBy(moving, { x: dx * Grid.CELL, y: dy * Grid.CELL }); window.announce(`${plural(tokens().length, 'pion')}, avancé${tokens().length > 1 ? 's' : ''} d’une case.`); })();
+    act(async moving => { await shiftBy(moving, { x: dx * Grid.CELL, y: dy * Grid.CELL }); window.announce(tr`${plural(tokens().length, 'pion')}, avancé${tokens().length > 1 ? 's' : ''} d’une case.`); })();
     return true;
   }
 

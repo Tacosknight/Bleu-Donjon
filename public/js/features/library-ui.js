@@ -3,14 +3,14 @@
 // Bibliothèque du MJ : la même dans toutes ses campagnes. Dossiers, étiquettes, recherche.
 (() => {
   const { el, button, field, selectField, dialog, emit, run, imageField, viewCenter, megabytes } = window.VttUI;
-  const KIND = { map: 'Carte', token: 'Pion', encounter: 'Rencontre', image: 'Image', npc: 'PNJ', table: 'Table aléatoire' };
+  const KIND = { map: tr('Carte'), token: tr('Pion'), encounter: tr('Rencontre'), image: tr('Image'), npc: tr('PNJ'), table: tr('Table aléatoire') };
   const simple = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const tagList = value => value.split(',').map(tag => tag.trim()).filter(Boolean);
   let folderIds = 0;
 
   /** Nom, dossier (avec ceux qui existent déjà) et étiquettes. */
   function details(entry, folders) {
-    const name = field('Nom'), folder = field('Dossier'), tags = field('Étiquettes, séparées par des virgules');
+    const name = field(tr('Nom')), folder = field(tr('Dossier')), tags = field(tr('Étiquettes, séparées par des virgules'));
     const known = el('datalist');
     known.id = `library-folders-${++folderIds}`;
     known.append(...folders.map(value => { const option = el('option'); option.value = value; return option; }));
@@ -26,17 +26,17 @@
   }
 
   function models(panel, status) {
-    const search = field('Rechercher', 'search'), folder = selectField('Dossier', []), type = selectField('Type', [['', 'Tous'], ...Object.entries(KIND)]);
+    const search = field(tr('Rechercher'), 'search'), folder = selectField(tr('Dossier'), []), type = selectField(tr('Type'), [['', tr('Tous')], ...Object.entries(KIND)]);
     const filters = el('div', null, 'cols'), list = el('ul', null, 'dialog-list'), foot = el('div', null, 'stack'), adding = el('details', null, 'library-add');
     filters.append(folder.wrapper, type.wrapper);
     let entries = [], editing = null;
-    const folders = () => [...new Set(entries.map(entry => entry.folder).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
+    const folders = () => [...new Set(entries.map(entry => entry.folder).filter(Boolean))].sort((a, b) => a.localeCompare(b, LANGUAGE));
 
     const place = entry => run(status, async () => {
       if (entry.type === 'table') return window.tablesUI();
       const { result } = await emit('library:instantiate', { id: entry.id, center: viewCenter() });
       if (entry.type === 'image') return window.tokenMakerUI({ url: result.result.url, name: entry.name });
-      status.textContent = entry.type === 'npc' ? `« ${entry.name} » est dans les PNJ de cette campagne.` : entry.type === 'map' ? `Scène « ${entry.name} » créée. Ouvrez-la depuis le menu des scènes.` : `« ${entry.name} » est au centre de la carte.`;
+      status.textContent = entry.type === 'npc' ? tr`« ${entry.name} » est dans les PNJ de cette campagne.` : entry.type === 'map' ? tr`Scène « ${entry.name} » créée. Ouvrez-la depuis le menu des scènes.` : tr`« ${entry.name} » est au centre de la carte.`;
     });
     const row = entry => {
       const item = el('li', null, 'library-entry');
@@ -44,33 +44,33 @@
       if (entry.image) Object.assign(picture, { src: entry.image, alt: '', loading: 'lazy' });
       else picture.innerHTML = Icons.html(entry.icon || { map: 'map', encounter: 'swords', table: 'dice' }[entry.type] || 'pawn');
       const text = el('span');
-      const count = entry.tokens ? `, ${entry.tokens.length} pion${entry.tokens.length > 1 ? 's' : ''}` : '';
-      text.append(el('b', entry.name), el('small', `${KIND[entry.type]}${count}${entry.type === 'table' ? `, ${entry.rows} résultat${entry.rows > 1 ? 's' : ''}` : ''}${entry.folder ? `, dans ${entry.folder}` : ''}`));
-      if (entry.tags.length) text.append(el('small', `Étiquettes : ${entry.tags.join(', ')}`));
+      const count = entry.tokens ? tr`, ${entry.tokens.length} pion${entry.tokens.length > 1 ? 's' : ''}` : '';
+      text.append(el('b', entry.name), el('small', `${KIND[entry.type]}${count}${entry.type === 'table' ? tr`, ${entry.rows} résultat${entry.rows > 1 ? 's' : ''}` : ''}${entry.folder ? tr`, dans ${entry.folder}` : ''}`));
+      if (entry.tags.length) text.append(el('small', tr`Étiquettes : ${entry.tags.join(', ')}`));
       const actions = el('div', null, 'actions');
-      const put = button({ map: 'Créer la scène', image: 'Créer un jeton', npc: 'Ajouter aux PNJ', table: 'Ouvrir' }[entry.type] || 'Poser ici', place(entry));
-      const edit = button('Modifier', () => { editing = editing === entry.id ? null : entry.id; draw(); });
-      const remove = button('Supprimer', run(status, async () => {
-        if (!confirm(`Supprimer « ${entry.name} » de la bibliothèque, pour toutes vos campagnes ? Ce qui est déjà posé reste.`)) return;
+      const put = button({ map: tr('Créer la scène'), image: tr('Créer un jeton'), npc: tr('Ajouter aux PNJ'), table: tr('Ouvrir') }[entry.type] || tr('Poser ici'), place(entry));
+      const edit = button(tr('Modifier'), () => { editing = editing === entry.id ? null : entry.id; draw(); });
+      const remove = button(tr('Supprimer'), run(status, async () => {
+        if (!confirm(tr`Supprimer « ${entry.name} » de la bibliothèque, pour toutes vos campagnes ? Ce qui est déjà posé reste.`)) return;
         await emit('library:delete', { id: entry.id });
         await refresh();
       }));
       remove.classList.add('btn-danger');
-      for (const node of [put, edit, remove]) node.setAttribute('aria-label', `${node.textContent} : ${entry.name}`);
+      for (const node of [put, edit, remove]) node.setAttribute('aria-label', tr`${node.textContent} : ${entry.name}`);
       actions.append(put);
       if (entry.type === 'image') {
-        const show = button('Montrer', run(status, async () => {
+        const show = button(tr('Montrer'), run(status, async () => {
           const { result } = await emit('library:instantiate', { id: entry.id });
-          if (await window.showImageToAll({ url: result.result.url, title: entry.name })) status.textContent = 'Image montrée.';
+          if (await window.showImageToAll({ url: result.result.url, title: entry.name })) status.textContent = tr('Image montrée.');
         }));
-        show.setAttribute('aria-label', `Montrer : ${entry.name}`);
+        show.setAttribute('aria-label', tr`Montrer : ${entry.name}`);
         actions.append(show);
       }
       actions.append(edit, remove);
       item.append(picture, text, actions);
       if (editing === entry.id) {
         const form = details(entry, folders());
-        const save = button('Enregistrer', run(status, async () => { await emit('library:update', { id: entry.id, fields: form.values() }); editing = null; await refresh(); }));
+        const save = button(tr('Enregistrer'), run(status, async () => { await emit('library:update', { id: entry.id, fields: form.values() }); editing = null; await refresh(); }));
         save.classList.add('btn-primary');
         form.box.append(save);
         item.append(form.box);
@@ -83,15 +83,15 @@
         (folder.control.value === '' || entry.folder === folder.control.value.slice(1)) &&
         words.every(word => simple([entry.name, entry.folder, KIND[entry.type], ...entry.tags, ...entry.tokens || []].join(' ')).includes(word)));
       list.replaceChildren(...shown.map(row));
-      if (!shown.length) list.append(el('li', entries.length ? 'Rien ne correspond à cette recherche.' : 'Votre bibliothèque est vide. Ajoutez une rencontre ou une carte : elle vous suivra dans toutes vos campagnes.', 'hint'));
+      if (!shown.length) list.append(el('li', entries.length ? tr('Rien ne correspond à cette recherche.') : tr('Votre bibliothèque est vide. Ajoutez une rencontre ou une carte : elle vous suivra dans toutes vos campagnes.'), 'hint'));
     };
     const refresh = async () => {
       const { result } = await emit('library:list');
-      entries = result.entries.sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+      entries = result.entries.sort((a, b) => a.name.localeCompare(b.name, LANGUAGE));
       const chosen = folder.control.value;
-      folder.control.replaceChildren(...[['', 'Tous'], ...folders().map(name => [`/${name}`, name]), ['/', 'Sans dossier']].map(([value, text]) => { const option = el('option', text); option.value = value; return option; }));
+      folder.control.replaceChildren(...[['', tr('Tous')], ...folders().map(name => [`/${name}`, name]), ['/', tr('Sans dossier')]].map(([value, text]) => { const option = el('option', text); option.value = value; return option; }));
       folder.control.value = [...folder.control.options].some(option => option.value === chosen) ? chosen : '';
-      used.textContent = `Images : ${megabytes(result.used)} sur ${megabytes(result.quota)}.`;
+      used.textContent = tr`Images : ${megabytes(result.used)} sur ${megabytes(result.quota)}.`;
       draw();
     };
     search.control.addEventListener('input', draw);
@@ -99,17 +99,17 @@
 
     // Ajouter ce qui est sur la scène, ou une image
     function addForm() {
-      const kind = selectField('Quoi', [['encounter', 'Des pions de cette scène'], ['map', 'La scène entière, sans les héros'], ['image', 'Une image de mon ordinateur']]);
+      const kind = selectField(tr('Quoi'), [['encounter', tr('Des pions de cette scène')], ['map', tr('La scène entière, sans les héros')], ['image', tr('Une image de mon ordinateur')]]);
       const tokens = (tacticalMapState.tokens || []).filter(token => token.type !== 'player');
-      const picks = el('fieldset', null, 'dialog-set'), picture = imageField('Image'), form = details(null, folders());
-      picks.append(el('legend', 'Pions'), ...tokens.map(token => {
+      const picks = el('fieldset', null, 'dialog-set'), picture = imageField(tr('Image')), form = details(null, folders());
+      picks.append(el('legend', tr('Pions')), ...tokens.map(token => {
         const label = el('label', null, 'check'), pick = el('input');
         pick.type = 'checkbox';
         pick.value = token.id;
-        label.append(pick, el('span', token.name || 'Pion'));
+        label.append(pick, el('span', token.name || tr('Pion')));
         return label;
       }));
-      if (!tokens.length) picks.append(el('p', 'Aucun pion hors héros sur cette scène.', 'hint'));
+      if (!tokens.length) picks.append(el('p', tr('Aucun pion hors héros sur cette scène.'), 'hint'));
       const sync = () => {
         picks.classList.toggle('hidden', kind.control.value !== 'encounter');
         picture.wrapper.classList.toggle('hidden', kind.control.value !== 'image');
@@ -117,20 +117,20 @@
       };
       kind.control.addEventListener('change', sync);
       picture.control.addEventListener('change', () => { if (!form.name.control.value) form.name.control.value = picture.control.files[0]?.name.replace(/\.[^.]+$/, '') || ''; });
-      const save = button('Ajouter', run(status, async () => {
+      const save = button(tr('Ajouter'), run(status, async () => {
         const values = form.values();
-        if (!values.name) throw new Error('Indiquez un nom.');
+        if (!values.name) throw new Error(tr('Indiquez un nom.'));
         const data = { ...values, type: kind.control.value };
         if (data.type === 'encounter') {
           data.tokenIds = [...picks.querySelectorAll('input:checked')].map(input => input.value);
-          if (!data.tokenIds.length) throw new Error('Cochez au moins un pion.');
+          if (!data.tokenIds.length) throw new Error(tr('Cochez au moins un pion.'));
           if (data.tokenIds.length === 1) data.type = 'token';
         }
         if (data.type === 'image') data.url = await uploadImage(picture.control.files[0], { maxSide: 2048 });
         await emit('library:create', data);
         adding.open = false;
         await refresh();
-        status.textContent = `« ${values.name} » est dans la bibliothèque.`;
+        status.textContent = tr`« ${values.name} » est dans la bibliothèque.`;
       }));
       save.classList.add('btn-primary');
       const box = el('div', null, 'stack');
@@ -138,44 +138,44 @@
       sync();
       return box;
     }
-    const addTitle = el('summary', 'Ajouter à la bibliothèque');
+    const addTitle = el('summary', tr('Ajouter à la bibliothèque'));
     adding.addEventListener('toggle', () => adding.replaceChildren(addTitle, ...(adding.open ? [addForm()] : [])));
     adding.append(addTitle);
 
-    const used = el('p', null, 'hint'), transfer = el('div', null, 'actions'), out = el('a', 'Exporter la bibliothèque', 'btn'), back = el('input', null, 'hidden');
+    const used = el('p', null, 'hint'), transfer = el('div', null, 'actions'), out = el('a', tr('Exporter la bibliothèque'), 'btn'), back = el('input', null, 'hidden');
     out.href = '/api/library/archive';
     out.download = '';
     back.type = 'file';
     back.accept = '.zip,application/zip';
-    back.setAttribute('aria-label', 'Archive de bibliothèque ou de campagne');
+    back.setAttribute('aria-label', tr('Archive de bibliothèque ou de campagne'));
     back.addEventListener('change', run(status, async () => {
       if (!back.files[0]) return;
-      status.textContent = 'Envoi de l’archive';
+      status.textContent = tr('Envoi de l’archive');
       const body = new FormData();
       body.append('file', back.files[0]);
       back.value = '';
       const result = await fetch('/api/library/import', { method: 'POST', body }).then(response => response.json()).catch(() => null);
-      if (!result?.success) throw new Error(result?.error || 'Import impossible.');
+      if (!result?.success) throw new Error(tr.server(result?.error) || tr('Import impossible.'));
       await refresh();
-      status.textContent = `${result.added} modèle${result.added > 1 ? 's' : ''} ajouté${result.added > 1 ? 's' : ''}.${result.missing ? ` ${result.missing} image(s) manquaient dans l’archive.` : ''}`;
+      status.textContent = tr`${result.added} modèle${result.added > 1 ? 's' : ''} ajouté${result.added > 1 ? 's' : ''}.${result.missing ? tr` ${result.missing} image(s) manquaient dans l’archive.` : ''}`;
     }));
-    transfer.append(out, button('Importer', () => back.click()), back);
+    transfer.append(out, button(tr('Importer'), () => back.click()), back);
     foot.append(used, transfer);
     panel.replaceChildren(adding, search.wrapper, filters, list, foot);
     return refresh();
   }
 
   window.libraryUI = (tab = 'models') => {
-    const d = dialog('Bibliothèque');
+    const d = dialog(tr('Bibliothèque'));
     d.box.classList.add('dialog-wide');
     const tabs = el('div', null, 'segments'), panel = el('div', null, 'stack');
     tabs.setAttribute('role', 'group');
-    tabs.setAttribute('aria-label', 'Contenu');
+    tabs.setAttribute('aria-label', tr('Contenu'));
     const open = (key, fill) => run(d.status, async () => {
       for (const node of tabs.children) { const active = node.dataset.key === key; node.classList.toggle('is-active', active); node.setAttribute('aria-pressed', String(active)); }
       await fill(panel, d.status);
     });
-    const views = { models: ['Mes modèles', models], images: ['Images de la campagne', window.campaignImages] };
+    const views = { models: [tr('Mes modèles'), models], images: [tr('Images de la campagne'), window.campaignImages] };
     for (const [key, [text, fill]] of Object.entries(views)) { const node = button(text, open(key, fill)); node.dataset.key = key; tabs.append(node); }
     d.body.append(tabs, panel);
     open(tab, views[tab][1])();

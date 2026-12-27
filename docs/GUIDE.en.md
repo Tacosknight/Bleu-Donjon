@@ -29,6 +29,7 @@
 * **Lockpicking:** Angle the pick, hold to turn, let go before it snaps. Three tries, five difficulties, doors or chests, and a dice alternative. The right angle never leaves the server.
 * **Random Tables & Slot Machine:** One result per line, equal odds or ranges (`1-3: nothing`), dice in the text, and links to other tables. The GM draws in secret, then shows the result: a slot machine spins on every screen and prints it on a ticket. Players never receive the other results.
 * **Multi-Token Actions:** The GM frames, taps or ticks several tokens to move, damage, heal, mark, hide, delete or copy them, even into another scene. One undo reverts the whole action. `Shift + S`, `Shift + drag`, `Ctrl + C`, `Ctrl + V`, `Delete`.
+* **English & French:** Each device picks its own language, from the browser at first, then from the home page link or the “Aa” button. One table can mix both: menus, errors and game announcements are translated on each device, never what players write.
 * **3D Rune Dice:** Carved stone dice with real physics, in five materials. Players can shake their phone to charge a throw (HTTPS required; rubbing the dice works everywhere). The server always draws the result.
 * **Images on the Map:** The GM drops an image on the scene, then moves, resizes, rotates, hides or deletes it in place.
 * **Investigation Board (Detective Wall):** Shared conspiracy pinboard with clue cards, evidence linking red strings, and PC image uploads.
@@ -52,5 +53,6 @@ A Node.js server (Express 5, Socket.io) is authoritative. The browser only recei
 | `src/state/`, `src/persistence/` | Campaign state, disk writes, migrations |
 | `src/services/`, `src/routes/` | Images, sounds, archives, library, sign-in |
 | `public/js/` | Map, network, tools; `features/` by feature; `shared/` used by both sides |
+| `public/js/i18n/` | English texts; the French text in the code is the key |
 | `public/css/` | Colours, components, screens |
 | `data/` | Campaigns, images, sounds, library, trash |

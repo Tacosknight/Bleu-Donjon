@@ -11,8 +11,8 @@
   let followedScene = null;
   const strip = el('div', null, 'screen-strip');
   strip.setAttribute('role', 'status');
-  const who = el('strong'), next = el('span'), lost = el('span', 'Connexion perdue, nouvel essai', 'screen-lost hidden');
-  const full = button('Plein écran', () => document.documentElement.requestFullscreen?.().catch(() => {}));
+  const who = el('strong'), next = el('span'), lost = el('span', tr('Connexion perdue, nouvel essai'), 'screen-lost hidden');
+  const full = button(tr('Plein écran'), () => document.documentElement.requestFullscreen?.().catch(() => {}));
   strip.append(who, next, lost, full);
   document.getElementById('map-canvas-container').append(strip);
 
@@ -47,8 +47,8 @@
     const turn = tacticalMapState.currentTurn;
     const order = tacticalMapState.turnSystem?.turnOrder || [];
     const at = turn ? order.findIndex(entry => (entry.id ?? entry.slot) === (turn.id ?? turn.slot)) : -1;
-    who.textContent = turn ? turn.name : tacticalMapState.sceneName || '';
-    next.textContent = at < 0 ? '' : `Manche ${tacticalMapState.turnRound || turn.round || 1}${order.length > 1 ? `, ensuite ${order[(at + 1) % order.length].name}` : ''}`;
+    who.textContent = turn ? turn.name : tr.given(tacticalMapState.sceneName) || '';
+    next.textContent = at < 0 ? '' : tr`Manche ${tacticalMapState.turnRound || turn.round || 1}${order.length > 1 ? tr`, ensuite ${order[(at + 1) % order.length].name}` : ''}`;
     strip.classList.toggle('is-turn', Boolean(turn));
   };
   /** Suite d'une entrée à la table, première ou après une coupure. */
@@ -59,7 +59,7 @@
     lost.classList.add('hidden');
     // Le lien ne porte plus de code et suffit à rouvrir l'écran après un redémarrage.
     history.replaceState(null, '', `/#${new URLSearchParams({ ecran: CURRENT_ROOM })}`);
-    document.title = `${CURRENT_ROOM}, écran de table`;
+    document.title = tr`${CURRENT_ROOM}, écran de table`;
     window.renderScreenTurn();
     if (cameraInitialized) window.fitScreenView();
   };
@@ -74,7 +74,7 @@
     const link = new URLSearchParams(location.hash.slice(1));
     document.body.classList.add('is-screen-loading');
     document.getElementById('roomId').value = link.get('ecran');
-    document.getElementById('username').value = 'Écran';
+    document.getElementById('username').value = tr('Écran');
     document.getElementById('campaign-invitation').value = link.get('invitation') || '';
     // Après DOMContentLoaded, où app.js prend en main ce formulaire
     window.addEventListener('DOMContentLoaded', () => document.getElementById('join-form').requestSubmit());
@@ -88,13 +88,13 @@
   const viewOf = () => {
     const now = mapCanvas.getBoundingClientRect(), { x, y, zoom } = mapCamera;
     if (now.width > 0 && now.height > 0) size = { width: now.width, height: now.height };
-    if (!size) throw new Error('Ouvrez d’abord la carte.');
+    if (!size) throw new Error(tr('Ouvrez d’abord la carte.'));
     const rect = size;
     return { x: -x / zoom, y: -y / zoom, w: rect.width / zoom, h: rect.height / zoom };
   };
   const show = async data => {
     const { screens: count } = await emit('screen:frame', data);
-    return count ? 'L’écran suit ce cadrage.' : 'Cadrage gardé : aucun écran n’est ouvert pour l’instant.';
+    return count ? tr('L’écran suit ce cadrage.') : tr('Cadrage gardé : aucun écran n’est ouvert pour l’instant.');
   };
   window.frameTable = show;
   // Demandé depuis le téléphone du MJ : c'est la vue de cet ordinateur que la table doit voir.
@@ -107,22 +107,22 @@
 
   window.screenUI = () => {
     const onPhone = matchMedia('(max-width: 700px)').matches;
-    const d = dialog('Écran de table');
-    const here = button('Ouvrir sur cet ordinateur', () => window.open(`/#${new URLSearchParams({ ecran: CURRENT_ROOM })}`, 'ecran-de-table', 'popup,width=1280,height=720'));
+    const d = dialog(tr('Écran de table'));
+    const here = button(tr('Ouvrir sur cet ordinateur'), () => window.open(`/#${new URLSearchParams({ ecran: CURRENT_ROOM })}`, 'ecran-de-table', 'popup,width=1280,height=720'));
     const frames = el('div', null, 'actions');
-    if (onPhone) frames.append(button('Garder la vue de l’ordinateur', run(d.status, async () => { d.status.textContent = await show({ fromComputer: true }); })));
-    frames.append(button(onPhone ? 'Montrer la vue de ce téléphone' : 'Montrer ma vue', run(d.status, async () => { d.status.textContent = await show(viewOf()); })),
-      button('Montrer toute la carte', run(d.status, async () => { d.status.textContent = await show({ whole: true }); })),
-      button('Suivre le combattant actif', run(d.status, async () => { d.status.textContent = await show({ follow: 'turn' }); })));
+    if (onPhone) frames.append(button(tr('Garder la vue de l’ordinateur'), run(d.status, async () => { d.status.textContent = await show({ fromComputer: true }); })));
+    frames.append(button(onPhone ? tr('Montrer la vue de ce téléphone') : tr('Montrer ma vue'), run(d.status, async () => { d.status.textContent = await show(viewOf()); })),
+      button(tr('Montrer toute la carte'), run(d.status, async () => { d.status.textContent = await show({ whole: true }); })),
+      button(tr('Suivre le combattant actif'), run(d.status, async () => { d.status.textContent = await show({ follow: 'turn' }); })));
     d.body.append(
-      el('p', 'Pour une télévision ou un projecteur : la carte seule, telle que la voit le groupe. Ni notes, ni pions cachés, ni messages.'),
-      el('h3', 'Ouvrir l’écran'), ...(onPhone ? [] : [el('p', 'Déplacez la fenêtre sur le second écran, puis passez en plein écran.', 'hint'), here]),
-      button('Lien pour un autre appareil', () => { d.box.close(); window.inviteUI('screen'); }),
-      el('h3', 'Cadrage'), frames, el('p', `${onPhone ? '' : 'Raccourci : Maj + E. '}Pour suivre un pion précis, ouvrez sa fiche depuis l’ordre d’initiative ou l’onglet Diriger. Un changement de scène revient à la carte entière.`, 'hint'));
+      el('p', tr('Pour une télévision ou un projecteur : la carte seule, telle que la voit le groupe. Ni notes, ni pions cachés, ni messages.')),
+      el('h3', tr('Ouvrir l’écran')), ...(onPhone ? [] : [el('p', tr('Déplacez la fenêtre sur le second écran, puis passez en plein écran.'), 'hint'), here]),
+      button(tr('Lien pour un autre appareil'), () => { d.box.close(); window.inviteUI('screen'); }),
+      el('h3', tr('Cadrage')), frames, el('p', tr`${onPhone ? '' : tr('Raccourci : Maj + E. ')}Pour suivre un pion précis, ouvrez sa fiche depuis l’ordre d’initiative ou l’onglet Diriger. Un changement de scène revient à la carte entière.`, 'hint'));
   };
-  const entry = button('Écran de table', () => window.screenUI());
+  const entry = button(tr('Écran de table'), () => window.screenUI());
   entry.className = 'menu-item';
-  [...document.querySelectorAll('#campaign-menu-items .menu-item')].find(node => node.textContent === 'Participants').after(entry);
+  [...document.querySelectorAll('#campaign-menu-items .menu-item')].find(node => node.textContent === tr('Participants')).after(entry);
 
   // --- Joueur de plusieurs héros --------------------------------------------------
   document.getElementById('party-list').addEventListener('click', event => {

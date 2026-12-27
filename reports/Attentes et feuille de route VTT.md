@@ -19,6 +19,7 @@ Les utilisateurs attendent d'un VTT gratuit et léger six choses : **rejoindre p
 | **v2.2** | Dés runiques en 3D | Physique réaliste, cinq matières, lancer chargé en secouant le téléphone | 2-4 | 60-105 |
 | **v2.3** | Sorts composables et crochetage | Sorts en briques visés sur la carte, pions qui réagissent, serrures à crocheter | 3-5 | 63-110 |
 | **v2.4** | Tables aléatoires et groupes de pions | Tirage secret puis machine à sous pour toute la table, actions sur plusieurs pions, copie entre scènes | 2-3 | 65-113 |
+| **v2.5** | Interface anglaise | Français ou anglais au choix de chaque appareil, y compris à une même table | 1-2 | 66-115 |
 
 *Portée des preuves.* La plupart des forums et sites officiels étaient bloqués : ils n'ont été lus qu'à travers des extraits de moteur de recherche, donc leurs chiffres sont à revérifier (signalés **†**). Les pages GitHub ont été ouvertes. Aucun fil Reddit n'a été lu pour les attentes générales ou les concurrents. Les votes sont petits, non représentatifs et non comparables entre plateformes. Aucune source ne mesure l'usage réel de chaque fonction. La répartition par version est mon jugement, pas un résultat de sondage.
 
@@ -190,6 +191,13 @@ Chaque version contient au plus un gros chantier (L). Échelle d'effort, tests c
 **Prérequis.** Bibliothèque (v1.9), annulation (v1.6) et sons (v1.11).
 **Terminé quand.** Le MJ tire une rencontre en secret sur son téléphone, la montre à la table, puis pose et déplace le groupe de créatures en quelques gestes.
 **État.** Livré en v2.4.0.
+
+### v2.5 : interface anglaise (1-2 semaines)
+**Contenu.** Toute l'interface en anglais, au choix de chaque appareil ; erreurs et annonces du serveur comprises.
+**Contraintes.** Le français reste écrit dans le code. Ce que la table écrit n'est jamais traduit. Une table peut mélanger les deux langues.
+**Prérequis.** Identifiants indépendants du français (v1.9).
+**Terminé quand.** Un MJ anglophone et une joueuse francophone jouent à la même table, chacun dans sa langue.
+**État.** Livré en v2.5.0.
 
 ### Pourquoi deux estimations différentes circulaient
 **9-15 mois** supposait une version toutes les 4 à 8 semaines, sans interruption, avec un découpage plus court. **12-24 mois** s'inspirait de projets comparables à deux à quatre versions par an ; [PlanarAlly](https://github.com/Kruptein/PlanarAlly/releases) en a livré trois principales par an de 2023 à 2025. La somme présente donne 12-21 mois de travail ; avec 25 % d'interruptions, **15-26 mois, soit environ avril 2028 à mars 2029 en partant de janvier 2027**. La v1.10, ajoutée après coup, compte pour 3-6 semaines, la v1.11 pour 1-2, et l'appairage avancé en v1.9 pour une. L'historique du dépôt (v1.0 en deux jours, v1.1 après 25 jours, puis 46 jours sans commit) ne permet pas de mieux calibrer. Mesurez le temps réel de la v1.2, puis corrigez toutes les durées par ce rapport. En cas de retard, reportez dans l'ordre : Docker, annulation, déclencheurs, écran TV. Ne coupez ni la v1.4 ni la v1.5.
@@ -411,7 +419,7 @@ Le contrat de Foundry consulté ([copie de la version 11](https://github.com/amu
 | Carte de sécurité (X-Card) | Faible | Absent | S | v1.8 |
 | Fenêtres détachables générales | Moyenne | Absent | M | Après |
 | Thème clair, personnalisation | Faible | Absent | S-M | Après |
-| Interface anglaise | Moyenne | Absent | M-L | Après |
+| Interface anglaise | Moyenne | Présent | - | v2.5 |
 | Traduction du contenu | Moyenne | Absent | M | Après |
 | Musique, ambiances et effets sonores | Forte à faible selon la source | Absent, carillon de tour présent | M | v1.11 ; listes de lecture et fondus : v2.1 |
 | Pont Kenku FM | Faible | Absent | S | Après, facultatif |
@@ -431,7 +439,7 @@ Le contrat de Foundry consulté ([copie de la version 11](https://github.com/amu
 
 ## Après la v2.0, laissez l'usage choisir
 
-Tables aléatoires et sélection multiple sont arrivées en v2.4 ; la suite recommandée est l'interface anglaise ; les dés 3D sont passés devant en v2.2, à la demande du propriétaire. Le SRD vient ensuite, avec l'attribution exacte demandée par Wizards († [SRD 5.2.1](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf)). Les systèmes déclaratifs et l'API demandent chacun un cycle propre.
+Tables aléatoires et sélection multiple sont arrivées en v2.4 ; l'interface anglaise en v2.5 ; les dés 3D sont passés devant en v2.2, à la demande du propriétaire. La suite recommandée est le SRD, avec l'attribution exacte demandée par Wizards († [SRD 5.2.1](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf)). Les systèmes déclaratifs et l'API demandent chacun un cycle propre.
 
 ## Conclusion
 

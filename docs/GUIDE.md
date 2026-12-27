@@ -195,6 +195,10 @@ Aller à : [Fonctionnalités](#fonctionnalités) · [Raccourcis clavier](#raccou
 - **Murs :** un seul pion arrêté bloque tout le groupe. « Traverser les murs » refait le déplacement.
 - **Autre scène :** copiez, changez de scène, collez. Le groupe arrive au milieu de la vue. Les héros ne se copient pas.
 
+### 25. Langue
+- **Choisir :** lien « English » en bas de l'accueil, ou bouton « Aa », « Langue ». La page se recharge. Le choix vaut pour cet appareil seulement.
+- **Table mixte :** chacun lit les menus, erreurs et annonces du jeu dans sa langue. Les messages et les noms écrits par la table ne changent pas.
+
 ## Raccourcis clavier
 | Raccourci | Rôle | Action |
 | :--- | :--- | :--- |
@@ -269,5 +273,6 @@ Un serveur Node.js (Express 5, Socket.io) fait autorité. Le navigateur reçoit 
 | `src/state/`, `src/persistence/` | État des campagnes, écriture sur disque, migrations |
 | `src/services/`, `src/routes/` | Images, sons, archives, bibliothèque, connexion |
 | `public/js/` | Carte, réseau, outils ; `features/` par fonction ; `shared/` commun au serveur |
+| `public/js/i18n/` | Textes anglais ; le texte français du code sert de clé |
 | `public/css/` | Couleurs, composants, écrans |
 | `data/` | Campagnes, images, sons, bibliothèque, corbeille |

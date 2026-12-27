@@ -21,7 +21,7 @@
   const cols = (...inputs) => { const row = el('div', null, 'cols'); row.append(...inputs.map((i) => i.wrapper)); return row; };
   const numberOf = (input, label) => {
     const value = input.control.valueAsNumber;
-    if (!input.control.checkValidity() || !Number.isFinite(value)) throw new Error(`${label} : valeur invalide.`);
+    if (!input.control.checkValidity() || !Number.isFinite(value)) throw new Error(tr`${label} : valeur invalide.`);
     return value;
   };
   const round = (value, digits = 2) => Number(value.toFixed(digits));
@@ -73,7 +73,7 @@
     const { side, x, y } = square();
     const background = mapBackground();
     const size = side / fit.cases / background.scale;
-    if (size < 5) { notify('Carré trop petit. Recommencez sur des cases entières.'); requestMapRender(); return; }
+    if (size < 5) { notify(tr('Carré trop petit. Recommencez sur des cases entières.')); requestMapRender(); return; }
     setMapTool('select');
     // La grille s'affiche : le MJ voit aussitôt si elle tombe juste.
     openSceneSetup({ ...fit.draft, show: true, fit: { size, left: modulo((x - background.x) / background.scale, size), top: modulo((y - background.y) / background.scale, size) } });
@@ -89,15 +89,15 @@
     if (!isGM()) return;
     const { id: sceneId } = tacticalMapState;
     const values = { ...mapGrid(), showWalls: tacticalMapState.showWalls !== false, move: true, ...draft };
-    const d = dialog('Grille et départ');
-    const show = check('Afficher la grille sur l’image', values.show);
-    const snap = check('Aimanter pions et murs (Alt pendant le glissement pour s’en passer)', values.snap);
-    const walls = check('Dessiner murs et fenêtres pour les joueurs', values.showWalls);
-    const unit = number('Une case vaut', values.unit, 0.01, 10000);
-    const label = field('Unité');
+    const d = dialog(tr('Grille et départ'));
+    const show = check(tr('Afficher la grille sur l’image'), values.show);
+    const snap = check(tr('Aimanter pions et murs (Alt pendant le glissement pour s’en passer)'), values.snap);
+    const walls = check(tr('Dessiner murs et fenêtres pour les joueurs'), values.showWalls);
+    const unit = number(tr('Une case vaut'), values.unit, 0.01, 10000);
+    const label = field(tr('Unité'));
     label.control.maxLength = 8;
     label.control.value = values.label;
-    const measure = selectField('Mesure des diagonales', [['direct', 'À vol d’oiseau'], ['cases', 'Une diagonale = une case'], ['alternate', 'Une case, puis deux, en alternance']]);
+    const measure = selectField(tr('Mesure des diagonales'), [['direct', tr('À vol d’oiseau')], ['cases', tr('Une diagonale = une case')], ['alternate', tr('Une case, puis deux, en alternance')]]);
     measure.control.value = values.measure;
     d.body.append(show.label, snap.label, walls.label, cols(unit, label), measure.wrapper);
 
@@ -106,44 +106,44 @@
     const shown = values.fit || readFit(mapBackground());
     const read = () => ({
       show: show.control.checked, snap: snap.control.checked, showWalls: walls.control.checked,
-      unit: numberOf(unit, 'Une case vaut'), label: label.control.value.trim(), measure: measure.control.value, move: move ? move.control.checked : true
+      unit: numberOf(unit, tr('Une case vaut')), label: label.control.value.trim(), measure: measure.control.value, move: move ? move.control.checked : true
     });
     if (hasImage) {
-      const cases = number('Cases à encadrer, en largeur', fit.cases, 1, 20, 1);
-      size = number('Taille d’une case (pixels de l’image)', round(shown.size), 2, 5000);
-      left = number('Première ligne verticale', round(shown.left), 0, 5000);
-      top = number('Première ligne horizontale', round(shown.top), 0, 5000);
-      move = check('Déplacer aussi murs, pions, lumières et brouillard avec l’image', values.move);
-      d.body.append(el('h3', 'Caler la grille sur l’image'),
-        el('p', 'Encadrez quelques cases dessinées sur la carte : l’échelle en est déduite. Plus vous en encadrez, plus le calage est précis.', 'hint'),
-        cols(cases, { wrapper: button('Encadrer sur la carte', run(d.status, async () => {
-          fit.cases = numberOf(cases, 'Cases à encadrer');
+      const cases = number(tr('Cases à encadrer, en largeur'), fit.cases, 1, 20, 1);
+      size = number(tr('Taille d’une case (pixels de l’image)'), round(shown.size), 2, 5000);
+      left = number(tr('Première ligne verticale'), round(shown.left), 0, 5000);
+      top = number(tr('Première ligne horizontale'), round(shown.top), 0, 5000);
+      move = check(tr('Déplacer aussi murs, pions, lumières et brouillard avec l’image'), values.move);
+      d.body.append(el('h3', tr('Caler la grille sur l’image')),
+        el('p', tr('Encadrez quelques cases dessinées sur la carte : l’échelle en est déduite. Plus vous en encadrez, plus le calage est précis.'), 'hint'),
+        cols(cases, { wrapper: button(tr('Encadrer sur la carte'), run(d.status, async () => {
+          fit.cases = numberOf(cases, tr('Cases à encadrer'));
           fit.draft = read();
           d.box.close();
           setMapTool('grid-fit');
         })) }), size.wrapper, cols(left, top), move.label);
     }
 
-    d.body.append(el('h3', 'Vue de départ'));
+    d.body.append(el('h3', tr('Vue de départ')));
     const startText = el('p', '', 'hint');
-    const describe = () => { startText.textContent = tacticalMapState.start ? 'La scène s’ouvre sur la vue enregistrée, et le groupe y arrive.' : 'La scène s’ouvre sur la carte entière.'; };
+    const describe = () => { startText.textContent = tacticalMapState.start ? tr('La scène s’ouvre sur la vue enregistrée, et le groupe y arrive.') : tr('La scène s’ouvre sur la carte entière.'); };
     describe();
     const setStart = (start) => run(d.status, async () => {
       tacticalMapState.start = (await emit('scene:configure', { sceneId, start: start() })).start;
       describe();
     });
     const row = el('div', null, 'actions');
-    row.append(button('Utiliser la vue actuelle', setStart(() => {
+    row.append(button(tr('Utiliser la vue actuelle'), setStart(() => {
       const rect = mapCanvas.getBoundingClientRect();
       const center = screenToWorld(rect.left + rect.width / 2, rect.top + rect.height / 2);
       return { x: Math.max(0, center.x), y: Math.max(0, center.y), zoom: mapCamera.zoom };
-    })), button('Carte entière', setStart(() => null)));
+    })), button(tr('Carte entière'), setStart(() => null)));
     d.body.append(startText, row);
 
-    const save = button('Enregistrer', run(d.status, async () => {
+    const save = button(tr('Enregistrer'), run(d.status, async () => {
       const { showWalls, move: moveContent, ...grid } = read();
       const changes = { sceneId, grid, showWalls };
-      const entered = hasImage && { size: numberOf(size, 'Taille d’une case'), left: numberOf(left, 'Première ligne verticale'), top: numberOf(top, 'Première ligne horizontale') };
+      const entered = hasImage && { size: numberOf(size, tr('Taille d’une case')), left: numberOf(left, tr('Première ligne verticale')), top: numberOf(top, tr('Première ligne horizontale')) };
       // Les champs sont arrondis : tant qu'ils n'ont pas été modifiés, la valeur exacte fait foi.
       const touched = entered && ['size', 'left', 'top'].some((key) => entered[key] !== round(shown[key]));
       if (entered && (values.fit || touched)) Object.assign(changes, { background: placementOf(touched ? entered : shown), moveContent });
@@ -159,37 +159,37 @@
   // --- Import Universal VTT -------------------------------------------------
   function openMapImport() {
     if (!isGM()) return;
-    const d = dialog('Importer une carte');
-    const file = field('Fichier .dd2vtt, .uvtt ou .df2vtt', 'file');
+    const d = dialog(tr('Importer une carte'));
+    const file = field(tr('Fichier .dd2vtt, .uvtt ou .df2vtt'), 'file');
     file.control.accept = '.dd2vtt,.uvtt,.df2vtt';
-    const name = field('Nom de la scène');
+    const name = field(tr('Nom de la scène'));
     name.control.maxLength = 80;
-    const objects = check('Reprendre les contours d’objets (colonnes, meubles)', true);
-    const night = check('Scène de nuit : seules les lumières éclairent', false);
+    const objects = check(tr('Reprendre les contours d’objets (colonnes, meubles)'), true);
+    const night = check(tr('Scène de nuit : seules les lumières éclairent'), false);
     file.control.addEventListener('change', () => { if (!name.control.value && file.control.files[0]) name.control.value = file.control.files[0].name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').slice(0, 80); });
-    const submit = button('Importer', run(d.status, async () => {
+    const submit = button(tr('Importer'), run(d.status, async () => {
       const chosen = file.control.files[0];
-      if (!chosen) throw new Error('Choisissez un fichier.');
+      if (!chosen) throw new Error(tr('Choisissez un fichier.'));
       submit.disabled = true;
-      d.status.textContent = 'Import en cours…';
+      d.status.textContent = tr('Import en cours…');
       try {
         const body = new FormData();
         body.append('file', chosen);
         const query = new URLSearchParams({ roomId: CURRENT_ROOM, name: name.control.value, objects: objects.control.checked ? 1 : 0, night: night.control.checked ? 1 : 0 });
         const response = await fetch(`/api/scenes/import?${query}`, { method: 'POST', body });
         const result = await response.json().catch(() => ({}));
-        if (!result.success) throw new Error(result.error || 'Import impossible.');
+        if (!result.success) throw new Error(tr.server(result.error) || tr('Import impossible.'));
         const { counts, cells, warnings } = result;
-        const count = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
+        const count = tr.count;
         d.status.textContent = '';
-        const open = button('Ouvrir la scène', run(d.status, async () => { await emit('scene:switch', { sceneId: result.sceneId }); d.box.close(); }));
+        const open = button(tr('Ouvrir la scène'), run(d.status, async () => { await emit('scene:switch', { sceneId: result.sceneId }); d.box.close(); }));
         open.classList.add('btn-primary');
-        d.body.replaceChildren(el('p', `« ${result.name} » est prête : ${cells.w} × ${cells.h} cases, ${count(counts.walls, 'mur')}, ${count(counts.doors, 'porte')}, ${count(counts.lights, 'lumière')}.`),
-          ...warnings.map((text) => el('p', text, 'hint')), open);
+        d.body.replaceChildren(el('p', tr`« ${result.name} » est prête : ${cells.w} × ${cells.h} cases, ${count(counts.walls, 'mur')}, ${count(counts.doors, 'porte')}, ${count(counts.lights, 'lumière')}.`),
+          ...warnings.map((text) => el('p', tr.server(text), 'hint')), open);
       } finally { submit.disabled = false; }
     }));
     submit.classList.add('btn-primary');
-    d.body.append(el('p', 'Format exporté par Dungeondraft, DungeonFog, Arkenforge et d’autres éditeurs. Une nouvelle scène est créée ; la scène en cours ne change pas.', 'hint'),
+    d.body.append(el('p', tr('Format exporté par Dungeondraft, DungeonFog, Arkenforge et d’autres éditeurs. Une nouvelle scène est créée ; la scène en cours ne change pas.'), 'hint'),
       file.wrapper, name.wrapper, objects.label, night.label, submit);
   }
   document.getElementById('btn-import-map').addEventListener('click', openMapImport);
@@ -198,19 +198,19 @@
   window.openLightEditor = (light) => {
     if (!isGM()) return;
     const { unit, label } = mapGrid();
-    const d = dialog('Régler la lumière');
-    const radius = number(`Portée (${label || 'unités'})`, round(light.radius / CELL * unit), round(unit / 2), round(100 * unit));
-    const enabled = check('Allumée', light.enabled !== false);
+    const d = dialog(tr('Régler la lumière'));
+    const radius = number(tr`Portée (${label || tr('unités')})`, round(light.radius / CELL * unit), round(unit / 2), round(100 * unit));
+    const enabled = check(tr('Allumée'), light.enabled !== false);
     const row = el('div', null, 'actions');
-    const save = button('Enregistrer', run(d.status, async () => {
-      const pixels = Math.round(numberOf(radius, 'Portée') / unit * CELL);
+    const save = button(tr('Enregistrer'), run(d.status, async () => {
+      const pixels = Math.round(numberOf(radius, tr('Portée')) / unit * CELL);
       await emit('map:update_light', { lightId: light.id, fields: { radius: pixels, enabled: enabled.control.checked } });
       lastLightRadius = pixels;
       d.box.close();
     }));
     save.classList.add('btn-primary');
-    row.append(save, button('Retirer', run(d.status, async () => { await emit('map:remove_light', { lightId: light.id }); d.box.close(); })));
-    d.body.append(radius.wrapper, enabled.label, el('p', 'Les prochaines lumières posées reprennent cette portée.', 'hint'), row);
+    row.append(save, button(tr('Retirer'), run(d.status, async () => { await emit('map:remove_light', { lightId: light.id }); d.box.close(); })));
+    d.body.append(radius.wrapper, enabled.label, el('p', tr('Les prochaines lumières posées reprennent cette portée.'), 'hint'), row);
   };
 
   // --- Annulation -----------------------------------------------------------
@@ -218,7 +218,7 @@
     if (!isGM()) return;
     try {
       const { label, scene } = await emit('map:undo');
-      notify(`Annulé : ${label}${scene ? ` (scène « ${scene} »)` : ''}.`);
+      notify(tr`Annulé : ${tr.server(label)}${scene ? tr` (scène « ${tr.given(scene)} »)` : ''}.`);
     } catch (error) { notify(error.message); }
   }
   document.getElementById('btn-undo').addEventListener('click', undo);
