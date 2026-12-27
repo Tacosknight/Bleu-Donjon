@@ -7,3 +7,6 @@ test-results/
 playwright-report/
 !data/.gitkeep
 .env
+
+# Node.js installé par le lanceur
+.runtime/

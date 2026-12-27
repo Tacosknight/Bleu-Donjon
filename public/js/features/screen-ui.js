@@ -54,6 +54,7 @@
   /** Suite d'une entrée à la table, première ou après une coupure. */
   window.onJoined = result => {
     document.body.classList.remove('is-screen-loading');
+    window.startGuide(result);
     if (CURRENT_ROLE !== 'screen') return;
     frame = result.frame || null;
     lost.classList.add('hidden');

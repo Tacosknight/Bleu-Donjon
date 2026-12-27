@@ -1,5 +1,6 @@
 'use strict';
 const { heroesOf } = require('../rules/party');
+const { createExample } = require('../state/example');
 const { projectMap } = require('../security/projections');
 function registerRoomHandlers(io, socket, services) {
   const { roomManager, roomService, chatLog, assetService, shareableOrigins = () => [] } = services;
@@ -9,6 +10,10 @@ function registerRoomHandlers(io, socket, services) {
       await roomService.create(roomId, socket.data.identityId);
       callback?.({ success: true, roomId });
     } catch (error) { callback?.({ success: false, error: error.message }); }
+  });
+  socket.on('room:create_example', async (data, callback) => {
+    try { callback?.({ success: true, roomId: await createExample(services, socket.data.identityId, data?.language) }); }
+    catch (error) { callback?.({ success: false, error: error.message }); }
   });
   socket.on('room:join', async (data, callback) => {
     try {
@@ -37,7 +42,7 @@ function registerRoomHandlers(io, socket, services) {
       io.to(roomId).emit('room:user_joined', { room, user, characters, isSaved: game.isSaved });
       io.to(roomId).emit('char:sync_all', { roomId, characters });
       callback?.({ success: true, room, user, character, ownSlots: heroes.map(c => c.slot), frame: services.screenFrames.get(roomId) || null, characters, map: roomManager.getMapState(roomId), isSaved: game.isSaved, epoch: game.epoch, serverTime: Date.now(), owner: roomService.isOwner(roomId, user.identityId),
-        settings: roomManager.getSettings(roomId), ...(user.role === 'mj' && { customConditions: game.customConditions || [] }) });
+        settings: roomManager.getSettings(roomId), ...(user.role === 'mj' && { customConditions: game.customConditions || [], example: game.example || null }) });
     } catch (error) { callback?.({ success: false, error: error.message }); }
   });
   socket.on('room:save', async (data, callback) => {

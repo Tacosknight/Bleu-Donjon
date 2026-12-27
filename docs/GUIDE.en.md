@@ -2,6 +2,10 @@
 
 [Home](../README.en.md) · [Français](GUIDE.md) · [Operations and security](OPERATIONS.md#english)
 
+## First game
+
+On the home page, “Try an example game” creates “The Blue Dungeon” with you as its GM. A six-step guide on the map shows the basics. **Show** centres the map or highlights the button to use, **Skip** moves on, and each step ticks itself once done. A closed guide comes back from the Campaign menu, “GM guide”. The scenario is in the Journal, for your eyes only.
+
 ## Features
 
 * **Old-School Module Look:** The interface borrows from the blue dungeon plans printed inside 1980s adventure modules: plan blue, white and ink, flat colours, Federo and Hanken Grotesk. Mustard marks the GM and the active turn, nothing else. Styles, fonts and icons are served locally, with no build step.

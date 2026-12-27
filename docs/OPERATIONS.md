@@ -20,6 +20,16 @@ Ce document décrit les changements en cours. Les tests utilisent uniquement des
 - `SECURE_COOKIES=true` empêche la session de fonctionner en HTTP, donc par une adresse du réseau local.
 - Restreignez l'accès réseau aux personnes de confiance. La liste d'origines et les cookies ne remplacent pas une politique réseau, des mises à jour ou une revue de sécurité. Ne considérez pas les descriptions historiques du README comme des garanties de sécurité.
 
+## Lanceur (v2.7)
+
+- **Ce qu'il fait.** Il cherche Node.js 20.9 ou plus récent, sinon télécharge depuis `nodejs.org` la version fixée dans `scripts/launcher/node-runtime.txt`, vérifie son empreinte SHA-256 et la range dans `.runtime/`. Il crée `.env`, installe les dépendances de production, démarre le serveur et ouvre le navigateur.
+- **Tout retirer.** Supprimez le dossier du projet, après avoir copié `data/`. Rien n'est installé ailleurs, sauf le cache de npm.
+- **Mettre à jour.** Décompressez la nouvelle version à côté, puis copiez-y `data/` et `.env`, serveur arrêté.
+- **Port occupé.** Le lanceur prend le premier port libre parmi les dix suivants et l'ajoute aux origines autorisées, pour cette fois seulement.
+- **Sans navigateur.** `BLEU_DONJON_NO_BROWSER=1` empêche son ouverture.
+- **Essai complet.** `node scripts/launcher/try-launcher.js`, sans dossier `.runtime`. La CI le fait sous Windows, macOS et Linux.
+- **Changer de version de Node.js.** Remplacez la version et les six empreintes, lues dans `SHASUMS256.txt` sur `nodejs.org`.
+
 ## Docker
 
 ```sh

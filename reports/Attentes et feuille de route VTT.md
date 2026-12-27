@@ -21,6 +21,7 @@ Les utilisateurs attendent d'un VTT gratuit et léger six choses : **rejoindre p
 | **v2.4** | Tables aléatoires et groupes de pions | Tirage secret puis machine à sous pour toute la table, actions sur plusieurs pions, copie entre scènes | 2-3 | 65-113 |
 | **v2.5** | Interface anglaise | Français ou anglais au choix de chaque appareil, y compris à une même table | 1-2 | 66-115 |
 | **v2.6** | Contenu 5E | Créatures, sorts et objets du SRD 5.2.1 en français et en anglais, prêts à poser ou à donner | 2-3 | 68-118 |
+| **v2.7** | Démarrage facile | Lanceur à double-cliquer sans installer Node.js, partie d'exemple et guide du MJ | 1-2 | 69-120 |
 
 *Portée des preuves.* La plupart des forums et sites officiels étaient bloqués : ils n'ont été lus qu'à travers des extraits de moteur de recherche, donc leurs chiffres sont à revérifier (signalés **†**). Les pages GitHub ont été ouvertes. Aucun fil Reddit n'a été lu pour les attentes générales ou les concurrents. Les votes sont petits, non représentatifs et non comparables entre plateformes. Aucune source ne mesure l'usage réel de chaque fonction. La répartition par version est mon jugement, pas un résultat de sondage.
 
@@ -206,6 +207,13 @@ Chaque version contient au plus un gros chantier (L). Échelle d'effort, tests c
 **Prérequis.** Fiches et PNJ (v2.0), deux langues (v2.5).
 **Terminé quand.** Un MJ cherche une créature, en pose trois et lance une attaque sans rien saisir.
 **État.** Livré en v2.6.0.
+
+### v2.7 : démarrage facile (1-2 semaines)
+**Contenu.** Lanceur qui apporte son propre Node.js ; partie d'exemple complète dans les deux langues ; guide du MJ en six gestes.
+**Contraintes.** Aucune modification hors du dossier du projet. Fichier téléchargé vérifié par empreinte. Lanceur essayé en CI sous Windows, macOS et Linux.
+**Prérequis.** Contenu 5E (v2.6), tables aléatoires (v2.4).
+**Terminé quand.** Une personne qui n'a jamais ouvert un terminal dirige un combat dans le donjon d'exemple.
+**État.** Livré en v2.7.0 ; reste à vérifier avec une vraie personne débutante.
 
 ### Pourquoi deux estimations différentes circulaient
 **9-15 mois** supposait une version toutes les 4 à 8 semaines, sans interruption, avec un découpage plus court. **12-24 mois** s'inspirait de projets comparables à deux à quatre versions par an ; [PlanarAlly](https://github.com/Kruptein/PlanarAlly/releases) en a livré trois principales par an de 2023 à 2025. La somme présente donne 12-21 mois de travail ; avec 25 % d'interruptions, **15-26 mois, soit environ avril 2028 à mars 2029 en partant de janvier 2027**. La v1.10, ajoutée après coup, compte pour 3-6 semaines, la v1.11 pour 1-2, et l'appairage avancé en v1.9 pour une. L'historique du dépôt (v1.0 en deux jours, v1.1 après 25 jours, puis 46 jours sans commit) ne permet pas de mieux calibrer. Mesurez le temps réel de la v1.2, puis corrigez toutes les durées par ce rapport. En cas de retard, reportez dans l'ordre : Docker, annulation, déclencheurs, écran TV. Ne coupez ni la v1.4 ni la v1.5.

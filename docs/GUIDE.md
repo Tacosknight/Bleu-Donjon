@@ -2,7 +2,17 @@
 
 [Accueil](../README.md) · [English](GUIDE.en.md) · [Exploitation et sécurité](OPERATIONS.md) · [Modèles de fiche](MODELES-DE-FICHE.md)
 
-Aller à : [Fonctionnalités](#fonctionnalités) · [Raccourcis clavier](#raccourcis-clavier) · [Au doigt et au clavier](#au-doigt-et-au-clavier) · [Sécurité](#sécurité-et-anti-triche) · [Architecture](#architecture)
+Aller à : [Première partie](#première-partie) · [Fonctionnalités](#fonctionnalités) · [Raccourcis clavier](#raccourcis-clavier) · [Au doigt et au clavier](#au-doigt-et-au-clavier) · [Sécurité](#sécurité-et-anti-triche) · [Architecture](#architecture)
+
+## Première partie
+
+Sur l'accueil, « Essayer une partie d'exemple » crée « Le Donjon bleu », dont vous êtes le MJ. Un guide en six étapes, posé sur la carte, montre les gestes utiles :
+
+- **Montrer** centre la carte ou entoure le bouton à utiliser. **Passer** saute l'étape.
+- Une étape se coche quand le geste est fait, dans l'ordre que vous voulez.
+- **Fermer le guide** le range ; il se retrouve dans le menu Campagne, « Guide du MJ ».
+- Le scénario est dans le Journal, lu de vous seul. Les joueurs y trouvent « La rumeur ».
+- C'est une campagne ordinaire : invitez, modifiez, supprimez. Chaque clic sur le bouton en crée une nouvelle.
 
 ## Fonctionnalités
 

@@ -57,6 +57,7 @@
     };
     const invite = run(d.status, async () => {
       const response = await emit('room:invite', { as: role.control.value, replaces: code || undefined });
+      window.guideDone('invite');
       ({ code } = response);
       address.fill(response.origins);
       draw();
