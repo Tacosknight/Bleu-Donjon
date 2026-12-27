@@ -4,6 +4,31 @@ Toutes les modifications notables apportées à la plateforme Foundry Lite sont 
 
 ---
 
+## [v1.4.0] - 2026-12-27
+
+Table fluide. Mesuré avec un MJ, 4 joueurs, 60 murs et 100 explorations : un déplacement passe d'environ 280 ms et 800 Ko par joueur à environ 15 ms et 4 Ko au plus.
+
+### Ajouté
+- Brouillard manuel : révéler ou masquer à nouveau, au rectangle, au cercle ou au polygone.
+- Glissement des pions visible en direct par ceux qui voient cet endroit, avec la distance.
+- Latence de chaque joueur, visible par le MJ sous la liste des héros.
+- Avertissement quand une fiche ou un pion a changé pendant sa modification, au lieu d'écraser la valeur récente.
+- Test de performance automatisé (100 ms et 20 Ko par joueur et par déplacement au maximum).
+
+### Modifié
+- Après un premier état complet, le serveur n'envoie que les différences.
+- Les zones explorées sont fondues dans une grille de cases de 10 px, de taille bornée. Les anciennes campagnes et archives sont converties à l'ouverture.
+- Vision et brouillard ne sont recalculés à l'écran que si un point de vue, un mur ou l'exploration change.
+- Les images restent sept jours dans le cache privé du navigateur.
+- Une action partie juste avant un changement de scène est refusée, au lieu de s'appliquer à la nouvelle scène.
+- `app.js` est découpé : réseau, vision et dessin de la carte ont leur propre fichier.
+
+### À savoir
+- Une campagne enregistrée en v1.4 puis rouverte en v1.3 perd ses zones explorées, le reste est conservé.
+- Une image déjà affichée reste dans le cache du navigateur du joueur, même si le MJ la retire ensuite.
+
+---
+
 ## [v1.3.0] - 2026-12-27
 
 ### Refonte de l'interface

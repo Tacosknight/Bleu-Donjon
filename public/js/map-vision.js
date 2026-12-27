@@ -2,11 +2,8 @@
 
 // Vision et brouillard de la carte. Partage la portée globale d'app.js.
 
-let offscreenFogCanvas = null;
-let offscreenFogCtx = null;
-let offscreenShroudCanvas = null;
-let offscreenShroudCtx = null;
-let lastExploredPos = { x: -9999, y: -9999 };
+let lastExploredFrom = '';
+
 /**
  * Calcule la portée de vision d'un pion en pixels (en fonction de la race / vision dans le noir / altérations)
  */
@@ -283,279 +280,214 @@ function isTokenVisibleToCurrentClient(token) {
 }
 
 /**
- * Déclenche l'exploration automatique de la position courante du joueur connecté
- * et partage la zone révélée avec toute la table
+ * Demande au serveur d'explorer depuis ma position : à l'arrivée sur une scène ou quand
+ * ma portée change (torche, nuit). Pendant un déplacement, il le fait de lui-même.
  */
 function exploreCurrentPosition() {
-  if (CURRENT_ROLE === 'mj') return;
-  if (!CURRENT_ROOM) return;
-
+  if (CURRENT_ROLE === 'mj' || !CURRENT_ROOM) return;
   const myToken = getMyPlayerToken();
   if (!myToken) return;
+  const from = [tacticalMapState.id, myToken.id, getTokenVisionRadius(myToken)].join('|');
+  if (from === lastExploredFrom) return;
+  lastExploredFrom = from;
+  socket.emit('map:explore_fog', {});
+}
 
-  const visionRadius = getTokenVisionRadius(myToken);
-  if (visionRadius <= 30) return; // Un aventurier aveugle dans le noir n'explore pas la carte à distance
+// ------------------------------------------------------------
+// VISION EN CACHE : un polygone n'est recalculé que si son point de vue ou les murs changent
+// ------------------------------------------------------------
+const visionCache = new Map();
+let visionWalls = '';
 
-  const d = Math.hypot(myToken.x - lastExploredPos.x, myToken.y - lastExploredPos.y);
-  if (d < 35) return;
+/** Oublie les polygones calculés si un mur, une porte ou un gouffre a changé. */
+function refreshVisionCache() {
+  const walls = (tacticalMapState.walls || []).filter((w) => w.blocksLight !== false).map((w) => `${w.x1},${w.y1},${w.x2},${w.y2}`).join(';');
+  if (walls === visionWalls && visionCache.size < 400) return;
+  visionWalls = walls;
+  visionCache.clear();
+}
 
-  lastExploredPos = { x: myToken.x, y: myToken.y };
+function cachedVision(x, y, radius) {
+  const key = `${x},${y},${radius}`;
+  let polygon = visionCache.get(key);
+  if (!polygon) visionCache.set(key, polygon = computeVisibilityPolygon(x, y, radius, tacticalMapState.walls));
+  return polygon;
+}
 
-  const walls = tacticalMapState.walls || [];
-  const poly = computeVisibilityPolygon(myToken.x, myToken.y, visionRadius, walls);
-  if (!poly || poly.length < 3) return;
+function tracePolygon(ctx, points) {
+  ctx.beginPath();
+  points.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+  ctx.closePath();
+}
 
-  const points = poly.map((pt) => ({ x: Math.round(pt.x), y: Math.round(pt.y) }));
-  socket.emit('map:explore_fog', {
-    roomId: CURRENT_ROOM,
-    area: {
-      type: 'polygon',
-      points
-    }
-  });
-
-  // Feature 4 : Détection automatique des pièges dissimulés lors de l'exploration
-  checkPassivePerceptionForTraps();
+/** Points de vue actifs : héros (le sien, ou tous pour le MJ), lumières et torches. */
+function activeViewpoints() {
+  const tokens = tacticalMapState.tokens || [];
+  const eyes = CURRENT_ROLE === 'mj' ? tokens.filter((t) => t.type === 'player') : [getMyPlayerToken()].filter(Boolean);
+  return [
+    ...eyes.map((t) => [t.x, t.y, getTokenVisionRadius(t)]),
+    ...(tacticalMapState.lights || []).filter((l) => l.enabled !== false).map((l) => [l.x, l.y, l.radius || 400]),
+    ...tokens.filter((t) => t.hasTorch).map((t) => [t.x, t.y, t.torchRadius || 400])
+  ];
 }
 
 /**
- * Dessine les contours arcaniques de vision des joueurs pour le Maître du Jeu
+ * Dessine les contours de vision des joueurs pour le Maître du Jeu
  */
 function drawPlayerVisionOutlines(ctx) {
-  const playerTokens = (tacticalMapState.tokens || []).filter((t) => t.type === 'player');
-  if (!playerTokens.length) return;
-
-  const walls = tacticalMapState.walls || [];
-
   ctx.save();
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
   ctx.lineWidth = 1.5;
   ctx.setLineDash([6, 6]);
-  playerTokens.forEach((pToken) => {
-    const poly = computeVisibilityPolygon(pToken.x, pToken.y, getTokenVisionRadius(pToken), walls);
-    if (poly.length < 3) return;
-    ctx.beginPath();
-    ctx.moveTo(poly[0].x, poly[0].y);
-    for (let i = 1; i < poly.length; i++) ctx.lineTo(poly[i].x, poly[i].y);
-    ctx.closePath();
+  (tacticalMapState.tokens || []).filter((t) => t.type === 'player').forEach((t) => {
+    const polygon = cachedVision(t.x, t.y, getTokenVisionRadius(t));
+    if (polygon.length < 3) return;
+    tracePolygon(ctx, polygon);
     ctx.stroke();
   });
   ctx.restore();
 }
 
-/**
- * Reconstruit le canvas de brouillard de guerre hors-champ (Offscreen Canvas)
- * L'obscurité totale couvre l'inconnu. Les zones visitées communes et le champ de vision individuel sont percés.
- */
-function rebuildFogCanvas() {
-  if (!offscreenFogCanvas) {
-    offscreenFogCanvas = document.createElement('canvas');
-    offscreenFogCtx = offscreenFogCanvas.getContext('2d');
+// ------------------------------------------------------------
+// BROUILLARD : grille des cases connues, puis vision du moment
+// ------------------------------------------------------------
+const FOG_VEIL = 0.42;
+const createLayer = () => { const canvas = document.createElement('canvas'); return { canvas, ctx: canvas.getContext('2d') }; };
+let knownLayer = null;     // Un pixel par case connue
+let softLayer = null;      // La même, aux bords adoucis pour l'affichage
+let knownTiles = {};       // Tuiles déjà dessinées dans knownLayer
+let knownSource = null;
+let knownVersion = 0;
+let fogLayer = null;       // Brouillard composé, aux dimensions du plateau
+let fogSignature = '';
+
+/** Redessine dans knownLayer les seules tuiles qui ont changé. */
+function refreshKnownLayer(w, h) {
+  const { CELL, SIDE, ROW_BYTES, decode } = FogMask;
+  const columns = Math.ceil(w / CELL), rows = Math.ceil(h / CELL);
+  knownLayer ||= createLayer();
+  const { canvas, ctx } = knownLayer;
+  if (canvas.width !== columns || canvas.height !== rows) {
+    canvas.width = columns;
+    canvas.height = rows;
+    knownTiles = {};
+    knownSource = null;
+    knownVersion++;
   }
-
-  const { w, h } = getMapWorldDimensions();
-  if (offscreenFogCanvas.width !== w || offscreenFogCanvas.height !== h) {
-    offscreenFogCanvas.width = w;
-    offscreenFogCanvas.height = h;
+  const tiles = tacticalMapState.fog?.tiles || {};
+  if (tiles === knownSource) return;
+  knownSource = tiles;
+  for (const key of new Set([...Object.keys(tiles), ...Object.keys(knownTiles)])) {
+    if (tiles[key] === knownTiles[key]) continue;
+    const [tx, ty] = key.split(',').map(Number);
+    const image = ctx.createImageData(SIDE, SIDE);
+    const bytes = decode(tiles[key]);
+    for (let i = 0; i < SIDE * SIDE; i++) {
+      const column = i % SIDE, row = (i - column) / SIDE;
+      if (bytes[row * ROW_BYTES + (column >> 3)] & (128 >> (column % 8))) image.data[i * 4 + 3] = 255;
+    }
+    ctx.putImageData(image, tx * SIDE, ty * SIDE);
+    knownVersion++;
   }
-
-  offscreenFogCtx.clearRect(0, 0, w, h);
-
-  if (!tacticalMapState.fogEnabled) return;
-
-  const isMJ = CURRENT_ROLE === 'mj';
-  offscreenFogCtx.fillStyle = isMJ ? 'rgba(20, 36, 46, 0.42)' : '#14242e';
-  offscreenFogCtx.fillRect(0, 0, w, h);
-
-  offscreenFogCtx.save();
-  offscreenFogCtx.globalCompositeOperation = 'destination-out';
-  offscreenFogCtx.fillStyle = '#000000';
-
-  // 1. Découpe des zones explorées / révélées communes (sauvegardées sur le serveur)
-  (tacticalMapState.revealedAreas || []).forEach((area) => {
-    if (area.type === 'circle') {
-      offscreenFogCtx.beginPath();
-      offscreenFogCtx.arc(area.x, area.y, Math.max(5, area.r || 50), 0, Math.PI * 2);
-      offscreenFogCtx.fill();
-    } else if (area.type === 'polygon' && Array.isArray(area.points) && area.points.length >= 3) {
-      offscreenFogCtx.beginPath();
-      offscreenFogCtx.moveTo(area.points[0].x, area.points[0].y);
-      for (let i = 1; i < area.points.length; i++) {
-        offscreenFogCtx.lineTo(area.points[i].x, area.points[i].y);
-      }
-      offscreenFogCtx.closePath();
-      offscreenFogCtx.fill();
-    } else {
-      offscreenFogCtx.fillRect(area.x, area.y, area.w, area.h);
-    }
-  });
-
-  // 2. Découpe du champ de vision actif direct :
-  // Le MJ voit la vision combinée ; un Joueur ne voit que SON PROPRE champ de vision
-  const walls = tacticalMapState.walls || [];
-  if (isMJ) {
-    const playerTokens = (tacticalMapState.tokens || []).filter((t) => t.type === 'player');
-    playerTokens.forEach((pToken) => {
-      const visionRadius = getTokenVisionRadius(pToken);
-      const poly = computeVisibilityPolygon(pToken.x, pToken.y, visionRadius, walls);
-      if (poly.length >= 3) {
-        offscreenFogCtx.beginPath();
-        offscreenFogCtx.moveTo(poly[0].x, poly[0].y);
-        for (let i = 1; i < poly.length; i++) {
-          offscreenFogCtx.lineTo(poly[i].x, poly[i].y);
-        }
-        offscreenFogCtx.closePath();
-        offscreenFogCtx.fill();
-      }
-    });
-  } else {
-    const myToken = getMyPlayerToken();
-    if (myToken) {
-      const visionRadius = getTokenVisionRadius(myToken);
-      const poly = computeVisibilityPolygon(myToken.x, myToken.y, visionRadius, walls);
-      if (poly.length >= 3) {
-        offscreenFogCtx.beginPath();
-        offscreenFogCtx.moveTo(poly[0].x, poly[0].y);
-        for (let i = 1; i < poly.length; i++) {
-          offscreenFogCtx.lineTo(poly[i].x, poly[i].y);
-        }
-        offscreenFogCtx.closePath();
-        offscreenFogCtx.fill();
-      }
-    }
-  }
-
-  // 3. Découpe des sources de lumières fixes (braseros, feux de camp posés par le MJ perçant le brouillard)
-  (tacticalMapState.lights || []).forEach((light) => {
-    if (light.enabled === false) return;
-    const r = light.radius || 400;
-    const poly = computeVisibilityPolygon(light.x, light.y, r, walls);
-    if (poly.length >= 3) {
-      offscreenFogCtx.beginPath();
-      offscreenFogCtx.moveTo(poly[0].x, poly[0].y);
-      for (let i = 1; i < poly.length; i++) {
-        offscreenFogCtx.lineTo(poly[i].x, poly[i].y);
-      }
-      offscreenFogCtx.closePath();
-      offscreenFogCtx.fill();
-    }
-  });
-
-  // 4. Découpe des torches portées par les héros (rayon 12 mètres pour tout le groupe)
-  (tacticalMapState.tokens || []).forEach((t) => {
-    if (t.hasTorch) {
-      const r = t.torchRadius || 400;
-      const poly = computeVisibilityPolygon(t.x, t.y, r, walls);
-      if (poly.length >= 3) {
-        offscreenFogCtx.beginPath();
-        offscreenFogCtx.moveTo(poly[0].x, poly[0].y);
-        for (let i = 1; i < poly.length; i++) {
-          offscreenFogCtx.lineTo(poly[i].x, poly[i].y);
-        }
-        offscreenFogCtx.closePath();
-        offscreenFogCtx.fill();
-      }
-    }
-  });
-
-  offscreenFogCtx.restore();
+  knownTiles = tiles;
+  // Adoucir à cette échelle ne coûte rien. Le débord évite d'assombrir le bord du plateau.
+  softLayer ||= createLayer();
+  softLayer.canvas.width = columns;
+  softLayer.canvas.height = rows;
+  softLayer.ctx.filter = 'blur(0.9px)';
+  softLayer.ctx.drawImage(canvas, -2, -2, columns + 4, rows + 4);
+  softLayer.ctx.clearRect(2, 2, columns - 4, rows - 4);
+  softLayer.ctx.drawImage(canvas, 0, 0);
 }
 
 /**
- * Dessine un voile d'obscurité semi-transparent (55%) sur les zones explorées mais non visibles actuellement
+ * Pose le brouillard sur la carte. Joueur : inconnu opaque, exploré voilé, visible clair.
+ * MJ : seul l'inconnu est voilé. Rien n'est recomposé tant que rien n'a bougé.
  */
-function drawPlayerExplorationShroud(ctx, w, h) {
-  if (!offscreenShroudCanvas) {
-    offscreenShroudCanvas = document.createElement('canvas');
-    offscreenShroudCtx = offscreenShroudCanvas.getContext('2d');
-  }
-  if (offscreenShroudCanvas.width !== w || offscreenShroudCanvas.height !== h) {
-    offscreenShroudCanvas.width = w;
-    offscreenShroudCanvas.height = h;
-  }
-
-  offscreenShroudCtx.clearRect(0, 0, w, h);
-
-  // 1. Voile sombre posé sur chaque zone explorée
-  (tacticalMapState.revealedAreas || []).forEach((area) => {
-    offscreenShroudCtx.fillStyle = 'rgba(20, 36, 46, 0.42)';
-    if (area.type === 'circle') {
-      offscreenShroudCtx.beginPath();
-      offscreenShroudCtx.arc(area.x, area.y, Math.max(5, area.r || 50), 0, Math.PI * 2);
-      offscreenShroudCtx.fill();
-    } else if (area.type === 'polygon' && Array.isArray(area.points) && area.points.length >= 3) {
-      offscreenShroudCtx.beginPath();
-      offscreenShroudCtx.moveTo(area.points[0].x, area.points[0].y);
-      for (let i = 1; i < area.points.length; i++) {
-        offscreenShroudCtx.lineTo(area.points[i].x, area.points[i].y);
-      }
-      offscreenShroudCtx.closePath();
-      offscreenShroudCtx.fill();
-    } else {
-      offscreenShroudCtx.fillRect(area.x, area.y, area.w, area.h);
+function drawFog(ctx, w, h) {
+  refreshVisionCache();
+  refreshKnownLayer(w, h);
+  const isMJ = CURRENT_ROLE === 'mj';
+  const viewpoints = activeViewpoints();
+  const signature = [w, h, isMJ, knownVersion, visionWalls, viewpoints.join(';')].join('|');
+  fogLayer ||= createLayer();
+  if (signature !== fogSignature) {
+    fogSignature = signature;
+    const layer = fogLayer.ctx;
+    if (fogLayer.canvas.width !== w || fogLayer.canvas.height !== h) {
+      fogLayer.canvas.width = w;
+      fogLayer.canvas.height = h;
     }
-  });
-
-  // 2. Découpe complète du champ de vision actif direct (transparence à 100%)
-  const walls = tacticalMapState.walls || [];
-  const myToken = getMyPlayerToken();
-  if (myToken) {
-    const visionRadius = getTokenVisionRadius(myToken);
-    const poly = computeVisibilityPolygon(myToken.x, myToken.y, visionRadius, walls);
-    if (poly && poly.length >= 3) {
-      offscreenShroudCtx.save();
-      offscreenShroudCtx.globalCompositeOperation = 'destination-out';
-      offscreenShroudCtx.fillStyle = '#000000';
-      offscreenShroudCtx.beginPath();
-      offscreenShroudCtx.moveTo(poly[0].x, poly[0].y);
-      for (let i = 1; i < poly.length; i++) {
-        offscreenShroudCtx.lineTo(poly[i].x, poly[i].y);
-      }
-      offscreenShroudCtx.closePath();
-      offscreenShroudCtx.fill();
-      offscreenShroudCtx.restore();
+    layer.globalCompositeOperation = 'copy';
+    layer.fillStyle = isMJ ? `rgba(20, 36, 46, ${FOG_VEIL})` : '#14242e';
+    layer.fillRect(0, 0, w, h);
+    layer.globalCompositeOperation = 'destination-out';
+    const { canvas } = softLayer;
+    layer.globalAlpha = isMJ ? 1 : 1 - FOG_VEIL;
+    layer.drawImage(canvas, 0, 0, canvas.width * FogMask.CELL, canvas.height * FogMask.CELL);
+    layer.globalAlpha = 1;
+    layer.fillStyle = '#000000';
+    for (const [x, y, radius] of viewpoints) {
+      const polygon = cachedVision(x, y, radius);
+      if (polygon.length < 3) continue;
+      tracePolygon(layer, polygon);
+      layer.fill();
     }
   }
+  ctx.drawImage(fogLayer.canvas, 0, 0, w, h);
+}
 
-  // 3. Découpe des sources fixes de lumière (braseros) et torches actives (clarté à 100%)
-  (tacticalMapState.lights || []).forEach((light) => {
-    if (light.enabled === false) return;
-    const r = light.radius || 400;
-    const poly = computeVisibilityPolygon(light.x, light.y, r, walls);
-    if (poly && poly.length >= 3) {
-      offscreenShroudCtx.save();
-      offscreenShroudCtx.globalCompositeOperation = 'destination-out';
-      offscreenShroudCtx.fillStyle = '#000000';
-      offscreenShroudCtx.beginPath();
-      offscreenShroudCtx.moveTo(poly[0].x, poly[0].y);
-      for (let i = 1; i < poly.length; i++) {
-        offscreenShroudCtx.lineTo(poly[i].x, poly[i].y);
-      }
-      offscreenShroudCtx.closePath();
-      offscreenShroudCtx.fill();
-      offscreenShroudCtx.restore();
-    }
+/** Aperçu de la zone de brouillard en cours de tracé : trait plein pour révéler, encre pour masquer. */
+function drawFogPreview(ctx) {
+  const { startX, startY, currentX, currentY, points } = fogDrawState;
+  ctx.save();
+  ctx.strokeStyle = MAP_THEME.line;
+  ctx.fillStyle = fogHides ? 'rgba(20, 36, 46, 0.6)' : 'rgba(255, 255, 255, 0.3)';
+  ctx.lineWidth = 2 / mapCamera.zoom;
+  ctx.setLineDash([6 / mapCamera.zoom, 4 / mapCamera.zoom]);
+  if (mapActiveTool === 'fog-circle') {
+    ctx.beginPath();
+    ctx.arc(startX, startY, Math.hypot(currentX - startX, currentY - startY), 0, Math.PI * 2);
+  } else if (mapActiveTool === 'fog-poly') tracePolygon(ctx, [...points, { x: currentX, y: currentY }]);
+  else {
+    ctx.beginPath();
+    ctx.rect(Math.min(startX, currentX), Math.min(startY, currentY), Math.abs(currentX - startX), Math.abs(currentY - startY));
+  }
+  ctx.fill();
+  ctx.stroke();
+  ctx.setLineDash([]);
+  points.forEach((p, i) => {
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, (i ? 4 : 7) / mapCamera.zoom, 0, Math.PI * 2);
+    ctx.fillStyle = MAP_THEME.line;
+    ctx.fill();
   });
+  ctx.restore();
+}
 
-  (tacticalMapState.tokens || []).forEach((t) => {
-    if (t.hasTorch) {
-      const r = t.torchRadius || 400;
-      const poly = computeVisibilityPolygon(t.x, t.y, r, walls);
-      if (poly && poly.length >= 3) {
-        offscreenShroudCtx.save();
-        offscreenShroudCtx.globalCompositeOperation = 'destination-out';
-        offscreenShroudCtx.fillStyle = '#000000';
-        offscreenShroudCtx.beginPath();
-        offscreenShroudCtx.moveTo(poly[0].x, poly[0].y);
-        for (let i = 1; i < poly.length; i++) {
-          offscreenShroudCtx.lineTo(poly[i].x, poly[i].y);
-        }
-        offscreenShroudCtx.closePath();
-        offscreenShroudCtx.fill();
-        offscreenShroudCtx.restore();
-      }
-    }
+/** Pions glissés par d'autres : trajet en pointillés et pion fantôme à sa position du moment. */
+function drawLiveDrags(ctx) {
+  liveDrags.forEach((drag, tokenId) => {
+    const token = (tacticalMapState.tokens || []).find((t) => t.id === tokenId);
+    if (!token || !isTokenVisibleToCurrentClient(token)) return;
+    ctx.save();
+    ctx.strokeStyle = MAP_THEME.line;
+    ctx.lineWidth = 3;
+    ctx.setLineDash([8, 6]);
+    ctx.beginPath();
+    ctx.moveTo(token.x, token.y);
+    ctx.lineTo(drag.x, drag.y);
+    ctx.stroke();
+    ctx.globalAlpha = 0.6;
+    ctx.beginPath();
+    ctx.arc(drag.x, drag.y, (token.size || 40) / 2, 0, Math.PI * 2);
+    ctx.fillStyle = token.color || MAP_THEME.danger;
+    ctx.fill();
+    ctx.setLineDash([]);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    const metres = ((Math.hypot(drag.x - token.x, drag.y - token.y) / 50) * 1.5).toFixed(1);
+    drawMapBadge(ctx, drag.x, drag.y - (token.size || 40) / 2 - 18, `${metres} m`);
+    ctx.restore();
   });
-
-  ctx.drawImage(offscreenShroudCanvas, 0, 0, w, h);
 }

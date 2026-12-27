@@ -50,11 +50,7 @@ function projectMap(room,viewer) {
     : {type:'monster',slot:null,name:'Adversaire',icon:'',color:'#a8a29e',round:turn.round,timestamp:turn.timestamp};
   if(map.turnSystem) out.turnSystem={...pick(map.turnSystem,['round','active']),currentIndex:position,turnOrder:order.map(e=>pick(e,turnKeys))};
   out.lights=(map.lights||[]).filter(l=>!l.hidden).map(l=>pick(l,['id','x','y','radius','color','type','label','enabled']));
-  out.revealedAreas=(map.revealedAreas||[]).map(a=>{
-    const area=pick(a,['id','type','x','y','w','h','r']);
-    if(Array.isArray(a.points)) area.points=a.points.map(p=>pick(p,['x','y']));
-    return area;
-  });
+  out.fog={tiles:{...map.fog?.tiles}};
   out.drawings=(map.drawings||[]).filter(d=>!d.hidden).map(d=>{
     const drawing=pick(d,['id','author','color','width','createdAt']);
     drawing.mine=Boolean(d.ownerId && d.ownerId===viewer?.identityId);
@@ -76,4 +72,4 @@ function projectPayload(payload,viewer,room) {
   if(payload.trap) { const t=map.traps.find(t=>t.id===payload.trap.id); if(!t) return null; out.trap=t; }
   return Object.keys(out).length ? out : null;
 }
-module.exports={projectMap,projectPayload};
+module.exports={projectMap,projectPayload,visible};

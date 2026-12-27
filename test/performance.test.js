@@ -65,7 +65,7 @@ test('un déplacement reste sous 100 ms et 20 Ko par joueur', async t => {
   ];
   for (let i = 0; i < 100; i++) {
     const token = { type: 'player', x: 100 + (i * 197) % 2200, y: 100 + (i * 131) % 1400, size: 40 };
-    manager.revealFog('perf', tactical.explorationPolygon(token, null, map));
+    manager.paintFog('perf', tactical.explorationPolygon(token, null, map));
   }
   await call(gm.socket, 'map:update_settings', { fogEnabled: true });
   await new Promise(resolve => setTimeout(resolve, 300));
@@ -73,6 +73,8 @@ test('un déplacement reste sous 100 ms et 20 Ko par joueur', async t => {
   const times = [];
   const bytes = [];
   for (let i = 0; i < MOVES; i++) {
+    // Une fois sur trois, le héros découvre une carte entièrement recouverte : le pire cas.
+    if (i % 3 === 0) { await call(gm.socket, 'map:reset_fog'); await new Promise(resolve => setTimeout(resolve, 50)); }
     const mover = clients[1 + i % 4];
     for (const c of clients) c.bytes = c.last = 0;
     const start = performance.now();

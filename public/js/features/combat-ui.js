@@ -140,6 +140,9 @@
       d.body.append(quick);
       number('initiativeMod', 'Modificateur d’initiative', token.initiativeMod || 0);
     }
+    // Ce que cette fenêtre affiche : le serveur refuse d'écraser un changement survenu depuis.
+    const expect = Object.fromEntries((isPlayer ? ['size', 'locked'] : ['name', 'hp', 'maxHp', 'size', 'locked'])
+      .filter(key => token[key] !== undefined).map(key => [key, token[key]]));
     const size = token.size || 40;
     const choices = SIZES.some(([value]) => value === size) ? SIZES : [...SIZES, [size, `Actuelle (${size} px)`]];
     const sizeField = selectField('Taille', choices);
@@ -170,7 +173,8 @@
       }
       if (image.control.files[0]) fields.imageUrl = await compressAndUploadImage(image.control.files[0]);
       else if (clearImage?.checked) fields.imageUrl = null;
-      await emit('map:update_token', { tokenId, fields });
+      try { await emit('map:update_token', { tokenId, fields, expect }); }
+      catch (error) { Object.assign(expect, error.response?.current); throw error; }
       d.box.close();
     })), button('Retirer de la carte', run(d.status, async () => {
       if (!confirm(`Retirer « ${token.name} » de la carte ?`)) return;

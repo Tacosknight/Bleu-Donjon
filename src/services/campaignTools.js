@@ -2,6 +2,7 @@
 
 const { randomUUID } = require('crypto');
 const { normalizeSettings, settingsOf } = require('../rules/settings');
+const { normalizeFog } = require('../rules/fog');
 const MAX_BYTES = 5 * 1024 * 1024;
 const MAX_HISTORY = 1000;
 const id = () => randomUUID();
@@ -48,6 +49,7 @@ function validateGame(input) {
     }
   }
   if (!ids.has(game.activeSceneId)) throw new Error('Scène active invalide');
+  game.scenes.forEach(normalizeFog);
   // Absents des archives antérieures à la v1.3.
   if (game.settings !== undefined) game.settings = normalizeSettings(game.settings);
   if (game.customConditions !== undefined) {
@@ -82,7 +84,8 @@ function duplicateScene(source, name) {
     if (portal.targetSceneId === oldSceneId) portal.targetSceneId = scene.id;
     else if (portal.targetSceneId) { portal.targetSceneId = null; portal.active = false; }
   }
-  scene.revealedAreas = [];
+  scene.fog = { tiles: {} };
+  delete scene.revealedAreas;
   scene.currentTurn = null;
   scene.turnSystem = { round: 1, turnOrder: [], currentIndex: 0, active: false };
   return scene;
@@ -151,7 +154,10 @@ function createCampaignTools(roomManager) {
       const r = room(roomId); const list = (r.history ||= []);
       const entry = bounded({ id: id(), timestamp: new Date().toISOString(), actor: actor.slice(0, 200), audience, action: action.slice(0, 200), details: clean(details) });
       list.push(entry); if (list.length > MAX_HISTORY) list.splice(0, list.length - MAX_HISTORY);
-      await save(); return copy(entry);
+      // Le journal suit le rythme de sauvegarde de l'action qu'il décrit : réécrire
+      // toute la campagne à chaque pas bloquait les commandes suivantes.
+      if (roomManager.triggerAutoSave) roomManager.triggerAutoSave(); else await save();
+      return copy(entry);
     },
     async listHistory(roomId, { offset = 0, limit = 50, isGM = false } = {}) {
       if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isSafeInteger(limit) || limit < 1 || limit > 100) throw new Error('Pagination invalide');

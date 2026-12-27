@@ -6,6 +6,7 @@ const path = require('node:path');
 const os = require('node:os');
 const { io } = require('socket.io-client');
 const { createServer } = require('../src/createServer');
+const follow = require('./support/follow');
 async function setup(t) {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'foundry-integration-'));
   const instance = await createServer({ dataDirectory: directory });
@@ -57,6 +58,7 @@ test('session, campaign isolation, invitations, privacy and restart persistence'
 test('authoritative replacements, ownership, movement budget and revocation', async t => {
   const app = await setup(t);
   const gm = await app.client(); const player = await app.client();
+  const view = follow(player.socket);
   await call(gm.socket, 'room:create', { roomId: 'movement' });
   await call(gm.socket, 'room:join', { roomId: 'movement', username: 'MJ' });
   const invitation = await call(gm.socket, 'room:invite');
@@ -67,18 +69,17 @@ test('authoritative replacements, ownership, movement budget and revocation', as
   const slot = forged.character.slot;
   room.map.tokens = [{ id: 'hero', type: 'player', slot, x: 0, y: 0, size: 40 }, { id: 'hidden', type: 'monster', x: 100, y: 100, hidden: true, name: 'PRIVATE_SENTINEL' }];
   room.map.currentTurn = { slot, round: 1, timestamp: 1 };
-  const updates = [];
-  player.socket.on('campaign:authoritative', state => updates.push(state));
   const moved = await call(player.socket, 'map:move_token', { tokenId: 'hero', x: 200, y: 0, operationId: 'first' });
   assert.equal(moved.success, true);
   // Same operation is replayed without reapplying effects or consuming budget.
   assert.equal((await call(player.socket, 'map:move_token', { tokenId: 'hero', x: 200, y: 0, operationId: 'first' })).success, true);
   assert.equal((await call(player.socket, 'map:move_token', { tokenId: 'hero', x: 350, y: 0 })).success, false);
   assert.equal(room.map.tokens[0].x, 200);
-  const authoritative = await new Promise(resolve => {
-    if (updates.length >= 3) return resolve(updates.at(-1));
-    player.socket.once('campaign:authoritative', resolve);
-  });
+  // Un état complet, puis de simples différences ; le refus en envoie une vide.
+  await call(player.socket, 'map:get_state');
+  assert.equal(view.full, 1);
+  assert.equal(view.patches.at(-1), undefined);
+  const authoritative = view.state;
   assert.equal(authoritative.ownCharacterId, forged.character.id);
   assert.equal(authoritative.map.tokens.find(token => token.id === 'hero').x, 200);
   assert.ok(!JSON.stringify(authoritative).includes('PRIVATE_SENTINEL'));

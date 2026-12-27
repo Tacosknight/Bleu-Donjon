@@ -4,6 +4,7 @@ const crypto = require('node:crypto');
 const CampaignRepository = require('../persistence/CampaignRepository');
 const { tableOptionMethods, resolveDamage } = require('./tableOptions');
 const { turnMethods } = require('./turns');
+const { normalizeFog, paint } = require('../rules/fog');
 
 const ROOMS_FILE_PATH = path.join(__dirname, '../../data/rooms.json');
 const DEFAULT_DEBOUNCE_DELAY_MS = 1000;
@@ -61,7 +62,7 @@ class RoomManager {
       lightingMode: 'day', // 'day' ou 'night'
       lights: [],          // Sources de lumière fixes [{ id, x, y, radius, color, type, label, enabled }]
       tokens: [],
-      revealedAreas: [],
+      fog: { tiles: {} },
       walls: [],
       zones: [],          // Terrains difficiles et zones de danger [{ id, name, type, subType, shape, x, y, w, h, r, color, effect }]
       traps: [],          // Pièges et découvertes dissimulées [{ id, name, type, subType, x, y, r, dc, damage, condition, revealed, triggered, disarmed }]
@@ -151,7 +152,6 @@ class RoomManager {
           room.map = this.createDefaultMap();
         } else {
           if (!Array.isArray(room.map.tokens)) room.map.tokens = [];
-          if (!Array.isArray(room.map.revealedAreas)) room.map.revealedAreas = [];
           if (!Array.isArray(room.map.walls)) room.map.walls = [];
           if (!Array.isArray(room.map.zones)) room.map.zones = [];
           if (!Array.isArray(room.map.traps)) room.map.traps = [];
@@ -180,7 +180,7 @@ class RoomManager {
             if (!sc.id) sc.id = `scene_${idx + 1}`;
             if (!sc.name) sc.name = `Scène ${idx + 1}`;
             if (!Array.isArray(sc.tokens)) sc.tokens = [];
-            if (!Array.isArray(sc.revealedAreas)) sc.revealedAreas = [];
+            normalizeFog(sc);
             if (!Array.isArray(sc.walls)) sc.walls = [];
             if (!Array.isArray(sc.lights)) sc.lights = [];
             if (!Array.isArray(sc.zones)) sc.zones = [];
@@ -245,6 +245,7 @@ class RoomManager {
       room.map = activeScene;
       if (!Array.isArray(activeScene.teleporters)) activeScene.teleporters = [];
     }
+    if (!room.map.fog || room.map.revealedAreas) normalizeFog(room.map);
     return room;
   }
 
@@ -960,40 +961,29 @@ class RoomManager {
   }
 
   /**
-   * Révèle une zone du brouillard de guerre
-   * @param {string} roomId 
-   * @param {Object} area { type: 'rect'|'circle', x, y, w, h, r }
+   * Révèle ou recouvre une zone du brouillard de la scène active
+   * @param {string} roomId
+   * @param {Object} area { type: 'rect'|'circle'|'polygon', x, y, w, h, r, points }
+   * @param {boolean} reveal false pour masquer à nouveau
+   * @returns {boolean} true si le brouillard a changé
    */
-  revealFog(roomId, area) {
+  paintFog(roomId, area, reveal = true) {
     const room = this.getRoom(roomId);
-    if (!room.map) room.map = this.createDefaultMap();
-    if (!Array.isArray(room.map.revealedAreas)) room.map.revealedAreas = [];
-    const newArea = {
-      id: `fog_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
-      type: area.type || 'rect',
-      x: Math.round(Number(area.x || 0)),
-      y: Math.round(Number(area.y || 0)),
-      w: Math.round(Number(area.w || 0)),
-      h: Math.round(Number(area.h || 0)),
-      r: Math.round(Number(area.r || 0)),
-      points: Array.isArray(area.points)
-        ? area.points.map((pt) => ({ x: Math.round(Number(pt.x)), y: Math.round(Number(pt.y)) }))
-        : null
-    };
-    room.map.revealedAreas.push(newArea);
-    room.updatedAt = new Date().toISOString();
-    this.triggerAutoSave();
-    return newArea;
+    const changed = paint(room.map.fog.tiles, area, reveal);
+    if (changed) {
+      room.updatedAt = new Date().toISOString();
+      this.triggerAutoSave();
+    }
+    return changed;
   }
 
   /**
    * Réinitialise le brouillard de guerre (tout redevient obscur)
-   * @param {string} roomId 
+   * @param {string} roomId
    */
   resetFog(roomId) {
     const room = this.getRoom(roomId);
-    if (!room.map) room.map = this.createDefaultMap();
-    room.map.revealedAreas = [];
+    room.map.fog = { tiles: {} };
     room.updatedAt = new Date().toISOString();
     this.triggerAutoSave();
     return true;

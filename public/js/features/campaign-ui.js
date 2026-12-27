@@ -42,7 +42,7 @@
     const timer = setTimeout(() => reject(new Error('Le serveur ne répond pas.')), 10000);
     socket.emit(event, { roomId: CURRENT_ROOM, ...data }, (response) => {
       clearTimeout(timer);
-      if (!response?.success) reject(new Error(response?.error || 'Action impossible.'));
+      if (!response?.success) reject(Object.assign(new Error(response?.error || 'Action impossible.'), { response }));
       else resolve(response);
     });
   });

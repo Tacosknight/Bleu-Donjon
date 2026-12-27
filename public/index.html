@@ -259,8 +259,10 @@
               <button type="button" id="map-tool-light" data-map-tool="light" class="menu-item map-tool-btn"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-brazier"></use></svg><span>Poser un brasero<small>Éclaire à 12 m</small></span><kbd data-shortcut="mj.1.0"></kbd></button>
               <button type="button" id="btn-clear-lights" class="menu-item is-danger"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-trash"></use></svg><span>Retirer tous les braseros</span></button>
               <p class="menu-note">Brouillard</p>
-              <button type="button" id="map-tool-fog-rect" data-map-tool="fog-rect" class="menu-item map-tool-btn"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-rect"></use></svg><span>Révéler un rectangle</span><kbd data-shortcut="mj.1.2"></kbd></button>
-              <button type="button" id="map-tool-fog-circle" data-map-tool="fog-circle" class="menu-item map-tool-btn"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-circle"></use></svg><span>Révéler un cercle</span><kbd data-shortcut="mj.1.3"></kbd></button>
+              <div class="segments menu-segments" role="group" aria-label="Effet des outils de brouillard"><button type="button" data-fog-mode="reveal" class="is-active" aria-pressed="true">Révéler</button><button type="button" data-fog-mode="hide" aria-pressed="false">Masquer</button></div>
+              <button type="button" id="map-tool-fog-rect" data-map-tool="fog-rect" class="menu-item map-tool-btn"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-rect"></use></svg><span>Rectangle</span><kbd data-shortcut="mj.1.2"></kbd></button>
+              <button type="button" id="map-tool-fog-circle" data-map-tool="fog-circle" class="menu-item map-tool-btn"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-circle"></use></svg><span>Cercle</span><kbd data-shortcut="mj.1.3"></kbd></button>
+              <button type="button" id="map-tool-fog-poly" data-map-tool="fog-poly" class="menu-item map-tool-btn"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-poly"></use></svg><span>Polygone</span><kbd data-shortcut="mj.1.5"></kbd></button>
               <button type="button" id="btn-reset-fog" class="menu-item is-danger"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-fog"></use></svg><span>Recouvrir toute la carte</span><kbd data-shortcut="mj.1.4"></kbd></button>
             </div>
           </div>
@@ -374,6 +376,7 @@
     </section>
     <section class="initiative hidden" id="initiative-panel" aria-label="Ordre d’initiative"></section>
     <div class="party" id="party-list"></div>
+    <div class="latency gm-only" id="latency-list" aria-label="Latence des joueurs"></div>
     <section class="log" aria-label="Journal de table">
       <div class="log-filter"><div class="segments" role="group" aria-label="Filtrer le journal"><button type="button" data-log-filter="" class="is-active">Tout</button><button type="button" data-log-filter="only-chat">Messages</button><button type="button" data-log-filter="only-rolls">Jets</button></div></div>
       <div id="table-log" role="log" tabindex="0"><p class="log-empty">Les messages et les jets de dés de la table s’affichent ici.</p></div>
@@ -583,6 +586,8 @@
 
   <div id="toasts" class="toasts" role="alert"></div>
 
+  <script src="/js/shared/state-patch.js"></script>
+  <script src="/js/shared/fog-mask.js"></script>
   <script src="/js/app.js"></script>
   <script src="/js/network.js"></script>
   <script src="/js/map-vision.js"></script>

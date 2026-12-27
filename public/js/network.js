@@ -179,12 +179,7 @@ socket.on('map:token_moved', ({ tokenId, x, y }) => {
   if (token) {
     token.x = x;
     token.y = y;
-    if (CURRENT_ROLE !== 'mj') {
-      const myToken = getMyPlayerToken();
-      if (myToken && myToken.id === tokenId) {
-        exploreCurrentPosition();
-      }
-    }
+    liveDrags.delete(tokenId);
     requestMapRender();
   }
 });
@@ -213,29 +208,12 @@ socket.on('map:token_removed', ({ tokenId }) => {
   requestMapRender();
 });
 
-// Révélation d'une zone du brouillard de guerre par le MJ
-socket.on('map:fog_revealed', ({ area }) => {
-  if (area) {
-    tacticalMapState.revealedAreas.push(area);
-    rebuildFogCanvas();
-    requestMapRender();
-  }
-});
-
-// Réinitialisation complète du brouillard de guerre
-socket.on('map:fog_reset', () => {
-  tacticalMapState.revealedAreas = [];
-  rebuildFogCanvas();
-  requestMapRender();
-});
-
 // Mise à jour des réglages de la carte (grille, aimant, brouillard)
 socket.on('map:settings_updated', (settings) => {
   if (typeof settings.gridSize === 'number') tacticalMapState.gridSize = settings.gridSize;
   if (typeof settings.snapToGrid === 'boolean') tacticalMapState.snapToGrid = settings.snapToGrid;
   if (typeof settings.fogEnabled === 'boolean') tacticalMapState.fogEnabled = settings.fogEnabled;
   updateMapSettingsUI();
-  rebuildFogCanvas();
   requestMapRender();
 });
 
@@ -318,7 +296,6 @@ socket.on('map:door_updated', ({ door, action, isLocked }) => {
     if (hoveredWall && hoveredWall.id === door.id) {
       hoveredWall = door;
     }
-    if (typeof rebuildFogCanvas === 'function') rebuildFogCanvas();
     if (typeof requestMapRender === 'function') requestMapRender();
   }
 });
@@ -328,7 +305,6 @@ socket.on('map:lighting_updated', ({ lightingMode }) => {
   if (lightingMode) {
     tacticalMapState.lightingMode = lightingMode;
     if (typeof updateMapSettingsUI === 'function') updateMapSettingsUI();
-    if (typeof rebuildFogCanvas === 'function') rebuildFogCanvas();
     if (typeof requestMapRender === 'function') requestMapRender();
   }
 });
@@ -338,7 +314,6 @@ socket.on('map:light_added', ({ light }) => {
   if (light) {
     if (!Array.isArray(tacticalMapState.lights)) tacticalMapState.lights = [];
     tacticalMapState.lights.push(light);
-    if (typeof rebuildFogCanvas === 'function') rebuildFogCanvas();
     if (typeof requestMapRender === 'function') requestMapRender();
   }
 });
@@ -346,14 +321,12 @@ socket.on('map:light_added', ({ light }) => {
 socket.on('map:light_removed', ({ lightId }) => {
   if (lightId && Array.isArray(tacticalMapState.lights)) {
     tacticalMapState.lights = tacticalMapState.lights.filter((l) => l.id !== lightId);
-    if (typeof rebuildFogCanvas === 'function') rebuildFogCanvas();
     if (typeof requestMapRender === 'function') requestMapRender();
   }
 });
 
 socket.on('map:lights_cleared', () => {
   tacticalMapState.lights = [];
-  if (typeof rebuildFogCanvas === 'function') rebuildFogCanvas();
   if (typeof requestMapRender === 'function') requestMapRender();
 });
 
@@ -364,7 +337,6 @@ socket.on('map:torch_toggled', ({ tokenId, hasTorch, torchRadius }) => {
     token.hasTorch = Boolean(hasTorch);
     if (typeof torchRadius === 'number') token.torchRadius = torchRadius;
     if (typeof updateMapSettingsUI === 'function') updateMapSettingsUI();
-    if (typeof rebuildFogCanvas === 'function') rebuildFogCanvas();
     if (typeof requestMapRender === 'function') requestMapRender();
   }
 });
@@ -375,7 +347,6 @@ socket.on('token:conditions_updated', ({ tokenId, token, condition, removedCondi
     if (token && Array.isArray(token.conditions)) {
       localTok.conditions = token.conditions;
     }
-    if (typeof rebuildFogCanvas === 'function') rebuildFogCanvas();
     if (typeof requestMapRender === 'function') requestMapRender();
     if (typeof refreshConditionsModalUI === 'function') refreshConditionsModalUI();
   }
@@ -630,7 +601,6 @@ socket.on('scene:switched', ({ scene, scenes, activeSceneId, transportedTokens }
     hudSceneName.textContent = scene.name;
   }
 
-  if (typeof rebuildFogCanvas === 'function') rebuildFogCanvas();
   if (CURRENT_ROLE !== 'mj') {
     if (typeof exploreCurrentPosition === 'function') exploreCurrentPosition();
     const myTok = (tacticalMapState.tokens || []).find((t) => t.slot === myAssignedSlot && t.type === 'player');
@@ -745,24 +715,92 @@ function syncTokensFromCharacters(characters) {
   });
   requestMapRender();
 }
-// Authoritative full replacement (restoration and visibility changes).
+
+// ============================================================
+// 5.2 ÉTAT DE RÉFÉRENCE : COMPLET UNE FOIS, PUIS PAR DIFFÉRENCES
+// ============================================================
+
+/**
+ * Commandes datées : époque de la campagne et scène affichée. Le serveur refuse
+ * celles qui visaient un état remplacé pendant leur trajet.
+ */
+const emitRaw = socket.emit.bind(socket);
+socket.emit = (event, data, ...rest) => {
+  if (typeof event === 'string' && event.includes(':') && !BOOTSTRAP_EVENTS.has(event) && data && typeof data === 'object') {
+    data = { ...data, epoch: data.epoch ?? CURRENT_EPOCH ?? undefined };
+    if (SCENE_EVENTS.test(event)) data.onScene = tacticalMapState.id;
+  }
+  return emitRaw(event, data, ...rest);
+};
+const BOOTSTRAP_EVENTS = new Set(['room:create', 'room:join', 'map:get_state', 'char:get_all']);
+const SCENE_EVENTS = /^(map|token|draw|prop|turn|note):/;
+
+// Copie fidèle du dernier état envoyé par le serveur. L'état affiché en est une copie de
+// travail : ce que l'interface y change par avance s'efface à la différence suivante.
+let campaignMirror = null;
+let mirrorSeq = 0;
+
+/** Copie de travail de la carte. Le brouillard, jamais modifié sur place, reste partagé. */
+function workingMap({ fog, ...map }) {
+  return { ...structuredClone(map), fog };
+}
+
+socket.on('campaign:authoritative', ({ seq, ...state }) => {
+  campaignMirror = state;
+  mirrorSeq = seq;
+  replaceCampaignState({ ...structuredClone({ ...state, map: undefined }), map: workingMap(state.map) });
+});
+
+socket.on('campaign:patch', ({ seq, patch }) => {
+  if (!campaignMirror || seq !== mirrorSeq + 1) {
+    // Une différence manque : repartir d'un état complet
+    campaignMirror = null;
+    socket.emit('campaign:sync', {});
+    return;
+  }
+  mirrorSeq = seq;
+  campaignMirror = StatePatch.apply(campaignMirror, patch);
+  const changed = { ...patch?.o };
+  for (const key of Object.keys(changed)) changed[key] = key === 'map' ? undefined : structuredClone(campaignMirror[key]);
+  // La carte est toujours réalignée : un déplacement refusé n'y change rien côté serveur
+  replaceCampaignState({ ...changed, map: workingMap(campaignMirror.map) });
+});
+
+/** Remplace l'état affiché par celui du serveur, sans interrompre un glissement en cours. */
 function replaceCampaignState(state, { resetView = false } = {}) {
   CURRENT_EPOCH = state.epoch || CURRENT_EPOCH;
   if (state.settings || state.customConditions) applyCampaignOptions(state);
-  if (Object.hasOwn(state, 'ownCharacterId')) {
-    myCharacterId = state.ownCharacterId;
-    myAssignedSlot = state.ownSlot;
-  }
+  if (Object.hasOwn(state, 'ownCharacterId')) myCharacterId = state.ownCharacterId;
+  if (Object.hasOwn(state, 'ownSlot')) myAssignedSlot = state.ownSlot;
   if (state.characters) updateCharactersGrid(state.characters);
   if (state.map) {
-    const changedScene = tacticalMapState.activeSceneId !== state.map.activeSceneId;
+    const changedScene = tacticalMapState.id !== state.map.id;
+    const dragged = draggedToken;
+    const { scenes } = tacticalMapState;
     tacticalMapState = { ...state.map };
+    if (!state.map.scenes && scenes) tacticalMapState.scenes = scenes;
     if (resetView || changedScene) {
-      preloadedScenesCache.clear();
+      if (resetView) preloadedScenesCache.clear();
       bgImage = null;
+      bgImageUrl = null;
       cameraInitialized = false;
+      liveDrags.clear();
+    }
+    if (dragged) {
+      draggedToken = state.map.tokens.find((token) => token.id === dragged.id) || null;
+      if (draggedToken) Object.assign(draggedToken, { x: dragged.x, y: dragged.y });
+    }
+    if (draggedProp) {
+      const { x, y, id } = draggedProp;
+      draggedProp = (state.map.props || []).find((prop) => prop.id === id) || null;
+      if (draggedProp) Object.assign(draggedProp, { x, y });
+    }
+    if (hoveredToken) {
+      hoveredToken = state.map.tokens.find((token) => token.id === hoveredToken.id) || null;
+      if (!hoveredToken) hideMapTooltip();
     }
     updateTacticalMapState(state.map);
+    if (!cameraInitialized && !state.map.backgroundUrl) centerMapCamera();
   }
   if (state.investigation) {
     investigationState = state.investigation;
@@ -770,7 +808,41 @@ function replaceCampaignState(state, { resetView = false } = {}) {
   }
 }
 socket.on('room:restored', state => replaceCampaignState(state, { resetView: true }));
-socket.on('campaign:authoritative', replaceCampaignState);
 socket.on('campaign:settings_updated', ({ settings }) => { applyCampaignOptions({ settings }); requestMapRender(); });
 socket.on('map:authoritative', state => replaceCampaignState({ map: state.map }));
 socket.on('room:save_error', data => notify(data.error));
+
+// ============================================================
+// 5.3 GLISSEMENTS EN DIRECT ET LATENCE
+// ============================================================
+
+// Pions que d'autres participants sont en train de glisser : tokenId → { x, y, by, at }
+const liveDrags = new Map();
+const LIVE_DRAG_LIFETIME = 3000;
+
+socket.on('map:token_dragged', ({ tokenId, x, y, by, end }) => {
+  if (end) liveDrags.delete(tokenId);
+  else {
+    const at = Date.now();
+    liveDrags.set(tokenId, { x, y, by, at });
+    // Sans nouvelle (onglet fermé, réseau coupé), l'aperçu s'efface seul
+    setTimeout(() => { if (liveDrags.get(tokenId)?.at === at) { liveDrags.delete(tokenId); requestMapRender(); } }, LIVE_DRAG_LIFETIME);
+  }
+  requestMapRender();
+});
+
+// Le serveur mesure l'aller-retour ; seul le MJ reçoit le résultat
+socket.on('net:ping', (reply) => reply());
+socket.on('net:latency', ({ players }) => {
+  const box = document.getElementById('latency-list');
+  if (!box) return;
+  box.replaceChildren(...players.map(({ username, ms }) => {
+    const item = document.createElement('span');
+    item.className = ms === null || ms > 300 ? 'is-slow' : '';
+    item.append(`${username} `);
+    const value = document.createElement('strong');
+    value.textContent = ms === null ? 'sans réponse' : `${ms} ms`;
+    item.append(value);
+    return item;
+  }));
+});

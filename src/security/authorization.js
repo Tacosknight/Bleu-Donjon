@@ -2,7 +2,7 @@
 const { captureBefore } = require('./commandJournal');
 const MEMBER_EVENTS = new Set([
   'char:create', 'char:rename', 'char:roll_stats', 'char:get_all', 'chat:message',
-  'inv:add_item', 'inv:remove_item', 'inv:update_qty', 'map:get_state', 'map:move_token', 'map:explore_fog',
+  'inv:add_item', 'inv:remove_item', 'inv:update_qty', 'map:get_state', 'map:move_token', 'map:explore_fog', 'map:drag_token', 'campaign:sync',
   'turn:finish', 'map:measure', 'map:clear_measure', 'map:toggle_door', 'map:toggle_torch',
   'token:get_conditions_catalogue', 'scene:list', 'scene:trigger_teleporter', 'investigation:get',
   'investigation:add_clue', 'investigation:add_deduction', 'investigation:add_link',
@@ -26,6 +26,8 @@ function authorize(event, socket, data, services) {
   const room = roomManager.rooms.get(roomId);
   if (room?._restoring) throw new Error('Restauration en cours.');
   if (data?.epoch && data.epoch !== room.epoch) throw new Error('État périmé. Rechargez la campagne.');
+  // La scène a pu changer pendant que la commande voyageait : elle visait l'ancienne.
+  if (data?.onScene && room && data.onScene !== room.activeSceneId) throw new Error('La scène vient de changer : action annulée.');
   if (membership.role === 'mj') return;
   if (!MEMBER_EVENTS.has(event)) throw new Error('Action réservée au MJ.');
   const character = room.characters.find(c => c.ownerId === identityId);

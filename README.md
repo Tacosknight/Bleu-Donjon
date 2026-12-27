@@ -101,7 +101,7 @@ L'application assure une synchronisation multijoueur en temps réel via WebSocke
 - **Torches héroïques portatives :** Rayon lumineux de 12 m activable par chaque héros (`T` ou bouton d'interface).
 - **Foyers lumineux & Braseros fixes (MJ) :** Dépôt libre de braseros de 12 m sur la carte (`L`) avec suppression au clic droit.
 - **Exploration persistante du brouillard :** Les zones explorées restent visibles en mémoire pour les aventuriers.
-- **Pinceaux de brouillard pour le MJ :** Révélation au rectangle (`F`), masquage au rectangle (`H`), ou réinitialisation globale (`Shift + F`).
+- **Pinceaux de brouillard pour le MJ :** Révéler ou masquer (`J` pour basculer) au rectangle (`F`), au cercle (`H`) ou au polygone (`Shift + H`), ou tout recouvrir (`Shift + F`).
 
 #### 6. Murs, Gouffres & Portes Interactives
 - **Murs de pierre (`W`) :** Segments opaques bloquant à la fois le regard et le passage physique.
@@ -194,7 +194,11 @@ L'application assure une synchronisation multijoueur en temps réel via WebSocke
 │   │   └── screens.css         # Mise en page de chaque écran
 │   ├── fonts/                  # Federo, Hanken Grotesk (SIL OFL 1.1)
 │   ├── js/
-│   │   ├── app.js              # Moteur Canvas, Ghost Pathing, Web Audio, Socket.io, raccourcis
+│   │   ├── app.js              # Interface, outils et raccourcis
+│   │   ├── network.js          # Réception de l'état, différences, glissements, latence
+│   │   ├── map-vision.js       # Vision et brouillard
+│   │   ├── map-render.js       # Dessin de la carte
+│   │   ├── shared/             # Code commun au serveur et au navigateur
 │   │   ├── features/
 │   │   │   ├── campaign-ui.js  # Menu Campagne et ses fenêtres
 │   │   │   ├── combat-ui.js    # Initiative et éditeur de pion
@@ -330,7 +334,8 @@ Accès par défaut : `http://localhost:3000`
 | `X` | MJ | Démolir un mur, gouffre ou porte |
 | `L` / `Shift + L` | MJ | Poser / Retirer un foyer lumineux (brasero 12 m) |
 | `N` | MJ | Basculer Plein Jour / Nuit Obscure |
-| `F` / `H` / `Shift + F` | MJ | Révéler / Masquer / Réinitialiser le brouillard |
+| `F` / `H` / `Shift + H` | MJ | Brouillard : rectangle / cercle / polygone |
+| `J` / `Shift + F` | MJ | Basculer entre révéler et masquer / tout recouvrir |
 | `1` à `8` | MJ | Poser des zones de terrain / danger et dissiper |
 | `Shift + 1` à `5` | MJ | Poser des pièges secrets et passage dérobé |
 | `K` | MJ | Ouvrir le panneau de contrôle des pièges |
@@ -394,7 +399,11 @@ The application delivers real-time multiplayer synchronization via WebSockets wi
 │   │   └── screens.css         # Layout of each screen
 │   ├── fonts/                  # Federo, Hanken Grotesk (SIL OFL 1.1)
 │   ├── js/
-│   │   ├── app.js              # Canvas engine, ghost pathing, Web Audio, Socket.io, shortcuts
+│   │   ├── app.js              # UI, tools and shortcuts
+│   │   ├── network.js          # State sync, patches, live drags, latency
+│   │   ├── map-vision.js       # Vision and fog
+│   │   ├── map-render.js       # Map drawing
+│   │   ├── shared/             # Code shared by server and browser
 │   │   ├── features/
 │   │   │   ├── campaign-ui.js  # Campaign menu and dialogs
 │   │   │   ├── combat-ui.js    # Initiative and token editor

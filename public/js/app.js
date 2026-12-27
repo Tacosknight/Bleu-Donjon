@@ -686,7 +686,6 @@ function applyRolePermissions() {
   // Les outils de campagne (campaign-ui.js) suivent la visibilité de ce bouton
   document.getElementById('btn-save-room')?.classList.toggle('hidden', !(isJoined && isMJ));
 
-  rebuildFogCanvas();
   requestMapRender();
   updateForgeModeUI();
 }
@@ -979,6 +978,9 @@ function emitVitalsUpdate(slot, hpChange = 0, energyChange = 0) {
   });
 }
 
+// Valeurs affichées à l'ouverture de la fiche : le serveur refuse d'écraser un changement survenu depuis
+let editExpect = null;
+
 /**
  * Ouvre la modale d'édition MJ et pré-remplit les champs avec les données actuelles
  */
@@ -997,6 +999,7 @@ function openMjEditModal(slot) {
   editEnergyInput.value = char.energy;
   editMaxEnergyInput.value = char.maxEnergy;
 
+  editExpect = { name: char.name, class: char.class, hp: char.hp, maxHp: char.maxHp, energy: char.energy, maxEnergy: char.maxEnergy };
   editModal.classList.remove('hidden');
 }
 
@@ -1341,7 +1344,7 @@ document.addEventListener('DOMContentLoaded', () => {
       socket.emit('char:update_full', {
         roomId: CURRENT_ROOM,
         slot,
-        role: CURRENT_ROLE,
+        expect: editExpect,
         fields: {
           name,
           class: charClass,
@@ -1354,7 +1357,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (response?.success) {
           closeMjEditModal();
         } else {
-          notify(`Erreur : ${response?.error || 'Échec de la mise à jour'}`);
+          if (response?.current) Object.assign(editExpect, response.current);
+          notify(response?.error || 'La fiche n’a pas pu être enregistrée.');
         }
       });
     });
@@ -1798,7 +1802,7 @@ let tacticalMapState = {
   lightingMode: 'day', // 'day' ou 'night'
   lights: [],          // Sources de lumière fixes [{ id, x, y, radius, color, type, label, enabled }]
   tokens: [],
-  revealedAreas: [],
+  fog: { tiles: {} }, // Grille des cases connues (voir shared/fog-mask.js)
   walls: [],
   zones: [],           // Terrains difficiles et zones de danger [{ id, name, type, subType, shape, x, y, w, h, r, color, effect }]
   traps: [],           // Pièges et découvertes dissimulées [{ id, name, type, subType, x, y, r, dc, damage, condition, revealed, triggered, disarmed }]
@@ -1834,8 +1838,10 @@ let fogDrawState = {
   startX: 0,
   startY: 0,
   currentX: 0,
-  currentY: 0
+  currentY: 0,
+  points: []          // Sommets du polygone en cours
 };
+let fogHides = false; // Les outils de brouillard masquent au lieu de révéler
 
 let measureState = {
   isMeasuring: false,
@@ -1907,6 +1913,7 @@ let mapCtx = null;
 let mapContainer = null;
 let bgImage = null;
 let bgImageLoading = false;
+let bgImageUrl = null;
 let mapAnimationId = null;
 let cameraInitialized = false;
 
@@ -1957,7 +1964,6 @@ function updateTacticalMapState(newMap) {
   };
   if (!Array.isArray(tacticalMapState.tokens)) tacticalMapState.tokens = [];
   refreshCharacterConditions();
-  if (!Array.isArray(tacticalMapState.revealedAreas)) tacticalMapState.revealedAreas = [];
   if (!Array.isArray(tacticalMapState.walls)) tacticalMapState.walls = [];
   if (!Array.isArray(tacticalMapState.lights)) tacticalMapState.lights = [];
   if (!Array.isArray(tacticalMapState.zones)) tacticalMapState.zones = [];
@@ -1992,7 +1998,6 @@ function updateTacticalMapState(newMap) {
   refreshTrapsModalUI();
   refreshConditionsModalUI();
   updateMapSettingsUI();
-  rebuildFogCanvas();
   if (CURRENT_ROLE !== 'mj') {
     exploreCurrentPosition();
   }
@@ -2175,22 +2180,26 @@ async function preloadAllScenes(notify = false) {
  * Charge l'image d'arrière-plan de la carte (avec utilisation prioritaire du cache de préchargement)
  */
 function loadBackgroundImage(url) {
+  if (url && url === bgImageUrl && (bgImage || bgImageLoading)) {
+    if (bgImage && !cameraInitialized) centerMapCamera();
+    requestMapRender();
+    return;
+  }
+  bgImageUrl = url;
   if (!url) {
     bgImage = null;
     bgImageLoading = false;
-    rebuildFogCanvas();
     requestMapRender();
     return;
   }
 
   // 1. Vérifier si l'image est déjà disponible et prête dans le cache de préchargement
-  const activeSceneId = tacticalMapState.activeSceneId;
+  const activeSceneId = tacticalMapState.activeSceneId || tacticalMapState.id;
   if (activeSceneId && preloadedScenesCache.has(activeSceneId)) {
     const cached = preloadedScenesCache.get(activeSceneId);
     if (cached && cached.url === url && cached.loaded && cached.img?.complete && cached.img.naturalWidth > 0) {
       bgImage = cached.img;
       bgImageLoading = false;
-      rebuildFogCanvas();
       if (!cameraInitialized) {
         centerMapCamera();
       }
@@ -2205,7 +2214,6 @@ function loadBackgroundImage(url) {
       bgImage = cached.img;
       bgImageLoading = false;
       if (activeSceneId) preloadedScenesCache.set(activeSceneId, cached);
-      rebuildFogCanvas();
       if (!cameraInitialized) {
         centerMapCamera();
       }
@@ -2219,22 +2227,22 @@ function loadBackgroundImage(url) {
   const img = new Image();
   img.crossOrigin = 'anonymous';
   img.onload = () => {
+    if (bgImageUrl !== url) return;
     bgImage = img;
     bgImageLoading = false;
     if (activeSceneId) {
       preloadedScenesCache.set(activeSceneId, { url, img, loaded: true, error: false });
     }
-    rebuildFogCanvas();
     if (!cameraInitialized) {
       centerMapCamera();
     }
     requestMapRender();
   };
   img.onerror = () => {
+    if (bgImageUrl !== url) return;
     console.warn('[Battlemap] Impossible de charger l\'image de fond :', url);
     bgImage = null;
     bgImageLoading = false;
-    rebuildFogCanvas();
     requestMapRender();
   };
   img.src = url;
@@ -2420,7 +2428,9 @@ function setMapTool(toolName) {
   });
 
   document.getElementById('chalk-settings-bar')?.classList.toggle('hidden', toolName !== 'chalk');
-  document.getElementById('hud-fog-drawing-notice')?.classList.toggle('hidden', !(toolName.startsWith('fog-') && CURRENT_ROLE === 'mj'));
+  fogDrawState.isDrawing = false;
+  fogDrawState.points = [];
+  updateFogNotice();
 
   const measureNotice = document.getElementById('hud-measure-notice');
   if (measureNotice) {
@@ -2433,6 +2443,71 @@ function setMapTool(toolName) {
   else if (toolName === 'select') mapCanvas.style.cursor = 'default';
   else mapCanvas.style.cursor = toolName.endsWith('-delete') || toolName === 'chalk-eraser' ? 'pointer' : 'crosshair';
   requestMapRender();
+}
+
+/** Consigne affichée pendant l'usage d'un outil de brouillard. */
+function updateFogNotice() {
+  const notice = document.getElementById('hud-fog-drawing-notice');
+  if (!notice) return;
+  const verb = fogHides ? 'masquer' : 'révéler';
+  notice.textContent = mapActiveTool === 'fog-poly'
+    ? `Cliquez chaque sommet de la zone à ${verb}. Entrée ou double-clic pour finir, Échap pour annuler.`
+    : `Glissez sur la carte pour ${verb} une zone.`;
+  notice.classList.toggle('hidden', !(mapActiveTool.startsWith('fog-') && CURRENT_ROLE === 'mj'));
+}
+
+/** Les trois formes de brouillard révèlent, ou masquent à nouveau. */
+function setFogHides(hides) {
+  fogHides = hides;
+  document.querySelectorAll('[data-fog-mode]').forEach((button) => {
+    const isCurrent = (button.dataset.fogMode === 'hide') === hides;
+    button.classList.toggle('is-active', isCurrent);
+    button.setAttribute('aria-pressed', String(isCurrent));
+  });
+  updateFogNotice();
+  requestMapRender();
+}
+
+function sendFogArea(area) {
+  if (CURRENT_ROLE !== 'mj' || !CURRENT_ROOM) return;
+  socket.emit(fogHides ? 'map:hide_fog' : 'map:reveal_fog', { area }, (res) => {
+    if (!res?.success) notify(res?.error || 'Le brouillard n’a pas pu être modifié.');
+  });
+}
+
+function addFogPoint(x, y) {
+  const { points } = fogDrawState;
+  // Cliquer sur le premier sommet referme la forme
+  if (points.length >= 3 && Math.hypot(points[0].x - x, points[0].y - y) <= 12 / mapCamera.zoom) return finishFogPolygon();
+  points.push({ x: Math.round(x), y: Math.round(y) });
+  Object.assign(fogDrawState, { isDrawing: true, currentX: x, currentY: y });
+  requestMapRender();
+}
+
+function finishFogPolygon() {
+  const { points } = fogDrawState;
+  if (points.length < 3) return;
+  sendFogArea({ type: 'polygon', points });
+  cancelFogPolygon();
+}
+
+function cancelFogPolygon() {
+  fogDrawState.points = [];
+  fogDrawState.isDrawing = false;
+  requestMapRender();
+}
+
+/** Touches propres au polygone en cours ; renvoie true si la touche a servi. */
+function handleFogPolygonKey(key) {
+  if (mapActiveTool !== 'fog-poly' || !fogDrawState.points.length) return false;
+  if (key === 'Enter') finishFogPolygon();
+  else if (key === 'Escape') cancelFogPolygon();
+  else if (key === 'Backspace') {
+    fogDrawState.points.pop();
+    if (!fogDrawState.points.length) cancelFogPolygon();
+    requestMapRender();
+  } else return false;
+  return true;
 }
 
 /**
@@ -2527,18 +2602,19 @@ function initTacticalMapUI() {
   }
 
   // Réinitialiser le brouillard (MJ)
+  document.querySelectorAll('[data-fog-mode]').forEach((button) => button.addEventListener('click', () => setFogHides(button.dataset.fogMode === 'hide')));
+  mapCanvas.addEventListener('dblclick', () => {
+    if (mapActiveTool !== 'fog-poly' || !fogDrawState.points.length) return;
+    // Le second clic du double-clic a déjà ajouté un sommet au même endroit
+    fogDrawState.points.pop();
+    finishFogPolygon();
+  });
   const btnResetFog = document.getElementById('btn-reset-fog');
   if (btnResetFog) {
     btnResetFog.addEventListener('click', () => {
       if (CURRENT_ROLE !== 'mj' || !CURRENT_ROOM) return;
       if (confirm('Recouvrir toute la carte de brouillard pour les joueurs ?')) {
-        socket.emit('map:reset_fog', { roomId: CURRENT_ROOM, role: CURRENT_ROLE }, (res) => {
-          if (res?.success) {
-            tacticalMapState.revealedAreas = [];
-            rebuildFogCanvas();
-            requestMapRender();
-          }
-        });
+        socket.emit('map:reset_fog', {});
       }
     });
   }
@@ -2553,7 +2629,6 @@ function initTacticalMapUI() {
           if (res?.success) {
             tacticalMapState.walls = [];
             hoveredWall = null;
-            rebuildFogCanvas();
             requestMapRender();
           }
         });
@@ -2571,7 +2646,6 @@ function initTacticalMapUI() {
         if (res?.success) {
           tacticalMapState.lightingMode = res.lightingMode;
           updateMapSettingsUI();
-          rebuildFogCanvas();
           requestMapRender();
         }
       });
@@ -2587,7 +2661,6 @@ function initTacticalMapUI() {
         socket.emit('map:clear_lights', { roomId: CURRENT_ROOM, role: CURRENT_ROLE }, (res) => {
           if (res?.success) {
             tacticalMapState.lights = [];
-            rebuildFogCanvas();
             requestMapRender();
           }
         });
@@ -2615,7 +2688,6 @@ function initTacticalMapUI() {
         if (res?.success) {
           targetToken.hasTorch = res.hasTorch;
           updateMapSettingsUI();
-          rebuildFogCanvas();
           requestMapRender();
         }
       });
@@ -2644,7 +2716,6 @@ function initTacticalMapUI() {
           socket.emit('map:remove_light', { roomId: CURRENT_ROOM, lightId: clickedLight.id, role: CURRENT_ROLE }, (res) => {
             if (res?.success) {
               tacticalMapState.lights = (tacticalMapState.lights || []).filter((l) => l.id !== clickedLight.id);
-              rebuildFogCanvas();
               requestMapRender();
             }
           });
@@ -2661,7 +2732,6 @@ function initTacticalMapUI() {
             if (res?.success && res.door) {
               const idx = (tacticalMapState.walls || []).findIndex((w) => w.id === res.door.id);
               if (idx !== -1) tacticalMapState.walls[idx] = res.door;
-              rebuildFogCanvas();
               requestMapRender();
             }
           });
@@ -2673,7 +2743,6 @@ function initTacticalMapUI() {
             if (res?.success) {
               tacticalMapState.walls = (tacticalMapState.walls || []).filter((w) => w.id !== clickedWall.id);
               hoveredWall = null;
-              rebuildFogCanvas();
               requestMapRender();
             }
           });
@@ -2762,7 +2831,6 @@ function initTacticalMapUI() {
           if (res?.success && res.light) {
             if (!Array.isArray(tacticalMapState.lights)) tacticalMapState.lights = [];
             tacticalMapState.lights.push(res.light);
-            rebuildFogCanvas();
             requestMapRender();
           }
         });
@@ -2790,7 +2858,6 @@ function initTacticalMapUI() {
             if (res?.success) {
               tacticalMapState.walls = (tacticalMapState.walls || []).filter((w) => w.id !== targetWall.id);
               hoveredWall = null;
-              rebuildFogCanvas();
               requestMapRender();
             }
           });
@@ -3013,7 +3080,6 @@ function initTacticalMapUI() {
             if (res?.success && res.door) {
               const idx = (tacticalMapState.walls || []).findIndex((w) => w.id === res.door.id);
               if (idx !== -1) tacticalMapState.walls[idx] = res.door;
-              rebuildFogCanvas();
               requestMapRender();
             } else if (res?.locked) {
               notify('La porte est verrouillée.');
@@ -3050,6 +3116,10 @@ function initTacticalMapUI() {
       }
 
       // Outils Révélation du Brouillard (MJ uniquement)
+      if (mapActiveTool === 'fog-poly' && CURRENT_ROLE === 'mj') {
+        addFogPoint(worldX, worldY);
+        return;
+      }
       if ((mapActiveTool === 'fog-rect' || mapActiveTool === 'fog-circle') && CURRENT_ROLE === 'mj') {
         fogDrawState.isDrawing = true;
         fogDrawState.startX = worldX;
@@ -3158,19 +3228,11 @@ function initTacticalMapUI() {
         }
       }
 
-      // Émission throttled à ~30ms pour un suivi fluide côté clients distants sans saturer la bande passante
+      // Aperçu pour la table, une quinzaine de fois par seconde ; seul le lâcher compte
       const now = Date.now();
-      if (now - lastMoveEmitTime > 30 && CURRENT_ROOM) {
+      if (now - lastMoveEmitTime > 65 && CURRENT_ROOM) {
         lastMoveEmitTime = now;
-        socket.emit('map:move_token', { epoch: CURRENT_EPOCH,
-          roomId: CURRENT_ROOM,
-          tokenId: draggedToken.id,
-          x: draggedToken.x,
-          y: draggedToken.y,
-          preview: true,
-          ignoreWalls: dragIgnoresWalls,
-          role: CURRENT_ROLE
-        });
+        socket.volatile.emit('map:drag_token', { tokenId: draggedToken.id, x: Math.round(draggedToken.x), y: Math.round(draggedToken.y) });
       }
 
       requestMapRender();
@@ -3475,7 +3537,6 @@ function initTacticalMapUI() {
             if (!tacticalMapState.walls.some((w) => w.id === res.wall.id)) {
               tacticalMapState.walls.push(res.wall);
             }
-            rebuildFogCanvas();
             requestMapRender();
           }
         });
@@ -3539,7 +3600,6 @@ function initTacticalMapUI() {
       const movedTokenId = draggedToken.id;
       if (CURRENT_ROOM) {
         socket.emit('map:move_token', {
-          epoch: CURRENT_EPOCH,
           operationId: newOperationId(),
           roomId: CURRENT_ROOM,
           tokenId: movedTokenId,
@@ -3552,6 +3612,7 @@ function initTacticalMapUI() {
             if (index !== -1) tacticalMapState.tokens[index] = response.token;
           } else if (response?.error) {
             notify(response.error);
+            socket.emit('map:drag_token', { tokenId: movedTokenId, end: true });
           }
           requestMapRender();
         });
@@ -3563,7 +3624,7 @@ function initTacticalMapUI() {
       requestMapRender();
     }
 
-    if (fogDrawState.isDrawing && CURRENT_ROLE === 'mj') {
+    if (fogDrawState.isDrawing && mapActiveTool !== 'fog-poly' && CURRENT_ROLE === 'mj') {
       fogDrawState.isDrawing = false;
       let area = null;
 
@@ -3584,19 +3645,7 @@ function initTacticalMapUI() {
         }
       }
 
-      if (area && CURRENT_ROOM) {
-        socket.emit('map:reveal_fog', {
-          roomId: CURRENT_ROOM,
-          role: CURRENT_ROLE,
-          area
-        }, (res) => {
-          if (res?.success && res.area) {
-            tacticalMapState.revealedAreas.push(res.area);
-            rebuildFogCanvas();
-            requestMapRender();
-          }
-        });
-      }
+      if (area) sendFogArea(area);
       requestMapRender();
     }
   });
@@ -5572,7 +5621,6 @@ function toggleNearestDoor() {
       if (res?.success && res.door) {
         const idx = (tacticalMapState.walls || []).findIndex((w) => w.id === res.door.id);
         if (idx !== -1) tacticalMapState.walls[idx] = res.door;
-        rebuildFogCanvas();
         requestMapRender();
         showShortcutTriggerFeedback(res.door.isOpen ? 'Porte ouverte' : 'Porte fermée');
       } else if (res?.locked) {
@@ -5633,9 +5681,11 @@ const TACTICAL_SHORTCUTS = {
       items: [
         { key: 'L', action: 'Poser un brasero', run: () => setMapTool('light') },
         { key: 'N', action: 'Passer du jour à la nuit', run: () => document.getElementById('btn-toggle-day-night')?.click() },
-        { key: 'F', action: 'Révéler un rectangle', run: () => setMapTool('fog-rect') },
-        { key: 'H', action: 'Révéler un cercle', run: () => setMapTool('fog-circle') },
+        { key: 'F', action: 'Brouillard : rectangle', run: () => setMapTool('fog-rect') },
+        { key: 'H', action: 'Brouillard : cercle', run: () => setMapTool('fog-circle') },
         { key: 'Shift + F', action: 'Recouvrir toute la carte', run: () => document.getElementById('btn-reset-fog')?.click() },
+        { key: 'Shift + H', action: 'Brouillard : polygone', run: () => setMapTool('fog-poly') },
+        { key: 'J', action: 'Brouillard : révéler ou masquer', run: () => { setFogHides(!fogHides); if (!mapActiveTool.startsWith('fog-')) setMapTool('fog-rect'); } },
       ]
     },
     {
@@ -5843,6 +5893,7 @@ function initTacticalShortcutsUI() {
 
   window.addEventListener('keydown', (e) => {
     if (!isTacticalMapActive() || isUserTyping() || isAnyModalOpen() || e.isComposing || e.keyCode === 229 || e.repeat || e.ctrlKey || e.altKey || e.metaKey || e.defaultPrevented) return;
+    if (handleFogPolygonKey(e.key)) { e.preventDefault(); return; }
     // Ne pas intercepter la navigation ou l'activation d'un contrôle focalisé.
     if ((e.key === 'Enter' || e.key === ' ') && document.activeElement?.closest('button, a, [role="button"]')) return;
     const item = shortcutItems.find((entry) => {

@@ -277,6 +277,11 @@ button.initiative-name:hover { text-decoration: underline; text-underline-offset
 .party-row .gauge { grid-column: 2 / -1; height: 6px; }
 .party-row.is-turn { background: var(--gm); }
 
+.latency { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 6px 14px; border-bottom: var(--line); color: var(--ink-soft); font-size: var(--text-s); }
+.latency:empty { display: none; }
+.latency strong { color: var(--ink); font-weight: 600; }
+.latency .is-slow strong { color: var(--blood); }
+
 .log { display: flex; flex: 1; flex-direction: column; min-height: 0; background: var(--paper); }
 .log-filter { padding: 8px 14px; border-bottom: var(--line); }
 #table-log { flex: 1; min-height: 0; padding: 4px 14px 12px; overflow: auto; }

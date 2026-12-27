@@ -169,17 +169,11 @@ function renderTacticalMap() {
     const isDragged = draggedToken && draggedToken.id === token.id;
     drawToken(mapCtx, token, isHovered, isDragged);
   });
+  drawLiveDrags(mapCtx);
 
   // 5. Calque de Brouillard de Guerre dynamique (occulté par les murs)
   if (tacticalMapState.fogEnabled) {
-    rebuildFogCanvas();
-    if (offscreenFogCanvas) {
-      mapCtx.drawImage(offscreenFogCanvas, 0, 0, worldW, worldH);
-    }
-    // Pour les joueurs : voile d'exploration semi-transparent (55%) sur le terrain révélé hors vision active
-    if (CURRENT_ROLE !== 'mj') {
-      drawPlayerExplorationShroud(mapCtx, worldW, worldH);
-    }
+    drawFog(mapCtx, worldW, worldH);
     // Pour le MJ : contours arcaniques du champ de vision des joueurs
     if (CURRENT_ROLE === 'mj') {
       drawPlayerVisionOutlines(mapCtx);
@@ -190,31 +184,7 @@ function renderTacticalMap() {
   drawGmNotes(mapCtx, tacticalMapState.notes);
 
   // 6. Prévisualisation en direct lors du tracé de brouillard par le MJ
-  if (fogDrawState.isDrawing && CURRENT_ROLE === 'mj') {
-    mapCtx.save();
-    mapCtx.strokeStyle = MAP_THEME.line;
-    mapCtx.fillStyle = 'rgba(255, 255, 255, 0.3)';
-    mapCtx.lineWidth = 2;
-    mapCtx.setLineDash([6, 4]);
-
-    if (mapActiveTool === 'fog-circle') {
-      const dx = fogDrawState.currentX - fogDrawState.startX;
-      const dy = fogDrawState.currentY - fogDrawState.startY;
-      const r = Math.hypot(dx, dy);
-      mapCtx.beginPath();
-      mapCtx.arc(fogDrawState.startX, fogDrawState.startY, r, 0, Math.PI * 2);
-      mapCtx.fill();
-      mapCtx.stroke();
-    } else if (mapActiveTool === 'fog-rect') {
-      const x = Math.min(fogDrawState.startX, fogDrawState.currentX);
-      const y = Math.min(fogDrawState.startY, fogDrawState.currentY);
-      const w = Math.abs(fogDrawState.currentX - fogDrawState.startX);
-      const h = Math.abs(fogDrawState.currentY - fogDrawState.startY);
-      mapCtx.fillRect(x, y, w, h);
-      mapCtx.strokeRect(x, y, w, h);
-    }
-    mapCtx.restore();
-  }
+  if (fogDrawState.isDrawing && CURRENT_ROLE === 'mj') drawFogPreview(mapCtx);
 
   // 6b. Prévisualisation en direct lors du tracé d'un mur, gouffre ou porte par le MJ
   if (wallDrawState.isDrawing && CURRENT_ROLE === 'mj') {
@@ -496,54 +466,6 @@ function sendMapPing(worldX, worldY) {
 }
 
 /**
- * Calcule le score de Perception Passive d'un personnage (Base 10 + Modificateurs de caractéristiques, classe, race et conditions)
- */
-function calculatePassivePerception(char, token) {
-  let base = 10;
-  if (char && char.attributes) {
-    const intVal = Number(char.attributes.intelligence) || 10;
-    const dexVal = Number(char.attributes.dexterite) || 10;
-    const mod = Math.floor((Math.max(intVal, dexVal) - 10) / 2);
-    base += mod;
-  }
-
-  // Bonus de classe (spécialistes de la détection et du pistage)
-  if (char) {
-    const vocation = (char.class || char.vocation || '').toLowerCase();
-    if (vocation.includes('rodeur') || vocation.includes('rôdeur')) {
-      base += 3; // Œil du Faucon & Pistage
-    } else if (vocation.includes('voleur')) {
-      base += 2; // Sens des pièges & embuscades
-    } else if (vocation.includes('clerc')) {
-      base += 2; // Vigilance sacrée
-    }
-
-    // Bonus de race (sens aiguisés)
-    const race = (char.race || '').toLowerCase();
-    if (race.includes('elfe')) {
-      base += 2; // Sens elfiques affûtés
-    } else if (race.includes('gnome')) {
-      base += 1; // Curiosité observatrice
-    }
-  }
-
-  // Impact des altérations tactiques
-  if (token) {
-    if (hasTokenCondition(token, 'blinded')) {
-      return 0; // Obscurité totale : perception visuelle nulle
-    }
-    if (hasTokenCondition(token, 'confused')) {
-      base -= 5;
-    }
-    if (hasTokenCondition(token, 'blessed')) {
-      base += 2;
-    }
-  }
-
-  return Math.max(0, base);
-}
-
-/**
  * Vérifie si un point (px, py) se trouve à l'intérieur d'une zone (rectangle ou cercle)
  */
 function isPointInZone(px, py, zone) {
@@ -676,56 +598,6 @@ function findTriggeredTrapAlongPath(path, tokenRadius = 20) {
     }
   }
   return null;
-}
-
-/**
- * Vérifie automatiquement si le score de Perception Passive du joueur connecté
- * permet de déceler des pièges dissimulés dans son champ de vision
- */
-function checkPassivePerceptionForTraps() {
-  return; // Perception is authoritative on the server.
-  if (CURRENT_ROLE === 'mj') return;
-  const myToken = getMyPlayerToken();
-  if (!myToken) return;
-
-  const char = [...charactersCache.values()].find(
-    (c) => c && (c.slot === myToken.slot || (myToken.name && c.name && c.name.toLowerCase() === myToken.name.toLowerCase()))
-  );
-  const passiveScore = calculatePassivePerception(char, myToken);
-  const visionRadius = getTokenVisionRadius(myToken);
-  const walls = (tacticalMapState.walls || []).filter((w) => w.blocksLight !== false);
-  const unrevealedTraps = (tacticalMapState.traps || []).filter((t) => !t.revealed && !t.triggered && !t.disarmed);
-
-  unrevealedTraps.forEach((trap) => {
-    const d = Math.hypot(trap.x - myToken.x, trap.y - myToken.y);
-    // Portée de détection : dans la limite de la vision ou 200px (4 cases)
-    if (d <= Math.min(visionRadius, 200)) {
-      let lineBlocked = false;
-      for (let i = 0; i < walls.length; i++) {
-        const w = walls[i];
-        if (doSegmentsIntersect(myToken.x, myToken.y, trap.x, trap.y, w.x1, w.y1, w.x2, w.y2)) {
-          lineBlocked = true;
-          break;
-        }
-      }
-      if (!lineBlocked) {
-        if (passiveScore >= (trap.dc || 12)) {
-          // Révélation automatique du piège
-          trap.revealed = true;
-          if (CURRENT_ROOM) {
-            socket.emit('map:reveal_trap', {
-              roomId: CURRENT_ROOM,
-              trapId: trap.id,
-              characterName: char ? char.name : myToken.name,
-              score: passiveScore,
-              dc: trap.dc || 12
-            });
-          }
-          requestMapRender();
-        }
-      }
-    }
-  });
 }
 
 /**

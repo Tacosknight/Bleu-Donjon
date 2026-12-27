@@ -12,7 +12,7 @@ const { drainCommands } = require('./security/authorization');
 const { createOriginCheck, shareableOrigins } = require('./security/origins');
 const initSocketServer = require('./sockets');
 
-async function createServer({ dataDirectory, allowedOrigins = ['http://localhost:3000'], allowLan = false, secureCookies = false, debounceDelay = 1000 } = {}) {
+async function createServer({ dataDirectory, allowedOrigins = ['http://localhost:3000'], allowLan = false, secureCookies = false, debounceDelay = 1000, latency } = {}) {
   if (!dataDirectory) throw new Error('An explicit dataDirectory is required');
   const directory = path.resolve(dataDirectory);
   const roomManager = new RoomManager(path.join(directory, 'rooms.json'), debounceDelay);
@@ -79,11 +79,12 @@ async function createServer({ dataDirectory, allowedOrigins = ['http://localhost
   });
   const server = http.createServer(app);
   services.shareableOrigins = () => shareableOrigins({ allowedOrigins, allowLan, port: server.address()?.port });
-  const io = initSocketServer(server, services, { isAllowedOrigin });
+  const io = initSocketServer(server, services, { isAllowedOrigin, latency });
   let closing;
   function close() {
     if (!closing) closing = (async () => {
       services.closing = true;
+      io.stopLatency();
       for (const socket of io.sockets.sockets.values()) socket.disconnect(true);
       await new Promise(resolve => io.close(resolve));
       await drainCommands(services);

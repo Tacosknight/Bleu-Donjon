@@ -117,6 +117,7 @@ kbd {
 .open > .menu { display: block; }
 .menu-title { padding: 6px 10px; font-weight: 700; }
 .menu-note { padding: 8px 10px 4px; color: var(--ink-soft); font-size: var(--text-s); }
+.menu-segments { margin: 4px 10px 6px; }
 .menu hr { margin: 6px 0; border: 0; border-top: var(--line); }
 .menu-item {
   display: flex;

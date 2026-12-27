@@ -1,5 +1,6 @@
 const tactical = require('../rules/tactical');
 const { projectMap } = require('../security/projections');
+const { assertUnchanged } = require('../rules/conflicts');
 const { isUserMJ, getPlayerCharacter } = require('./context');
 const movements = new WeakMap();
 const operations = new WeakMap();
@@ -64,6 +65,45 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
   }
 
   /**
+   * Pion que ce participant a le droit de déplacer maintenant, sinon une erreur.
+   * Vaut pour le déplacement lui-même et pour son aperçu en direct.
+   */
+  function movable(roomId, tokenId) {
+    const isMJ = isUserMJ(socket, roomId);
+    const room = roomManager.getRoom(roomId);
+    const mapState = roomManager.getMapState(roomId);
+    const token = mapState.tokens.find((t) => t.id === tokenId);
+    if (!token) throw new Error(`Pion introuvable : ${tokenId}`);
+    if (token.locked) throw new Error('Pion verrouillé.');
+    const settings = roomManager.getSettings(roomId);
+    if (!isMJ) {
+      if (settings.movementPaused) throw new Error('Le MJ a suspendu les déplacements.');
+      const myChar = getPlayerCharacter(socket, roomId);
+      if (!myChar) throw new Error('Vous devez avoir un personnage actif pour déplacer un pion.');
+      // Un joueur ne déplace que son propre pion, et uniquement pendant son tour
+      if (token.type !== 'player' || myChar.slot == null || token.slot !== myChar.slot) {
+        throw new Error('Action refusée : vous ne pouvez déplacer que votre propre pion.');
+      }
+      const currentTurn = mapState.currentTurn;
+      if (currentTurn && currentTurn.slot !== myChar.slot) {
+        throw new Error(`Ce n'est pas votre tour d'agir ! (Tour actif : ${projectMap(room, { role: 'player', identityId: socket.data.identityId }).currentTurn?.name || 'autre combattant'})`);
+      }
+    }
+    return { isMJ, room, mapState, token, settings };
+  }
+
+  /** Révèle à la table ce que voit ce héros, si son joueur est connecté. */
+  function exploreFrom(roomId, tokenId) {
+    const map = roomManager.getMapState(roomId);
+    const token = map.tokens.find((t) => t.id === tokenId && t.type === 'player');
+    const character = token && roomManager.getRoom(roomId).characters.find((c) => c.slot === token.slot);
+    if (!character?.ownerId) return false;
+    const online = [...(socket.nsp?.sockets?.values() || [])].some((s) => s.data.roomId === roomId && s.data.identityId === character.ownerId);
+    const area = online && tactical.explorationPolygon(token, character, map);
+    return area ? roomManager.paintFog(roomId, area) : false;
+  }
+
+  /**
    * Récupération de l'état de la carte (map:get_state)
    */
   socket.on('map:get_state', (data, callback) => {
@@ -122,7 +162,7 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
   socket.on('map:move_token', (data, callback) => {
     try {
       const roomId = data?.roomId || socket.data?.roomId || 'table-ronde';
-      const { tokenId, x, y, role } = data || {};
+      const { tokenId, x, y } = data || {};
 
       if (!tokenId) {
         throw new Error('Identifiant de pion manquant.');
@@ -131,36 +171,7 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
         throw new Error('Coordonnées de pion invalides.');
       }
 
-      const isMJ = isUserMJ(socket, roomId, role);
-      const room = roomManager.getRoom(roomId);
-      const mapState = roomManager.getMapState(roomId);
-      const token = mapState.tokens.find((t) => t.id === tokenId);
-
-      if (!token) {
-        throw new Error(`Pion introuvable : ${tokenId}`);
-      }
-
-      if (token.locked) throw new Error('Pion verrouillé.');
-      const settings = roomManager.getSettings(roomId);
-      if (!isMJ && settings.movementPaused) throw new Error('Le MJ a suspendu les déplacements.');
-
-      // Si le client n'est pas MJ, il ne peut déplacer que son propre pion et uniquement pendant son tour
-      if (!isMJ) {
-        const myChar = getPlayerCharacter(socket, roomId);
-        if (!myChar) {
-          throw new Error('Vous devez avoir un personnage actif pour déplacer un pion.');
-        }
-        const isOwner = token.type === 'player' && token.slot === myChar.slot && myChar.slot != null;
-        if (!isOwner) {
-          throw new Error('Action refusée : vous ne pouvez déplacer que votre propre pion.');
-        }
-
-        // Vérification de tour actif
-        const currentTurn = mapState.currentTurn;
-        if (currentTurn && currentTurn.slot !== myChar.slot) {
-          throw new Error(`Ce n'est pas votre tour d'agir ! (Tour actif : ${projectMap(room, { role: 'player', identityId: socket.data.identityId }).currentTurn?.name || 'autre combattant'})`);
-        }
-      }
+      const { isMJ, room, mapState, token, settings } = movable(roomId, tokenId);
 
       let byRoom = movements.get(roomManager);
       if (!byRoom) movements.set(roomManager, byRoom = new Map());
@@ -199,7 +210,10 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
       }
       socket.to(roomId).emit('map:token_moved', { roomId, tokenId, x: updatedToken.x, y: updatedToken.y });
       const response = { success: true, token: { ...updatedToken } };
-      if (token.type === 'player') enterTeleporter(roomId, mapState, tokenId, origin, updatedToken);
+      if (token.type === 'player') {
+        enterTeleporter(roomId, mapState, tokenId, origin, updatedToken);
+        exploreFrom(roomId, tokenId);
+      }
       if (opKey) { cache.set(opKey, { tokenId, x, y, response }); if (cache.size > 5000) cache.delete(cache.keys().next().value); }
       if (typeof callback === 'function') callback(response);
     } catch (err) {
@@ -253,11 +267,12 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
     try {
       const roomId = socket.data.roomId;
       if (!isUserMJ(socket, roomId)) throw new Error('Seul le Maître du Jeu peut modifier un pion.');
+      assertUnchanged(roomManager.getMapState(roomId).tokens.find((t) => t.id === data?.tokenId), data?.expect);
       const token = roomManager.updateToken(roomId, data?.tokenId, data?.fields);
       io.to(roomId).emit('map:token_updated', { roomId, tokenId: token.id, token });
       callback?.({ success: true, token });
     } catch (err) {
-      callback?.({ success: false, error: err.message });
+      callback?.({ success: false, error: err.message, ...(err.current && { current: err.current }) });
     }
   });
 
@@ -299,63 +314,48 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
   });
 
   /**
-   * Révélation d'une zone du brouillard de guerre par le MJ (map:reveal_fog)
+   * Aperçu d'un pion en cours de glissement (map:drag_token). Rien n'est modifié :
+   * seuls les participants qui voient cet endroit en reçoivent la position.
    */
-  socket.on('map:reveal_fog', (data, callback) => {
+  socket.on('map:drag_token', (data) => {
+    const { roomId } = socket.data;
+    const { tokenId, x, y, end } = data || {};
     try {
-      const roomId = data?.roomId || socket.data?.roomId || 'table-ronde';
-      const { area, role } = data || {};
-
-      if (!isUserMJ(socket, roomId, role)) {
-        throw new Error('Seul le Maître du Jeu peut dissiper le brouillard de guerre.');
-      }
-
-      if (!area || typeof area !== 'object') {
-        throw new Error('Zone géométrique invalide.');
-      }
-
-      const revealedArea = roomManager.revealFog(roomId, area);
-
-      io.to(roomId).emit('map:fog_revealed', {
-        roomId,
-        area: revealedArea
-      });
-
-      if (typeof callback === 'function') {
-        callback({ success: true, area: revealedArea });
-      }
-    } catch (err) {
-      console.error('[MapHandler Error] map:reveal_fog :', err.message);
-      if (typeof callback === 'function') {
-        callback({ success: false, error: err.message });
-      }
-    }
+      movable(roomId, tokenId);
+      if (end) socket.to(roomId).emit('map:token_dragged', { tokenId, end: true });
+      else if (Number.isFinite(x) && Number.isFinite(y)) socket.to(roomId).emit('map:token_dragged', { tokenId, x: Math.round(x), y: Math.round(y), by: socket.data.user?.username });
+    } catch { /* L'aperçu est facultatif : le refus viendra du déplacement réel. */ }
   });
 
   /**
-   * Révélation automatique de brouillard de guerre lors de l'exploration par un joueur (map:explore_fog)
-   * Le brouillard exploré est commun à toute la table.
+   * Brouillard manuel du MJ : révéler (map:reveal_fog) ou masquer à nouveau (map:hide_fog)
+   * un rectangle, un cercle ou un polygone. La table reçoit les seules tuiles modifiées.
+   */
+  for (const [event, reveal] of [['map:reveal_fog', true], ['map:hide_fog', false]]) {
+    socket.on(event, (data, callback) => {
+      try {
+        const { roomId } = socket.data;
+        if (!isUserMJ(socket, roomId)) throw new Error('Seul le Maître du Jeu peut modifier le brouillard.');
+        callback?.({ success: true, changed: roomManager.paintFog(roomId, data?.area, reveal) });
+      } catch (err) {
+        callback?.({ success: false, error: err.message });
+      }
+    });
+  }
+
+  /**
+   * Exploration depuis la position du joueur (map:explore_fog) : à l'arrivée sur une
+   * scène ou quand sa lumière change. Les déplacements explorent d'eux-mêmes.
    */
   socket.on('map:explore_fog', (data, callback) => {
     try {
-      const roomId = data?.roomId || socket.data?.roomId || 'table-ronde';
+      const { roomId } = socket.data;
       const character = getPlayerCharacter(socket, roomId);
-      const map = roomManager.getMapState(roomId);
-      const token = character && map.tokens.find(t => t.type === 'player' && t.slot === character.slot);
+      const token = character && roomManager.getMapState(roomId).tokens.find(t => t.type === 'player' && t.slot === character.slot);
       if (!token) throw new Error('Pion joueur requis.');
-      const area = tactical.explorationPolygon(token, character, map);
-      if (!area) { callback?.({ success: true }); return; }
-      const revealedArea = roomManager.revealFog(roomId, area);
-      io.to(roomId).emit('map:fog_revealed', { roomId, area: revealedArea });
-
-      if (typeof callback === 'function') {
-        callback({ success: true, area: revealedArea });
-      }
+      callback?.({ success: true, changed: exploreFrom(roomId, token.id) });
     } catch (err) {
-      console.error('[MapHandler Error] map:explore_fog :', err.message);
-      if (typeof callback === 'function') {
-        callback({ success: false, error: err.message });
-      }
+      callback?.({ success: false, error: err.message });
     }
   });
 
@@ -364,27 +364,12 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
    */
   socket.on('map:reset_fog', (data, callback) => {
     try {
-      const roomId = data?.roomId || socket.data?.roomId || 'table-ronde';
-      const { role } = data || {};
-
-      if (!isUserMJ(socket, roomId, role)) {
-        throw new Error('Seul le Maître du Jeu peut réinitialiser le brouillard de guerre.');
-      }
-
+      const { roomId } = socket.data;
+      if (!isUserMJ(socket, roomId)) throw new Error('Seul le Maître du Jeu peut réinitialiser le brouillard de guerre.');
       roomManager.resetFog(roomId);
-
-      io.to(roomId).emit('map:fog_reset', { roomId });
-
-      console.log(`[MapHandler] 🌫️ Brouillard réinitialisé dans "${roomId}"`);
-
-      if (typeof callback === 'function') {
-        callback({ success: true });
-      }
+      callback?.({ success: true });
     } catch (err) {
-      console.error('[MapHandler Error] map:reset_fog :', err.message);
-      if (typeof callback === 'function') {
-        callback({ success: false, error: err.message });
-      }
+      callback?.({ success: false, error: err.message });
     }
   });
 

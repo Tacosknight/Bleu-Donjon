@@ -9,6 +9,7 @@ Ce document décrit les changements en cours. Les tests utilisent uniquement des
 - Une seule instance écrivain par répertoire. Les commandes Socket.IO sont sérialisées ; les uploads HTTP restent un chemin distinct. Une erreur disque après renommage peut laisser un résultat durable incertain : ne pas supposer un rollback transactionnel.
 - Projections et contrôles couverts par des régressions ciblées, pas par un audit exhaustif de tous les événements. Ne pas déployer cette refonte en production sans recette et sauvegarde préalable.
 - Brouillard : les pixels d’une image déjà téléchargée ne sont pas confidentiels ; une information déjà révélée ne peut pas être retirée de la mémoire des joueurs.
+- Images : le navigateur les garde sept jours dans son cache privé ; retirer une image ne l’efface pas chez un joueur qui l’a déjà vue.
 
 ## Déploiement
 

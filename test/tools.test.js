@@ -58,12 +58,12 @@ test('scene duplication remaps references and resets state', async () => {
   s.walls = [{ id: 'wall' }]; s.props = [{ id: 'prop', linkedDoorId: 'wall' }];
   s.tokens = [{ id: 'p', type: 'player' }, { id: 'm', type: 'monster' }];
   s.teleporters = [{ id: 'a', targetSceneId: s.id, active: true }, { id: 'b', targetSceneId: 'else', active: true }];
-  s.revealedAreas = [{ x: 1 }]; s.turnSystem.active = true;
+  s.fog = { tiles: { '0,0': 'F' } }; s.turnSystem.active = true;
   const d = await tools.duplicateScene('x', s.id);
   assert.equal(d.tokens.length, 1); assert.notEqual(d.tokens[0].id, 'm');
   assert.equal(d.props[0].linkedDoorId, d.walls[0].id);
   assert.equal(d.teleporters[0].targetSceneId, d.id); assert.equal(d.teleporters[1].active, false);
-  assert.deepEqual(d.revealedAreas, []); assert.equal(d.turnSystem.active, false);
+  assert.deepEqual(d.fog, { tiles: {} }); assert.equal(d.turnSystem.active, false);
 });
 
 test('encounters instantiate independent reset tokens and history filters before pagination', async () => {
