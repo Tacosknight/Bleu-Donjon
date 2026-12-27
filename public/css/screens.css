@@ -744,3 +744,89 @@ body:not(.is-joined) :is(.shown-image, .shown-again), body.is-screen .shown-imag
 .trigger-actions { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
 .trigger-actions > li { padding: 12px 0 14px; border-top: var(--line); }
 .map-pick { z-index: 30; pointer-events: auto; }
+
+/* Six caractéristiques tiennent sur la même ligne que quatre. */
+.hero .stat-line:has(> :nth-child(5)) > div { min-width: 0; padding-inline: 5px; }
+.hero .stat-line:has(> :nth-child(5)) dt { overflow: hidden; }
+/* Une longue fiche se ferme de n'importe où. */
+.sheet { padding-bottom: 0; }
+.sheet > .btn:last-child { position: sticky; bottom: 0; z-index: 2; display: block; width: calc(100% + 48px); margin-inline: -24px; border-width: 1px 0 0; border-radius: 0; }
+
+/* Fiches --------------------------------------------------------------------------- */
+.sheet-status { position: sticky; top: -20px; z-index: 2; margin-inline: -24px; padding: 4px 24px; background: var(--pale); }
+.sheet-tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 12px; }
+.sheet .actions { align-items: center; gap: 8px 16px; }
+.sheet-body { display: grid; gap: 22px; }
+.sheet-section { display: grid; gap: 10px; }
+.sheet-section h3 { margin: 0; padding-bottom: 4px; border-bottom: var(--line-strong); }
+.sheet-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr)); gap: 12px 16px; align-items: end; }
+.sheet-field { display: grid; gap: 4px; align-content: start; min-width: 0; }
+.sheet-field > label, .sheet-field > .label { font-size: var(--text-s); font-weight: 600; }
+.sheet-field.is-wide { grid-column: 1 / -1; }
+.sheet-field.is-number, .sheet-field.is-check:has(.sheet-roll), .sheet-field.is-roll { grid-template-columns: 1fr auto; align-items: center; }
+.sheet-field.is-number > label, .sheet-field > .sheet-mark { grid-column: 1 / -1; }
+.sheet-field.is-number .input { min-width: 0; }
+.sheet-field.is-calc { grid-template-columns: 1fr auto; align-items: center; min-height: 36px; border-bottom: var(--line); }
+.sheet-field.is-calc output { font: 400 var(--title-s) / 1 var(--font-title); }
+.sheet-field.is-check .check { align-items: center; font-weight: 400; }
+.sheet-field.is-portrait { grid-row: span 3; align-self: start; }
+.sheet-field.is-portrait img { width: 100%; max-height: 15rem; object-fit: contain; object-position: left; }
+.sheet-field.is-portrait .btn { justify-self: start; }
+.sheet-field .input:disabled { border-style: dashed; background: transparent; color: var(--ink); opacity: 1; }
+.sheet-mark { color: var(--ink-soft); font-size: var(--text-s); }
+.sheet-roll { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.sheet-counter { display: flex; align-items: center; gap: 6px; }
+.sheet-counter .input { flex: 1 1 0; min-width: 0; text-align: center; }
+.sheet-counter .btn { flex: none; padding-inline: 12px; }
+.sheet-rows { display: grid; gap: 6px; }
+.sheet-row { display: flex; gap: 6px; }
+.sheet-row .input { flex: 1 1 8rem; min-width: 0; }
+.sheet-row .input:nth-of-type(2) { flex-grow: 2; }
+.sheet-row .btn-icon, .template-row .btn-icon, .template-section .btn-icon { flex: none; border: var(--line-strong); background: var(--paper); }
+.sheet-row .btn-icon, .template-row .btn-icon:disabled { padding: 0; }
+.template-row .btn-icon:disabled, .template-section .btn-icon:disabled { opacity: 0.35; }
+.sheet-field.is-list > .btn { justify-self: start; }
+.my-hero .btn-s { justify-self: end; }
+.my-hero .my-stats { grid-column: 1 / -1; overflow: hidden; text-overflow: ellipsis; }
+.team-npcs { margin: 20px 28px; }
+.npc-count { width: 4rem; }
+.template-line > span small { display: block; color: var(--ink-soft); }
+.template-line .actions { flex: 1 0 100%; }
+.template-section, .template-row { display: flex; align-items: end; gap: 6px; }
+.template-section .field { flex: 1; }
+.template-row { align-items: center; }
+.template-field { border-bottom: var(--line); padding: 4px 0; }
+.template-name { flex: 1; min-width: 0; min-height: 40px; padding: 4px 6px; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
+.template-name:hover { background: var(--pale-deep); }
+.template-name small { margin-left: 10px; color: var(--ink-soft); }
+.template-details { padding: 10px 0 14px 14px; border-left: 4px solid var(--plan); padding-left: 14px; margin: 4px 0; }
+.template-add { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.template-add .field { flex: 1 1 10rem; }
+#forge-custom-hint { display: none; }
+.create.is-custom #forge-custom-hint { display: block; }
+.create.is-custom :is(.is-classic, .paper-sheet) { display: none; }
+@media (max-width: 700px) {
+  .sheet-row { flex-wrap: wrap; padding-bottom: 8px; border-bottom: var(--line); }
+  .sheet-row .input:first-child, .sheet-row .input:nth-of-type(2) { flex: 1 0 100%; }
+}
+
+/* Impression d'une fiche : elle seule, en noir sur blanc. */
+.print-sheet { display: none; }
+@page { margin: 14mm; }
+@media print {
+  body.is-printing { display: block; height: auto; overflow: visible; background: #fff; color: #000; }
+  body.is-printing > :not(.print-sheet) { display: none !important; }
+  html:has(body.is-printing) { height: auto; overflow: visible; background: #fff; }
+  .print-sheet { display: block; font-size: 10.5pt; }
+  .print-sheet h1 { font-size: 22pt; }
+  .print-sheet h2 { margin: 12pt 0 4pt; border-bottom: 1.5pt solid #000; font-size: 13pt; break-after: avoid; }
+  .print-sheet h3 { margin: 6pt 0 2pt; font-size: 10.5pt; }
+  .print-sheet > img { float: right; max-width: 45mm; max-height: 60mm; margin: 0 0 8pt 12pt; }
+  .print-sheet dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3pt 14pt; margin: 0; }
+  .print-sheet dl > div { display: flex; justify-content: space-between; border-bottom: 0.5pt solid #999; break-inside: avoid; }
+  .print-sheet dd { margin: 0; font-weight: 700; }
+  .print-sheet table { width: 100%; margin-top: 6pt; border-collapse: collapse; }
+  .print-sheet caption { font-weight: 700; text-align: left; }
+  .print-sheet td { padding: 2pt 4pt; border-bottom: 0.5pt solid #999; vertical-align: top; }
+  .print-text { white-space: pre-wrap; }
+}

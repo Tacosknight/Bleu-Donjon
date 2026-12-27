@@ -190,6 +190,8 @@
       }).catch(error => { d.status.textContent = error.message; });
     }
     const visibleTo = () => ({ all: null, gm: [], some: [...chosen.querySelectorAll('input:checked')].map(box => box.value) })[audience.control.value];
+    const npc = token.npcId && window.sheetState().npcs.some(item => item.id === token.npcId);
+    if (isPlayer || npc) d.body.append(button('Ouvrir la fiche', () => { d.box.close(); window.openSheet(isPlayer ? { slot: token.slot } : { npcId: token.npcId }); }));
     if (window.hasPages(tokenId)) d.body.append(button('Ouvrir ses pages du journal', () => { d.box.close(); window.openTokenPages(tokenId); }));
     const actions = el('div', null, 'actions');
     actions.append(button('Enregistrer', run(d.status, async () => {

@@ -1,0 +1,381 @@
+'use strict';
+
+// Fiche d'un héros ou d'un PNJ : on la remplit, on lance ses jets, on la montre, on l'imprime.
+(() => {
+  const { el, button, field, selectField, dialog, ask, emit } = window.VttUI;
+  let state = { templates: [], offered: [SheetRules.CLASSIC], npcs: [] };
+  window.sheetState = () => state;
+  window.allTemplates = () => [...SheetRules.BUILTIN, ...state.templates];
+  const templateOf = actor => SheetRules.templateFor(state.templates, actor);
+  const actorOf = target => (target.npcId ? state.npcs.find(npc => npc.id === target.npcId) : charactersCache.get(Number(target.slot))) || null;
+  const isMine = target => CURRENT_ROLE === 'player' && target.npcId === undefined && mySlots.includes(Number(target.slot));
+  const isClassic = actor => (actor.templateId || SheetRules.CLASSIC) === SheetRules.CLASSIC;
+  const readable = (actor, target) => CURRENT_ROLE === 'mj' || isMine(target) || actor.sheetShared || target.npcId !== undefined;
+
+  /** Jauges reliées au pion, avec le nom que leur donne la fiche. */
+  window.heroVitals = char => ['hp', 'energy'].flatMap(type => {
+    const linked = SheetRules.boundTo(templateOf(char), type);
+    if (!linked) return [];
+    const { value, max } = SheetRules.stored(linked, char);
+    return [{ type, label: linked.label, value, max }];
+  });
+  /** Nombres à montrer en tête : ceux qui se lancent aux dés, sinon les premiers. Rien si la fiche est privée. */
+  window.heroStats = char => {
+    const template = templateOf(char), numbers = SheetRules.fieldsOf(template).filter(item => item.type === 'number');
+    const chosen = (numbers.some(item => item.roll) ? numbers.filter(item => item.roll) : numbers).slice(0, 6);
+    const open = readable(char, { slot: char.slot });
+    return chosen.filter(item => open || SheetRules.BINDS[item.bind]?.attribute).map(item => ({ label: chosen.length > 3 ? item.label.slice(0, 3) : item.label, name: item.label, value: SheetRules.stored(item, char) }));
+  };
+  window.heroSubtitle = char => (isClassic(char) ? [char.race, char.class].filter(Boolean).join(', ') : templateOf(char).name);
+  window.canOpenSheet = char => readable(char, { slot: char.slot });
+
+  // --- Jets --------------------------------------------------------------------------------
+  const D20 = /(^|[+-])1?d20(?!\d)/;
+  async function roll(target, label, formula, mode, status) {
+    const actor = actorOf(target);
+    try {
+      let ready = SheetRules.expand(templateOf(actor), actor, formula);
+      if (mode) ready = ready.replace(D20, `$12d20${mode === 'up' ? 'kh1' : 'kl1'}`);
+      // Un PNJ dont la fiche est cachée ne donne pas son nom à la table.
+      const who = target.npcId && !actor.sheetShared ? '' : `${actor.name}, `;
+      const { result } = await ask('dice:roll', { formula: ready, label: `${who}${label}`.slice(0, 60), visibility: window.diceVisibility?.() || 'public' });
+      status.textContent = result.blind ? `${label} : jet envoyé au MJ.` : `${label} : ${result.total} (${result.formula})`;
+    } catch (error) { status.textContent = error.message; }
+  }
+  const shownFormula = (actor, formula) => { try { return SheetRules.expand(templateOf(actor), actor, formula); } catch { return null; } };
+
+  // --- Champs ------------------------------------------------------------------------------
+  /** Un champ de la fiche : { node, sync }. `ctx` : fiche, droits, enregistrement et jets. */
+  function fieldView(item, ctx) {
+    const { target } = ctx, writable = ctx.editable && (CURRENT_ROLE === 'mj' || !item.gm);
+    const box = el('div', null, `sheet-field is-${item.type}${item.multiline || item.type === 'list' ? ' is-wide' : ''}`);
+    const id = `sheet-${item.key}-${++fieldView.count}`;
+    const label = el('label', item.label);
+    label.htmlFor = id;
+    let shown = SheetRules.stored(item, actorOf(target));
+    // Pendant l'enregistrement, l'état reçu date d'avant : il ne doit pas effacer ce qu'on vient de saisir.
+    let saving = 0;
+    const save = async (value, { exact = true } = {}) => {
+      saving++;
+      const result = await ctx.save({ [item.key]: value }, exact ? { [item.key]: shown } : undefined);
+      saving--;
+      const actor = actorOf(target);
+      if (result && actor) SheetRules.keep(item, actor, result.changed[0].after);
+      if (actor) shown = SheetRules.stored(item, actor);
+      if (result) window.refreshSheets();
+      return Boolean(result);
+    };
+    const formula = item.roll || (item.type === 'roll' && item.formula);
+    const rollButton = formula && ctx.canRoll ? button('', () => ctx.roll(item.label, formula)) : null;
+    if (rollButton) rollButton.classList.add('sheet-roll');
+    const syncRoll = () => {
+      if (!rollButton) return;
+      const text = shownFormula(actorOf(target), formula);
+      rollButton.innerHTML = Icons.html('dice');
+      rollButton.append(text || 'Lancer');
+      rollButton.setAttribute('aria-label', `Lancer ${item.label}${text ? ` : ${text}` : ''}`);
+    };
+    const input = (type, value) => { const control = el('input', null, 'input'); Object.assign(control, { id, type, value }); return control; };
+    const whole = control => (control.value.trim() === '' || !Number.isInteger(Number(control.value)) ? null : Number(control.value));
+    const view = { node: box, sync() { syncRoll(); } };
+    const update = draw => { view.sync = () => { if (!box.contains(document.activeElement) || document.activeElement.type === 'button') { shown = SheetRules.stored(item, actorOf(target)); draw(shown); } syncRoll(); }; };
+
+    if (item.type === 'roll') { box.append(el('span', item.label, 'label')); if (rollButton) box.append(rollButton); }
+    else if (item.type === 'portrait') {
+      const picture = el('img'), none = el('p', 'Aucun portrait', 'hint');
+      box.append(picture, none);
+      if (writable) {
+        label.textContent = 'Changer le portrait';
+        const file = input('file', '');
+        file.accept = 'image/png,image/jpeg,image/webp';
+        const remove = button('Retirer', () => save(null, { exact: false }));
+        file.addEventListener('change', async () => {
+          if (!file.files[0]) return;
+          ctx.status.textContent = 'Envoi du portrait';
+          try { if (await save(await uploadImage(file.files[0], { maxSide: 1024 }), { exact: false })) ctx.status.textContent = 'Portrait enregistré.'; }
+          catch (error) { ctx.status.textContent = error.message; }
+          file.value = '';
+        });
+        box.append(label, file, remove);
+        update(url => remove.classList.toggle('hidden', !url));
+      }
+      const inner = view.sync;
+      view.sync = () => {
+        const { portraitUrl, name } = actorOf(target);
+        if (portraitUrl) { if (picture.getAttribute('src') !== portraitUrl) picture.src = portraitUrl; picture.alt = `Portrait de ${name}`; }
+        picture.classList.toggle('hidden', !portraitUrl);
+        none.classList.toggle('hidden', Boolean(portraitUrl));
+        inner();
+      };
+    } else if (item.type === 'calc') {
+      const output = el('output');
+      output.id = id;
+      output.setAttribute('aria-live', 'off');
+      box.append(label, output);
+      view.sync = () => { let value = '—'; try { value = SheetRules.numberOf(templateOf(actorOf(target)), actorOf(target), item.key); } catch { /* champ caché ou calcul impossible */ } output.textContent = value; };
+    } else if (item.type === 'check') {
+      const control = input('checkbox', 'on');
+      control.className = '';
+      control.disabled = !writable;
+      const line = el('label', null, 'check');
+      line.append(control, el('span', item.label));
+      control.addEventListener('change', async () => { if (!await save(control.checked, { exact: false })) control.checked = shown; });
+      box.append(line);
+      if (rollButton) box.append(rollButton);
+      view.sync = () => { shown = SheetRules.stored(item, actorOf(target)); control.checked = shown; syncRoll(); };
+    } else if (item.type === 'counter') {
+      const value = input('number', ''), max = input('number', ''), row = el('div', null, 'sheet-counter');
+      value.min = max.min = 0;
+      max.setAttribute('aria-label', `${item.label}, maximum`);
+      max.removeAttribute('id');
+      value.disabled = max.disabled = !writable;
+      const step = delta => { const b = button(delta < 0 ? '−' : '+', () => save({ delta }, { exact: false })); b.setAttribute('aria-label', `${item.label} : ${delta < 0 ? 'un de moins' : 'un de plus'}`); return b; };
+      const change = (control, part) => control.addEventListener('change', async () => {
+        const number = whole(control);
+        if (number === null) ctx.status.textContent = `${item.label} : indiquez un nombre entier.`;
+        else await save({ [part]: number }, { exact: false });
+        control.value = shown[part];
+      });
+      change(value, 'value');
+      change(max, 'max');
+      row.append(...(writable ? [step(-1)] : []), value, el('span', '/'), max, ...(writable ? [step(1)] : []));
+      box.append(label, row);
+      if (rollButton) box.append(rollButton);
+      update(now => { value.value = now.value; max.value = now.max; });
+    } else if (item.type === 'list') {
+      const rows = el('div', null, 'sheet-rows');
+      label.removeAttribute('for');
+      const read = () => [...rows.children].map(row => { const [name, note, dice] = row.querySelectorAll('input'); return { name: name.value, note: note.value, ...(item.rolls && { roll: dice.value }) }; });
+      const commit = () => save(read());
+      const line = (row, index) => {
+        const node = el('div', null, 'sheet-row');
+        const cell = (value, text, max) => { const control = el('input', null, 'input'); Object.assign(control, { value: value || '', maxLength: max, placeholder: text, disabled: !writable }); control.setAttribute('aria-label', `${item.label}, ligne ${index + 1} : ${text.toLowerCase()}`); control.addEventListener('change', commit); return control; };
+        node.append(cell(row.name, 'Nom', 120), cell(row.note, 'Note', 600));
+        if (item.rolls) {
+          const dice = cell(row.roll, 'Jet, ex. 1d20+@…', 200);
+          node.append(dice);
+          if (ctx.canRoll) { const go = button('', () => (dice.value.trim() ? ctx.roll(node.querySelector('input').value || item.label, dice.value) : (ctx.status.textContent = 'Écrivez d’abord un jet, par exemple 1d6+2.'))); go.innerHTML = Icons.html('dice'); go.classList.add('btn-icon'); go.setAttribute('aria-label', `Lancer ${row.name || `la ligne ${index + 1}`}`); node.append(go); }
+        }
+        if (writable) { const remove = button('', async () => { node.remove(); await commit(); rows.replaceChildren(...shown.map(line)); }); remove.innerHTML = Icons.html('close'); remove.classList.add('btn-icon'); remove.setAttribute('aria-label', `Retirer ${row.name || `la ligne ${index + 1}`}`); node.append(remove); }
+        return node;
+      };
+      box.append(label, rows);
+      if (writable) box.append(button('Ajouter une ligne', () => { rows.append(line({}, rows.children.length)); rows.lastElementChild.querySelector('input').focus(); }));
+      let drawn = null;
+      update(now => { const signature = JSON.stringify(now); if (signature === drawn && rows.children.length === now.length) return; drawn = signature; rows.replaceChildren(...now.map(line)); });
+      if (!writable) { const inner = view.sync; view.sync = () => { inner(); if (!shown.length) rows.replaceChildren(el('p', 'Rien pour l’instant.', 'hint')); }; }
+    } else {
+      let control;
+      if (item.type === 'choice') { control = el('select', null, 'input'); control.id = id; control.append(...item.options.map(option => { const node = el('option', option); node.value = option; return node; })); }
+      else if (item.multiline) { control = el('textarea', null, 'input'); Object.assign(control, { id, rows: 5, maxLength: 10000 }); }
+      else { control = input(item.type === 'number' ? 'number' : 'text', ''); if (item.type === 'number') for (const limit of ['min', 'max']) if (item[limit] !== undefined) control[limit] = item[limit]; if (item.type === 'text') control.maxLength = 300; }
+      control.disabled = !writable;
+      control.addEventListener('change', async () => {
+        const value = item.type === 'number' ? whole(control) : control.value;
+        if (value === null) { ctx.status.textContent = `${item.label} : indiquez un nombre entier.`; control.value = shown; return; }
+        // En cas de refus, un texte reste à l'écran pour ne pas être perdu.
+        if (!await save(value) && item.type !== 'text') control.value = shown;
+      });
+      box.append(label, control);
+      if (rollButton) box.append(rollButton);
+      update(now => { control.value = now; });
+    }
+    if (item.gm || item.secret) box.append(el('small', item.secret ? 'Caché aux joueurs' : 'Modifié par le MJ', 'sheet-mark'));
+    const { sync } = view;
+    view.sync = () => { if (!saving) sync(); };
+    return view;
+  }
+  fieldView.count = 0;
+
+  // --- Fenêtre -------------------------------------------------------------------------------
+  const open = new Set();
+  let awaited = null;
+  window.refreshSheets = () => {
+    if (awaited && actorOf(awaited) && readable(actorOf(awaited), awaited)) { const target = awaited; awaited = null; window.openSheet(target); }
+    for (const sheet of [...open]) sheet();
+  };
+  /** Fiche tout juste créée : l'état de la table peut arriver un instant après la réponse. */
+  window.openNewSheet = target => { awaited = target; window.refreshSheets(); };
+  window.openSheet = target => {
+    const first = actorOf(target);
+    if (!first) return notify('Cette fiche n’est plus disponible.');
+    if (!readable(first, target)) return notify('Cette fiche n’est pas montrée à la table.');
+    const gm = CURRENT_ROLE === 'mj', editable = gm || isMine(target), d = dialog(first.name);
+    d.box.classList.add('dialog-wide', 'sheet');
+    const heading = d.box.querySelector('h2'), tools = el('div', null, 'sheet-tools'), content = el('div', null, 'sheet-body');
+    const mode = selectField('Dé de 20', [['', 'Normal'], ['up', 'Avantage'], ['down', 'Désavantage']]);
+    let queue = Promise.resolve();
+    const ctx = {
+      target, editable, canRoll: editable, status: d.status,
+      // L'une après l'autre : deux champs quittés coup sur coup ne se gênent pas.
+      save: (changes, expect) => (queue = queue.then(async () => {
+        try { const result = await ask('sheet:set', { target, changes, expect }); if (!d.status.textContent.includes(' : ')) d.status.textContent = ''; return result; }
+        catch (error) { d.status.textContent = error.message; return null; }
+      })),
+      roll: async (label, formula) => { await queue; await roll(target, label, formula, mode.control.value, d.status); }
+    };
+    if (editable) {
+      const name = field('Nom');
+      name.control.maxLength = target.npcId ? 80 : 30;
+      name.control.value = first.name;
+      name.control.addEventListener('change', async () => {
+        try {
+          const value = name.control.value.trim();
+          if (target.npcId) await emit('npc:save', { npcId: target.npcId, fields: { name: value } });
+          else if (gm) await emit('char:update_full', { slot: target.slot, fields: { name: value } });
+          else await ask('char:rename', { slot: target.slot, name: value });
+        } catch (error) { d.status.textContent = error.message; name.control.value = actorOf(target)?.name || ''; }
+      });
+      tools.append(name.wrapper);
+      mode.wrapper.classList.add('sheet-mode');
+      tools.append(mode.wrapper);
+    }
+    const model = selectField('Modèle de fiche', []);
+    if (gm) {
+      model.control.addEventListener('change', async () => { try { await emit('sheet:assign', { target, templateId: model.control.value }); } catch (error) { d.status.textContent = error.message; } });
+      tools.append(model.wrapper);
+    }
+    const actions = el('div', null, 'actions'), shared = el('input');
+    shared.type = 'checkbox';
+    if (editable) {
+      const line = el('label', null, 'check');
+      line.append(shared, el('span', 'Montrer cette fiche à la table'));
+      shared.addEventListener('change', async () => { try { await ask('sheet:share', { target, shared: shared.checked }); } catch (error) { d.status.textContent = error.message; shared.checked = !shared.checked; } });
+      actions.append(line);
+    }
+    actions.append(button('Imprimer', () => printSheet(target)));
+    d.status.classList.add('sheet-status');
+    d.body.append(tools, actions);
+    if (gm && target.npcId) d.body.append(npcSettings(target, d));
+    d.body.append(content);
+
+    let drawn = null, views = [];
+    const refresh = () => {
+      const actor = actorOf(target);
+      if (!actor || !readable(actor, target) || (editable && CURRENT_ROLE !== 'mj' && !isMine(target))) return d.box.close();
+      const template = templateOf(actor);
+      heading.textContent = actor.name;
+      shared.checked = Boolean(actor.sheetShared);
+      const choices = JSON.stringify(window.allTemplates().map(t => [t.id, t.name]));
+      if (gm && model.drawn !== choices) { model.drawn = choices; model.control.replaceChildren(...window.allTemplates().map(t => { const option = el('option', t.name); option.value = t.id; return option; })); }
+      model.control.value = template.id;
+      const signature = JSON.stringify([template, window.secretsAway?.()]);
+      if (signature !== drawn) {
+        drawn = signature;
+        views = [];
+        content.replaceChildren(...template.sections.map(section => {
+          const part = el('section', null, 'sheet-section'), grid = el('div', null, 'sheet-fields');
+          const made = section.fields.filter(item => !item.secret || !window.secretsAway?.()).map(item => fieldView(item, ctx));
+          views.push(...made);
+          grid.append(...made.map(view => view.node));
+          if (section.name) part.append(el('h3', section.name));
+          part.append(grid);
+          return part;
+        }));
+        mode.wrapper.classList.toggle('hidden', !JSON.stringify(template).includes('d20') && !JSON.stringify(actor.values || {}).includes('d20'));
+      }
+      for (const view of views) view.sync();
+    };
+    open.add(refresh);
+    d.box.addEventListener('close', () => open.delete(refresh));
+    refresh();
+  };
+
+  /** Ce qui concerne le pion et le rangement d'un PNJ. */
+  function npcSettings(target, d) {
+    const npc = actorOf(target), box = el('details', null, 'dialog-set'), parts = el('div', null, 'cols');
+    const folder = field('Dossier'), size = selectField('Taille du pion', window.VttUI.TOKEN_SIZES), color = field('Couleur du pion', 'color'), icon = field('Symbole sans portrait');
+    folder.control.value = npc.folder;
+    folder.control.maxLength = 60;
+    size.control.value = npc.size;
+    color.control.value = npc.color;
+    icon.control.value = npc.icon;
+    icon.control.maxLength = 8;
+    const save = (control, key, read = value => value) => control.addEventListener('change', async () => { try { await emit('npc:save', { npcId: target.npcId, fields: { [key]: read(control.value) } }); } catch (error) { d.status.textContent = error.message; } });
+    save(folder.control, 'folder');
+    save(size.control, 'size', Number);
+    save(color.control, 'color');
+    save(icon.control, 'icon');
+    parts.append(folder.wrapper, size.wrapper, icon.wrapper, color.wrapper);
+    box.append(el('summary', 'Pion et dossier'), el('p', 'Chaque pion posé garde ses propres points de vie. Changer cette fiche ne modifie pas les pions déjà sur la carte.', 'hint'), parts);
+    return box;
+  }
+
+  // --- Impression ------------------------------------------------------------------------------
+  function printSheet(target) {
+    const actor = actorOf(target), template = templateOf(actor), page = el('article', null, 'print-sheet');
+    page.append(el('h1', actor.name));
+    const subtitle = target.npcId ? '' : [actor.title, isClassic(actor) && window.heroSubtitle(actor)].filter(Boolean).join(', ');
+    if (subtitle) page.append(el('p', subtitle));
+    const portrait = actor.portraitUrl && SheetRules.fieldsOf(template).some(item => item.type === 'portrait');
+    if (portrait) { const picture = el('img'); picture.src = actor.portraitUrl; picture.alt = ''; page.append(picture); }
+    const bonus = item => { const text = item.roll && shownFormula(actor, item.roll); return text ? ` (${text})` : ''; };
+    // Une fiche imprimée circule autour de la table : les champs cachés n'y figurent pas.
+    for (const section of template.sections) {
+      const part = el('section'), short = el('dl');
+      part.append(el('h2', section.name), short);
+      for (const item of section.fields) {
+        if (item.type === 'portrait' || item.secret) continue;
+        const value = item.type === 'calc' || item.type === 'roll' ? null : SheetRules.stored(item, actor);
+        if (item.type === 'list') {
+          const table = el('table');
+          table.append(el('caption', item.label), ...value.map(row => { const line = el('tr'); line.append(el('td', row.name), el('td', row.note), ...(item.rolls ? [el('td', shownFormula(actor, row.roll || '') || row.roll)] : [])); return line; }));
+          if (value.length) part.append(table);
+          continue;
+        }
+        if (item.multiline) { if (value) part.append(el('h3', item.label), el('p', value, 'print-text')); continue; }
+        let text = value;
+        if (item.type === 'calc') { try { text = SheetRules.numberOf(template, actor, item.key); } catch { text = '—'; } }
+        if (item.type === 'roll') text = shownFormula(actor, item.formula) || '';
+        if (item.type === 'counter') text = `${value.value} / ${value.max}`;
+        if (item.type === 'check') text = value ? '☒' : '☐';
+        const pair = el('div');
+        pair.append(el('dt', item.label), el('dd', `${text}${bonus(item)}`));
+        short.append(pair);
+      }
+      if (part.children.length > 2 || short.children.length) page.append(part);
+    }
+    if (actor.inventory?.length) {
+      const part = el('section'), list = el('ul');
+      list.append(...actor.inventory.map(thing => el('li', `${thing.name}${thing.qty > 1 ? ` × ${thing.qty}` : ''}${thing.desc ? ` : ${thing.desc}` : ''}`)));
+      part.append(el('h2', 'Inventaire'), list);
+      page.append(part);
+    }
+    document.body.append(page);
+    document.body.classList.add('is-printing');
+    const done = () => { page.remove(); document.body.classList.remove('is-printing'); };
+    window.addEventListener('afterprint', done, { once: true });
+    const picture = page.querySelector('img');
+    Promise.resolve(picture?.decode()).catch(() => {}).then(() => window.print());
+  }
+
+  window.onSheets = next => {
+    state = next;
+    window.dispatchEvent(new Event('sheets'));
+    if (charactersCache.size) updateCharactersGrid([...charactersCache.values()]);
+    else window.refreshSheets();
+    window.renderMyHero?.();
+  };
+  document.addEventListener('click', event => {
+    const node = event.target.closest('button[data-action="open-sheet"]');
+    if (node) window.openSheet({ slot: Number(node.dataset.slot) });
+  });
+
+  // --- Création d'un héros --------------------------------------------------------------------------
+  const picker = document.getElementById('forge-template');
+  let chosen = null;
+  const choice = selectField('Modèle de fiche', []);
+  picker.append(choice.wrapper);
+  choice.control.addEventListener('change', () => { chosen = choice.control.value; window.syncForgeTemplate(); });
+  /** Modèle choisi pour le héros à créer. Hors du modèle d'origine, seuls le nom et la couleur sont demandés. */
+  window.syncForgeTemplate = () => {
+    const offered = state.offered.map(id => SheetRules.templateOf(state.templates, id)).filter(Boolean);
+    if (!offered.some(t => t.id === chosen)) chosen = offered[0]?.id || SheetRules.CLASSIC;
+    choice.control.replaceChildren(...offered.map(t => { const option = el('option', t.name); option.value = t.id; return option; }));
+    choice.control.value = chosen;
+    picker.classList.toggle('hidden', offered.length < 2);
+    document.querySelector('.create').classList.toggle('is-custom', chosen !== SheetRules.CLASSIC);
+    return chosen;
+  };
+  window.addEventListener('sheets', () => window.syncForgeTemplate());
+})();

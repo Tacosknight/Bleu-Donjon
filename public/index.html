@@ -115,15 +115,17 @@
           </div>
 
           <div id="full-forge-steps">
-            <div class="create-block">
+            <div id="forge-template" class="create-block hidden"></div>
+            <p id="forge-custom-hint" class="hint">Choisissez un nom et une couleur. Vous remplirez votre fiche juste après.</p>
+            <div class="create-block is-classic">
               <h3>Race</h3>
               <div id="races-container" class="choices" role="group" aria-label="Race"></div>
             </div>
-            <div class="create-block">
+            <div class="create-block is-classic">
               <h3>Classe</h3>
               <div id="classes-container" class="choices" role="group" aria-label="Classe"></div>
             </div>
-            <div class="create-block">
+            <div class="create-block is-classic">
               <div class="create-head">
                 <h3>Attributs</h3>
                 <p><b id="attr-points-left">20</b> points à répartir</p>
@@ -140,7 +142,7 @@
                 <button type="button" id="btn-reset-point-buy" class="btn">Répartir moi-même</button>
               </div>
             </div>
-            <div class="create-block">
+            <div class="create-block is-classic">
               <h3>Origine</h3>
               <div class="cols">
                 <div class="field"><label for="select-origin-status">Passé</label><select id="select-origin-status" class="input"><option value="Réfugié">Réfugié</option> <option value="Héritier déchu">Héritier déchu</option> <option value="Mercenaire vétéran">Mercenaire vétéran</option> <option value="Chercheur exilé">Chercheur exilé</option> <option value="Survivant">Survivant</option> <option value="Chevalier renégat">Chevalier renégat</option> <option value="Prisonnier">Prisonnier</option> <option value="Gardien">Gardien</option> <option value="Prophète">Prophète</option> <option value="Orphelin">Orphelin</option> <option value="Vagabond">Vagabond</option> <option value="Héraut">Héraut</option> <option value="Émissaire">Émissaire</option> <option value="Témoin">Témoin</option> <option value="Fantôme">Fantôme</option> <option value="Fossoyeur">Fossoyeur</option> <option value="Fléau">Fléau</option> <option value="Architecte">Architecte</option> <option value="Martyr">Martyr</option> <option value="Traître">Traître</option> <option value="Enfant">Enfant</option> <option value="Exécuteur">Exécuteur</option> <option value="Poète">Poète</option></select></div>
@@ -616,6 +618,7 @@
   <script src="/js/shared/fog-mask.js"></script>
   <script src="/js/shared/grid.js"></script>
   <script src="/js/shared/hero-traits.js"></script>
+  <script src="/js/shared/sheet-rules.js"></script>
   <script src="/js/app.js"></script>
   <script src="/js/map-input.js"></script>
   <script src="/js/network.js"></script>
@@ -634,6 +637,9 @@
   <script src="/js/features/journal-ui.js"></script>
   <script src="/js/features/shown-ui.js"></script>
   <script src="/js/features/sound-ui.js"></script>
+  <script src="/js/features/sheet-ui.js"></script>
+  <script src="/js/features/templates-ui.js"></script>
+  <script src="/js/features/npc-ui.js"></script>
   <script src="/js/features/lead-ui.js"></script>
   <script src="/js/features/phone-ui.js"></script>
   <script src="/js/features/accessibility-ui.js"></script>

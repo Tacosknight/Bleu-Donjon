@@ -59,6 +59,13 @@ async function recordCommand({ event, data = {}, result, before, socket, service
       if (!before?.vitals || !result.character) return;
       details = { characterId: before.characterId, slot: before.slot, before: before.vitals, after: vitals(result.character) };
       break;
+    case 'sheet:set': {
+      // Les textes n'y sont pas recopiés : l'historique sert à retrouver une valeur, pas un récit.
+      const changes = (result.changed || []).filter(change => ['number', 'counter', 'check', 'choice'].includes(change.type) && !change.secret);
+      if (!changes.length) return;
+      details = { name: text(result.name), changes: changes.slice(0, 20) };
+      break;
+    }
     case 'map:move_token':
       if (!before?.position || !result.token || recordedMoves.has(result)) return;
       recordedMoves.add(result);

@@ -1,6 +1,7 @@
 'use strict';
 const { projectMap, visible } = require('./projections');
 const { heroesOf } = require('../rules/party');
+const { heroSheetFor, discreetSheet } = require('../state/sheets');
 const { isDiscreet, isPrivate, isPrivateEntry, maskSecrets } = require('./discreet');
 const pick = (o, keys) => Object.fromEntries(keys.filter(k => o && Object.hasOwn(o, k)).map(k => [k, structuredClone(o[k])]));
 const CHARACTER = ['id','slot','name','title','created','raceId','race','raceIcon','classId','class','classIcon','hp','maxHp','energy','maxEnergy','attributes','stats','color','inventory','portraitUrl','imageUrl','movementSpeed','speed','perception'];
@@ -22,6 +23,8 @@ function stripPrivate(value, retainGameSecrets = false) {
   }
   return result;
 }
+/** Retire des héros les valeurs que leur modèle cache aux joueurs. */
+const withoutHidden = (room, value) => ({ ...value, ...(value.characters && { characters: value.characters.map(hero => discreetSheet(room, hero)) }), ...(value.character && { character: discreetSheet(room, value.character) }) });
 function project(value, socket, roomManager, event = '') {
   if (!value || typeof value !== 'object') return value;
   const room = roomManager.rooms.get(socket.data.roomId);
@@ -33,7 +36,7 @@ function project(value, socket, roomManager, event = '') {
   if (viewer.role === 'mj') {
     const all = stripPrivate(value, true);
     if (!isDiscreet(socket, room)) return all;
-    return (event === 'chat:broadcast' ? isPrivateEntry(value) : event && isPrivate(value)) ? null : maskSecrets(all);
+    return (event === 'chat:broadcast' ? isPrivateEntry(value) : event && isPrivate(value)) ? null : withoutHidden(room, maskSecrets(all));
   }
   if (event === 'screen:framed' && viewer.role !== 'screen') return null;
   // La projection de la carte est coûteuse : calculée une seule fois, et seulement si besoin.
@@ -56,12 +59,13 @@ function project(value, socket, roomManager, event = '') {
     return value.end || visible(room, viewer, value) ? stripPrivate(value) : { tokenId: value.tokenId, end: true };
   }
   const sheet = viewer.role === 'screen' ? CHARACTER.filter(k => k !== 'inventory') : CHARACTER;
+  const hero = c => ({ ...pick(c, sheet), ...heroSheetFor(room, c, viewer) });
   const walk = (input, key = '') => {
     if (input == null || typeof input !== 'object') return input;
     if (key === 'map' || key === 'scene') return structuredClone(mapView());
     if (key === 'room') return { id: room.id, users: stripPrivate(input.users || []) };
-    if (key === 'character') return pick(input, sheet);
-    if (key === 'characters') return input.map(c => pick(c, sheet));
+    if (key === 'character') return hero(input);
+    if (key === 'characters') return input.map(hero);
     if (key === 'scenes') return [{ id: room.activeSceneId, name: room.map.name }];
     if (key === 'clue') return safeClue(input);
     if (key === 'clues') return input.map(safeClue).filter(Boolean);

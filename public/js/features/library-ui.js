@@ -3,7 +3,7 @@
 // Bibliothèque du MJ : la même dans toutes ses campagnes. Dossiers, étiquettes, recherche.
 (() => {
   const { el, button, field, selectField, dialog, emit, run, imageField, viewCenter, megabytes } = window.VttUI;
-  const KIND = { map: 'Carte', token: 'Pion', encounter: 'Rencontre', image: 'Image' };
+  const KIND = { map: 'Carte', token: 'Pion', encounter: 'Rencontre', image: 'Image', npc: 'PNJ' };
   const simple = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const tagList = value => value.split(',').map(tag => tag.trim()).filter(Boolean);
   let folderIds = 0;
@@ -35,7 +35,7 @@
     const place = entry => run(status, async () => {
       const { result } = await emit('library:instantiate', { id: entry.id, center: viewCenter() });
       if (entry.type === 'image') return window.tokenMakerUI({ url: result.result.url, name: entry.name });
-      status.textContent = entry.type === 'map' ? `Scène « ${entry.name} » créée. Ouvrez-la depuis le menu des scènes.` : `« ${entry.name} » est au centre de la carte.`;
+      status.textContent = entry.type === 'npc' ? `« ${entry.name} » est dans les PNJ de cette campagne.` : entry.type === 'map' ? `Scène « ${entry.name} » créée. Ouvrez-la depuis le menu des scènes.` : `« ${entry.name} » est au centre de la carte.`;
     });
     const row = entry => {
       const item = el('li', null, 'library-entry');
@@ -47,7 +47,7 @@
       text.append(el('b', entry.name), el('small', `${KIND[entry.type]}${count}${entry.folder ? `, dans ${entry.folder}` : ''}`));
       if (entry.tags.length) text.append(el('small', `Étiquettes : ${entry.tags.join(', ')}`));
       const actions = el('div', null, 'actions');
-      const put = button({ map: 'Créer la scène', image: 'Créer un jeton' }[entry.type] || 'Poser ici', place(entry));
+      const put = button({ map: 'Créer la scène', image: 'Créer un jeton', npc: 'Ajouter aux PNJ' }[entry.type] || 'Poser ici', place(entry));
       const edit = button('Modifier', () => { editing = editing === entry.id ? null : entry.id; draw(); });
       const remove = button('Supprimer', run(status, async () => {
         if (!confirm(`Supprimer « ${entry.name} » de la bibliothèque, pour toutes vos campagnes ? Ce qui est déjà posé reste.`)) return;

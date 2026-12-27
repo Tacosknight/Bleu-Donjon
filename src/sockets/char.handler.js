@@ -1,5 +1,7 @@
 const { assertUnchanged } = require('../rules/conflicts');
 const { heroAt, heroesOf } = require('../rules/party');
+const { sheetsOf } = require('../state/sheets');
+const SheetRules = require('../../public/js/shared/sheet-rules');
 
 /**
  * Paquetages de départ stricts par Classe :
@@ -52,28 +54,33 @@ function registerCharHandlers(io, socket, { roomManager, roomService, tools }) {
     try {
       const roomId = data?.roomId || socket.data?.roomId || 'table-ronde';
       const { name, raceId, classId, title, attributes, color } = data || {};
+      const templateId = data?.templateId || SheetRules.CLASSIC, classic = templateId === SheetRules.CLASSIC;
+      if (!sheetsOf(roomManager.getRoom(roomId)).offered.includes(templateId)) throw new Error('Ce modèle de fiche n’est pas proposé à cette table.');
 
       if (!name || typeof name !== 'string' || !name.trim()) {
         throw new Error('Veuillez donner un nom à votre personnage.');
       }
-      if (!raceId) {
+      if (classic && !raceId) {
         throw new Error('Veuillez sélectionner une race.');
       }
-      if (!classId) {
+      if (classic && !classId) {
         throw new Error('Veuillez sélectionner une classe.');
       }
 
-      if (!attributes || typeof attributes !== 'object' || Array.isArray(attributes)) throw new Error('Attributs requis.');
-      const values = ['force', 'dexterite', 'intelligence', 'charisme'].map(key => attributes[key]);
-      if (!values.every(value => Number.isInteger(value) && value >= 8 && value <= 18) || values.reduce((sum, value) => sum + value - 8, 0) !== 20) {
-        throw new Error('Les attributs doivent être compris entre 8 et 18 et dépenser exactement 20 points.');
+      if (classic) {
+        if (!attributes || typeof attributes !== 'object' || Array.isArray(attributes)) throw new Error('Attributs requis.');
+        const values = ['force', 'dexterite', 'intelligence', 'charisme'].map(key => attributes[key]);
+        if (!values.every(value => Number.isInteger(value) && value >= 8 && value <= 18) || values.reduce((sum, value) => sum + value - 8, 0) !== 20) {
+          throw new Error('Les attributs doivent être compris entre 8 et 18 et dépenser exactement 20 points.');
+        }
       }
 
       // Calcul des stats réelles et enregistrement côté serveur
       const character = roomManager.createOrUpdatePlayerCharacter(roomId, socket.id, {
         name: name.trim(),
-        raceId: raceId.trim(),
-        classId: classId.trim(),
+        raceId: classic ? String(raceId).trim() : null,
+        classId: classic ? String(classId).trim() : null,
+        templateId,
         title: title ? String(title).trim() : '',
         attributes: attributes || null,
         color: color || null,
@@ -84,7 +91,7 @@ function registerCharHandlers(io, socket, { roomManager, roomService, tools }) {
       character.ownerId = socket.data.identityId;
 
       // Attribution automatique du paquetage de départ strict selon la classe choisie
-      const cleanClassId = String(classId).toLowerCase().trim();
+      const cleanClassId = classic ? String(classId).toLowerCase().trim() : '';
       const startingPackage = CLASS_STARTING_PACKAGES[cleanClassId] || [];
       character.inventory = startingPackage.map((item, idx) => ({
         id: `start_${cleanClassId}_${Date.now()}_${idx}`,

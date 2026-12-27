@@ -8,9 +8,10 @@ const { replaceFile } = require('../persistence/files');
 const { clean, bounded, validId: validEntryId, requireEntry, resetToken, duplicateScene } = require('./campaignTools');
 const { assetIds, mapUrls } = require('./imageUrls');
 const { DEFAULT_QUOTA, fail, urlFor, validId } = require('./assetService');
+const { packNpc, validPack, unpackNpc } = require('../state/sheets');
 const { CELL } = require('../../public/js/shared/grid');
 
-const TYPES = ['map', 'token', 'encounter', 'image'];
+const TYPES = ['map', 'token', 'encounter', 'image', 'npc'];
 const MAX_ENTRIES = 2000, MAX_TAGS = 12;
 const text = (value, max, label) => {
   if (value === undefined || value === null) return '';
@@ -26,7 +27,7 @@ const tagsOf = value => {
 const libraryUrl = id => `/api/library/images/${id}`;
 const validData = (type, data) => Boolean(data) && typeof data === 'object' && (type === 'encounter'
   ? Array.isArray(data) && data.length > 0 && data.every(t => t && typeof t === 'object' && !Array.isArray(t) && t.type !== 'player')
-  : !Array.isArray(data) && !(type === 'token' && data.type === 'player') && !(type === 'image' && !assetIds(data.url).size));
+  : type === 'npc' ? validPack(data) : !Array.isArray(data) && !(type === 'token' && data.type === 'player') && !(type === 'image' && !assetIds(data.url).size));
 
 class LibraryService {
   constructor({ directory, roomManager, assetService, quota = DEFAULT_QUOTA, fs = nodeFs }) {
@@ -185,18 +186,19 @@ class LibraryService {
   /** Sans le contenu : une carte peut peser plusieurs mégaoctets. */
   summary({ data, ...entry }) {
     const tokens = entry.type === 'encounter' ? data : entry.type === 'map' ? (data.tokens || []).filter(t => t.type !== 'player') : [];
-    const image = { map: data.backgroundUrl, token: data.imageUrl, image: data.url, encounter: tokens.find(t => t.imageUrl)?.imageUrl }[entry.type] || null;
-    return { ...entry, image, ...(entry.type === 'token' ? { icon: data.icon || null, color: data.color || null } : tokens.length && { tokens: tokens.map(t => String(t.name || 'Pion')).slice(0, 30) }) };
+    const image = { map: data.backgroundUrl, token: data.imageUrl, image: data.url, npc: data.npc?.portraitUrl, encounter: tokens.find(t => t.imageUrl)?.imageUrl }[entry.type] || null;
+    return { ...entry, image, ...(entry.type === 'npc' ? { icon: data.npc.icon || null, color: data.npc.color } : entry.type === 'token' ? { icon: data.icon || null, color: data.color || null } : tokens.length && { tokens: tokens.map(t => String(t.name || 'Pion')).slice(0, 30) }) };
   }
   list(identityId) {
     const library = this.of(identityId);
     return { entries: library.entries.map(entry => this.summary(entry)), used: this.used(library), quota: this.quota };
   }
-  async create(identityId, room, { type, name, folder, tags, data, sceneId, tokenIds, url } = {}) {
+  async create(identityId, room, { type, name, folder, tags, data, sceneId, tokenIds, url, npcId } = {}) {
     if (!TYPES.includes(type)) throw fail(400, 'Modèle invalide');
     const fields = { name: nameOf(name), folder: text(folder, 60, 'Dossier'), tags: tagsOf(tags) };
     if (type === 'map' && data === undefined) data = requireEntry(room.scenes, sceneId || room.activeSceneId);
     if (type === 'image') data = { url };
+    if (type === 'npc') data = packNpc(room, npcId);
     if (type === 'encounter' || (type === 'token' && data === undefined)) {
       const scene = requireEntry(room.scenes, sceneId || room.activeSceneId);
       if (!Array.isArray(tokenIds) || !tokenIds.length || new Set(tokenIds).size !== tokenIds.length) throw fail(400, 'Choisissez au moins un pion.');
@@ -238,10 +240,11 @@ class LibraryService {
     if (center && ![center.x, center.y].every(Number.isFinite)) throw fail(400, 'Position invalide');
     const library = this.of(identityId), entry = requireEntry(library.entries, entryId);
     const scene = ['token', 'encounter'].includes(entry.type) ? requireEntry(room.scenes, sceneId || room.activeSceneId) : null;
-    const before = { ...room.assets };
+    const before = { ...room.assets }, sheets = room.sheets;
     const data = await this.giveImages(library, room, entry.data);
     let result;
     if (entry.type === 'image') result = { url: data.url };
+    else if (entry.type === 'npc') { const added = unpackNpc(room, data); room.sheets = added.sheets; result = { npcId: added.npc.id }; }
     else if (entry.type === 'map') { result = duplicateScene(data, entry.name); room.scenes.push(result); }
     else {
       const tokens = [].concat(data).map(resetToken);
@@ -256,6 +259,7 @@ class LibraryService {
     try { await this.roomManager.persist(room.id); }
     catch (error) {
       if (entry.type === 'map') room.scenes.splice(room.scenes.indexOf(result), 1);
+      else if (entry.type === 'npc') room.sheets = sheets;
       else if (scene) scene.tokens = scene.tokens.filter(token => !result.includes(token));
       await this.assetService.removeFiles(Object.keys(room.assets || {}).filter(id => !Object.hasOwn(before, id)));
       room.assets = before;

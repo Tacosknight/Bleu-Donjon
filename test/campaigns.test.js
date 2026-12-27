@@ -38,6 +38,13 @@ test('l’archive ZIP se restaure, images comprises, sur une installation vierge
   await ok(gm, 'map:add_token', { token: { name: 'Orc', x: 400, y: 400, hp: 5, maxHp: 9, imageUrl: model } });
   await ok(gm, 'campaign:update_settings', { settings: { traps: false } });
   await ok(ada, 'chat:message', { text: 'SECRET-CHAT' });
+  // Fiches : modèle maison, valeurs d'un héros et PNJ avec son portrait
+  const face = await upload('#cccc33');
+  const { template } = await ok(gm, 'sheet:save_template', { create: true, template: { name: 'Maison', sections: [{ name: 'Traits', fields: [{ key: 'ruse', label: 'Ruse', type: 'number' }] }] } });
+  await ok(gm, 'sheet:assign', { target: { slot: room.characters[0].slot }, templateId: template.id });
+  await ok(gm, 'sheet:set', { target: { slot: room.characters[0].slot }, changes: { ruse: 7 } });
+  const { npc } = await ok(gm, 'npc:save', { fields: { name: 'Vieux Tom' } });
+  await ok(gm, 'sheet:set', { target: { npcId: npc.id }, changes: { portrait: face, concept: 'Passeur' } });
   assert.equal((await http(ada, 'GET', '/api/campaigns/archive?roomId=table')).status, 403);
   const archive = await http(gm, 'GET', '/api/campaigns/archive?roomId=table');
   assert.equal(archive.status, 200);
@@ -48,11 +55,14 @@ test('l’archive ZIP se restaure, images comprises, sur une installation vierge
   assert.equal(imported.status, 200, JSON.stringify(imported.json));
   assert.deepEqual([imported.json.name, imported.json.missing], ['Copie été', 0]);
   const copy = other.app.services.roomManager.getRoom('Copie été');
-  assert.equal(Object.keys(copy.assets).length, 2);
+  assert.equal(Object.keys(copy.assets).length, 3);
+  assert.deepEqual(copy.sheets.templates, room.sheets.templates);
+  assert.deepEqual([copy.characters[0].templateId, copy.characters[0].values], [template.id, { ruse: 7 }]);
+  assert.deepEqual([copy.sheets.npcs[0].name, copy.sheets.npcs[0].values], ['Vieux Tom', { concept: 'Passeur' }]);
   assert.equal(copy.settings.traps, false);
   assert.deepEqual(copy.scenes[0].walls, room.scenes[0].walls);
   assert.deepEqual(copy.characters.map(c => [c.name, c.ownerId]), [['Ada', undefined], ['Bob', undefined]]);
-  for (const [before, after] of [[background, copy.map.backgroundUrl], [model, copy.map.tokens.find(token => token.name === 'Orc').imageUrl]]) {
+  for (const [before, after] of [[background, copy.map.backgroundUrl], [model, copy.map.tokens.find(token => token.name === 'Orc').imageUrl], [face, copy.sheets.npcs[0].portraitUrl]]) {
     assert.notEqual(after, before);
     const [a, b] = [await http(gm, 'GET', before), await http(other.gm, 'GET', after)];
     assert.equal(b.status, 200);
@@ -68,7 +78,7 @@ test('l’archive ZIP se restaure, images comprises, sur une installation vierge
   assert.equal((await http(gm, 'POST', '/api/campaigns/import?roomId=table', form(archive.buffer))).status, 200);
   await settle(ada);
   assert.ok(!ada.view.state.map.tokens.some(token => token.name === 'Intrus'));
-  assert.equal(Object.keys(room.assets).length, 3);
+  assert.equal(Object.keys(room.assets).length, 4);
   assert.ok(room.characters.find(c => c.name === 'Ada').ownerId, 'Ada garde son héros');
   await nothingLeft(directory);
 });

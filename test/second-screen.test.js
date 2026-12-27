@@ -32,6 +32,11 @@ test('secrets gardés sur le téléphone : le PC n’en reçoit plus aucun', asy
   const { page: reserved } = await ok(gm, 'journal:save', { fields: { title: 'SECRET-titre', body: 'SECRET-page' } });
   const { prop } = await ok(gm, 'prop:add', { propData: { name: 'Coffre', x: 50, y: 50, secretNotes: 'SECRET-objet' } });
   await ok(ada, 'chat:message', { text: 'SECRET-avant', whisperTo: 'mj' });
+  const { npc } = await ok(gm, 'npc:save', { fields: { name: 'SECRET-pnj' } });
+  const { template } = await ok(gm, 'sheet:save_template', { create: true, template: { name: 'Maison', sections: [{ name: '', fields: [{ key: 'maudit', label: 'Maudit', type: 'text', secret: true }] }] } });
+  const target = { slot: room.characters[0].slot };
+  await ok(gm, 'sheet:assign', { target, templateId: template.id });
+  await ok(gm, 'sheet:set', { target, changes: { maudit: 'SECRET-champ' } });
 
   await refused(ada, 'device:secrets', { onPhone: true });
   await ok(phone, 'device:secrets', { onPhone: true });
@@ -48,6 +53,7 @@ test('secrets gardés sur le téléphone : le PC n’en reçoit plus aucun', asy
   await ok(ada, 'dice:roll', { formula: '1d20', label: 'jet-public' });
   const own = await ok(gm, 'dice:roll', { formula: '1d20', visibility: 'private', label: 'SECRET-mj' });
   await ok(phone, 'image:show', { url: await image(set), title: 'SECRET-image', to: [room.access && (await ok(gm, 'room:members:list')).members.find(m => m.name === 'Ada').memberId] });
+  await ok(gm, 'char:update_vitals', { slot: target.slot, hpChange: -1 });
   await ok(phone, 'note:update', { noteId: note.id, fields: { text: 'SECRET-corrigée' } });
   await settle(gm, pc, phone, ada);
   const answers = [own];
@@ -61,7 +67,7 @@ test('secrets gardés sur le téléphone : le PC n’en reçoit plus aucun', asy
   }
   assert.doesNotMatch(JSON.stringify(answers), /SECRET/);
   // Le téléphone, lui, a tout.
-  for (const secret of ['SECRET-message', 'SECRET-private', 'SECRET-blind', 'SECRET-mj', 'SECRET-corrigée', 'SECRET-titre', 'SECRET-image']) assert.match(seen(phone), new RegExp(secret));
+  for (const secret of ['SECRET-message', 'SECRET-private', 'SECRET-blind', 'SECRET-mj', 'SECRET-corrigée', 'SECRET-titre', 'SECRET-image', 'SECRET-pnj', 'SECRET-champ']) assert.match(seen(phone), new RegExp(secret));
   assert.match(JSON.stringify(await ok(phone, 'chat:history')), /SECRET-avant/);
 
   // L'ordinateur ne peut pas écraser ce qu'il ne voit pas.
@@ -70,6 +76,8 @@ test('secrets gardés sur le téléphone : le PC n’en reçoit plus aucun', asy
   await ok(gm, 'prop:update', { propId: prop.id, updates: { name: 'Grand coffre', secretNotes: '' } });
   assert.equal(room.map.props.find(p => p.id === prop.id).secretNotes, 'SECRET-objet');
   await refused(gm, 'note:remove', { noteId: note.id });
+  await refused(gm, 'sheet:set', { target, changes: { maudit: '' } });
+  for (const event of ['npc:save', 'npc:duplicate', 'npc:delete', 'npc:place']) await refused(gm, event, { npcId: npc.id, x: 0, y: 0 });
   await refused(gm, 'note:update', { noteId: note.id, fields: { text: 'x' } });
 
   // L'ordinateur peut toujours tout reprendre, même téléphone éteint.

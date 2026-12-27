@@ -9,7 +9,7 @@ const MEMBER_EVENTS = new Set([
   'token:get_conditions_catalogue', 'scene:list', 'scene:trigger_teleporter', 'investigation:get',
   'investigation:add_clue', 'investigation:add_deduction', 'investigation:add_link',
   'draw:stroke', 'draw:erase', 'draw:clear', 'dice:roll', 'dice:saved_list', 'dice:save', 'dice:delete', 'map:ping', 'prop:trigger_door', 'prop:export_investigation', 'history:list', 'safety:raise',
-  'journal:read', 'journal:save'
+  'journal:read', 'journal:save', 'sheet:set', 'sheet:share'
 ]);
 // Un observateur lit et écrit dans le chat ; un écran de table ne fait que recevoir.
 const SCREEN_EVENTS = new Set(['campaign:sync', 'map:get_state', 'token:get_conditions_catalogue']);
