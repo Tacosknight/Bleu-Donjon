@@ -23,6 +23,7 @@
       <button type="button" data-tab="map" class="nav-tab tab">Carte</button>
       <button type="button" data-tab="team" class="nav-tab tab">Équipe</button>
       <button type="button" data-tab="investigation" class="nav-tab tab" id="nav-tab-investigation">Enquête</button>
+      <button type="button" data-tab="journal" class="nav-tab tab" id="nav-tab-journal">Journal</button>
       <button type="button" data-tab="create-char" class="nav-tab tab" id="nav-tab-forge">Créer un héros</button>
     </nav>
     <div class="topbar-end">
@@ -176,6 +177,8 @@
     <section id="view-team" class="spa-view hidden">
       <div id="characters-grid" class="team"><p id="no-players-message" class="empty">Aucun héros pour l’instant.</p></div>
     </section>
+
+    <section id="view-journal" class="spa-view hidden"></section>
 
     <section id="view-map" class="spa-view hidden">
       <div class="rail" id="tactical-map-toolbar" role="toolbar" aria-label="Outils de la carte" aria-orientation="vertical">
@@ -623,6 +626,8 @@
   <script src="/js/features/devices-ui.js"></script>
   <script src="/js/features/images-ui.js"></script>
   <script src="/js/features/library-ui.js"></script>
+  <script src="/js/features/journal-ui.js"></script>
+  <script src="/js/features/shown-ui.js"></script>
   <script src="/js/features/phone-ui.js"></script>
   <script src="/js/features/accessibility-ui.js"></script>
 </body>

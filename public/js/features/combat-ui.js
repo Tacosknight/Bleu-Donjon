@@ -164,11 +164,38 @@
     lock.checked = Boolean(token.locked);
     lockLabel.append(lock, el('span', 'Verrouiller la position'));
     d.body.append(lockLabel);
+    // Qui voit ce pion, en plus du MJ
+    const audience = selectField('Visible par', [['all', 'Tous ceux qui voient cet endroit'], ['some', 'Certains joueurs seulement'], ['gm', 'Vous seul']]);
+    const chosen = el('fieldset', null, 'dialog-set hidden');
+    chosen.append(el('legend', 'Joueurs'));
+    if (!isPlayer) {
+      const picked = new Set(token.visibleTo || []);
+      audience.control.value = !token.visibleTo ? 'all' : picked.size ? 'some' : 'gm';
+      const sync = () => chosen.classList.toggle('hidden', audience.control.value !== 'some');
+      audience.control.addEventListener('change', sync);
+      sync();
+      d.body.append(audience.wrapper, chosen);
+      window.VttUI.participants(['player']).then(players => {
+        for (const player of players) {
+          const label = el('label', null, 'check'), box = document.createElement('input');
+          box.type = 'checkbox';
+          box.value = player.memberId;
+          box.checked = picked.has(player.memberId);
+          label.append(box, el('span', player.name));
+          chosen.append(label);
+        }
+        if (!players.length) chosen.append(el('p', 'Aucun joueur n’a encore rejoint la table.', 'hint'));
+      }).catch(error => { d.status.textContent = error.message; });
+    }
+    const visibleTo = () => ({ all: null, gm: [], some: [...chosen.querySelectorAll('input:checked')].map(box => box.value) })[audience.control.value];
+    if (window.hasPages(tokenId)) d.body.append(button('Ouvrir ses pages du journal', () => { d.box.close(); window.openTokenPages(tokenId); }));
     const actions = el('div', null, 'actions');
     actions.append(button('Enregistrer', run(d.status, async () => {
       const fields = { size: Number(sizeField.control.value), locked: lock.checked };
       if (!isPlayer) {
         fields.name = inputs.name.control.value;
+        fields.visibleTo = visibleTo();
+        if (audience.control.value === 'some' && !fields.visibleTo.length) throw new Error('Cochez au moins un joueur.');
         for (const key of ['hp', 'maxHp', 'initiativeMod']) fields[key] = inputs[key].control.value === '' ? null : Number(inputs[key].control.value);
       }
       if (image.control.files[0]) fields.imageUrl = await uploadImage(image.control.files[0]);

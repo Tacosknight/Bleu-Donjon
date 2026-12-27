@@ -3,6 +3,8 @@ const path = require('path');
 const crypto = require('node:crypto');
 const { CampaignStore } = require('../persistence/CampaignStore');
 const { tableOptionMethods, resolveDamage } = require('./tableOptions');
+const { journalMethods } = require('./journal');
+const { isMemberId } = require('../rules/members');
 const { turnMethods } = require('./turns');
 const { normalizeFog, paint } = require('../rules/fog');
 const { DEFAULT_BACKGROUND, DEFAULT_GRID, normalizeScene } = require('../rules/scene');
@@ -695,6 +697,11 @@ class RoomManager {
     // Tout est validé avant la première modification.
     const next = {};
     if (has('locked')) next.locked = fields.locked === true;
+    // null : tout le monde ; liste vide : le MJ seul.
+    if (has('visibleTo')) {
+      if (fields.visibleTo !== null && (!Array.isArray(fields.visibleTo) || fields.visibleTo.length > 40 || !fields.visibleTo.every(isMemberId))) throw new Error('Joueurs invalides.');
+      next.visibleTo = fields.visibleTo && [...new Set(fields.visibleTo)];
+    }
     if (has('size')) next.size = integer('size', 20, 400, 'Taille');
     if (has('imageUrl')) {
       if (fields.imageUrl !== null && (typeof fields.imageUrl !== 'string' || !/^\/api\/assets\/[0-9a-f-]{36}\?roomId=[^\s"'<>]+$/.test(fields.imageUrl))) throw new Error('Image de pion invalide.');
@@ -2261,7 +2268,7 @@ class RoomManager {
   }
 }
 
-Object.assign(RoomManager.prototype, turnMethods, tableOptionMethods, sceneMethods);
+Object.assign(RoomManager.prototype, turnMethods, tableOptionMethods, sceneMethods, journalMethods);
 
 const instance = new RoomManager();
 module.exports = instance;

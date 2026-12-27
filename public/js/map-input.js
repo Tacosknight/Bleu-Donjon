@@ -1098,7 +1098,7 @@ function longPressMap() {
   navigator.vibrate?.(15);
   const { x, y } = screenToWorld(point.clientX, point.clientY);
   hoveredToken = tokenAt(x, y);
-  if (CURRENT_ROLE === 'mj' && openMapContext(point)) return;
+  if (CURRENT_ROLE === 'mj' ? openMapContext(point) : hoveredToken && window.openTokenPages(hoveredToken.id)) return;
   sendMapPing(x, y);
 }
 
@@ -1187,6 +1187,7 @@ function initMapInput() {
     // Au doigt, l'appui long est déjà traité. Sous Windows, ce menu suit aussi un glisser de caméra au bouton droit.
     if (lastPointer === 'touch' || Math.hypot(e.clientX - panStart.x, e.clientY - panStart.y) > 5) return;
     if (CURRENT_ROLE === 'mj') openMapContext(e);
+    else if (hoveredToken) window.openTokenPages(hoveredToken.id);
   });
 
   // Zoom à la molette ou au pavé tactile, centré sur le curseur

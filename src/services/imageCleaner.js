@@ -6,7 +6,7 @@ const { urlFor, fail } = require('./assetService');
 const RECENT = 10 * 60000; // peut-être en cours d'ajout sur un autre écran
 
 class ImageCleaner {
-  constructor({ roomManager, assetService, undo }) { Object.assign(this, { roomManager, assetService, undo }); }
+  constructor({ roomManager, assetService, undo, shown }) { Object.assign(this, { roomManager, assetService, undo, shown }); }
 
   async uses(room) {
     const uses = new Map();
@@ -15,6 +15,7 @@ class ImageCleaner {
     for (const hero of room.characters || []) note(hero, hero?.name || 'Héros');
     note(room.investigation, 'Enquête');
     note(room.journal, 'Journal');
+    note(this.shown.get(room.id)?.url, 'Montrée à la table');
     const saved = new Set();
     for (const snapshot of room.snapshots || []) assetIds(snapshot.game, saved);
     for (const { id } of await this.roomManager.repository.listBackups(room.id)) {

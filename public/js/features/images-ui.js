@@ -170,7 +170,7 @@
       const actions = el('div', null, 'actions');
       const action = (text, act) => { const node = el('button', text, 'link'); node.type = 'button'; node.setAttribute('aria-label', `${text} : ${name}`); node.addEventListener('click', act); actions.append(node); return node; };
       action('Jeton', () => window.tokenMakerUI({ url: image.url, name: image.name || '' }));
-      if (window.showImageToAll) action('Montrer', run(status, async () => { await window.showImageToAll({ url: image.url, title: image.name?.replace(/\.[^.]+$/, '') || '' }); status.textContent = 'Image montrée à toute la table.'; }));
+      action('Montrer', run(status, async () => { if (await window.showImageToAll({ url: image.url, title: image.name?.replace(/\.[^.]+$/, '') || '' })) status.textContent = 'Image montrée.'; }));
       action('Ranger', run(status, async () => {
         const chosen = prompt('Nom dans la bibliothèque', image.name?.replace(/\.[^.]+$/, '') || '');
         if (chosen === null) return;

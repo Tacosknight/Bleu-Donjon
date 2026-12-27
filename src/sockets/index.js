@@ -7,6 +7,7 @@ const registerInvHandlers = require('./inv.handler');
 const registerMapHandlers = require('./map.handler');
 const registerTurnHandlers = require('./turn.handler');
 const registerTableHandlers = require('./table.handler');
+const registerJournalHandlers = require('./journal.handler');
 const registerTools = require('./tools.handler');
 const { installGuard } = require('../security/authorization');
 const { createCampaignSync } = require('./campaignSync');
@@ -43,7 +44,7 @@ function initSocketServer(httpServer, services, { isAllowedOrigin = origin => !o
     const room = services.roomManager.rooms.get(socket.data.roomId);
     if (!room) return;
     if (event === 'campaign:sync') return sync.reset(room, socket);
-    const readOnly = /(:get|:get_all|:get_state|:get_conditions_catalogue|:list|:export)$/.test(event);
+    const readOnly = /(:get|:read|:get_all|:get_state|:get_conditions_catalogue|:list|:export)$/.test(event);
     if (readOnly || /^(chat:|dice:|safety:|map:(measure|clear_measure|ping|drag_token)$)/.test(event)) return;
     // Un déplacement refusé est aussi confirmé, pour annuler la position affichée par avance.
     if (result?.success === false && event !== 'map:move_token') return;
@@ -59,7 +60,7 @@ function initSocketServer(httpServer, services, { isAllowedOrigin = origin => !o
       }
     });
     const guarded = outbound.socketFor(socket);
-    for (const register of [registerRoomHandlers, registerCharHandlers, registerChatHandlers, registerInvHandlers, registerMapHandlers, registerTurnHandlers, registerTableHandlers, registerTools]) register(outbound, guarded, services);
+    for (const register of [registerRoomHandlers, registerCharHandlers, registerChatHandlers, registerInvHandlers, registerMapHandlers, registerTurnHandlers, registerTableHandlers, registerJournalHandlers, registerTools]) register(outbound, guarded, services);
     guarded.on('campaign:sync', () => {});
     socket.on('error', error => console.error('[Socket error]', error.message));
   });
@@ -86,6 +87,7 @@ function initSocketServer(httpServer, services, { isAllowedOrigin = origin => !o
     },
     async close(roomId, message) {
       services.screenFrames.delete(roomId);
+      services.shown.delete(roomId);
       services.openChats.delete(roomId);
       await dismiss(roomId, message);
       await services.roomService.deleteRoom(roomId);

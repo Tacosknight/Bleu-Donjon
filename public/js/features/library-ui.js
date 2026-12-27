@@ -57,11 +57,10 @@
       remove.classList.add('btn-danger');
       for (const node of [put, edit, remove]) node.setAttribute('aria-label', `${node.textContent} : ${entry.name}`);
       actions.append(put);
-      if (entry.type === 'image' && window.showImageToAll) {
+      if (entry.type === 'image') {
         const show = button('Montrer', run(status, async () => {
           const { result } = await emit('library:instantiate', { id: entry.id });
-          await window.showImageToAll({ url: result.result.url, title: entry.name });
-          status.textContent = 'Image montrée à toute la table.';
+          if (await window.showImageToAll({ url: result.result.url, title: entry.name })) status.textContent = 'Image montrée.';
         }));
         show.setAttribute('aria-label', `Montrer : ${entry.name}`);
         actions.append(show);

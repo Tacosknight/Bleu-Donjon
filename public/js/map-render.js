@@ -1101,6 +1101,16 @@ function drawToken(ctx, token, isHovered, isDragged) {
     ctx.fill();
     Icons.draw(ctx, 'torch', tx, ty, 16, MAP_THEME.line);
   }
+  // Page du journal liée, et pour le MJ pion réservé à certains joueurs
+  const badges = [window.hasPages?.(token.id) && 'book', token.visibleTo && 'mask'].filter(Boolean);
+  badges.forEach((icon, index) => {
+    const bx = token.x + radius * 0.85, by = token.y + radius * 0.6 - index * 22;
+    ctx.beginPath();
+    ctx.arc(bx, by, 11, 0, Math.PI * 2);
+    ctx.fillStyle = MAP_THEME.ink;
+    ctx.fill();
+    Icons.draw(ctx, icon, bx, by, 14, MAP_THEME.line);
+  });
   if (token.locked) {
     const lx = token.x - radius * 0.85;
     const ly = token.y + radius * 0.6;

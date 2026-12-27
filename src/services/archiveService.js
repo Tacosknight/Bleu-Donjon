@@ -69,7 +69,11 @@ class ArchiveService {
   /** Les images orphelines, le chat, les accès, les points de sauvegarde et la bibliothèque du MJ n'y sont pas. */
   export(roomId) {
     const room = this.roomManager.getRoom(roomId);
-    return this.pack({ name: room.id, game: this.tools.gameOf(room) }, id => Object.hasOwn(room.assets || {}, id) && this.assetService.fileOf(id));
+    const game = this.tools.gameOf(room);
+    // Les droits individuels désignent des participants de cette table : ils n'ont pas de sens ailleurs.
+    for (const page of game.journal?.pages || []) { page.rights.members = {}; delete page.authorId; }
+    for (const scene of game.scenes) for (const token of scene.tokens || []) if (token.visibleTo) token.visibleTo = [];
+    return this.pack({ name: room.id, game }, id => Object.hasOwn(room.assets || {}, id) && this.assetService.fileOf(id));
   }
 
   async read(file) {

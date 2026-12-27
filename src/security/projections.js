@@ -2,6 +2,7 @@
 const {distance,lineOfSight,visionRadius} = require('../rules/tactical');
 const {settingsOf} = require('../rules/settings');
 const {eyesOf,heroAt,isConcealed} = require('../rules/party');
+const {memberIdOf} = require('../rules/members');
 const pick=(o,keys)=>Object.fromEntries(keys.filter(k=>o && Object.hasOwn(o,k)).map(k=>[k,o[k]]));
 const tokenKeys=['id','type','slot','name','x','y','size','color','image','imageUrl','hp','maxHp','conditions','hasTorch','torchRadius','visionRadius','locked','icon'];
 const wallKeys=['id','x1','y1','x2','y2','wallType','blocksLight','blocksMovement','isOpen','isLocked'];
@@ -32,7 +33,10 @@ function projectMap(room,viewer) {
   if(!settings.vision) out.fogEnabled=false;
   // Un joueur voit toujours ses héros ; un spectateur, seulement ceux que rien ne cache.
   const mine=new Set(viewer?.role==='observer'||viewer?.role==='screen' ? [] : eyesOf(room,viewer));
-  out.tokens=(map.tokens||[]).filter(t=>mine.has(t) || (!isConcealed(t) && visible(room,viewer,t))).map(t=>{
+  // Pion réservé à certains joueurs : ni les autres, ni un spectateur, ni l'écran de table ne le reçoivent.
+  const me=viewer?.role==='player' ? memberIdOf(room.id,viewer.identityId) : null;
+  const allowed=t=>!Array.isArray(t.visibleTo) || t.visibleTo.includes(me);
+  out.tokens=(map.tokens||[]).filter(t=>mine.has(t) || (allowed(t) && !isConcealed(t) && visible(room,viewer,t))).map(t=>{
     const safe=pick(t,tokenKeys);
     if(!settings.monsterHp && t.type!=='player') { delete safe.hp; delete safe.maxHp; }
     if (Array.isArray(safe.conditions)) safe.conditions=safe.conditions.map(c=>typeof c === 'string' ? c : pick(c,['id','name','icon','color','desc','duration']));

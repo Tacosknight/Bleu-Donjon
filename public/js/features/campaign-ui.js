@@ -124,7 +124,7 @@
   }
 
   function historyUI() {
-    const d = dialog('Journal de campagne');
+    const d = dialog('Historique des actions');
     const list = el('ol', null, 'dialog-list');
     const paging = el('div', null, 'dialog-row');
     let offset = 0;
@@ -146,7 +146,7 @@
     if (!save) return;
     const tools = document.getElementById('campaign-menu-items');
     const entry = (text, action) => { const node = button(text, action); node.className = 'menu-item'; return node; };
-    tools.append(entry('Inviter', () => window.inviteUI()), entry('Bibliothèque', () => window.libraryUI()), entry('Dupliquer une scène', sceneUI), entry('Journal', historyUI));
+    tools.append(entry('Inviter', () => window.inviteUI()), entry('Bibliothèque', () => window.libraryUI()), entry('Dupliquer une scène', sceneUI), entry('Historique', historyUI));
   }
   initLogin();
   initTools();

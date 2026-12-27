@@ -5,6 +5,9 @@ const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const sharp = require('sharp');
 const { projectMap } = require('../security/projections');
+const { memberIdOf } = require('../rules/members');
+const { accessOf, pagesOf } = require('../state/journal');
+const { assetIds } = require('./imageUrls');
 
 const DEFAULT_MAX_BYTES = 10 * 1024 * 1024;
 const DEFAULT_QUOTA = 200 * 1024 * 1024;
@@ -13,9 +16,9 @@ const urlFor = (roomId, id) => `/api/assets/${id}?roomId=${encodeURIComponent(ro
 function fail(status, message) { const error = new Error(message); error.status = status; return error; }
 
 class AssetService {
-  constructor({ directory, roomManager, roomService, maxBytes = DEFAULT_MAX_BYTES, maxPixels = 40e6, quota = DEFAULT_QUOTA }) {
+  constructor({ directory, roomManager, roomService, shown = null, maxBytes = DEFAULT_MAX_BYTES, maxPixels = 40e6, quota = DEFAULT_QUOTA }) {
     if (!directory || !roomManager || !roomService || ![maxBytes, maxPixels, quota].every(n => Number.isSafeInteger(n) && n > 0)) throw new Error('Configuration des assets invalide');
-    Object.assign(this, { directory: path.resolve(directory), roomManager, roomService, maxBytes, maxPixels, quota });
+    Object.assign(this, { directory: path.resolve(directory), roomManager, roomService, shown, maxBytes, maxPixels, quota });
     this.queue = Promise.resolve();
   }
   async init() { await fs.mkdir(this.directory, { recursive: true, mode: 0o700 }); }
@@ -58,7 +61,7 @@ class AssetService {
     const filename = `${id}.webp`;
     const target = path.join(this.directory, filename);
     await fs.writeFile(target, output, { flag: 'wx', mode: 0o600 });
-    assets[id] = { id, size: output.length, contentType: 'image/webp', createdAt: new Date().toISOString(), ...(typeof name === 'string' && name.trim() && { name: name.trim().slice(0, 80) }) };
+    assets[id] = { id, size: output.length, contentType: 'image/webp', createdAt: new Date().toISOString(), by: memberIdOf(room.id, identityId), ...(typeof name === 'string' && name.trim() && { name: name.trim().slice(0, 80) }) };
     try { await this.roomManager.persist(roomId); }
     catch (error) { delete assets[id]; await fs.rm(target, { force: true }); throw error; }
     return { assetId: id, url: urlFor(roomId, id), width: info.width, height: info.height, reduced };
@@ -97,6 +100,13 @@ class AssetService {
   }
   async removeFiles(ids) { for (const id of ids) if (validId(id)) await fs.rm(this.fileOf(id), { force: true }); }
   visible(room, viewer, url) {
+    if (this.shown?.for(room, viewer)?.url === url) return true;
+    if (viewer.role !== 'screen') {
+      if (pagesOf(room).some(page => page.image === url && accessOf(room, viewer, page))) return true;
+      // Celle qu'on vient d'envoyer soi-même, avant de l'avoir placée.
+      const [id] = assetIds(url);
+      if (id && room.assets?.[id]?.by === memberIdOf(room.id, viewer.identityId)) return true;
+    }
     const map = projectMap(room, viewer);
     if (map.backgroundUrl === url) return true;
     const own = (room.characters || []).filter(c => c.ownerId === viewer.identityId);

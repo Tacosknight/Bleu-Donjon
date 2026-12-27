@@ -4,6 +4,7 @@ const { randomUUID } = require('crypto');
 const { normalizeSettings, settingsOf } = require('../rules/settings');
 const { normalizeScene } = require('../rules/scene');
 const { repairSlots } = require('../rules/party');
+const { normalizeJournal } = require('../state/journal');
 const MAX_BYTES = 5 * 1024 * 1024;
 const MAX_GAME_BYTES = 20 * 1024 * 1024;
 const MAX_AUTO_SNAPSHOTS = 5;
@@ -31,7 +32,7 @@ function bounded(value, max = MAX_BYTES) {
 function gameOf(room) {
   return bounded(clean({ scenes: room.scenes, activeSceneId: room.activeSceneId,
     characters: room.characters, investigation: room.investigation,
-    settings: settingsOf(room), customConditions: room.customConditions || [] }), MAX_GAME_BYTES);
+    settings: settingsOf(room), customConditions: room.customConditions || [], ...(room.journal && { journal: room.journal }) }), MAX_GAME_BYTES);
 }
 function validateGame(input) {
   const game = bounded(input, MAX_GAME_BYTES);
@@ -58,6 +59,7 @@ function validateGame(input) {
   if (game.customConditions !== undefined) {
     if (!Array.isArray(game.customConditions) || game.customConditions.some(c => !validId(c?.id) || typeof c.name !== 'string' || typeof c.icon !== 'string' || !/^#[0-9a-f]{6}$/i.test(c.color))) throw new Error('États personnalisés invalides');
   }
+  if (game.journal !== undefined) game.journal = normalizeJournal(game.journal);
   return clean(game);
 }
 function requireEntry(entries, entryId) {
@@ -71,6 +73,7 @@ function resetToken(token) {
   result.id = id();
   if (typeof result.maxHp === 'number') result.hp = result.maxHp;
   result.conditions = [];
+  delete result.visibleTo; // des participants de la campagne d'origine
   return result;
 }
 function duplicateScene(source, name) {
@@ -119,7 +122,7 @@ function createCampaignTools(roomManager) {
     r._restoring = true;
     const before = { scenes: r.scenes, activeSceneId: r.activeSceneId, map: r.map,
       characters: r.characters, investigation: r.investigation, generation: r.generation,
-      revision: r.revision, epoch: r.epoch, snapshots: r.snapshots, settings: r.settings, customConditions: r.customConditions, assets: r.assets };
+      revision: r.revision, epoch: r.epoch, snapshots: r.snapshots, settings: r.settings, customConditions: r.customConditions, journal: r.journal, assets: r.assets };
     try {
       // Drain previously queued writes before changing the room; block incoming mutations.
       if (roomManager.repository?.queue) await roomManager.repository.queue;
@@ -140,6 +143,7 @@ function createCampaignTools(roomManager) {
       r.characters = repairSlots(game.characters); r.investigation = game.investigation;
       if (game.settings) r.settings = game.settings;
       if (game.customConditions) r.customConditions = game.customConditions;
+      if (game.journal) r.journal = normalizeJournal(game.journal, r);
       r.generation = (Number.isSafeInteger(r.generation) ? r.generation : 0) + 1;
       r.revision = (Number.isSafeInteger(r.revision) ? r.revision : 0) + 1;
       r.epoch = id();
