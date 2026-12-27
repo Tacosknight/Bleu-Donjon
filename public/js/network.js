@@ -210,10 +210,8 @@ socket.on('map:token_removed', ({ tokenId }) => {
   requestMapRender();
 });
 
-// Mise à jour des réglages de la carte (grille, aimant, brouillard)
+// Mise à jour des réglages de la carte (brouillard)
 socket.on('map:settings_updated', (settings) => {
-  if (typeof settings.gridSize === 'number') tacticalMapState.gridSize = settings.gridSize;
-  if (typeof settings.snapToGrid === 'boolean') tacticalMapState.snapToGrid = settings.snapToGrid;
   if (typeof settings.fogEnabled === 'boolean') tacticalMapState.fogEnabled = settings.fogEnabled;
   updateMapSettingsUI();
   requestMapRender();
@@ -583,6 +581,12 @@ socket.on('prop:removed', ({ propId }) => {
 // GESTIONNAIRE DE SCÈNES ET DONJONS MULTI-NIVEAUX (FEATURE 6)
 // ------------------------------------------------------------
 
+/** Cadre la scène dès que son image est là : avant, ses dimensions sont inconnues. */
+function frameNewScene() {
+  cameraInitialized = false;
+  if (!bgImageLoading) openSceneView();
+}
+
 socket.on('scene:switched', ({ scene, scenes, activeSceneId, transportedTokens }) => {
   if (scene) {
     updateTacticalMapState(scene);
@@ -608,14 +612,8 @@ socket.on('scene:switched', ({ scene, scenes, activeSceneId, transportedTokens }
     const myTok = (tacticalMapState.tokens || []).find((t) => t.slot === myAssignedSlot && t.type === 'player');
     if (myTok && typeof centerCameraOnToken === 'function') {
       centerCameraOnToken(myTok);
-    } else if (typeof centerMapCamera === 'function') {
-      centerMapCamera();
-    }
-  } else {
-    if (typeof centerMapCamera === 'function') {
-      centerMapCamera();
-    }
-  }
+    } else frameNewScene();
+  } else frameNewScene();
 
   if (typeof refreshSceneManagerModalUI === 'function') refreshSceneManagerModalUI();
   if (typeof requestMapRender === 'function') requestMapRender();
@@ -807,7 +805,7 @@ function replaceCampaignState(state, { resetView = false } = {}) {
       if (!hoveredToken) hideMapTooltip();
     }
     updateTacticalMapState(state.map);
-    if (!cameraInitialized && !state.map.backgroundUrl) centerMapCamera();
+    if (!cameraInitialized && !state.map.backgroundUrl) openSceneView();
   }
   if (state.investigation) {
     investigationState = state.investigation;

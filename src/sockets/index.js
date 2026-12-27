@@ -79,6 +79,11 @@ function initSocketServer(httpServer, services, { isAllowedOrigin = origin => !o
       outbound.to(roomId).emit('room:restored', { roomId, ...result });
       sync.push(services.roomManager.rooms.get(roomId));
     },
+    /** Scène importée par HTTP : même suite que pour une scène créée à la table. */
+    sceneAdded(roomId, scene) {
+      outbound.to(roomId).emit('scene:created', { scene, ...services.roomManager.getScenes(roomId) });
+      sync.push(services.roomManager.rooms.get(roomId));
+    },
     async close(roomId, message) {
       services.openChats.delete(roomId);
       await dismiss(roomId, message);

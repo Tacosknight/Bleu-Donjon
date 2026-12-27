@@ -80,7 +80,7 @@ L'application assure une synchronisation multijoueur en temps réel via WebSocke
 - **Effets cinématographiques d20 :** Le dé roule au centre de l'écran des joueurs ; il devient blanc avec des confettis sur un 20 naturel, rouge sur un 1 naturel.
 
 #### 4. Carte Tactique & Moteur Canvas Avancé
-* **Déplacement fluide sans grille bloquante :** Glisser-déposer naturel des pions avec échelle métrique continue (1 case = 1.5 m = 50 px).
+* **Grille au choix, scène par scène :** Déplacement libre ou aimanté (`Alt` pendant le glisser pour s'en passer), valeur et unité d'une case, diagonales à vol d'oiseau, par cases ou en alternance. La grille se cale sur l'image en encadrant quelques cases.
 * **Contrôle d'autorité et tours de combat :** Hors combat, les joueurs explorent librement avec leur héros ; en combat, ils le déplacent pendant leur tour. Le MJ déplace tous les pions sans limite de vitesse (`Maj` maintenue : à travers les murs).
 * **Initiative commune :** Héros (DEX) et créatures (modificateur propre) partagent un ordre conservé d'une manche à l'autre. Le MJ corrige les valeurs, réordonne, retire, revient au tour précédent ou termine le combat.
 * **Pions modifiables :** Clic droit du MJ sur un pion pour changer PV, nom, taille, illustration, verrouiller sa position, le dupliquer (créatures, 20 copies numérotées au plus) ou le retirer.
@@ -99,17 +99,18 @@ L'application assure une synchronisation multijoueur en temps réel via WebSocke
 - **Plein Jour vs Nuit Obscure :** Bascule en un clic de l'ambiance lumineuse du donjon.
 - **Ombres portées et calcul de visibilité :** L'obscurité masque la carte aux joueurs avec opacité réglable ; les sources lumineuses percent le brouillard selon le rayon réel.
 - **Torches héroïques portatives :** Rayon lumineux de 12 m activable par chaque héros (`T` ou bouton d'interface).
-- **Foyers lumineux & Braseros fixes (MJ) :** Dépôt libre de braseros de 12 m sur la carte (`L`) avec suppression au clic droit.
+- **Foyers lumineux & Braseros fixes (MJ) :** Dépôt libre sur la carte (`L`, 12 m par défaut) ; clic droit pour régler la portée, éteindre ou retirer.
 - **Exploration persistante du brouillard :** Les zones explorées restent visibles en mémoire pour les aventuriers.
 - **Pinceaux de brouillard pour le MJ :** Révéler ou masquer (`J` pour basculer) au rectangle (`F`), au cercle (`H`) ou au polygone (`Shift + H`), ou tout recouvrir (`Shift + F`).
 
 #### 6. Murs, Gouffres & Portes Interactives
 - **Murs de pierre (`W`) :** Segments opaques bloquant à la fois le regard et le passage physique.
 - **Gouffres & Failles (`G`) :** Précipices infranchissables pour les pions, mais transparents à la ligne de vue et à la lumière.
+- **Fenêtres (`Shift + W`) :** On voit au travers, on ne passe pas.
 - **Portes interactives (`D`) :**
   * Passages ouvrables et fermables au clic par le MJ ou par les joueurs à portée (< 2m / 120 px, touche `E`).
   * Verrouillage à double tour par le MJ (clic droit) empêchant l'ouverture par les joueurs.
-- **Aimantation intelligente (Snapping) :** Jonction automatique des sommets des murs pour clore facilement des salles.
+- **Aimantation intelligente (Snapping) :** Jonction automatique des sommets des murs, et des murs sur la grille si la scène est aimantée.
 - **Outil de démolition (`X`) :** Destruction rapide de n'importe quel segment.
 
 #### 7. Terrains Difficiles & Zones de Danger
@@ -141,6 +142,8 @@ L'application assure une synchronisation multijoueur en temps réel via WebSocke
 
 #### 10. Gestionnaire de Scènes & Téléporteurs (Donjons Multi-Niveaux)
 - **Stockage 100% local depuis le PC :** Remplacement des URLs externes par un gestionnaire de fichiers qui charge directement les cartes depuis l'ordinateur du MJ.
+- **Import Universal VTT :** Un fichier `.dd2vtt`, `.uvtt` ou `.df2vtt` devient une scène à l'échelle, avec image, murs, portes et lumières.
+- **Vue de départ :** Position et zoom à l'ouverture de la scène, où le groupe arrive.
 - **Préchargement complet (Preload) :** Possibilité de précharger toutes les scènes et étages du donjon en arrière-plan pour éliminer tout temps de chargement lors des transitions.
 - **Téléporteurs & Escaliers interactifs (`Shift + T`) :**
   * Pose de bornes de transition au sol (escaliers descendants, portails arcaniques, trappes).
@@ -329,12 +332,15 @@ Accès par défaut : `http://localhost:3000`
 | `Shift + Q` | Tous | Gomme à craie (ses propres traits ; tous pour le MJ) |
 | Clic droit sur un pion, un piège, une zone ou une note | MJ | Modifier l'élément |
 | `Maj` pendant un glisser | MJ | Faire traverser les murs au pion |
+| `Alt` pendant un glisser | Tous | Ignorer l'aimantation à la grille |
 | `Alt + Clic` ou `I` | Tous | Émettre un signal d'attention lumineux (Ping) |
 | `W` | MJ | Tracer un segment de mur de pierre |
+| `Shift + W` | MJ | Poser une fenêtre |
+| `Ctrl + Z` | MJ | Annuler sa dernière action (pion, mur, lumière, zone, piège, PV...) |
 | `D` | MJ | Poser une porte interactive |
 | `G` | MJ | Tracer un gouffre infranchissable (vue libre) |
-| `X` | MJ | Démolir un mur, gouffre ou porte |
-| `L` / `Shift + L` | MJ | Poser / Retirer un foyer lumineux (brasero 12 m) |
+| `X` | MJ | Démolir un mur, une fenêtre, un gouffre ou une porte |
+| `L` / `Shift + L` | MJ | Poser / Retirer un foyer lumineux ; clic droit pour le régler |
 | `N` | MJ | Basculer Plein Jour / Nuit Obscure |
 | `F` / `H` / `Shift + H` | MJ | Brouillard : rectangle / cercle / polygone |
 | `J` / `Shift + F` | MJ | Basculer entre révéler et masquer / tout recouvrir |
@@ -374,13 +380,13 @@ The application delivers real-time multiplayer synchronization via WebSockets wi
 * **Tavern Chat & Polyhedral Dice:** Real-time roleplay ledger, polyhedral runic dice (d4 to d100), rolls for players and GM alike, cinematic critical animations, compound formulas (`/roll 2d20kh1+5`, `1d20+1d4+2`), saved rolls, public, private or blind rolls, and whispers (`/w name message`).
 * **Shared Initiative:** Heroes and creatures (own modifier) share one persistent order; the GM can edit, reorder, step back, or end combat. Right-click a token to edit HP, name, size, or art, lock it, or duplicate it.
 * **Campaign Settings & GM Notes:** The GM can switch off speed limits, traps, damage, and vision separately, pause player movement, hide creature HP, and pin notes that never reach players.
-* **Tactical Battlemap Canvas:** Free exploration outside combat, unrestricted GM moves (hold `Shift` to cross walls), freeform token motion (1 grid = 1.5 m = 50 px), direct trajectory ghost pathing, bounded movement radius, manual turn confirmation, and cursor-centered zoom.
-* **Dynamic Lighting & Fog of War:** Day/Night cycle, hero torches (12 m), static braziers, raycasted obstacle shadows, and persistent fog exploration.
-* **Walls, Chasms & Doors:** Stone walls (blocking line of sight and movement), chasms (blocking movement, open sight), and interactable doors with key locking.
+* **Tactical Battlemap Canvas:** Free exploration outside combat, unrestricted GM moves (hold `Shift` to cross walls), per-scene grid (free or snapped, custom unit, three diagonal rules, calibrated on the image), GM undo (`Ctrl + Z`), direct trajectory ghost pathing, bounded movement radius, manual turn confirmation, and cursor-centered zoom.
+* **Dynamic Lighting & Fog of War:** Day/Night cycle, hero torches (12 m), adjustable light sources, raycasted obstacle shadows, and persistent fog exploration.
+* **Walls, Chasms & Doors:** Stone walls (blocking line of sight and movement), chasms and windows (blocking movement, open sight), and interactable doors with key locking.
 * **Difficult Terrains & Hazards:** Mud, deep water, webs (-50% speed), fire, poison, and corrosive acid surfaces with one-click clearing.
 * **Traps & Secrets:** Pit traps, bear snares, poison darts, secret passages, passive perception checks, and trigger warnings.
 * **Conditions Tracker:** Blinded (blackout vision), Restrained, Asleep, Prone, Burning, Poisoned, and Invisible (client-side transparency) with round tracking.
-* **Multi-Level Scenes & Teleporters:** 100% local map loading from PC, instant scene preloading, and interactable teleporters/stairs connecting dungeon floors.
+* **Multi-Level Scenes & Teleporters:** 100% local map loading from PC, Universal VTT import (`.dd2vtt`, `.uvtt`: image, walls, doors, lights), starting view, instant scene preloading, and interactable teleporters/stairs connecting dungeon floors.
 * **Anchored Keyboard Shortcuts Panel:** Collapsible right-hand panel with dedicated Player and GM tabs, on-screen trigger feedback, and full battlemap keybindings.
 * **Investigation Board (Detective Wall):** Shared conspiracy pinboard with clue cards, evidence linking red strings, and PC image uploads.
 * **Chalk Drawing & Animated Pings:** Freehand drawing with 7 colors, 3 stroke widths, ephemeral (5s fade) or permanent mode, eraser tool, and animated pings (`Alt + Click` or `I`).

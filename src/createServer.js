@@ -11,6 +11,7 @@ const { createUploadRouter } = require('./routes/uploadRoutes');
 const { createCampaignTools } = require('./services/campaignTools');
 const { ArchiveService } = require('./services/archiveService');
 const { ChatLog } = require('./services/chatLog');
+const { UndoService } = require('./services/undoService');
 const { createUpdateCheck } = require('./services/updateCheck');
 const { createCampaignRouter } = require('./routes/campaignRoutes');
 const { drainCommands } = require('./security/authorization');
@@ -33,7 +34,7 @@ async function createServer({ dataDirectory, allowedOrigins = ['http://localhost
   const tools = createCampaignTools(roomManager);
   const chatLog = new ChatLog(roomManager.repository);
   const archives = new ArchiveService({ roomManager, roomService, assetService, tools });
-  const services = { roomManager, roomService, sessions, assetService, tools, archives, chatLog, openChats: new Map() };
+  const services = { roomManager, roomService, sessions, assetService, tools, archives, chatLog, undo: new UndoService(roomManager), openChats: new Map() };
   const isAllowedOrigin = createOriginCheck({ allowedOrigins, allowLan });
   const app = express();
   app.disable('x-powered-by');

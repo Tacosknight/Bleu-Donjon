@@ -5,6 +5,8 @@ const { CampaignStore } = require('../persistence/CampaignStore');
 const { tableOptionMethods, resolveDamage } = require('./tableOptions');
 const { turnMethods } = require('./turns');
 const { normalizeFog, paint } = require('../rules/fog');
+const { DEFAULT_BACKGROUND, DEFAULT_GRID, normalizeScene } = require('../rules/scene');
+const { sceneMethods, buildWall, buildLight, landing } = require('./sceneSetup');
 
 const ROOMS_FILE_PATH = path.join(__dirname, '../../data/rooms.json');
 const DEFAULT_DEBOUNCE_DELAY_MS = 1000;
@@ -56,8 +58,10 @@ class RoomManager {
     return {
       name,
       backgroundUrl,
-      gridSize: 0,
-      snapToGrid: false,
+      grid: { ...DEFAULT_GRID },
+      background: { ...DEFAULT_BACKGROUND },
+      start: null,
+      showWalls: true,
       fogEnabled: true,
       lightingMode: 'day', // 'day' ou 'night'
       lights: [],          // Sources de lumière fixes [{ id, x, y, radius, color, type, label, enabled }]
@@ -164,8 +168,6 @@ class RoomManager {
       if (!Array.isArray(room.map.teleporters)) room.map.teleporters = [];
       if (!Array.isArray(room.map.drawings)) room.map.drawings = [];
       if (!Array.isArray(room.map.props)) room.map.props = [];
-      if (typeof room.map.gridSize !== 'number') room.map.gridSize = 50;
-      if (typeof room.map.snapToGrid !== 'boolean') room.map.snapToGrid = true;
     }
 
     if (!room.scenes || !Array.isArray(room.scenes) || room.scenes.length === 0) {
@@ -175,7 +177,7 @@ class RoomManager {
         name: 'Rez-de-chaussée',
         ...(room.map || this.createDefaultMap())
       };
-      normalizeFog(scene);
+      normalizeScene(scene);
       if (!Array.isArray(scene.teleporters)) scene.teleporters = [];
       if (!Array.isArray(scene.drawings)) scene.drawings = [];
       if (!Array.isArray(scene.props)) scene.props = [];
@@ -187,7 +189,7 @@ class RoomManager {
         if (!sc.id) sc.id = `scene_${idx + 1}`;
         if (!sc.name) sc.name = `Scène ${idx + 1}`;
         if (!Array.isArray(sc.tokens)) sc.tokens = [];
-        normalizeFog(sc);
+        normalizeScene(sc);
         if (!Array.isArray(sc.walls)) sc.walls = [];
         if (!Array.isArray(sc.lights)) sc.lights = [];
         if (!Array.isArray(sc.zones)) sc.zones = [];
@@ -195,8 +197,6 @@ class RoomManager {
         if (!Array.isArray(sc.teleporters)) sc.teleporters = [];
         if (!Array.isArray(sc.drawings)) sc.drawings = [];
         if (!Array.isArray(sc.props)) sc.props = [];
-        if (typeof sc.gridSize !== 'number') sc.gridSize = 0;
-        if (typeof sc.snapToGrid !== 'boolean') sc.snapToGrid = false;
         if (typeof sc.fogEnabled !== 'boolean') sc.fogEnabled = true;
         if (!sc.lightingMode) sc.lightingMode = 'day';
       });
@@ -705,6 +705,12 @@ class RoomManager {
     return mapState;
   }
 
+  /** Une nouvelle image reprend le placement par défaut : l'ancien calage ne la concerne pas. */
+  _setBackground(scene, url) {
+    if (scene.backgroundUrl !== url) scene.background = { ...DEFAULT_BACKGROUND };
+    scene.backgroundUrl = url;
+  }
+
   /**
    * Met à jour l'image de fond de la carte
    * @param {string} roomId 
@@ -713,7 +719,7 @@ class RoomManager {
   updateMapBackground(roomId, backgroundUrl) {
     const room = this.getRoom(roomId);
     if (!room.map) room.map = this.createDefaultMap();
-    room.map.backgroundUrl = backgroundUrl;
+    this._setBackground(room.map, backgroundUrl);
     room.updatedAt = new Date().toISOString();
     this.triggerAutoSave(roomId);
     return room.map.backgroundUrl;
@@ -764,6 +770,7 @@ class RoomManager {
       maxHp: tokenData.maxHp != null && tokenData.maxHp !== '' && Number.isFinite(Number(tokenData.maxHp)) ? Number(tokenData.maxHp) : 10,
       conditions: Array.isArray(tokenData.conditions) ? tokenData.conditions : []
     };
+    Object.assign(newToken, landing(room.map, newToken.x, newToken.y, newToken.size));
     room.map.tokens.push(newToken);
     room.updatedAt = new Date().toISOString();
     this.triggerAutoSave(roomId);
@@ -999,25 +1006,7 @@ class RoomManager {
     if (!room.map) room.map = this.createDefaultMap();
     if (!Array.isArray(room.map.walls)) room.map.walls = [];
 
-    const id = `wall_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
-    const isDoor = wallData.wallType === 'door';
-    const isChasm = !isDoor && (wallData.wallType === 'chasm' || wallData.blocksLight === false);
-    const isOpen = Boolean(wallData.isOpen);
-    const isLocked = Boolean(wallData.isLocked);
-
-    const newWall = {
-      id,
-      x1: Math.round(Number(wallData.x1)),
-      y1: Math.round(Number(wallData.y1)),
-      x2: Math.round(Number(wallData.x2)),
-      y2: Math.round(Number(wallData.y2)),
-      wallType: isDoor ? 'door' : (isChasm ? 'chasm' : 'wall'),
-      isOpen: isDoor ? isOpen : false,
-      isLocked: isDoor ? isLocked : false,
-      blocksMovement: isDoor ? !isOpen : (wallData.blocksMovement !== false),
-      blocksLight: isDoor ? !isOpen : (!isChasm && wallData.blocksLight !== false)
-    };
-
+    const newWall = buildWall(wallData);
     room.map.walls.push(newWall);
     room.updatedAt = new Date().toISOString();
     this.triggerAutoSave(roomId);
@@ -1160,17 +1149,7 @@ class RoomManager {
     if (!room.map) room.map = this.createDefaultMap();
     if (!Array.isArray(room.map.lights)) room.map.lights = [];
 
-    const newLight = {
-      id: `light_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
-      x: Math.round(Number(lightData.x)),
-      y: Math.round(Number(lightData.y)),
-      radius: Math.round(Number(lightData.radius) || 400), // 12 mètres par défaut
-      color: lightData.color || '#f59e0b',
-      type: lightData.type || 'brazier',
-      label: lightData.label || 'Brasero',
-      enabled: lightData.enabled !== false
-    };
-
+    const newLight = buildLight(lightData);
     room.map.lights.push(newLight);
     room.updatedAt = new Date().toISOString();
     this.triggerAutoSave(roomId);
@@ -1664,15 +1643,14 @@ class RoomManager {
       currentScene.tokens = (currentScene.tokens || []).filter((t) => t.type !== 'player');
 
       // Si des coordonnées d'arrivée sont spécifiées, les disposer avec précision
-      const baseX = typeof targetX === 'number' ? Math.round(targetX) : 400;
-      const baseY = typeof targetY === 'number' ? Math.round(targetY) : 400;
+      const baseX = typeof targetX === 'number' ? Math.round(targetX) : targetScene.start?.x ?? 400;
+      const baseY = typeof targetY === 'number' ? Math.round(targetY) : targetScene.start?.y ?? 400;
 
       playerTokens.forEach((pToken, idx) => {
         // Décalage harmonieux pour ne pas empiler les pions les uns sur les autres
-        const offsetX = (idx % 2) * 45;
-        const offsetY = Math.floor(idx / 2) * 45;
-        pToken.x = baseX + offsetX;
-        pToken.y = baseY + offsetY;
+        const offsetX = (idx % 2) * 50;
+        const offsetY = Math.floor(idx / 2) * 50;
+        Object.assign(pToken, landing(targetScene, baseX + offsetX, baseY + offsetY, pToken.size));
         transportedTokens.push(pToken);
       });
 
@@ -1706,11 +1684,9 @@ class RoomManager {
     if (!scene) throw new Error(`Scène introuvable : ${sceneId}`);
 
     if (updates.name && typeof updates.name === 'string') scene.name = updates.name.trim();
-    if (updates.backgroundUrl !== undefined) scene.backgroundUrl = updates.backgroundUrl;
+    if (updates.backgroundUrl !== undefined) this._setBackground(scene, updates.backgroundUrl);
     if (updates.lightingMode) scene.lightingMode = updates.lightingMode;
     if (typeof updates.fogEnabled === 'boolean') scene.fogEnabled = updates.fogEnabled;
-    if (typeof updates.gridSize === 'number') scene.gridSize = updates.gridSize;
-    if (typeof updates.snapToGrid === 'boolean') scene.snapToGrid = updates.snapToGrid;
 
     room.updatedAt = new Date().toISOString();
     this.triggerAutoSave(roomId);
@@ -1848,8 +1824,6 @@ class RoomManager {
   updateMapSettings(roomId, settings = {}) {
     const room = this.getRoom(roomId);
     if (!room.map) room.map = this.createDefaultMap();
-    if (typeof settings.gridSize === 'number') room.map.gridSize = settings.gridSize;
-    if (typeof settings.snapToGrid === 'boolean') room.map.snapToGrid = settings.snapToGrid;
     if (typeof settings.fogEnabled === 'boolean') room.map.fogEnabled = settings.fogEnabled;
     room.updatedAt = new Date().toISOString();
     this.triggerAutoSave(roomId);
@@ -1876,8 +1850,6 @@ class RoomManager {
     let token = room.map.tokens.find((t) => t.id === tokenId || (t.type === 'player' && t.slot === char.slot));
 
     if (token) {
-      token.x = Number(x);
-      token.y = Number(y);
       token.name = char.name;
       token.color = char.color || '#ef4444';
       token.icon = char.classIcon || char.raceIcon || '[P]';
@@ -1892,8 +1864,6 @@ class RoomManager {
         name: char.name,
         color: char.color || '#ef4444',
         icon: char.classIcon || char.raceIcon || '[P]',
-        x: Number(x),
-        y: Number(y),
         size: 40,
         hp: char.hp,
         maxHp: char.maxHp,
@@ -1901,6 +1871,7 @@ class RoomManager {
       };
       room.map.tokens.push(token);
     }
+    Object.assign(token, landing(room.map, Number(x), Number(y), token.size));
 
     room.updatedAt = new Date().toISOString();
     this.triggerAutoSave(roomId);
@@ -2395,7 +2366,7 @@ class RoomManager {
   }
 }
 
-Object.assign(RoomManager.prototype, turnMethods, tableOptionMethods);
+Object.assign(RoomManager.prototype, turnMethods, tableOptionMethods, sceneMethods);
 
 const instance = new RoomManager();
 module.exports = instance;

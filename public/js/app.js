@@ -1823,7 +1823,7 @@ let mapCamera = {
   x: 0,
   y: 0,
   zoom: 1.0,
-  minZoom: 0.5,
+  minZoom: 0.15,
   maxZoom: 3.0
 };
 
@@ -1834,6 +1834,7 @@ let cameraStart = { x: 0, y: 0 };
 
 let draggedToken = null;
 let dragIgnoresWalls = false; // MJ : Maj pressée pendant le glisser
+let dragFree = false; // Alt : lâcher sans aimantation
 let dragOffset = { x: 0, y: 0 };
 let dragTokenInitialPos = { x: 0, y: 0 };
 let dragWaypoints = []; // Points de passage pour le tracé du chemin (Ghost Pathing)
@@ -1857,6 +1858,9 @@ let measureState = {
   currentY: 0,
   type: 'measure' // 'measure' | 'aoe-circle' | 'aoe-cone' | 'aoe-line'
 };
+
+let lastLightRadius = 400; // portée reprise de la dernière lumière réglée
+const isWallTool = (tool) => ['wall', 'door', 'window', 'chasm'].includes(tool);
 
 const remoteMeasurements = new Map();
 let lastMeasureEmitTime = 0;
@@ -1935,6 +1939,8 @@ const TOOL_HINTS = {
   wall: 'Glissez pour tracer un mur. Les extrémités s\'accrochent entre elles.',
   chasm: 'Glissez pour tracer un gouffre.',
   door: 'Glissez pour poser une porte.',
+  window: 'Glissez pour poser une fenêtre : on voit au travers, on ne passe pas.',
+  'grid-fit': 'Tracez un carré autour des cases indiquées, d’un coin à l’autre.',
   light: 'Cliquez pour poser un brasero.',
   'wall-delete': 'Cliquez sur un mur, une porte ou un gouffre pour le retirer.',
   'zone-swamp': 'Glissez pour tracer un marais.',
@@ -2025,7 +2031,7 @@ function initOrRefreshTacticalMap() {
   }
 
   if (!cameraInitialized) {
-    setTimeout(centerMapCamera, 60);
+    setTimeout(openSceneView, 60);
   } else {
     requestMapRender();
   }
@@ -2045,15 +2051,39 @@ function screenToWorld(clientX, clientY) {
   };
 }
 
+/** Placement de l'image dans le monde : une case y fait toujours 50 px. */
+function mapBackground() {
+  return tacticalMapState.background || { x: 0, y: 0, scale: 1 };
+}
+const mapGrid = () => tacticalMapState.grid || Grid.DEFAULT_GRID;
+/** Distance entre deux points, selon la règle de mesure et l'unité de la scène. */
+const mapDistance = (a, b) => Grid.distance(a, b, mapGrid().measure);
+const formatDistance = (pixels, digits) => Grid.format(pixels, mapGrid(), digits);
+
+/**
+ * Point d'arrivée d'un pion lâché en (x, y). Scène aimantée : la case la plus proche que
+ * le pion peut atteindre ; à défaut, l'endroit exact, et le serveur tranchera.
+ */
+function tokenLanding(token, start, x, y, free = false) {
+  if (free || !mapGrid().snap) return { x, y };
+  const target = Grid.snapToken({ x, y }, token.size);
+  const radius = (token.size || 40) / 2;
+  const reach = CURRENT_ROLE === 'mj' ? Infinity : getTokenSpeed(token, [start, { x, y }]).standardPx;
+  const reachable = (p) => mapDistance(start, p) <= reach + 0.001 && (dragIgnoresWalls || !(tacticalMapState.walls || []).some((w) => w.blocksMovement !== false && (
+    doSegmentsIntersect(start.x, start.y, p.x, p.y, w.x1, w.y1, w.x2, w.y2) || distToSegment(p.x, p.y, w.x1, w.y1, w.x2, w.y2) < radius)));
+  const options = [];
+  for (const dx of [0, -1, 1]) for (const dy of [0, -1, 1]) options.push({ x: target.x + dx * Grid.CELL, y: target.y + dy * Grid.CELL });
+  options.sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
+  return options.find(reachable) || { x, y };
+}
+
 /**
  * Dimensions du monde de la Battlemap (soit l'image naturelle, soit la taille par défaut)
  */
 function getMapWorldDimensions() {
   if (bgImage && bgImage.complete && bgImage.naturalWidth > 0) {
-    return {
-      w: bgImage.naturalWidth,
-      h: bgImage.naturalHeight
-    };
+    const { x, y, scale } = mapBackground();
+    return { w: Math.round(x + bgImage.naturalWidth * scale), h: Math.round(y + bgImage.naturalHeight * scale) };
   }
   return {
     w: DEFAULT_MAP_WIDTH,
@@ -2187,7 +2217,7 @@ async function preloadAllScenes(notify = false) {
  */
 function loadBackgroundImage(url) {
   if (url && url === bgImageUrl && (bgImage || bgImageLoading)) {
-    if (bgImage && !cameraInitialized) centerMapCamera();
+    if (bgImage && !cameraInitialized) openSceneView();
     requestMapRender();
     return;
   }
@@ -2207,7 +2237,7 @@ function loadBackgroundImage(url) {
       bgImage = cached.img;
       bgImageLoading = false;
       if (!cameraInitialized) {
-        centerMapCamera();
+        openSceneView();
       }
       requestMapRender();
       return;
@@ -2221,7 +2251,7 @@ function loadBackgroundImage(url) {
       bgImageLoading = false;
       if (activeSceneId) preloadedScenesCache.set(activeSceneId, cached);
       if (!cameraInitialized) {
-        centerMapCamera();
+        openSceneView();
       }
       requestMapRender();
       return;
@@ -2240,7 +2270,7 @@ function loadBackgroundImage(url) {
       preloadedScenesCache.set(activeSceneId, { url, img, loaded: true, error: false });
     }
     if (!cameraInitialized) {
-      centerMapCamera();
+      openSceneView();
     }
     requestMapRender();
   };
@@ -2249,6 +2279,7 @@ function loadBackgroundImage(url) {
     console.warn('[Battlemap] Impossible de charger l\'image de fond :', url);
     bgImage = null;
     bgImageLoading = false;
+    if (!cameraInitialized) openSceneView();
     requestMapRender();
   };
   img.src = url;
@@ -2298,7 +2329,7 @@ function centerMapCamera() {
 
   const zoomX = (rect.width * 0.9) / w;
   const zoomY = (rect.height * 0.9) / h;
-  const targetZoom = Math.min(1.0, Math.max(0.3, Math.min(zoomX, zoomY)));
+  const targetZoom = Math.min(1.0, Math.max(mapCamera.minZoom, Math.min(zoomX, zoomY)));
 
   mapCamera.zoom = Math.floor(targetZoom * 20) / 20;
   mapCamera.x = (rect.width - w * mapCamera.zoom) / 2;
@@ -2307,6 +2338,17 @@ function centerMapCamera() {
   cameraInitialized = true;
   updateZoomDisplay();
   requestMapRender();
+}
+
+/** Vue à l'ouverture d'une scène : celle choisie par le MJ, sinon la carte entière. */
+function openSceneView() {
+  const { start } = tacticalMapState;
+  const rect = mapCanvas?.getBoundingClientRect();
+  if (!start || !rect?.width || !rect.height) return centerMapCamera();
+  mapCamera.zoom = Math.min(mapCamera.maxZoom, Math.max(mapCamera.minZoom, start.zoom));
+  cameraInitialized = true;
+  updateZoomDisplay();
+  centerCameraOnToken(start);
 }
 
 /**
@@ -2715,17 +2757,11 @@ function initTacticalMapUI() {
         return;
       }
 
-      // Clic droit par le MJ sur un brasero / source lumineuse fixe : suppression rapide
+      // Clic droit par le MJ sur une lumière fixe : portée, extinction, retrait
       const clickedLight = findLightAtPoint(worldX, worldY, 22);
       if (clickedLight) {
-        if (confirm('Retirer ce brasero ?')) {
-          socket.emit('map:remove_light', { roomId: CURRENT_ROOM, lightId: clickedLight.id, role: CURRENT_ROLE }, (res) => {
-            if (res?.success) {
-              tacticalMapState.lights = (tacticalMapState.lights || []).filter((l) => l.id !== clickedLight.id);
-              requestMapRender();
-            }
-          });
-        }
+        isMapPanning = false;
+        window.openLightEditor(clickedLight);
         return;
       }
 
@@ -2830,8 +2866,8 @@ function initTacticalMapUI() {
         const lightData = {
           x: Math.round(worldX),
           y: Math.round(worldY),
-          radius: 400,
-          label: 'Brasero 12m'
+          radius: lastLightRadius,
+          label: 'Brasero'
         };
         socket.emit('map:add_light', { roomId: CURRENT_ROOM, role: CURRENT_ROLE, light: lightData }, (res) => {
           if (res?.success && res.light) {
@@ -2844,7 +2880,7 @@ function initTacticalMapUI() {
       }
 
       // Outils de tracé de murs, gouffres et portes (MJ uniquement)
-      if ((mapActiveTool === 'wall' || mapActiveTool === 'chasm' || mapActiveTool === 'door') && CURRENT_ROLE === 'mj') {
+      if (isWallTool(mapActiveTool) && CURRENT_ROLE === 'mj') {
         const snap = findSnapEndpoint(worldX, worldY);
         wallDrawState.isDrawing = true;
         wallDrawState.toolType = mapActiveTool;
@@ -3035,6 +3071,7 @@ function initTacticalMapUI() {
           if (canUserMoveToken(clickedToken)) {
             draggedToken = clickedToken;
             dragIgnoresWalls = false;
+            dragFree = false;
             dragTokenInitialPos = { x: clickedToken.x, y: clickedToken.y };
             dragOffset = { x: worldX - clickedToken.x, y: worldY - clickedToken.y };
             dragWaypoints = [];
@@ -3076,7 +3113,7 @@ function initTacticalMapUI() {
             if (myToken) {
               const distToDoor = distToSegment(myToken.x, myToken.y, clickedDoor.x1, clickedDoor.y1, clickedDoor.x2, clickedDoor.y2);
               if (distToDoor > 120) {
-                notify('Approchez-vous à moins de 2 m de la porte.');
+                notify(`Approchez-vous à moins de ${formatDistance(120)} de la porte.`);
                 return;
               }
             }
@@ -3109,9 +3146,7 @@ function initTacticalMapUI() {
             if (myToken) {
               const dist = Math.hypot(myToken.x - clickedProp.x, myToken.y - clickedProp.y);
               if (dist > maxDist) {
-                const distM = ((dist / 50) * 1.5).toFixed(1);
-                const maxM = ((maxDist / 50) * 1.5).toFixed(1);
-                notify(`Trop loin de ${clickedProp.name || 'cet objet'} : ${distM} m. Approchez-vous à moins de ${maxM} m.`);
+                notify(`Trop loin de ${clickedProp.name || 'cet objet'} : ${formatDistance(dist)}. Approchez-vous à moins de ${formatDistance(maxDist)}.`);
                 return;
               }
             }
@@ -3200,7 +3235,7 @@ function initTacticalMapUI() {
       if (CURRENT_ROLE !== 'mj') {
         const dX = targetX - dragTokenInitialPos.x;
         const dY = targetY - dragTokenInitialPos.y;
-        const distFromStart = Math.hypot(dX, dY);
+        const distFromStart = mapDistance(dragTokenInitialPos, { x: targetX, y: targetY });
         if (distFromStart > speed.standardPx) {
           targetX = dragTokenInitialPos.x + (dX / distFromStart) * speed.standardPx;
           targetY = dragTokenInitialPos.y + (dY / distFromStart) * speed.standardPx;
@@ -3227,7 +3262,7 @@ function initTacticalMapUI() {
             draggedToken.y = targetY;
           } else {
             // Mouvement totalement bloqué par la paroi
-            const isChasm = collision.wall?.wallType === 'chasm' || collision.wall?.blocksLight === false;
+            const isChasm = collision.wall?.wallType === 'chasm';
             const isDoor = collision.wall?.wallType === 'door';
             wallCollisionActive = { x: targetX, y: targetY, time: Date.now(), isChasm, isDoor };
           }
@@ -3241,6 +3276,7 @@ function initTacticalMapUI() {
         socket.volatile.emit('map:drag_token', { tokenId: draggedToken.id, x: Math.round(draggedToken.x), y: Math.round(draggedToken.y) });
       }
 
+      dragFree = e.altKey;
       requestMapRender();
       return;
     }
@@ -3281,7 +3317,7 @@ function initTacticalMapUI() {
 
     // 4b. Tracé de mur, gouffre ou porte actif (MJ)
     if (wallDrawState.isDrawing && CURRENT_ROLE === 'mj') {
-      const snap = findSnapEndpoint(worldX, worldY);
+      const snap = findSnapEndpoint(worldX, worldY, e.altKey);
       wallDrawState.currentX = snap.x;
       wallDrawState.currentY = snap.y;
       requestMapRender();
@@ -3357,7 +3393,7 @@ function initTacticalMapUI() {
     if (hoveredTeleport !== prevHoverTp) requestMapRender();
 
     // B. Survol en mode Tracé de Mur, Gouffre ou Porte (MJ avec aimantation)
-    if (CURRENT_ROLE === 'mj' && (mapActiveTool === 'wall' || mapActiveTool === 'chasm' || mapActiveTool === 'door')) {
+    if (CURRENT_ROLE === 'mj' && isWallTool(mapActiveTool)) {
       const snap = findSnapEndpoint(worldX, worldY);
       mapCanvas.style.cursor = snap.snapped ? 'copy' : 'crosshair';
     }
@@ -3414,9 +3450,7 @@ function initTacticalMapUI() {
         if (
           mapActiveTool === 'measure' ||
           mapActiveTool.startsWith('aoe-') ||
-          mapActiveTool === 'wall' ||
-          mapActiveTool === 'chasm' ||
-          mapActiveTool === 'door' ||
+          isWallTool(mapActiveTool) ||
           mapActiveTool === 'light' ||
           mapActiveTool === 'teleport' ||
           (mapActiveTool.startsWith('zone-') && mapActiveTool !== 'zone-delete') ||
@@ -3436,9 +3470,7 @@ function initTacticalMapUI() {
           mapActiveTool.startsWith('fog-') ||
           mapActiveTool === 'measure' ||
           mapActiveTool.startsWith('aoe-') ||
-          mapActiveTool === 'wall' ||
-          mapActiveTool === 'chasm' ||
-          mapActiveTool === 'door' ||
+          isWallTool(mapActiveTool) ||
           mapActiveTool === 'light' ||
           mapActiveTool === 'teleport' ||
           (mapActiveTool.startsWith('zone-') && mapActiveTool !== 'zone-delete') ||
@@ -3524,18 +3556,12 @@ function initTacticalMapUI() {
       wallDrawState.isDrawing = false;
       const len = Math.hypot(wallDrawState.currentX - wallDrawState.startX, wallDrawState.currentY - wallDrawState.startY);
       if (len >= 15 && CURRENT_ROOM) {
-        const isChasm = wallDrawState.toolType === 'chasm';
-        const isDoor = wallDrawState.toolType === 'door';
         const wallData = {
           x1: Math.round(wallDrawState.startX),
           y1: Math.round(wallDrawState.startY),
           x2: Math.round(wallDrawState.currentX),
           y2: Math.round(wallDrawState.currentY),
-          blocksMovement: !isDoor,
-          blocksLight: !isChasm && !isDoor,
-          wallType: isDoor ? 'door' : (isChasm ? 'chasm' : 'wall'),
-          isOpen: false,
-          isLocked: false
+          wallType: wallDrawState.toolType
         };
         socket.emit('map:add_wall', { roomId: CURRENT_ROOM, role: CURRENT_ROLE, wall: wallData }, (res) => {
           if (res?.success && res.wall) {
@@ -3604,6 +3630,7 @@ function initTacticalMapUI() {
     if (draggedToken) {
       // Preview remains local; the server alone accepts movement and applies traps/hazards.
       const movedTokenId = draggedToken.id;
+      Object.assign(draggedToken, tokenLanding(draggedToken, dragTokenInitialPos, draggedToken.x, draggedToken.y, dragFree));
       if (CURRENT_ROOM) {
         socket.emit('map:move_token', {
           operationId: newOperationId(),
@@ -5680,6 +5707,7 @@ const TACTICAL_SHORTCUTS = {
         { key: 'D', action: 'Poser une porte', run: () => setMapTool('door') },
         { key: 'G', action: 'Tracer un gouffre', run: () => setMapTool('chasm') },
         { key: 'X', action: 'Retirer un segment', run: () => setMapTool('wall-delete') },
+        { key: 'Shift + W', action: 'Poser une fenêtre', run: () => setMapTool('window') },
       ]
     },
     {

@@ -68,6 +68,7 @@ npm run campaign:rollback -- --data-directory /chemin/prive/vers/donnees
 ```
 
 - **Avis de version.** Une fois par jour au plus, quand une page est ouverte, le serveur demande à `api.github.com` la dernière version publiée. Rien n'est envoyé sur les campagnes. `UPDATE_CHECK=false` coupe cette demande.
+- **Cartes importées (v1.6).** Un fichier Universal VTT peut peser 96 Mo, compter 320 cases de côté, 5 000 murs et 500 lumières. Son image est réduite à 6 144 pixels de côté et compte dans l'espace de la campagne. Les données restent au même format : revenir à la v1.5 ne demande aucune commande, mais l'échelle des images calées et la grille y sont ignorées, donc murs et image ne coïncident plus.
 - **Espace d'images.** `MEDIA_QUOTA_MB` fixe la limite par campagne (200 par défaut). L'espace utilisé s'affiche dans Campagne, Participants.
 
 ## Migration hors ligne des médias legacy

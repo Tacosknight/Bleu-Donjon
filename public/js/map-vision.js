@@ -92,7 +92,7 @@ function getRaySegmentIntersection(px, py, dx, dy, maxDist, x1, y1, x2, y2) {
  * Les murs dont 'blocksLight !== false' arrêtent les rayons et projettent des ombres
  */
 function computeVisibilityPolygon(originX, originY, maxRadius, walls) {
-  const activeWalls = (walls || []).filter((w) => w.blocksLight !== false);
+  const activeWalls = (walls || []).filter((w) => w.blocksLight !== false && distToSegment(originX, originY, w.x1, w.y1, w.x2, w.y2) <= maxRadius);
   const anglesSet = new Set();
 
   // 1. Rayons circulaires uniformes (48 rayons pour une rotondité parfaite en zone dégagée)
@@ -241,8 +241,8 @@ function isPointInMyLiveVision(px, py) {
     return true;
   }
 
-  // B. Dans une zone éclairée par un brasero ou la torche d'un allié
-  if (isPointInAnyLight(px, py)) {
+  // B. Dans une zone éclairée par un brasero ou la torche d'un allié, sauf aveuglé
+  if (visionRadius > 0 && isPointInAnyLight(px, py)) {
     return true;
   }
 
@@ -486,8 +486,7 @@ function drawLiveDrags(ctx) {
     ctx.setLineDash([]);
     ctx.stroke();
     ctx.globalAlpha = 1;
-    const metres = ((Math.hypot(drag.x - token.x, drag.y - token.y) / 50) * 1.5).toFixed(1);
-    drawMapBadge(ctx, drag.x, drag.y - (token.size || 40) / 2 - 18, `${metres} m`);
+    drawMapBadge(ctx, drag.x, drag.y - (token.size || 40) / 2 - 18, formatDistance(mapDistance(token, drag)));
     ctx.restore();
   });
 }
