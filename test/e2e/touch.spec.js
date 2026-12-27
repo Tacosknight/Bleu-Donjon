@@ -40,7 +40,14 @@ async function host(browser, problems, name, options = { viewport: { width: 1280
 /** Vrais doigts : le navigateur produit lui-même les événements, comme sur un téléphone. */
 async function fingers(page) {
   const cdp = await page.context().newCDPSession(page);
-  const send = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map((p, id) => ({ x: p.x, y: p.y, id })) });
+  const within = (promise, ms) => { let timer; return Promise.race([promise, new Promise(resolve => { timer = setTimeout(resolve, ms, 'sans réponse'); })]).finally(() => clearTimeout(timer)); };
+  /** Un geste que le navigateur n'acquitte pas bloquerait le test sans rien dire : on le nomme. */
+  const send = async (type, points) => {
+    const answer = await within(cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map((p, id) => ({ x: p.x, y: p.y, id })) }), 5000);
+    if (answer !== 'sans réponse') return;
+    const state = await within(page.evaluate(() => ({ dialog: document.querySelector('dialog[open]')?.textContent.slice(0, 40), dragged: Boolean(draggedToken) })), 3000);
+    throw new Error(`${type} ${JSON.stringify(points)} sans réponse ; page : ${JSON.stringify(state)}`);
+  };
   return {
     async slide(from, to, { lift = true } = {}) {
       await send('touchStart', [from]);
