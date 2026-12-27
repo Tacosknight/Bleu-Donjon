@@ -14,14 +14,14 @@ const sessionReady = fetch('/api/session', { credentials: 'same-origin' })
       if (!result.success) throw new Error(result.error);
       if (result.recoveryCode) {
         const notice = document.createElement('div');
-        notice.className = 'rpg-panel p-4 m-4';
+        notice.className = 'recovery';
         notice.setAttribute('role', 'status');
         const label = document.createElement('p');
-        label.textContent = 'Conservez ce code personnel de récupération dans un endroit sûr. Il ne sera plus affiché :';
+        label.textContent = 'Notez ce code : il vous rend votre place à table depuis un autre appareil. Il ne sera plus affiché.';
         const code = document.createElement('input'); code.readOnly = true; code.value = result.recoveryCode;
-        code.setAttribute('aria-label', 'Code personnel de récupération'); code.className = 'w-full p-2 bg-stone-900 text-amber-200';
-        const close = document.createElement('button'); close.textContent = 'Code conservé, masquer'; close.addEventListener('click', () => notice.remove());
-        notice.append(label, code, close); document.body.prepend(notice);
+        code.setAttribute('aria-label', 'Code personnel de récupération'); code.className = 'input';
+        const close = document.createElement('button'); close.type = 'button'; close.className = 'btn btn-s'; close.textContent = 'C’est noté'; close.addEventListener('click', () => notice.remove());
+        notice.append(label, code, close); document.getElementById('recovery-slot').append(notice);
       }
     }
     socket.connect();
@@ -66,8 +66,7 @@ const btnCloseModal = document.getElementById('btn-close-modal');
 const btnCancelModal = document.getElementById('btn-cancel-modal');
 
 // Éléments du DOM (Taverne - Chat & Dés)
-const diceHistory = document.getElementById('dice-history');
-const chatHistory = document.getElementById('chat-history');
+const tableLog = document.getElementById('table-log');
 const chatForm = document.getElementById('chat-form');
 const chatInput = document.getElementById('chat-input');
 const chatSenderInput = document.getElementById('chat-sender');
@@ -782,54 +781,25 @@ function updateCharacterPreview() {
  * @param {'home'|'create-char'|'team'|'tavern'|'map'} tabId 
  */
 function switchView(tabId) {
-  // Tant que le joueur ou le MJ n'a pas créé ou rejoint de salle, le reste est inaccessible
+  // Tant qu'aucune table n'est rejointe, seul l'accueil est accessible
   if (tabId !== 'home' && !CURRENT_ROOM) {
-    alert('Veuillez d\'abord créer ou rejoindre une salle depuis l\'Accueil.');
+    alert('Rejoignez d\'abord une table depuis l\'accueil.');
     return;
   }
 
-  // 1. Masquer toutes les vues
+  document.body.dataset.view = tabId;
   document.querySelectorAll('.spa-view').forEach((view) => {
-    view.classList.add('hidden');
+    view.classList.toggle('hidden', view.id !== `view-${tabId}`);
   });
-
-  // 2. Afficher la vue demandée
-  const targetView = document.getElementById(`view-${tabId}`);
-  if (targetView) {
-    targetView.classList.remove('hidden');
-  }
-
-  // 3. Mettre à jour le style des boutons d'onglets
   document.querySelectorAll('.nav-tab').forEach((tab) => {
     const isCurrent = tab.getAttribute('data-tab') === tabId;
-    if (isCurrent) {
-      tab.classList.remove('text-slate-400', 'hover:text-slate-200', 'hover:bg-slate-900');
-      tab.classList.add('bg-amber-500', 'text-slate-950', 'shadow');
-    } else {
-      tab.classList.remove('bg-amber-500', 'text-slate-950', 'shadow');
-      tab.classList.add('text-slate-400', 'hover:text-slate-200', 'hover:bg-slate-900');
-    }
+    tab.classList.toggle('is-active', isCurrent);
+    if (isCurrent) tab.setAttribute('aria-current', 'page');
+    else tab.removeAttribute('aria-current');
   });
 
-  // Si on passe sur la taverne, auto-scroll vers le bas
-  if (tabId === 'tavern') {
-    scrollChatToBottom();
-    scrollDiceToBottom();
-  }
-
-  // Si on passe sur la Carte Tactique, rafraîchir l'affichage du Canvas
-  if (tabId === 'map') {
-    if (typeof initOrRefreshTacticalMap === 'function') {
-      initOrRefreshTacticalMap();
-    }
-  }
-
-  // Si on passe sur le Carnet d'Enquête, rafraîchir le tableau de détective
-  if (tabId === 'investigation') {
-    if (typeof refreshInvestigationBoardUI === 'function') {
-      refreshInvestigationBoardUI();
-    }
-  }
+  if (tabId === 'map') initOrRefreshTacticalMap();
+  if (tabId === 'investigation') refreshInvestigationBoardUI();
 }
 
 // ============================================================
@@ -837,15 +807,10 @@ function switchView(tabId) {
 // ============================================================
 
 function setConnectionStatus(connected) {
-  if (connected) {
-    statusIndicator.className = 'flex items-center gap-2 text-xs font-semibold px-3 py-1 rounded-full bg-emerald-950/80 text-emerald-300 border border-emerald-700/60 shadow-sm';
-    statusDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
-    statusText.textContent = `Connecté (${CURRENT_ROLE === 'mj' ? 'MJ' : 'Joueur'})`;
-  } else {
-    statusIndicator.className = 'flex items-center gap-2 text-xs font-semibold px-3 py-1 rounded-full bg-rose-950/80 text-rose-300 border border-rose-700/60 shadow-sm';
-    statusDot.className = 'w-2 h-2 rounded-full bg-rose-400';
-    statusText.textContent = 'Déconnecté';
-  }
+  statusIndicator.classList.toggle('is-online', connected);
+  statusIndicator.classList.toggle('is-offline', !connected);
+  if (connected) statusText.textContent = CURRENT_ROLE === 'mj' ? 'MJ connecté' : 'Connecté';
+  else statusText.textContent = 'Déconnecté';
 }
 
 /**
@@ -858,158 +823,22 @@ function applyRolePermissions() {
   const isJoined = Boolean(CURRENT_ROOM);
   const isMJ = CURRENT_ROLE === 'mj';
 
-  // 0. Affichage conditionnel des onglets de jeu dans la navbar
-  document.querySelectorAll('.unjoined-hidden').forEach((tab) => {
-    if (isJoined) {
-      tab.classList.remove('hidden');
-      tab.classList.add('flex');
-    } else {
-      tab.classList.remove('flex');
-      tab.classList.add('hidden');
-    }
-  });
+  // Les classes de <body> pilotent la visibilité de tous les éléments .gm-only et .player-only
+  document.body.classList.toggle('is-joined', isJoined);
+  document.body.classList.toggle('is-gm', isJoined && isMJ);
 
-  // 1. Boutons +/- des jauges sur les fiches de personnages
-  document.querySelectorAll('button[data-action="vital-change"]').forEach((btn) => {
+  // Commandes du MJ sur les fiches de personnages
+  document.querySelectorAll('button[data-action="vital-change"], button[data-action="open-edit-modal"], .btn-add-item, button[data-action="change-item-qty"]').forEach((btn) => {
     btn.style.display = isMJ ? '' : 'none';
   });
 
-  // 2. Boutons crayon ✏️ d'édition complète des fiches
-  document.querySelectorAll('button[data-action="open-edit-modal"]').forEach((btn) => {
-    btn.style.display = isMJ ? '' : 'none';
-  });
+  if (chatInput) chatInput.placeholder = isMJ ? 'Message, ou /r 1d20+3' : 'Écrire à la table';
 
-  // 2.1 Boutons + Nouvel Objet et modification des quantités dans l'inventaire
-  document.querySelectorAll('.btn-add-item').forEach((btn) => {
-    btn.style.display = isMJ ? '' : 'none';
-  });
-  document.querySelectorAll('button[data-action="change-item-qty"]').forEach((btn) => {
-    btn.style.display = isMJ ? '' : 'none';
-  });
+  // Les outils de campagne (campaign-ui.js) suivent la visibilité de ce bouton
+  document.getElementById('btn-save-room')?.classList.toggle('hidden', !(isJoined && isMJ));
 
-  // 3. Barre de boutons rapides de dés dans la Taverne
-  const quickDiceBar = document.getElementById('mj-quick-dice-bar');
-  if (quickDiceBar) {
-    quickDiceBar.style.display = isMJ ? '' : 'none';
-  }
-
-  // 4. Sélecteur de cible de dés
-  if (mjTargetContainer) {
-    mjTargetContainer.style.display = isMJ ? '' : 'none';
-  }
-
-  // 5. Placeholder du chat
-  if (chatInput) {
-    chatInput.placeholder = isMJ 
-      ? 'Tapez un message ou /r 1d20+3...' 
-      : 'Tapez un message pour vos compagnons et le MJ...';
-  }
-
-  // 5.1 Bouton Sauvegarder la Salle (Réservé au MJ connecté dans une salle)
-  const btnSaveRoom = document.getElementById('btn-save-room');
-  if (btnSaveRoom) {
-    if (isJoined && isMJ) {
-      btnSaveRoom.classList.remove('hidden');
-      btnSaveRoom.classList.add('flex');
-    } else {
-      btnSaveRoom.classList.remove('flex');
-      btnSaveRoom.classList.add('hidden');
-    }
-  }
-
-  // 5.2 Outils de Carte Tactique et Brouillard de guerre (Réservés au MJ)
-  const mjFogTools = document.getElementById('mj-fog-tools');
-  const mjWallTools = document.getElementById('mj-wall-tools');
-  const mjMapActions = document.getElementById('mj-map-actions');
-  const mjZoneTools = document.getElementById('mj-zone-tools');
-  const mjTrapTools = document.getElementById('mj-trap-tools');
-  if (mjFogTools) {
-    if (isJoined && isMJ) {
-      mjFogTools.classList.remove('hidden');
-      mjFogTools.classList.add('flex');
-    } else {
-      mjFogTools.classList.remove('flex');
-      mjFogTools.classList.add('hidden');
-    }
-  }
-  if (mjWallTools) {
-    if (isJoined && isMJ) {
-      mjWallTools.classList.remove('hidden');
-      mjWallTools.classList.add('flex');
-    } else {
-      mjWallTools.classList.remove('flex');
-      mjWallTools.classList.add('hidden');
-    }
-  }
-  if (mjZoneTools) {
-    if (isJoined && isMJ) {
-      mjZoneTools.classList.remove('hidden');
-      mjZoneTools.classList.add('flex');
-    } else {
-      mjZoneTools.classList.remove('flex');
-      mjZoneTools.classList.add('hidden');
-    }
-  }
-  if (mjTrapTools) {
-    if (isJoined && isMJ) {
-      mjTrapTools.classList.remove('hidden');
-      mjTrapTools.classList.add('flex');
-    } else {
-      mjTrapTools.classList.remove('flex');
-      mjTrapTools.classList.add('hidden');
-    }
-  }
-  const mjSceneTools = document.getElementById('mj-scene-tools');
-  if (mjSceneTools) {
-    if (isJoined && isMJ) {
-      mjSceneTools.classList.remove('hidden');
-      mjSceneTools.classList.add('flex');
-    } else {
-      mjSceneTools.classList.remove('flex');
-      mjSceneTools.classList.add('hidden');
-    }
-  }
-  const mjPropTools = document.getElementById('mj-prop-tools');
-  if (mjPropTools) {
-    if (isJoined && isMJ) {
-      mjPropTools.classList.remove('hidden');
-      mjPropTools.classList.add('flex');
-    } else {
-      mjPropTools.classList.remove('flex');
-      mjPropTools.classList.add('hidden');
-    }
-  }
-  if (mjMapActions) {
-    if (isJoined && isMJ) {
-      mjMapActions.classList.remove('hidden');
-      mjMapActions.classList.add('flex');
-    } else {
-      mjMapActions.classList.remove('flex');
-      mjMapActions.classList.add('hidden');
-    }
-  }
-
-  // 5.2.1 Bouton Tour Suivant rapide (visible pour le MJ)
-  const btnNextTurn = document.getElementById('btn-next-turn');
-  if (btnNextTurn) {
-    if (isJoined && isMJ) {
-      btnNextTurn.classList.remove('hidden');
-      btnNextTurn.classList.add('inline-flex');
-    } else {
-      btnNextTurn.classList.remove('inline-flex');
-      btnNextTurn.classList.add('hidden');
-    }
-  }
-
-  // 5.3 Actualisation du brouillard de guerre pour refléter immédiatement le rôle (MJ semi-transparent vs Joueur opaque)
-  if (typeof rebuildFogCanvas === 'function') {
-    rebuildFogCanvas();
-  }
-  if (typeof requestMapRender === 'function') {
-    requestMapRender();
-  }
-
-  // 6. Mise à jour de l'onglet et du mode de la Forge de Personnage (Création complète vs Renommer uniquement)
+  rebuildFogCanvas();
+  requestMapRender();
   updateForgeModeUI();
 }
 
@@ -1020,56 +849,22 @@ function applyRolePermissions() {
  * - Si le personnage n'est pas encore forgé : toutes les étapes de création sont accessibles.
  */
 function updateForgeModeUI() {
-  const isMJ = CURRENT_ROLE === 'mj';
+  const navTabForge = document.getElementById('nav-tab-forge');
+  // Le MJ n'a pas de héros à créer
+  navTabForge?.classList.toggle('hidden', CURRENT_ROLE === 'mj');
+  if (CURRENT_ROLE === 'mj') return;
+
   const myChar = getMyCharacter();
   const hasForgedChar = Boolean(myChar && myChar.created);
 
-  const navTabForge = document.getElementById('nav-tab-forge');
-  const fullForgeSteps = document.getElementById('full-forge-steps');
-  const renameOnlyBadge = document.getElementById('rename-only-badge');
-  const renameNoticeBox = document.getElementById('rename-notice-box');
-  const charNameStepNumber = document.getElementById('char-name-step-number');
+  if (navTabForge) navTabForge.textContent = hasForgedChar ? 'Renommer' : 'Créer un héros';
+  document.getElementById('full-forge-steps')?.classList.toggle('hidden', hasForgedChar);
+  document.getElementById('rename-only-badge')?.classList.toggle('hidden', !hasForgedChar);
+  document.getElementById('rename-notice-box')?.classList.toggle('hidden', !hasForgedChar);
   const submitBtn = document.getElementById('btn-forge-destiny');
+  if (submitBtn) submitBtn.textContent = hasForgedChar ? 'Enregistrer le nom' : 'Créer le héros';
   const charNameInput = document.getElementById('char-name-input');
-
-  if (isMJ) {
-    // Le MJ n'a pas de fiche de personnage à forger
-    if (navTabForge) navTabForge.classList.add('hidden');
-    return;
-  }
-
-  if (hasForgedChar) {
-    // Mode Renommer uniquement
-    if (navTabForge) {
-      navTabForge.classList.remove('hidden');
-      navTabForge.classList.add('flex');
-      navTabForge.innerHTML = '<span>🏷️</span><span>Renommer Héros</span>';
-    }
-    if (fullForgeSteps) fullForgeSteps.classList.add('hidden');
-    if (renameOnlyBadge) renameOnlyBadge.classList.remove('hidden');
-    if (renameNoticeBox) renameNoticeBox.classList.remove('hidden');
-    if (charNameStepNumber) charNameStepNumber.textContent = '🏷️';
-    if (submitBtn) {
-      submitBtn.innerHTML = '<span class="text-lg">🖋️</span><span>Enregistrer mon Nouveau Nom</span><span class="text-lg">✨</span>';
-    }
-    if (charNameInput && myChar?.name) {
-      charNameInput.value = myChar.name;
-    }
-  } else {
-    // Mode Création complète
-    if (navTabForge) {
-      navTabForge.classList.remove('hidden');
-      navTabForge.classList.add('flex');
-      navTabForge.innerHTML = '<span>📜</span><span>Forger Héros</span>';
-    }
-    if (fullForgeSteps) fullForgeSteps.classList.remove('hidden');
-    if (renameOnlyBadge) renameOnlyBadge.classList.add('hidden');
-    if (renameNoticeBox) renameNoticeBox.classList.add('hidden');
-    if (charNameStepNumber) charNameStepNumber.textContent = '1.';
-    if (submitBtn) {
-      submitBtn.innerHTML = '<span class="text-lg">⚔️</span><span>Forger mon Destin</span><span class="text-lg">⚜️</span>';
-    }
-  }
+  if (hasForgedChar && charNameInput && myChar.name) charNameInput.value = myChar.name;
 }
 
 /**
@@ -1382,6 +1177,7 @@ function updateCharactersGrid(characters = []) {
       </div>
     `;
     updateDiceTargetOptions([]);
+    renderPartyList();
     return;
   }
 
@@ -1403,6 +1199,7 @@ function updateCharactersGrid(characters = []) {
   updateDiceTargetOptions(characters);
 
   // Mettre à jour la palette de couleurs (grise les couleurs nouvellement choisies par d'autres joueurs)
+  renderPartyList();
   renderColorPalette();
 
   // Mettre à jour le mode de la Forge de Personnage (Création complète vs Renommer uniquement)
@@ -1436,9 +1233,9 @@ function refreshCharacterConditions() {
 function updateDiceTargetOptions(characters = []) {
   if (!diceTargetSelect) return;
   const currentVal = diceTargetSelect.value;
-  let optionsHTML = '<option value="all">🌐 Toute la table (Général)</option>';
+  let optionsHTML = '<option value="all">Toute la table</option>';
   characters.forEach((char) => {
-    optionsHTML += `<option value="${char.slot}">Slot ${Number(char.slot) + 1} : ${escapeHtml(char.name)} (${escapeHtml(char.class)})</option>`;
+    optionsHTML += `<option value="${char.slot}">${escapeHtml(char.name)}</option>`;
   });
   diceTargetSelect.innerHTML = optionsHTML;
   if (diceTargetSelect.querySelector(`option[value="${currentVal}"]`)) {
@@ -1459,6 +1256,7 @@ function renderCharacter(slot, char) {
   }
 
   refreshCharacterConditions();
+  renderPartyList();
 
   // Nom & Classe
   const nameEl = card.querySelector('.char-name');
@@ -1499,7 +1297,7 @@ function renderCharacter(slot, char) {
   if (diceTargetSelect) {
     const opt = diceTargetSelect.querySelector(`option[value="${slot}"]`);
     if (opt) {
-      opt.textContent = `Slot ${Number(slot) + 1} : ${char.name} (${char.class})`;
+      opt.textContent = char.name;
     }
   }
 
@@ -1598,16 +1396,12 @@ function getSenderName() {
 }
 
 function scrollChatToBottom() {
-  if (chatHistory) chatHistory.scrollTop = chatHistory.scrollHeight;
-}
-
-function scrollDiceToBottom() {
-  if (diceHistory) diceHistory.scrollTop = diceHistory.scrollHeight;
+  if (tableLog) tableLog.scrollTop = tableLog.scrollHeight;
 }
 
 function formatTime(isoString) {
   const date = isoString ? new Date(isoString) : new Date();
-  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 }
 
 function escapeHtml(str) {
@@ -1617,95 +1411,42 @@ function escapeHtml(str) {
   })[m]);
 }
 
-function appendChatMessage({ sender, text, timestamp, color, isMJ }) {
-  if (!chatHistory) return;
-  const msgEl = document.createElement('div');
-  msgEl.className = isMJ 
-    ? 'rpg-chat-msg-gm rounded p-3 mb-2 transition' 
-    : 'rpg-chat-msg rounded p-3 mb-2 transition';
-  msgEl.setAttribute('data-sender', sender);
-
-  // Si l'émetteur est le MJ : couleur jaune dorée #facc15 et couronne 👑
-  const senderColor = isMJ ? '#facc15' : (color || '#d4af37');
-  const mjCrownBadge = isMJ ? '<span class="text-xs" title="Maître du Jeu">👑</span>' : '';
-
-  msgEl.innerHTML = `
-    <div class="flex items-center justify-between mb-1">
-      <span class="font-bold font-cinzel text-xs flex items-center gap-1.5 msg-sender-header" style="color: ${senderColor};">
-        ${mjCrownBadge}
-        <span class="msg-sender-name">${escapeHtml(sender)}</span>
-      </span>
-      <span class="text-[10px] text-stone-500 font-mono">${formatTime(timestamp)}</span>
-    </div>
-    <p class="text-stone-200 text-xs sm:text-sm font-crimson break-words leading-relaxed">${escapeHtml(text)}</p>
-  `;
-  chatHistory.appendChild(msgEl);
+function appendLogEntry(entry) {
+  tableLog.querySelector('.log-empty')?.remove();
+  tableLog.appendChild(entry);
   scrollChatToBottom();
 }
 
+function logEntryHead({ sender, color, isMJ, timestamp }, suffix = '') {
+  return `
+    <div class="entry-head msg-sender-header">
+      <span class="swatch" style="--hero: ${isMJ ? 'var(--gm)' : escapeHtml(color || '#14242e')}"></span>
+      <b class="msg-sender-name">${escapeHtml(sender)}</b>${suffix}
+      <time>${formatTime(timestamp)}</time>
+    </div>`;
+}
+
+function appendChatMessage({ sender, text, timestamp, color, isMJ }) {
+  if (!tableLog) return;
+  const msgEl = document.createElement('div');
+  msgEl.className = 'message';
+  msgEl.setAttribute('data-sender', sender);
+  msgEl.innerHTML = `${logEntryHead({ sender, color, isMJ, timestamp })}<p>${escapeHtml(text)}</p>`;
+  appendLogEntry(msgEl);
+}
+
 function appendDiceResult({ sender, formula, rolls, modifier, total, target, isCriticalSuccess, isCriticalFailure, timestamp, color, isMJ }) {
-  if (!diceHistory) return;
+  if (!tableLog) return;
   const rollEl = document.createElement('div');
-  const timeStr = formatTime(timestamp);
-  const rollsDetail = `[ ${rolls.join(', ')} ]`;
-  let modStr = '';
-  if (modifier > 0) modStr = ` + ${modifier}`;
-  else if (modifier < 0) modStr = ` - ${Math.abs(modifier)}`;
-
-  const senderColor = isMJ ? '#facc15' : (color || '#d4af37');
-  const mjCrownBadge = isMJ ? '<span class="text-xs" title="Maître du Jeu">👑</span> ' : '';
-
-  const targetBadge = target ? `<span class="ml-1.5 px-2 py-0.5 rounded bg-amber-950/80 text-amber-300 font-semibold text-[10px] border border-amber-600/50">➔ ${escapeHtml(target.name)}</span>` : '';
-
-  if (isCriticalSuccess) {
-    // 20 Naturel (Réussite critique)
-    rollEl.className = 'rpg-dice-card-crit-success rounded p-3 mb-2';
-    rollEl.innerHTML = `
-      <div class="flex items-center justify-between mb-1.5">
-        <span class="font-bold font-cinzel text-xs" style="color: ${senderColor};">🎲 ${mjCrownBadge}${escapeHtml(sender)} lance <span class="font-mono underline text-emerald-300">${formula}</span>${targetBadge}</span>
-        <span class="text-[10px] text-emerald-400/80 font-mono">${timeStr}</span>
-      </div>
-      <div class="bg-emerald-950/70 text-emerald-200 text-center py-1.5 rounded font-cinzel font-black text-xs uppercase tracking-wider my-1 border border-emerald-500/50 shadow-[0_0_10px_rgba(16,185,129,0.3)]">
-        ✨ 20 NATUREL ! RÉUSSITE CRITIQUE ! ✨
-      </div>
-      <div class="flex items-center justify-between mt-2 pt-1.5 border-t border-emerald-800/60 text-xs">
-        <span class="text-emerald-300/80 font-mono text-[11px]">Détail : ${rollsDetail}${modStr}</span>
-        <span class="text-2xl font-black text-emerald-300 font-mono">${total}</span>
-      </div>
-    `;
-  } else if (isCriticalFailure) {
-    // 1 Naturel (Échec critique)
-    rollEl.className = 'rpg-dice-card-crit-fail rounded p-3 mb-2';
-    rollEl.innerHTML = `
-      <div class="flex items-center justify-between mb-1.5">
-        <span class="font-bold font-cinzel text-xs" style="color: ${senderColor};">🎲 ${mjCrownBadge}${escapeHtml(sender)} lance <span class="font-mono underline text-rose-300">${formula}</span>${targetBadge}</span>
-        <span class="text-[10px] text-rose-400/80 font-mono">${timeStr}</span>
-      </div>
-      <div class="bg-rose-950/70 text-rose-200 text-center py-1.5 rounded font-cinzel font-black text-xs uppercase tracking-wider my-1 border border-rose-500/50 shadow-[0_0_10px_rgba(225,29,72,0.3)]">
-        💀 1 NATUREL ! ÉCHEC CRITIQUE ! 💀
-      </div>
-      <div class="flex items-center justify-between mt-2 pt-1.5 border-t border-rose-800/60 text-xs">
-        <span class="text-rose-300/80 font-mono text-[11px]">Détail : ${rollsDetail}${modStr}</span>
-        <span class="text-2xl font-black text-rose-300 font-mono">${total}</span>
-      </div>
-    `;
-  } else {
-    // Tirage normal
-    rollEl.className = 'rpg-dice-card rounded p-3 mb-2';
-    rollEl.innerHTML = `
-      <div class="flex items-center justify-between mb-1">
-        <span class="font-bold font-cinzel text-xs" style="color: ${senderColor};">🎲 ${mjCrownBadge}${escapeHtml(sender)} lance <span class="font-mono text-amber-300 font-bold">${formula}</span>${targetBadge}</span>
-        <span class="text-[10px] text-stone-500 font-mono">${timeStr}</span>
-      </div>
-      <div class="flex items-center justify-between mt-1 text-xs">
-        <span class="text-stone-400 font-mono text-[11px]">Détail : <span class="text-stone-200">${rollsDetail}</span>${modStr}</span>
-        <span class="text-lg font-bold text-amber-400 font-mono px-2.5 py-0.5 rounded bg-stone-950 border border-stone-800">${total}</span>
-      </div>
-    `;
-  }
-
-  diceHistory.appendChild(rollEl);
-  scrollDiceToBottom();
+  rollEl.className = `roll${isCriticalSuccess ? ' is-crit' : ''}${isCriticalFailure ? ' is-fumble' : ''}`;
+  const sign = modifier > 0 ? ` + ${modifier}` : modifier < 0 ? ` − ${Math.abs(modifier)}` : '';
+  const verdict = isCriticalSuccess ? '20 naturel, réussite critique' : isCriticalFailure ? '1 naturel, échec critique' : escapeHtml(formula);
+  const detail = isCriticalSuccess || isCriticalFailure || rolls.length > 1 || sign ? `${rolls.join(' + ')}${sign}` : '';
+  rollEl.innerHTML = `
+    ${logEntryHead({ sender, color, isMJ, timestamp }, target ? `<span>pour ${escapeHtml(target.name)}</span>` : '')}
+    <div class="roll-detail"><b>${verdict}</b>${detail}</div>
+    <div class="roll-total">${total}</div>`;
+  appendLogEntry(rollEl);
 }
 
 /**
@@ -1995,15 +1736,15 @@ socket.on('room:saved', ({ roomId, timestamp }) => {
   const timeStr = new Date(timestamp).toLocaleTimeString();
   const btnSaveRoom = document.getElementById('btn-save-room');
   if (btnSaveRoom) {
-    btnSaveRoom.innerHTML = '<span>✅</span><span>Sauvegardé !</span>';
+    btnSaveRoom.textContent = 'Partie enregistrée';
     setTimeout(() => {
-      btnSaveRoom.innerHTML = '<span>💾</span><span>Sauvegarder</span>';
+      btnSaveRoom.textContent = 'Enregistrer la partie';
     }, 2500);
   }
   // Message de confirmation discret dans le chat si présent
   appendChatMessage({
-    sender: 'Système',
-    text: `📜 La partie "${roomId}" a été sauvegardée par le MJ à ${timeStr}. Les fiches et inventaires sont conservés !`,
+    sender: 'Table',
+    text: `Partie enregistrée à ${timeStr}.`,
     timestamp,
     color: '#10b981',
     isMJ: false
@@ -2015,20 +1756,18 @@ socket.on('chat:broadcast', appendChatMessage);
 
 // Réception du renommage d'un aventurier : mise à jour instantanée de tous ses anciens messages dans le chat
 socket.on('chat:rename_sender', ({ oldName, newName, color }) => {
-  if (!chatHistory || !oldName || !newName) return;
+  if (!tableLog || !oldName || !newName) return;
 
   // 1. Mettre à jour tous les messages envoyés avec l'ancien nom
-  const messageElements = chatHistory.querySelectorAll(`div[data-sender="${oldName}"]`);
+  const messageElements = tableLog.querySelectorAll(`div[data-sender="${CSS.escape(oldName)}"]`);
   messageElements.forEach((msgEl) => {
     msgEl.setAttribute('data-sender', newName);
     const nameSpan = msgEl.querySelector('.msg-sender-name');
     if (nameSpan) {
       nameSpan.textContent = newName;
     }
-    const headerSpan = msgEl.querySelector('.msg-sender-header');
-    if (headerSpan && color) {
-      headerSpan.style.color = color;
-    }
+    const swatch = msgEl.querySelector('.swatch');
+    if (swatch && color) swatch.style.setProperty('--hero', color);
   });
 
   // 2. Mettre également à jour l'expéditeur courant si c'est ce joueur
@@ -2445,7 +2184,7 @@ socket.on('map:ping', ({ ping }) => {
     id: ping.id || `ping_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`,
     x: Number(ping.x) || 0,
     y: Number(ping.y) || 0,
-    color: ping.color || '#f59e0b',
+    color: ping.color || MAP_THEME.line,
     author: ping.author || 'Aventurier',
     createdAt: Date.now(),
     maxAge: 3500
@@ -2660,21 +2399,44 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
+  // Panneau de table : ouvert par défaut sauf sur petit écran
+  const btnToggleDock = document.getElementById('btn-toggle-dock');
+  const setDockOpen = (isOpen) => {
+    document.body.classList.toggle('dock-closed', !isOpen);
+    btnToggleDock?.setAttribute('aria-expanded', String(isOpen));
+  };
+  btnToggleDock?.addEventListener('click', () => setDockOpen(document.body.classList.contains('dock-closed')));
+  setDockOpen(window.innerWidth > 900);
+
+  document.querySelectorAll('[data-log-filter]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      tableLog.classList.remove('only-chat', 'only-rolls');
+      if (btn.dataset.logFilter) tableLog.classList.add(btn.dataset.logFilter);
+      document.querySelectorAll('[data-log-filter]').forEach((other) => other.classList.toggle('is-active', other === btn));
+      scrollChatToBottom();
+    });
+  });
+
+  const createCampaign = document.getElementById('campaign-create');
+  createCampaign?.addEventListener('change', () => {
+    document.getElementById('btn-join').textContent = createCampaign.checked ? 'Créer la table' : 'Rejoindre la table';
+  });
+
   // 1.1 Bouton Sauvegarder la Table pour le MJ
   const btnSaveRoom = document.getElementById('btn-save-room');
   if (btnSaveRoom) {
     btnSaveRoom.addEventListener('click', () => {
       if (!CURRENT_ROOM || CURRENT_ROLE !== 'mj') return;
-      btnSaveRoom.innerHTML = '<span>⏳</span><span>Sauvegarde...</span>';
+      btnSaveRoom.textContent = 'Enregistrement';
       socket.emit('room:save', { roomId: CURRENT_ROOM }, (res) => {
         if (res?.success) {
-          btnSaveRoom.innerHTML = '<span>✅</span><span>Sauvegardé !</span>';
+          btnSaveRoom.textContent = 'Partie enregistrée';
           setTimeout(() => {
-            btnSaveRoom.innerHTML = '<span>💾</span><span>Sauvegarder</span>';
+            btnSaveRoom.textContent = 'Enregistrer la partie';
           }, 2500);
         } else {
           alert(`Erreur lors de la sauvegarde : ${res?.error || 'Inconnue'}`);
-          btnSaveRoom.innerHTML = '<span>💾</span><span>Sauvegarder</span>';
+          btnSaveRoom.textContent = 'Enregistrer la partie';
         }
       });
     });
@@ -2897,8 +2659,7 @@ document.addEventListener('DOMContentLoaded', () => {
               chatSenderInput.value = name;
             }
             updateForgeModeUI();
-            // Bascule directe sur la vue Équipe avec la nouvelle fiche affichée
-            switchView('team');
+            switchView('map');
           } else {
             alert(`Erreur : ${response?.error || 'Échec de la forge du personnage'}`);
           }
@@ -2912,20 +2673,20 @@ document.addEventListener('DOMContentLoaded', () => {
   const lobbyConsole = document.getElementById('lobby-console');
   const btnClearLobby = document.getElementById('btn-clear-lobby');
 
-  function logLobby(msg, colorClass = 'text-slate-300') {
+  function logLobby(msg, tone = '') {
+    const status = document.getElementById('lobby-status');
+    if (status) {
+      status.textContent = msg;
+      status.classList.toggle('is-error', tone === 'error');
+    }
     if (!lobbyConsole) return;
-    const line = document.createElement('div');
-    line.className = colorClass;
-    line.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+    const line = document.createElement('p');
+    line.textContent = `${new Date().toLocaleTimeString()}  ${msg}`;
     lobbyConsole.appendChild(line);
     lobbyConsole.scrollTop = lobbyConsole.scrollHeight;
   }
 
-  if (btnClearLobby && lobbyConsole) {
-    btnClearLobby.addEventListener('click', () => {
-      lobbyConsole.innerHTML = '<p class="text-slate-500">[Console effacée]</p>';
-    });
-  }
+  btnClearLobby?.addEventListener('click', () => lobbyConsole?.replaceChildren());
 
   if (joinForm) {
     joinForm.addEventListener('submit', async (e) => {
@@ -2935,11 +2696,11 @@ document.addEventListener('DOMContentLoaded', () => {
       const role = document.getElementById('role')?.value || 'player';
 
       if (!username) {
-        logLobby('Veuillez renseigner un pseudo.', 'text-rose-400');
+        logLobby('Indiquez un pseudo.', 'error');
         return;
       }
 
-      logLobby(`Connexion à la salle "${roomId}" en tant que ${username}...`, 'text-sky-400');
+      logLobby(`Connexion à ${roomId}`);
 
       // Mettre à jour l'expéditeur du chat avec le pseudo et le rôle
       if (chatSenderInput) {
@@ -2952,7 +2713,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!socket.connected) await new Promise(resolve => socket.once('connect', resolve));
       if (document.getElementById('campaign-create')?.checked) {
         const created = await new Promise(resolve => socket.emit('room:create', { roomId }, resolve));
-        if (!created?.success) { logLobby(created?.error || 'Création impossible.', 'text-rose-400'); return; }
+        if (!created?.success) { logLobby(created?.error || 'Création impossible.', 'error'); return; }
       }
       const invitationCode = document.getElementById('campaign-invitation')?.value.trim();
       socket.emit('room:join', { roomId, username, invitationCode }, (res) => {
@@ -2961,7 +2722,7 @@ document.addEventListener('DOMContentLoaded', () => {
           CURRENT_ROLE = res.user.role;
           CURRENT_EPOCH = res.epoch;
           assignMyCharacter(res.character);
-          logLobby(`Succès ! Salle "${roomId}" rejointe. Total connectés : ${res.room.users.length}`, 'text-emerald-400 font-bold');
+          logLobby(`Table ${roomId} rejointe`);
           
           // Mise à jour de l'affichage de la salle dans la navbar
           const currentRoomEl = document.getElementById('current-room');
@@ -3004,11 +2765,11 @@ document.addEventListener('DOMContentLoaded', () => {
               updateCharacterPreview();
               switchView('create-char');
             } else {
-              switchView('team');
+              switchView('map');
             }
           }, 500);
         } else {
-          logLobby(`Erreur : ${res?.error || 'Échec lors de la connexion à la salle.'}`, 'text-rose-400 font-bold');
+          logLobby(res?.error || 'Connexion à la table impossible.', 'error');
         }
       });
     });
@@ -3367,6 +3128,82 @@ let cameraInitialized = false;
 const DEFAULT_MAP_WIDTH = 2400;
 const DEFAULT_MAP_HEIGHT = 1600;
 
+// ------------------------------------------------------------
+// HABILLAGE DE LA CARTE : plan imprimé, trait blanc cerné d'encre
+// ------------------------------------------------------------
+const MAP_THEME = {
+  frame: '#17496c',
+  ground: '#1f5f8b',
+  grid: 'rgba(255, 255, 255, 0.17)',
+  gridMajor: 'rgba(255, 255, 255, 0.36)',
+  line: '#ffffff',
+  ink: '#14242e',
+  gm: '#e3b021',
+  danger: '#b3282d',
+  font: '600 13px "Hanken Grotesk", sans-serif'
+};
+
+const ZONE_STYLES = {
+  swamp: { name: 'Marais', icon: 'swamp', fill: 'rgba(196, 214, 170, 0.8)', line: '#34502a' },
+  water: { name: 'Eau profonde', icon: 'water', fill: 'rgba(150, 200, 226, 0.8)', line: '#17496c' },
+  rubble: { name: 'Gravats', icon: 'rubble', fill: 'rgba(208, 212, 212, 0.8)', line: '#3f4d54' },
+  web: { name: 'Toiles d\'araignée', icon: 'web', fill: 'rgba(255, 255, 255, 0.6)', line: '#4d626e' },
+  fire: { name: 'Flammes', icon: 'fire', fill: 'rgba(246, 190, 170, 0.85)', line: '#b3282d' },
+  poison: { name: 'Poison', icon: 'poison', fill: 'rgba(214, 196, 226, 0.85)', line: '#5b2c78' },
+  acid: { name: 'Acide', icon: 'acid', fill: 'rgba(222, 226, 150, 0.85)', line: '#56590f' }
+};
+
+const TRAP_ICONS = { pit: 'pit', snare: 'trap', poison_dart: 'dart', secret_passage: 'secret' };
+
+const CONDITION_ICONS = {
+  blinded: 'blinded', prone: 'pit', restrained: 'restrained', invisible: 'invisible', burning: 'fire', poisoned: 'poison',
+  cursed: 'cursed', blessed: 'blessed', asleep: 'asleep', charmed: 'heart', confused: 'confused'
+};
+
+const TOOL_HINTS = {
+  measure: 'Glissez pour mesurer une distance.',
+  'aoe-circle': 'Glissez depuis le centre pour régler le rayon.',
+  'aoe-cone': 'Glissez depuis le lanceur pour orienter le cône.',
+  'aoe-line': 'Glissez depuis le lanceur pour tracer la ligne.',
+  wall: 'Glissez pour tracer un mur. Les extrémités s\'accrochent entre elles.',
+  chasm: 'Glissez pour tracer un gouffre.',
+  door: 'Glissez pour poser une porte.',
+  light: 'Cliquez pour poser un brasero.',
+  'wall-delete': 'Cliquez sur un mur, une porte ou un gouffre pour le retirer.',
+  'zone-swamp': 'Glissez pour tracer un marais.',
+  'zone-water': 'Glissez pour tracer une étendue d\'eau.',
+  'zone-rubble': 'Glissez pour tracer des gravats.',
+  'zone-web': 'Glissez pour tracer des toiles d\'araignée.',
+  'zone-fire': 'Glissez pour tracer des flammes.',
+  'zone-poison': 'Glissez pour tracer une nappe de poison.',
+  'zone-acid': 'Glissez pour tracer une flaque d\'acide.',
+  'zone-delete': 'Cliquez sur une zone pour la retirer.',
+  'trap-pit': 'Cliquez pour poser une fosse.',
+  'trap-snare': 'Cliquez pour poser des mâchoires.',
+  'trap-poison-dart': 'Cliquez pour poser des fléchettes.',
+  'trap-secret-passage': 'Cliquez pour poser un passage secret.',
+  'trap-delete': 'Cliquez sur un piège pour le retirer.',
+  teleport: 'Cliquez à l\'endroit du passage.',
+  'teleport-delete': 'Cliquez sur un passage pour le retirer.',
+  prop: 'Cliquez pour poser un objet.',
+  'prop-delete': 'Cliquez sur un objet pour le retirer.',
+  chalk: '',
+  ping: 'Cliquez pour signaler un point à la table.',
+  'chalk-eraser': 'Cliquez sur un trait pour le gommer.'
+};
+
+/** Encre ou blanc, selon ce qui se lit le mieux sur la couleur d'un pion. */
+function readableOn(hex) {
+  const value = /^#([0-9a-f]{6})$/i.exec(hex || '');
+  if (!value) return MAP_THEME.line;
+  const [r, g, b] = [16, 8, 0].map((shift) => {
+    const c = ((parseInt(value[1], 16) >> shift) & 255) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.3 ? MAP_THEME.ink : MAP_THEME.line;
+}
+
+
 /**
  * Met à jour l'état complet de la carte tactique
  */
@@ -3404,6 +3241,7 @@ function updateTacticalMapState(newMap) {
 
   if (newMap.turnSystem && typeof newMap.turnSystem.round === 'number') {
     tacticalMapState.turnRound = newMap.turnSystem.round;
+    tacticalMapState.turnOrder = newMap.turnSystem.turnOrder || [];
   }
   if (typeof updateTurnDisplay === 'function') {
     updateTurnDisplay(tacticalMapState.currentTurn);
@@ -3839,32 +3677,18 @@ function drawPlayerVisionOutlines(ctx) {
   const walls = tacticalMapState.walls || [];
 
   ctx.save();
-  ctx.strokeStyle = 'rgba(212, 175, 55, 0.45)';
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
   ctx.lineWidth = 1.5;
   ctx.setLineDash([6, 6]);
-
   playerTokens.forEach((pToken) => {
-    const visionRadius = getTokenVisionRadius(pToken);
-    const poly = computeVisibilityPolygon(pToken.x, pToken.y, visionRadius, walls);
-
-    if (poly.length >= 3) {
-      ctx.beginPath();
-      ctx.moveTo(poly[0].x, poly[0].y);
-      for (let i = 1; i < poly.length; i++) {
-        ctx.lineTo(poly[i].x, poly[i].y);
-      }
-      ctx.closePath();
-      ctx.stroke();
-
-      ctx.setLineDash([]);
-      ctx.font = 'bold 9px Cinzel, Georgia, serif';
-      ctx.fillStyle = 'rgba(254, 240, 138, 0.75)';
-      ctx.textAlign = 'center';
-      ctx.fillText(`Vision de ${pToken.name || 'Héros'}`, pToken.x, pToken.y - (pToken.size || 40) / 2 - 8);
-      ctx.setLineDash([6, 6]);
-    }
+    const poly = computeVisibilityPolygon(pToken.x, pToken.y, getTokenVisionRadius(pToken), walls);
+    if (poly.length < 3) return;
+    ctx.beginPath();
+    ctx.moveTo(poly[0].x, poly[0].y);
+    for (let i = 1; i < poly.length; i++) ctx.lineTo(poly[i].x, poly[i].y);
+    ctx.closePath();
+    ctx.stroke();
   });
-
   ctx.restore();
 }
 
@@ -3889,7 +3713,7 @@ function rebuildFogCanvas() {
   if (!tacticalMapState.fogEnabled) return;
 
   const isMJ = CURRENT_ROLE === 'mj';
-  offscreenFogCtx.fillStyle = isMJ ? 'rgba(10, 10, 18, 0.60)' : 'rgba(5, 5, 8, 1.0)';
+  offscreenFogCtx.fillStyle = isMJ ? 'rgba(20, 36, 46, 0.42)' : '#14242e';
   offscreenFogCtx.fillRect(0, 0, w, h);
 
   offscreenFogCtx.save();
@@ -4003,7 +3827,7 @@ function drawPlayerExplorationShroud(ctx, w, h) {
 
   // 1. Voile sombre posé sur chaque zone explorée
   (tacticalMapState.revealedAreas || []).forEach((area) => {
-    offscreenShroudCtx.fillStyle = 'rgba(5, 5, 8, 0.55)';
+    offscreenShroudCtx.fillStyle = 'rgba(20, 36, 46, 0.42)';
     if (area.type === 'circle') {
       offscreenShroudCtx.beginPath();
       offscreenShroudCtx.arc(area.x, area.y, Math.max(5, area.r || 50), 0, Math.PI * 2);
@@ -4274,9 +4098,9 @@ function centerMapCamera() {
 
   const zoomX = (rect.width * 0.9) / w;
   const zoomY = (rect.height * 0.9) / h;
-  const targetZoom = Math.min(1.0, Math.max(0.5, Math.min(zoomX, zoomY)));
+  const targetZoom = Math.min(1.0, Math.max(0.3, Math.min(zoomX, zoomY)));
 
-  mapCamera.zoom = Math.round(targetZoom * 20) / 20;
+  mapCamera.zoom = Math.floor(targetZoom * 20) / 20;
   mapCamera.x = (rect.width - w * mapCamera.zoom) / 2;
   mapCamera.y = (rect.height - h * mapCamera.zoom) / 2;
 
@@ -4306,9 +4130,12 @@ function resizeMapCanvas() {
   const rect = container.getBoundingClientRect();
   const w = Math.floor(rect.width);
   const h = Math.floor(rect.height);
-  if (w > 0 && h > 0 && (mapCanvas.width !== w || mapCanvas.height !== h)) {
-    mapCanvas.width = w;
-    mapCanvas.height = h;
+  const ratio = Math.min(window.devicePixelRatio || 1, 2);
+  if (w > 0 && h > 0 && (mapCanvas.width !== Math.round(w * ratio) || mapCanvas.height !== Math.round(h * ratio))) {
+    mapCanvas.style.width = `${w}px`;
+    mapCanvas.style.height = `${h}px`;
+    mapCanvas.width = Math.round(w * ratio);
+    mapCanvas.height = Math.round(h * ratio);
     requestMapRender();
   }
 }
@@ -4324,20 +4151,39 @@ function requestMapRender() {
   });
 }
 
+// Au premier affichage, la vue d'un joueur s'ouvre sur son héros
+let ownTokenFocused = false;
+function focusOwnTokenOnce() {
+  if (ownTokenFocused || !cameraInitialized || CURRENT_ROLE === 'mj') return;
+  const token = getMyPlayerToken();
+  if (!token) return;
+  ownTokenFocused = true;
+  mapCamera.zoom = Math.max(mapCamera.zoom, 0.8);
+  updateZoomDisplay();
+  centerCameraOnToken(token);
+}
+
+// Noms déjà posés sur l'image en cours, pour éviter les chevauchements
+const tokenLabelBoxes = [];
+
 /**
  * Dessine l'intégralité du plateau tactique sur le Canvas
  */
 function renderTacticalMap() {
   if (!mapCanvas || !mapCtx) return;
 
-  const cw = mapCanvas.width;
-  const ch = mapCanvas.height;
+  // Dessin en pixels CSS, mis à l'échelle de l'écran pour rester net
+  const ratio = Math.min(window.devicePixelRatio || 1, 2);
+  const cw = mapCanvas.width / ratio;
+  const ch = mapCanvas.height / ratio;
   if (cw <= 0 || ch <= 0) return;
+  focusOwnTokenOnce();
+  mapCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  tokenLabelBoxes.length = 0;
 
   mapCtx.clearRect(0, 0, cw, ch);
 
-  // Fond du conteneur en noir absolu
-  mapCtx.fillStyle = '#08080c';
+  mapCtx.fillStyle = MAP_THEME.frame;
   mapCtx.fillRect(0, 0, cw, ch);
 
   const { w: worldW, h: worldH } = getMapWorldDimensions();
@@ -4347,40 +4193,40 @@ function renderTacticalMap() {
   mapCtx.translate(mapCamera.x, mapCamera.y);
   mapCtx.scale(mapCamera.zoom, mapCamera.zoom);
 
-  // 1. Fond de carte (Battlemap ou dalles de pierre gothiques)
+  // 1. Fond : image du MJ, sinon plan bleu quadrillé (1 case = 50 px = 1,5 m)
   if (bgImage && bgImage.complete && bgImage.naturalWidth > 0) {
     mapCtx.drawImage(bgImage, 0, 0, worldW, worldH);
   } else {
-    // Dalles sombres tactiques par défaut
-    mapCtx.fillStyle = '#181822';
+    mapCtx.fillStyle = MAP_THEME.ground;
     mapCtx.fillRect(0, 0, worldW, worldH);
-
-    mapCtx.fillStyle = '#1e1e2b';
-    const slab = 100;
-    for (let px = 0; px < worldW; px += slab) {
-      for (let py = 0; py < worldH; py += slab) {
-        if (((px / slab) + (py / slab)) % 2 === 0) {
-          mapCtx.fillRect(px, py, slab, slab);
-        }
-      }
-    }
+    [false, true].forEach((major) => {
+      mapCtx.beginPath();
+      for (let px = 50; px < worldW; px += 50) if ((px % 250 === 0) === major) { mapCtx.moveTo(px, 0); mapCtx.lineTo(px, worldH); }
+      for (let py = 50; py < worldH; py += 50) if ((py % 250 === 0) === major) { mapCtx.moveTo(0, py); mapCtx.lineTo(worldW, py); }
+      mapCtx.strokeStyle = major ? MAP_THEME.gridMajor : MAP_THEME.grid;
+      mapCtx.lineWidth = 1 / mapCamera.zoom;
+      mapCtx.stroke();
+    });
   }
 
   // 2. Bordure du plateau de jeu
-  mapCtx.save();
-  mapCtx.strokeStyle = '#78350f';
-  mapCtx.lineWidth = 3;
+  mapCtx.strokeStyle = MAP_THEME.line;
+  mapCtx.lineWidth = 4;
   mapCtx.strokeRect(0, 0, worldW, worldH);
-  mapCtx.restore();
 
-  // 2b. Murs et Portes tactiques
+  // Rien ne déborde du plateau
+  mapCtx.beginPath();
+  mapCtx.rect(-2, -2, worldW + 4, worldH + 4);
+  mapCtx.clip();
+
+  // 2b. Terrains et dangers, sous les murs
+  drawZones(mapCtx, tacticalMapState.zones);
+
+  // 2c. Murs et portes
   drawWalls(mapCtx, tacticalMapState.walls, CURRENT_ROLE === 'mj');
 
-  // 2c. Sources de lumière fixes (braseros, feux de camp...)
+  // 2d. Sources de lumière fixes (braseros, feux de camp...)
   drawLights(mapCtx, tacticalMapState.lights);
-
-  // 2d. Terrains difficiles et zones de danger permanent (Feature 3)
-  drawZones(mapCtx, tacticalMapState.zones);
 
   // 2e. Pièges et découvertes dissimulées (Feature 4)
   drawTraps(mapCtx, tacticalMapState.traps, CURRENT_ROLE === 'mj');
@@ -4437,8 +4283,8 @@ function renderTacticalMap() {
   // 6. Prévisualisation en direct lors du tracé de brouillard par le MJ
   if (fogDrawState.isDrawing && CURRENT_ROLE === 'mj') {
     mapCtx.save();
-    mapCtx.strokeStyle = '#f59e0b';
-    mapCtx.fillStyle = 'rgba(245, 158, 11, 0.25)';
+    mapCtx.strokeStyle = MAP_THEME.line;
+    mapCtx.fillStyle = 'rgba(255, 255, 255, 0.3)';
     mapCtx.lineWidth = 2;
     mapCtx.setLineDash([6, 4]);
 
@@ -4464,38 +4310,19 @@ function renderTacticalMap() {
   // 6b. Prévisualisation en direct lors du tracé d'un mur, gouffre ou porte par le MJ
   if (wallDrawState.isDrawing && CURRENT_ROLE === 'mj') {
     mapCtx.save();
-    const isChasm = wallDrawState.toolType === 'chasm';
-    const isDoor = wallDrawState.toolType === 'door';
-    mapCtx.beginPath();
-    mapCtx.moveTo(wallDrawState.startX, wallDrawState.startY);
-    mapCtx.lineTo(wallDrawState.currentX, wallDrawState.currentY);
-    mapCtx.strokeStyle = isDoor ? '#10b981' : (isChasm ? '#818cf8' : '#f59e0b');
-    mapCtx.lineWidth = isDoor ? 5 : 3.5;
-    mapCtx.setLineDash(isDoor ? [6, 4] : (isChasm ? [10, 5] : [8, 4]));
-    mapCtx.shadowColor = isDoor ? '#059669' : (isChasm ? '#4f46e5' : '#d97706');
-    mapCtx.shadowBlur = 10;
-    mapCtx.stroke();
-    mapCtx.setLineDash([]);
-
-    // Rivets d'extrémité
-    [ { x: wallDrawState.startX, y: wallDrawState.startY }, { x: wallDrawState.currentX, y: wallDrawState.currentY } ].forEach((pt) => {
+    const { startX, startY, currentX, currentY } = wallDrawState;
+    mapCtx.lineCap = 'round';
+    [[10, MAP_THEME.ink], [6, MAP_THEME.line]].forEach(([width, color]) => {
       mapCtx.beginPath();
-      mapCtx.arc(pt.x, pt.y, isDoor ? 6 : 5, 0, Math.PI * 2);
-      mapCtx.fillStyle = isDoor ? '#34d399' : (isChasm ? '#c7d2fe' : '#fde047');
-      mapCtx.strokeStyle = isDoor ? '#064e3b' : (isChasm ? '#3730a3' : '#78350f');
-      mapCtx.lineWidth = 2;
-      mapCtx.fill();
+      mapCtx.moveTo(startX, startY);
+      mapCtx.lineTo(currentX, currentY);
+      mapCtx.lineWidth = width;
+      mapCtx.strokeStyle = color;
       mapCtx.stroke();
     });
-
-    const wallLen = Math.hypot(wallDrawState.currentX - wallDrawState.startX, wallDrawState.currentY - wallDrawState.startY);
-    const midX = (wallDrawState.startX + wallDrawState.currentX) / 2;
-    const midY = (wallDrawState.startY + wallDrawState.currentY) / 2;
-    const wallM = ((wallLen / 50) * 1.5).toFixed(1);
-    const badgeTitle = isDoor ? `✦ Porte : ${wallM} m ✦` : (isChasm ? `✦ Gouffre : ${wallM} m ✦` : `✦ Mur : ${wallM} m ✦`);
-    const badgeColor = isDoor ? '#10b981' : (isChasm ? '#818cf8' : '#f59e0b');
-    const badgeText = isDoor ? '#d1fae5' : (isChasm ? '#e0e7ff' : '#fef08a');
-    drawMapBadge(mapCtx, midX, midY - 14, badgeTitle, 'rgba(12, 10, 9, 0.94)', badgeColor, badgeText);
+    const label = { chasm: 'Gouffre', door: 'Porte' }[wallDrawState.toolType] || 'Mur';
+    const metres = ((Math.hypot(currentX - startX, currentY - startY) / 50) * 1.5).toFixed(1);
+    drawMapBadge(mapCtx, (startX + currentX) / 2, (startY + currentY) / 2 - 24, `${label}, ${metres} m`);
     mapCtx.restore();
   }
 
@@ -4509,7 +4336,7 @@ function renderTacticalMap() {
   remoteMeasurements.forEach((meas) => {
     if (!meas) return;
     if (meas.type === 'measure') {
-      drawMeasureLine(mapCtx, meas.startX, meas.startY, meas.currentX, meas.currentY, meas.color || '#38bdf8', true, meas.sender);
+      drawMeasureLine(mapCtx, meas.startX, meas.startY, meas.currentX, meas.currentY, true, meas.sender);
     } else {
       drawAoETemplate(mapCtx, meas.type, meas.startX, meas.startY, meas.currentX, meas.currentY, true, meas.sender);
     }
@@ -4518,7 +4345,7 @@ function renderTacticalMap() {
   // B. Mesure ou Gabarit AoE local actif
   if (measureState.isMeasuring) {
     if (measureState.type === 'measure') {
-      drawMeasureLine(mapCtx, measureState.startX, measureState.startY, measureState.currentX, measureState.currentY, '#f59e0b', false, null);
+      drawMeasureLine(mapCtx, measureState.startX, measureState.startY, measureState.currentX, measureState.currentY);
     } else {
       drawAoETemplate(mapCtx, measureState.type, measureState.startX, measureState.startY, measureState.currentX, measureState.currentY, false, null);
     }
@@ -4587,16 +4414,12 @@ function drawChalkStroke(ctx, stroke, isPreview = false, alphaOverride = null) {
   }
 
   // Effet craie texturée : discret halo de pigment
-  ctx.shadowColor = color;
-  ctx.shadowBlur = 2;
 
   if (isHovered) {
-    ctx.shadowColor = '#f43f5e';
-    ctx.shadowBlur = 8;
   }
 
-  ctx.strokeStyle = isHovered ? '#f43f5e' : color;
-  ctx.fillStyle = isHovered ? '#f43f5e' : color;
+  ctx.strokeStyle = isHovered ? MAP_THEME.danger : color;
+  ctx.fillStyle = isHovered ? MAP_THEME.danger : color;
 
   if (points.length === 1) {
     ctx.beginPath();
@@ -4626,7 +4449,7 @@ function drawChalkStroke(ctx, stroke, isPreview = false, alphaOverride = null) {
   // Si survolé en mode gomme, afficher indicateur de gommage
   if (isHovered && points.length > 0) {
     const midPoint = points[Math.floor(points.length / 2)];
-    drawMapBadge(ctx, midPoint.x, midPoint.y - 12, `[Gommer : ${stroke.author || 'Craie'}]`, 'rgba(15, 23, 42, 0.95)', '#f43f5e', '#fecdd3');
+    drawMapBadge(ctx, midPoint.x, midPoint.y - 12, `Gommer le trait de ${stroke.author || 'la table'}`);
   }
 
   ctx.restore();
@@ -4675,7 +4498,7 @@ function drawAnimatedPings(ctx, now) {
     ctx.save();
     ctx.translate(ping.x, ping.y);
 
-    const baseColor = ping.color || '#f59e0b';
+    const baseColor = ping.color || MAP_THEME.line;
 
     // 1. Ondes concentriques en expansion
     const numRings = 3;
@@ -4691,8 +4514,6 @@ function drawAnimatedPings(ctx, now) {
       ctx.strokeStyle = baseColor;
       ctx.lineWidth = 3 * (1 - ringProgress);
       ctx.globalAlpha = ringAlpha * 0.9;
-      ctx.shadowColor = baseColor;
-      ctx.shadowBlur = 10;
       ctx.stroke();
       ctx.restore();
     }
@@ -4710,8 +4531,6 @@ function drawAnimatedPings(ctx, now) {
     ctx.lineTo(-diamondSize, 0);
     ctx.closePath();
     ctx.fillStyle = '#ffffff';
-    ctx.shadowColor = baseColor;
-    ctx.shadowBlur = 14;
     ctx.fill();
 
     ctx.strokeStyle = baseColor;
@@ -4729,8 +4548,8 @@ function drawAnimatedPings(ctx, now) {
     ctx.restore();
 
     // 4. Pastille nominative avec l'auteur du signal
-    const authorLabel = `[!] ${ping.author || 'Signal'}`;
-    drawMapBadge(ctx, 0, -diamondSize - rayLen - 8, authorLabel, 'rgba(12, 10, 9, 0.94)', baseColor, '#fef3c7');
+    const authorLabel = ping.author || 'Signal';
+    drawMapBadge(ctx, 0, -diamondSize - rayLen - 8, authorLabel);
 
     ctx.restore();
   });
@@ -4742,7 +4561,7 @@ function drawAnimatedPings(ctx, now) {
 function sendMapPing(worldX, worldY) {
   if (!CURRENT_ROOM) return;
   const authorName = CURRENT_USER_NAME || (CURRENT_ROLE === 'mj' ? 'Maître du Jeu' : 'Aventurier');
-  const pingColor = chalkState.color || (CURRENT_ROLE === 'mj' ? '#f59e0b' : '#38bdf8');
+  const pingColor = chalkState.color || (MAP_THEME.line);
 
   // Affichage immédiat local
   activePings.push({
@@ -5035,37 +4854,20 @@ function getTokenSpeed(token, checkPath = null) {
 /**
  * Dessine un badge informatif orné sur le canvas
  */
-function drawMapBadge(ctx, x, y, text, bgColor = 'rgba(12, 10, 9, 0.94)', borderColor = '#d4af37', textColor = '#fef08a') {
+function drawMapBadge(ctx, x, y, text, tone = 'ink') {
+  const scale = Math.min(1.8, Math.max(0.7, 1 / mapCamera.zoom));
   ctx.save();
-  ctx.font = 'bold 11px Cinzel, Georgia, serif';
-  const textWidth = ctx.measureText(text).width;
-  const padX = 10;
-  const w = textWidth + padX * 2;
-  const h = 22;
-  const bx = x - w / 2;
-  const by = y - h / 2;
-
-  ctx.fillStyle = bgColor;
-  ctx.strokeStyle = borderColor;
-  ctx.lineWidth = 1.5;
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
-  ctx.shadowBlur = 8;
-
-  ctx.beginPath();
-  const r = 3;
-  if (typeof ctx.roundRect === 'function') {
-    ctx.roundRect(bx, by, w, h, r);
-  } else {
-    ctx.rect(bx, by, w, h);
-  }
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.shadowBlur = 0;
-  ctx.fillStyle = textColor;
+  ctx.translate(x, y - (scale - 1) * 11);
+  ctx.scale(scale, scale);
+  ctx.setLineDash([]);
+  ctx.font = MAP_THEME.font;
+  const w = ctx.measureText(text).width + 14;
+  ctx.fillStyle = tone === 'danger' ? MAP_THEME.danger : MAP_THEME.ink;
+  ctx.fillRect(-w / 2, -11, w, 22);
+  ctx.fillStyle = MAP_THEME.line;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, x, y + 1);
+  ctx.fillText(text, 0, 1);
   ctx.restore();
 }
 
@@ -5079,55 +4881,23 @@ function drawMovementHalo(ctx, token, isHover, isDrag, dragStart) {
   ctx.save();
 
   if (isHover && !isDrag) {
-    const pulse = Math.sin(Date.now() / 300) * 3;
-    const r = speed.standardPx + pulse;
-
-    // Disque semi-transparent arcanique au sol
     ctx.beginPath();
-    ctx.arc(token.x, token.y, r, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(56, 189, 248, 0.08)';
+    ctx.arc(token.x, token.y, speed.standardPx, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
     ctx.fill();
-
-    // Bordure en pointillés magiques
-    ctx.strokeStyle = '#38bdf8';
-    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = MAP_THEME.line;
+    ctx.lineWidth = 2;
     ctx.setLineDash([8, 6]);
-    ctx.shadowColor = '#0284c7';
-    ctx.shadowBlur = 10;
     ctx.stroke();
     ctx.setLineDash([]);
-    ctx.shadowBlur = 0;
-
-    // Repères cardinaux runiques
-    ctx.strokeStyle = '#7dd3fc';
-    ctx.lineWidth = 2;
-    [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2].forEach((ang) => {
-      const cx = token.x + Math.cos(ang) * r;
-      const cy = token.y + Math.sin(ang) * r;
-      ctx.beginPath();
-      ctx.arc(cx, cy, 3, 0, Math.PI * 2);
-      ctx.fillStyle = '#fde047';
-      ctx.fill();
-      ctx.stroke();
-    });
-
-    // Badge d'information de portée
-    drawMapBadge(
-      ctx,
-      token.x,
-      token.y - r - 15,
-      `✦ Portée Mouvement : ${speed.standardM.toFixed(1)} m (${speed.cases} cases) ✦`,
-      'rgba(12, 10, 9, 0.94)',
-      '#38bdf8',
-      '#e0f2fe'
-    );
+    drawMapBadge(ctx, token.x, token.y - speed.standardPx - 15, `${speed.standardM.toFixed(1)} m, ${speed.cases} cases`);
   } else if (isDrag && dragStart) {
     const tokenRadius = (token.size || 40) / 2;
 
     // 1. Cercle fantôme de départ
     ctx.beginPath();
     ctx.arc(dragStart.x, dragStart.y, tokenRadius, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(212, 175, 55, 0.7)';
+    ctx.strokeStyle = MAP_THEME.line;
     ctx.lineWidth = 2;
     ctx.setLineDash([4, 4]);
     ctx.stroke();
@@ -5136,9 +4906,9 @@ function drawMovementHalo(ctx, token, isHover, isDrag, dragStart) {
     // 2. Périmètre de déplacement autorisé (Zone Bleue délimitée)
     ctx.beginPath();
     ctx.arc(dragStart.x, dragStart.y, speed.standardPx, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(56, 189, 248, 0.12)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
     ctx.fill();
-    ctx.strokeStyle = '#38bdf8';
+    ctx.strokeStyle = MAP_THEME.line;
     ctx.lineWidth = 2;
     ctx.setLineDash([6, 5]);
     ctx.stroke();
@@ -5160,10 +4930,10 @@ function drawMovementHalo(ctx, token, isHover, isDrag, dragStart) {
       }
 
       // Couleur de trajectoire contextuelle
-      let segColor = '#38bdf8';
+      let segColor = MAP_THEME.line;
       let segWidth = 2.5;
       if (col.collided) {
-        segColor = '#ef4444'; // Alerte collision rouge vive
+        segColor = MAP_THEME.danger; // Alerte collision rouge vive
         segWidth = 3.5;
       }
 
@@ -5175,12 +4945,9 @@ function drawMovementHalo(ctx, token, isHover, isDrag, dragStart) {
       ctx.lineWidth = segWidth;
       ctx.setLineDash([7, 5]);
       if (col.collided) {
-        ctx.shadowColor = '#ef4444';
-        ctx.shadowBlur = 10;
       }
       ctx.stroke();
       ctx.setLineDash([]);
-      ctx.shadowBlur = 0;
 
       // Graduations tactiques case par case (1 case = 50px = 1.5m)
       if (segDist >= 25) {
@@ -5195,7 +4962,7 @@ function drawMovementHalo(ctx, token, isHover, isDrag, dragStart) {
           ctx.beginPath();
           ctx.moveTo(tx - nx * 6, ty - ny * 6);
           ctx.lineTo(tx + nx * 6, ty + ny * 6);
-          ctx.strokeStyle = col.collided ? '#ef4444' : '#7dd3fc';
+          ctx.strokeStyle = col.collided ? MAP_THEME.danger : MAP_THEME.line;
           ctx.lineWidth = 1.5;
           ctx.stroke();
         }
@@ -5206,9 +4973,9 @@ function drawMovementHalo(ctx, token, isHover, isDrag, dragStart) {
     ctx.save();
     ctx.beginPath();
     ctx.arc(token.x, token.y, tokenRadius + 2, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(212, 175, 55, 0.18)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
     ctx.fill();
-    ctx.strokeStyle = anyCollision ? '#ef4444' : '#fde047';
+    ctx.strokeStyle = anyCollision ? MAP_THEME.danger : MAP_THEME.line;
     ctx.lineWidth = 2;
     ctx.setLineDash([4, 4]);
     ctx.stroke();
@@ -5216,49 +4983,17 @@ function drawMovementHalo(ctx, token, isHover, isDrag, dragStart) {
 
     // D. Badge récapitulatif global au-dessus du point d'arrivée
     const totalDistM = (cumulativeDistPx / 50) * 1.5;
-    const totalCases = cumulativeDistPx / 50;
 
-    let trajColor = '#38bdf8';
-    let trajBorder = '#0284c7';
-    let trajText = speed.isSlowed
-      ? `✦ Mouvement Ralenti (50%) : ${totalDistM.toFixed(1)} m / ${speed.standardM.toFixed(1)} m (${totalCases.toFixed(1)} c) ✦`
-      : `✦ Mouvement Normal : ${totalDistM.toFixed(1)} m / ${speed.standardM.toFixed(1)} m (${totalCases.toFixed(1)} c) ✦`;
-
+    let label = `${totalDistM.toFixed(1)} / ${speed.standardM.toFixed(1)} m`;
     if (anyCollision) {
       const isChasm = blockingWall?.wallType === 'chasm' || blockingWall?.blocksLight === false;
-      trajColor = '#ef4444';
-      trajBorder = '#dc2626';
-      trajText = isChasm
-        ? `✕ Trajectoire Obstruée : Gouffre Infranchissable Détecté ! ✕`
-        : `✕ Trajectoire Obstruée : Mur de Pierre Détecté ! ✕`;
+      label = isChasm ? 'Gouffre infranchissable' : 'Passage bloqué';
     } else if (cumulativeDistPx >= speed.standardPx - 1) {
-      trajColor = '#38bdf8';
-      trajBorder = '#0284c7';
-      trajText = speed.isSlowed
-        ? `✦ Limite Mouvement Ralenti Atteinte : ${totalDistM.toFixed(1)} m / ${speed.standardM.toFixed(1)} m (${totalCases.toFixed(1)} c) ✦`
-        : `✦ Limite de Mouvement Atteinte : ${totalDistM.toFixed(1)} m / ${speed.standardM.toFixed(1)} m (${totalCases.toFixed(1)} c) ✦`;
+      label += ', déplacement maximal';
+    } else if (speed.isSlowed) {
+      label += ', ralenti';
     }
-
-    drawMapBadge(
-      ctx,
-      token.x,
-      token.y - tokenRadius - 20,
-      trajText,
-      anyCollision ? 'rgba(69, 10, 10, 0.96)' : 'rgba(12, 10, 9, 0.94)',
-      trajBorder,
-      '#ffffff'
-    );
-
-    // E. Indication des touches raccourcis de point de passage
-    drawMapBadge(
-      ctx,
-      token.x,
-      token.y + tokenRadius + 28,
-      `[Shift / Clic Molette: +Étape | Retour: -Étape]`,
-      'rgba(12, 10, 9, 0.88)',
-      '#78350f',
-      '#d6d3d1'
-    );
+    drawMapBadge(ctx, token.x, token.y - tokenRadius - 24, label, anyCollision ? 'danger' : 'ink');
   }
 
   ctx.restore();
@@ -5267,101 +5002,36 @@ function drawMovementHalo(ctx, token, isHover, isDrag, dragStart) {
 /**
  * Dessine la réglette de mesure avec graduations et portée numérique
  */
-function drawMeasureLine(ctx, startX, startY, endX, endY, color = '#f59e0b', isRemote = false, senderName = '') {
+function drawMeasureLine(ctx, startX, startY, endX, endY, isRemote = false, senderName = '') {
   const distPx = Math.hypot(endX - startX, endY - startY);
   if (distPx < 3) return;
 
   const cases = distPx / 50;
   const metres = cases * 1.5;
-  const feet = cases * 5;
-
-  ctx.save();
-
-  // Ombre portée
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
-  ctx.shadowBlur = 6;
-
-  // Ligne centrale principale
-  ctx.beginPath();
-  ctx.moveTo(startX, startY);
-  ctx.lineTo(endX, endY);
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 2.5;
-  ctx.stroke();
-
-  // Halo central
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
-  ctx.lineWidth = 1;
-  ctx.stroke();
-
-  // Vecteur unitaire et normale
   const ux = (endX - startX) / distPx;
   const uy = (endY - startY) / distPx;
-  const nx = -uy;
-  const ny = ux;
 
-  // Graduations tous les 50px (1 case = 1.5m)
-  ctx.lineWidth = 1.5;
-  for (let s = 50; s < distPx; s += 50) {
-    const px = startX + ux * s;
-    const py = startY + uy * s;
-    const isMajor = (s % 100 === 0);
-    const tickLen = isMajor ? 7 : 4;
-    ctx.strokeStyle = isMajor ? '#fde047' : color;
+  ctx.save();
+  [[7, MAP_THEME.ink], [3, MAP_THEME.line]].forEach(([width, color]) => {
+    ctx.lineWidth = width;
+    ctx.strokeStyle = color;
     ctx.beginPath();
-    ctx.moveTo(px - nx * tickLen, py - ny * tickLen);
-    ctx.lineTo(px + nx * tickLen, py + ny * tickLen);
+    ctx.moveTo(startX, startY);
+    ctx.lineTo(endX, endY);
+    // Une graduation par case, plus longue toutes les cinq cases
+    for (let s = 0, n = 0; s <= distPx; s += 50, n++) {
+      const tick = n % 5 === 0 ? 12 : 6;
+      const px = startX + ux * s;
+      const py = startY + uy * s;
+      ctx.moveTo(px + uy * tick, py - ux * tick);
+      ctx.lineTo(px - uy * tick, py + ux * tick);
+    }
     ctx.stroke();
-  }
-
-  // Point de départ runique
-  ctx.beginPath();
-  ctx.arc(startX, startY, 5, 0, Math.PI * 2);
-  ctx.fillStyle = color;
-  ctx.fill();
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-
-  // Flèche à l'extrémité
-  const arrowSize = 10;
-  ctx.beginPath();
-  ctx.moveTo(endX, endY);
-  ctx.lineTo(
-    endX - ux * arrowSize + nx * (arrowSize * 0.55),
-    endY - uy * arrowSize + ny * (arrowSize * 0.55)
-  );
-  ctx.lineTo(
-    endX - ux * arrowSize - nx * (arrowSize * 0.55),
-    endY - uy * arrowSize - ny * (arrowSize * 0.55)
-  );
-  ctx.closePath();
-  ctx.fillStyle = color;
-  ctx.fill();
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 1.2;
-  ctx.stroke();
-
-  ctx.shadowBlur = 0;
-
-  // Badge numérique
-  const midX = (startX + endX) / 2;
-  const midY = (startY + endY) / 2;
-  const badgeLabel = isRemote && senderName
-    ? `${senderName} : ${metres.toFixed(1)} m | ${Math.round(feet)} ft (${cases.toFixed(1)} c)`
-    : `${metres.toFixed(1)} m | ${Math.round(feet)} ft (${cases.toFixed(1)} cases)`;
-
-  drawMapBadge(
-    ctx,
-    midX,
-    midY - 16,
-    badgeLabel,
-    'rgba(12, 10, 9, 0.94)',
-    color,
-    '#fef08a'
-  );
-
+  });
   ctx.restore();
+
+  const author = isRemote && senderName ? `${senderName} : ` : '';
+  drawMapBadge(ctx, (startX + endX) / 2, (startY + endY) / 2 - 28, `${author}${metres.toFixed(1)} m, ${cases.toFixed(1)} cases`);
 }
 
 /**
@@ -5420,39 +5090,14 @@ function isTokenInBeam(token, x1, y1, x2, y2, beamWidth = 50) {
 function drawAoETargetReticle(ctx, token) {
   const radius = (token.size || 40) / 2;
   ctx.save();
-  const pulse = Math.sin(Date.now() / 180) * 2;
-
-  // Anneau rougeoyant de cible
   ctx.beginPath();
-  ctx.arc(token.x, token.y, radius + 7 + pulse, 0, Math.PI * 2);
-  ctx.strokeStyle = '#ef4444';
-  ctx.lineWidth = 2.5;
-  ctx.shadowColor = '#dc2626';
-  ctx.shadowBlur = 14;
+  ctx.arc(token.x, token.y, radius + 6, 0, Math.PI * 2);
+  ctx.lineWidth = 7;
+  ctx.strokeStyle = MAP_THEME.line;
   ctx.stroke();
-
-  // Encoches en croix
-  const notchLen = 6;
-  const notchDist = radius + 9 + pulse;
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = '#fca5a5';
-  [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2].forEach((angle) => {
-    const nx = token.x + Math.cos(angle) * notchDist;
-    const ny = token.y + Math.sin(angle) * notchDist;
-    ctx.beginPath();
-    ctx.moveTo(nx, ny);
-    ctx.lineTo(nx + Math.cos(angle) * notchLen, ny + Math.sin(angle) * notchLen);
-    ctx.stroke();
-  });
-
-  // Insigne de cible
-  ctx.font = 'bold 9px Cinzel, Georgia, serif';
-  ctx.fillStyle = '#fee2e2';
-  ctx.shadowColor = '#dc2626';
-  ctx.shadowBlur = 6;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'bottom';
-  ctx.fillText('✦ CIBLE TOUCHÉE ✦', token.x, token.y - radius - 8);
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = MAP_THEME.danger;
+  ctx.stroke();
   ctx.restore();
 }
 
@@ -5463,192 +5108,55 @@ function drawAoETemplate(ctx, type, startX, startY, endX, endY, isRemote = false
   const distPx = Math.hypot(endX - startX, endY - startY);
   if (distPx < 5) return;
 
-  const tokens = tacticalMapState.tokens || [];
-  const caughtTokens = [];
+  const angle = Math.atan2(endY - startY, endX - startX);
+  const beamWidth = 50; // 1 case = 1,5 m
+  const shapes = {
+    'aoe-circle': {
+      label: 'Rayon', x: startX, y: startY - distPx - 18,
+      hits: (t) => isTokenInCircle(t, startX, startY, distPx),
+      path: () => ctx.arc(startX, startY, distPx, 0, Math.PI * 2)
+    },
+    'aoe-cone': {
+      label: 'Cône', x: endX, y: endY - 24,
+      hits: (t) => isTokenInCone(t, startX, startY, endX, endY),
+      path: () => { ctx.moveTo(startX, startY); ctx.arc(startX, startY, distPx, angle - 0.4636, angle + 0.4636); ctx.closePath(); }
+    },
+    'aoe-line': {
+      label: 'Ligne', x: (startX + endX) / 2, y: (startY + endY) / 2 - 44,
+      hits: (t) => isTokenInBeam(t, startX, startY, endX, endY, beamWidth),
+      path: () => {
+        const nx = -Math.sin(angle) * beamWidth / 2;
+        const ny = Math.cos(angle) * beamWidth / 2;
+        ctx.moveTo(startX + nx, startY + ny);
+        ctx.lineTo(endX + nx, endY + ny);
+        ctx.lineTo(endX - nx, endY - ny);
+        ctx.lineTo(startX - nx, startY - ny);
+        ctx.closePath();
+      }
+    }
+  };
+  const shape = shapes[type];
+  if (!shape) return;
 
   ctx.save();
-
-  if (type === 'aoe-circle') {
-    const radius = distPx;
-    const cases = radius / 50;
-    const metres = cases * 1.5;
-    const feet = cases * 5;
-
-    // Détection des cibles dans le cercle
-    tokens.forEach((t) => {
-      if (!isTokenVisibleToCurrentClient(t)) return;
-      if (isTokenInCircle(t, startX, startY, radius)) {
-        caughtTokens.push(t);
-      }
-    });
-
-    // Remplissage radial dégradé arcanique
-    const grad = ctx.createRadialGradient(startX, startY, radius * 0.1, startX, startY, radius);
-    grad.addColorStop(0, 'rgba(245, 158, 11, 0.38)');
-    grad.addColorStop(0.7, 'rgba(239, 68, 68, 0.22)');
-    grad.addColorStop(1, 'rgba(185, 28, 28, 0.12)');
-
-    ctx.beginPath();
-    ctx.arc(startX, startY, radius, 0, Math.PI * 2);
-    ctx.fillStyle = grad;
-    ctx.fill();
-
-    // Bordure dorée enflammée
-    ctx.strokeStyle = '#f59e0b';
-    ctx.lineWidth = 2.5;
-    ctx.shadowColor = '#d97706';
-    ctx.shadowBlur = 12;
-    ctx.stroke();
-
-    // Anneau d'énergie extérieur pointillé
-    ctx.beginPath();
-    ctx.arc(startX, startY, radius + 3, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(253, 224, 71, 0.7)';
-    ctx.lineWidth = 1.2;
-    ctx.setLineDash([8, 6]);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.shadowBlur = 0;
-
-    // Rayon depuis le centre vers le curseur
-    ctx.beginPath();
-    ctx.moveTo(startX, startY);
-    ctx.lineTo(endX, endY);
-    ctx.strokeStyle = 'rgba(254, 240, 138, 0.7)';
-    ctx.lineWidth = 1.5;
-    ctx.setLineDash([4, 4]);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // Badge
-    const senderPrefix = isRemote && senderName ? `[${senderName}] ` : '';
-    const badgeText = `${senderPrefix}Sphère AoE • Rayon : ${metres.toFixed(1)} m | ${Math.round(feet)} ft (${cases.toFixed(1)} c)`;
-    drawMapBadge(ctx, startX, startY - radius - 16, badgeText, 'rgba(12, 10, 9, 0.94)', '#f59e0b', '#fef08a');
-
-  } else if (type === 'aoe-cone') {
-    const length = distPx;
-    const cases = length / 50;
-    const metres = cases * 1.5;
-    const feet = cases * 5;
-    const aimAngle = Math.atan2(endY - startY, endX - startX);
-    const halfSpread = 0.4636; // 26.56° (angle total = 53.13°)
-
-    // Détection des cibles dans le cône
-    tokens.forEach((t) => {
-      if (!isTokenVisibleToCurrentClient(t)) return;
-      if (isTokenInCone(t, startX, startY, endX, endY)) {
-        caughtTokens.push(t);
-      }
-    });
-
-    // Forme en éventail
-    ctx.beginPath();
-    ctx.moveTo(startX, startY);
-    ctx.arc(startX, startY, length, aimAngle - halfSpread, aimAngle + halfSpread);
-    ctx.closePath();
-
-    // Remplissage souffle arcanique
-    const grad = ctx.createRadialGradient(startX, startY, length * 0.1, startX, startY, length);
-    grad.addColorStop(0, 'rgba(56, 189, 248, 0.38)');
-    grad.addColorStop(0.7, 'rgba(2, 132, 199, 0.22)');
-    grad.addColorStop(1, 'rgba(12, 74, 110, 0.12)');
-    ctx.fillStyle = grad;
-    ctx.fill();
-
-    // Bordure
-    ctx.strokeStyle = '#38bdf8';
-    ctx.lineWidth = 2.5;
-    ctx.shadowColor = '#0284c7';
-    ctx.shadowBlur = 12;
-    ctx.stroke();
-    ctx.shadowBlur = 0;
-
-    // Ligne médiane de visée
-    ctx.beginPath();
-    ctx.moveTo(startX, startY);
-    ctx.lineTo(endX, endY);
-    ctx.strokeStyle = 'rgba(224, 242, 254, 0.6)';
-    ctx.lineWidth = 1.5;
-    ctx.setLineDash([4, 4]);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // Badge
-    const senderPrefix = isRemote && senderName ? `[${senderName}] ` : '';
-    const badgeText = `${senderPrefix}Cône AoE • Portée : ${metres.toFixed(1)} m | ${Math.round(feet)} ft (${cases.toFixed(1)} c)`;
-    drawMapBadge(ctx, endX, endY - 16, badgeText, 'rgba(12, 10, 9, 0.94)', '#38bdf8', '#e0f2fe');
-
-  } else if (type === 'aoe-line') {
-    const length = distPx;
-    const cases = length / 50;
-    const metres = cases * 1.5;
-    const feet = cases * 5;
-    const beamWidth = 50; // 1 case = 1.5m
-
-    // Détection des cibles dans la ligne
-    tokens.forEach((t) => {
-      if (!isTokenVisibleToCurrentClient(t)) return;
-      if (isTokenInBeam(t, startX, startY, endX, endY, beamWidth)) {
-        caughtTokens.push(t);
-      }
-    });
-
-    const angle = Math.atan2(endY - startY, endX - startX);
-    const halfW = beamWidth / 2;
-
-    ctx.save();
-    ctx.translate(startX, startY);
-    ctx.rotate(angle);
-
-    // Remplissage faisceau électrique
-    ctx.fillStyle = 'rgba(168, 85, 247, 0.24)';
-    ctx.fillRect(0, -halfW, length, beamWidth);
-
-    ctx.strokeStyle = '#c084fc';
-    ctx.lineWidth = 2.2;
-    ctx.shadowColor = '#9333ea';
-    ctx.shadowBlur = 12;
-    ctx.strokeRect(0, -halfW, length, beamWidth);
-
-    // Ligne médiane
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(length, 0);
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 1.5;
-    ctx.setLineDash([6, 4]);
-    ctx.stroke();
-
-    ctx.restore();
-
-    // Badge
-    const midX = (startX + endX) / 2;
-    const midY = (startY + endY) / 2;
-    const senderPrefix = isRemote && senderName ? `[${senderName}] ` : '';
-    const badgeText = `${senderPrefix}Ligne AoE • Longueur : ${metres.toFixed(1)} m | ${Math.round(feet)} ft (${cases.toFixed(1)} c)`;
-    drawMapBadge(ctx, midX, midY - 20, badgeText, 'rgba(12, 10, 9, 0.94)', '#c084fc', '#f3e8ff');
-  }
-
-  // Marquer toutes les cibles touchées par le gabarit
-  caughtTokens.forEach((token) => {
-    drawAoETargetReticle(ctx, token);
-  });
-
-  // Badge récapitulatif des cibles affectées
-  if (caughtTokens.length > 0) {
-    const plural = caughtTokens.length > 1;
-    drawMapBadge(
-      ctx,
-      startX,
-      startY + 24,
-      `✦ ${caughtTokens.length} ${plural ? 'Cibles Touchées' : 'Cible Touchée'} ✦`,
-      'rgba(69, 10, 10, 0.96)',
-      '#ef4444',
-      '#fecaca'
-    );
-  }
-
+  ctx.beginPath();
+  shape.path();
+  ctx.fillStyle = 'rgba(179, 40, 45, 0.32)';
+  ctx.fill();
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = MAP_THEME.line;
+  ctx.stroke();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = MAP_THEME.danger;
+  ctx.stroke();
   ctx.restore();
+
+  const targets = (tacticalMapState.tokens || []).filter((t) => isTokenVisibleToCurrentClient(t) && shape.hits(t));
+  targets.forEach((token) => drawAoETargetReticle(ctx, token));
+
+  const author = isRemote && senderName ? `${senderName} : ` : '';
+  const count = targets.length ? `, ${targets.length} cible${targets.length > 1 ? 's' : ''}` : '';
+  drawMapBadge(ctx, shape.x, shape.y, `${author}${shape.label} ${((distPx / 50) * 1.5).toFixed(1)} m${count}`, targets.length ? 'danger' : 'ink');
 }
 
 /**
@@ -5657,188 +5165,41 @@ function drawAoETemplate(ctx, type, startX, startY, endX, endY, isRemote = false
 function drawToken(ctx, token, isHovered, isDragged) {
   const radius = (token.size || 40) / 2;
   const isMonster = token.type === 'monster';
+  const baseColor = token.color || (isMonster ? MAP_THEME.danger : MAP_THEME.ground);
 
   ctx.save();
+  // Un pion invisible n'est transmis qu'au MJ et à son propriétaire
+  if (hasTokenCondition(token, 'invisible')) ctx.globalAlpha = 0.45;
 
-  // Feature 5 : Effet d'Invisibilité (semi-transparence éthérée pour MJ et propriétaire)
-  const isInvisible = hasTokenCondition(token, 'invisible');
-  if (isInvisible) {
-    ctx.globalAlpha = 0.45;
-  }
-
-  // Feature 5 : Auras et Effets Visuels des Altérations d'État
-  const now = Date.now();
-
-  // A. Brûlé (Flammes ardentes et braises)
-  if (hasTokenCondition(token, 'burning')) {
-    ctx.save();
-    for (let f = 0; f < 6; f++) {
-      const angle = (f / 6) * Math.PI * 2 + Math.sin(now / 180 + f) * 0.35;
-      const dist = radius + 4 + Math.sin(now / 140 + f * 2) * 3;
-      const fx = token.x + Math.cos(angle) * dist;
-      const fy = token.y + Math.sin(angle) * dist - 2;
-      ctx.beginPath();
-      ctx.arc(fx, fy, 3.5, 0, Math.PI * 2);
-      ctx.fillStyle = f % 2 === 0 ? '#f97316' : '#ea580c';
-      ctx.shadowColor = '#f59e0b';
-      ctx.shadowBlur = 8;
-      ctx.fill();
-    }
-    ctx.restore();
-  }
-
-  // B. Empoisonné (Gouttelettes et vapeurs toxiques émeraudes)
-  if (hasTokenCondition(token, 'poisoned')) {
-    ctx.save();
-    for (let b = 0; b < 5; b++) {
-      const angle = (b / 5) * Math.PI * 2 + now / 800;
-      const dist = radius + 3 + (Math.sin(now / 220 + b) + 1) * 3;
-      const bx = token.x + Math.cos(angle) * dist;
-      const by = token.y + Math.sin(angle) * dist - 3;
-      ctx.beginPath();
-      ctx.arc(bx, by, 3, 0, Math.PI * 2);
-      ctx.fillStyle = '#22c55e';
-      ctx.shadowColor = '#16a34a';
-      ctx.shadowBlur = 7;
-      ctx.fill();
-    }
-    ctx.restore();
-  }
-
-  // C. Maudit (Runes nécrotiques et halo spectral pourpre)
-  if (hasTokenCondition(token, 'cursed')) {
-    ctx.save();
+  // Tour actif : large anneau moutarde
+  const current = tacticalMapState.currentTurn;
+  const isCurrentTurn = Boolean(current && (
+    (typeof current.slot === 'number' && token.slot === current.slot) ||
+    (token.name && current.name && token.name.toLowerCase() === current.name.toLowerCase())
+  ));
+  if (isCurrentTurn) {
     ctx.beginPath();
-    ctx.arc(token.x, token.y, radius + 6 + Math.sin(now / 350) * 2, 0, Math.PI * 2);
-    ctx.strokeStyle = '#a855f7';
-    ctx.lineWidth = 1.8;
-    ctx.setLineDash([4, 4]);
-    ctx.shadowColor = '#7e22ce';
-    ctx.shadowBlur = 10;
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  // D. Béni (Éclat sacré et rayons divins dorés)
-  if (hasTokenCondition(token, 'blessed')) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(token.x, token.y, radius + 7 + Math.sin(now / 250) * 2.5, 0, Math.PI * 2);
-    ctx.strokeStyle = '#eab308';
-    ctx.lineWidth = 2.2;
-    ctx.shadowColor = '#fde047';
-    ctx.shadowBlur = 12;
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  // E. Endormi (Zzz flottants)
-  if (hasTokenCondition(token, 'asleep')) {
-    ctx.save();
-    const zOff = (now / 350) % 18;
-    ctx.font = 'bold 11px sans-serif';
-    ctx.fillStyle = '#818cf8';
-    ctx.shadowColor = '#4338ca';
-    ctx.shadowBlur = 6;
-    ctx.fillText('Zzz', token.x + radius * 0.7, token.y - radius - zOff);
-    ctx.restore();
-  }
-
-  // F. Amoureux (Cœurs roses en orbite)
-  if (hasTokenCondition(token, 'charmed')) {
-    ctx.save();
-    const hAngle = now / 400;
-    const hx = token.x + Math.cos(hAngle) * (radius + 8);
-    const hy = token.y + Math.sin(hAngle) * (radius + 8);
-    ctx.font = 'bold 12px sans-serif';
-    ctx.fillStyle = '#ec4899';
-    ctx.shadowColor = '#db2777';
-    ctx.shadowBlur = 8;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('<3', hx, hy);
-    ctx.restore();
-  }
-
-  // G. Confus (Spirale / étourdissement au sommet du pion)
-  if (hasTokenCondition(token, 'confused')) {
-    ctx.save();
-    const spin = now / 250;
-    ctx.font = 'bold 10px sans-serif';
-    ctx.fillStyle = '#f43f5e';
-    ctx.shadowColor = '#be123c';
-    ctx.shadowBlur = 6;
-    ctx.textAlign = 'center';
-    ctx.fillText('~?~', token.x, token.y - radius - 5 + Math.sin(spin) * 3);
-    ctx.restore();
-  }
-
-  // H. Entravé (Chaînes grises enserrant la base)
-  if (hasTokenCondition(token, 'restrained')) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(token.x, token.y, radius + 2, 0, Math.PI * 2);
-    ctx.strokeStyle = '#a8a29e';
-    ctx.lineWidth = 2.5;
-    ctx.setLineDash([3, 3]);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  // I. À terre (Indicateur sous le pion)
-  if (hasTokenCondition(token, 'prone')) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(token.x, token.y + radius * 0.65, 5, 0, Math.PI * 2);
-    ctx.fillStyle = '#57534e';
+    ctx.arc(token.x, token.y, radius + 9, 0, Math.PI * 2);
+    ctx.fillStyle = MAP_THEME.gm;
+    ctx.strokeStyle = MAP_THEME.ink;
+    ctx.lineWidth = 2;
     ctx.fill();
-    ctx.restore();
+    ctx.stroke();
   }
 
-  // Halo lumineux au survol ou lors du déplacement
-  if (isDragged || isHovered) {
-    ctx.shadowColor = token.color || (isMonster ? '#ef4444' : '#f59e0b');
-    ctx.shadowBlur = isDragged ? 16 : 10;
-  }
-
-  // Socle circulaire du pion
+  // Socle : liseré blanc pour les héros, encre pour les monstres
   ctx.beginPath();
   ctx.arc(token.x, token.y, radius, 0, Math.PI * 2);
-  ctx.fillStyle = token.color || (isMonster ? '#dc2626' : '#2563eb');
+  ctx.fillStyle = baseColor;
   ctx.fill();
-
-  // Cerclage extérieur métallique
-  ctx.lineWidth = isDragged ? 4 : (isHovered ? 3 : 2);
-  ctx.strokeStyle = isMonster ? '#7f1d1d' : '#fef08a';
+  ctx.lineWidth = isDragged || isHovered ? 7 : 5;
+  ctx.strokeStyle = MAP_THEME.ink;
+  ctx.stroke();
+  ctx.lineWidth = isDragged || isHovered ? 4 : 2.5;
+  ctx.strokeStyle = isMonster && !isHovered && !isDragged ? MAP_THEME.ink : MAP_THEME.line;
   ctx.stroke();
 
-  // Bague intérieure
-  ctx.beginPath();
-  ctx.arc(token.x, token.y, Math.max(2, radius - 3), 0, Math.PI * 2);
-  ctx.strokeStyle = 'rgba(0, 0, 0, 0.45)';
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-
-  ctx.shadowBlur = 0;
-
-  // J. Aveuglé : Masque d'obscurité / bandeau sur le pion
-  if (hasTokenCondition(token, 'blinded')) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(token.x - radius * 0.8, token.y - 4, radius * 1.6, 8);
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
-    ctx.strokeStyle = '#475569';
-    ctx.lineWidth = 1;
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  // Icône ou Initiale au centre du pion
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = `${Math.round(radius * 1.15)}px sans-serif`;
-  const iconStr = token.icon || (token.name ? token.name[0].toUpperCase() : '[X]');
+  // Portrait, pictogramme ou initiale
   let portrait = token.imageUrl && propImageCache.get(token.imageUrl);
   if (token.imageUrl && !portrait) {
     portrait = new Image();
@@ -5849,183 +5210,66 @@ function drawToken(ctx, token, isHovered, isDragged) {
   if (portrait?.complete && portrait.naturalWidth > 0) {
     ctx.save();
     ctx.beginPath();
-    ctx.arc(token.x, token.y, Math.max(2, radius - 4), 0, Math.PI * 2);
+    ctx.arc(token.x, token.y, Math.max(2, radius - 2), 0, Math.PI * 2);
     ctx.clip();
     ctx.drawImage(portrait, token.x - radius, token.y - radius, radius * 2, radius * 2);
     ctx.restore();
   } else {
-    ctx.fillText(iconStr, token.x, token.y + 1);
-  }
-
-  // Cartouche de nom sous le pion
-  const nameText = token.name || (isMonster ? 'Monstre' : 'Joueur');
-  ctx.font = 'bold 11px Cinzel, Georgia, serif';
-  const textWidth = ctx.measureText(nameText).width;
-  const badgeW = textWidth + 14;
-  const badgeH = 17;
-  const badgeX = token.x - badgeW / 2;
-  const badgeY = token.y + radius + 4;
-
-  ctx.fillStyle = 'rgba(12, 10, 9, 0.94)';
-  ctx.strokeStyle = token.color || '#d4af37';
-  ctx.lineWidth = 1;
-
-  ctx.beginPath();
-  const r = 3;
-  ctx.moveTo(badgeX + r, badgeY);
-  ctx.lineTo(badgeX + badgeW - r, badgeY);
-  ctx.arcTo(badgeX + badgeW, badgeY, badgeX + badgeW, badgeY + badgeH, r);
-  ctx.lineTo(badgeX + badgeW, badgeY + badgeH - r);
-  ctx.arcTo(badgeX + badgeW, badgeY + badgeH, badgeX, badgeY + badgeH, r);
-  ctx.lineTo(badgeX + r, badgeY + badgeH);
-  ctx.arcTo(badgeX, badgeY + badgeH, badgeX, badgeY, r);
-  ctx.lineTo(badgeX, badgeY + r);
-  ctx.arcTo(badgeX, badgeY, badgeX + badgeW, badgeY, r);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.fillStyle = '#fef08a';
-  ctx.fillText(nameText, token.x, badgeY + badgeH / 2 + 1);
-
-  // Badge [INVISIBLE] si le pion est invisible
-  if (isInvisible) {
-    ctx.save();
-    ctx.font = 'bold 8px Cinzel, monospace';
-    ctx.fillStyle = '#38bdf8';
-    ctx.textAlign = 'center';
-    ctx.fillText('[INVISIBLE]', token.x, token.y - radius - 5);
-    ctx.restore();
-  }
-
-  // Feature 5 : Marqueurs visuels - Icônes de statut affichées sur la bordure du socle du pion
-  const activeConditions = getTokenConditions(token);
-  if (activeConditions.length > 0) {
-    ctx.save();
-    const badgeR = 7.5;
-    const totalBadges = Math.min(activeConditions.length, 5);
-    const startAng = -Math.PI * 0.8;
-    const angStep = (Math.PI * 0.6) / Math.max(1, totalBadges - 1);
-
-    for (let i = 0; i < totalBadges; i++) {
-      const cond = activeConditions[i];
-      const ang = totalBadges === 1 ? -Math.PI / 2 : startAng + i * angStep;
-      const bx = token.x + Math.cos(ang) * (radius + 2);
-      const by = token.y + Math.sin(ang) * (radius + 2);
-
-      // Fond médaillon
-      ctx.beginPath();
-      ctx.arc(bx, by, badgeR, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(12, 10, 9, 0.95)';
-      ctx.fill();
-      ctx.strokeStyle = cond.color || '#d4af37';
-      ctx.lineWidth = 1.5;
-      ctx.shadowColor = cond.color || '#000';
-      ctx.shadowBlur = 4;
-      ctx.stroke();
-      ctx.shadowBlur = 0;
-
-      // Glyphe ASCII de statut
-      ctx.font = 'bold 8px monospace';
-      ctx.fillStyle = cond.color || '#fef08a';
+    const color = readableOn(baseColor);
+    const hero = isMonster ? null : Array.from(charactersCache.values()).find((c) => c.slot === token.slot);
+    const icon = token.icon || hero?.classIcon || hero?.raceIcon || (token.name ? token.name[0].toUpperCase() : '?');
+    if (!Icons.draw(ctx, icon, token.x, token.y, radius * 1.35, color)) {
+      ctx.fillStyle = color;
+      ctx.font = `600 ${Math.round(radius)}px "Hanken Grotesk", sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      const glyph = (cond.icon || '[?]').replace(/[\[\]]/g, '').slice(0, 2);
-      ctx.fillText(glyph, bx, by);
-
-      // Compte à rebours du nombre de tours restants
-      if (typeof cond.duration === 'number' && cond.duration > 0) {
-        ctx.font = 'bold 7px sans-serif';
-        ctx.fillStyle = '#ffffff';
-        ctx.fillText(`${cond.duration}`, bx + 5, by - 5);
-      }
+      ctx.fillText(icon, token.x, token.y + 1);
     }
-    ctx.restore();
   }
 
-  // Aura animée et voyante si c'est le tour de ce joueur/pion
-  const isCurrentTurn = Boolean(
-    tacticalMapState.currentTurn && (
-      (typeof tacticalMapState.currentTurn.slot === 'number' && token.slot === tacticalMapState.currentTurn.slot) ||
-      (token.name && tacticalMapState.currentTurn.name && token.name.toLowerCase() === tacticalMapState.currentTurn.name.toLowerCase())
-    )
-  );
-
-  if (isCurrentTurn) {
-    ctx.save();
-    const pulseOffset = Math.sin(Date.now() / 250) * 3;
-    // Anneau doré éclatant
+  // États : pastilles autour du socle, avec le nombre de tours restants
+  const conditions = getTokenConditions(token).filter((c) => c && c.id !== 'invisible').slice(0, 7);
+  conditions.forEach((cond, index) => {
+    const angle = -Math.PI * 0.85 + index * 0.62;
+    const bx = token.x + Math.cos(angle) * (radius + 5);
+    const by = token.y + Math.sin(angle) * (radius + 5);
     ctx.beginPath();
-    ctx.arc(token.x, token.y, radius + 8 + pulseOffset, 0, Math.PI * 2);
-    ctx.strokeStyle = '#d4af37';
-    ctx.lineWidth = 2.5;
-    ctx.shadowColor = '#f59e0b';
-    ctx.shadowBlur = 16;
-    ctx.stroke();
-
-    // Anneau arcanique intérieur en pointillés
-    ctx.beginPath();
-    ctx.arc(token.x, token.y, radius + 4 + pulseOffset * 0.5, 0, Math.PI * 2);
-    ctx.setLineDash([4, 4]);
-    ctx.strokeStyle = '#fde047';
+    ctx.arc(bx, by, 10, 0, Math.PI * 2);
+    ctx.fillStyle = MAP_THEME.line;
+    ctx.strokeStyle = MAP_THEME.ink;
     ctx.lineWidth = 1.5;
+    ctx.fill();
     ctx.stroke();
-    ctx.setLineDash([]);
+    Icons.draw(ctx, CONDITION_ICONS[cond.id] || 'cursed', bx, by, 14, MAP_THEME.ink);
+    if (typeof cond.duration === 'number' && cond.duration > 0) {
+      ctx.fillStyle = MAP_THEME.ink;
+      ctx.fillRect(bx + 3, by + 3, 11, 11);
+      ctx.fillStyle = MAP_THEME.line;
+      ctx.font = '700 9px "Hanken Grotesk", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`${cond.duration}`, bx + 8.5, by + 9);
+    }
+  });
 
-    // Insigne "TOUR ACTIF" au-dessus du pion
-    ctx.font = 'bold 9px Cinzel, Georgia, serif';
-    ctx.fillStyle = '#fde047';
-    ctx.shadowColor = '#d4af37';
-    ctx.shadowBlur = 8;
-    ctx.textAlign = 'center';
-    ctx.fillText('✦ TOUR ACTIF ✦', token.x, token.y - radius - 7);
-    ctx.restore();
-  }
-
-  // Torche allumée portée par le pion
   if (token.hasTorch) {
-    ctx.save();
-    const now = Date.now();
-    const flicker = Math.sin(now / 140) * 2;
-    const tx = token.x + radius * 0.7;
-    const ty = token.y - radius * 0.7;
-
-    // Halo doré autour du pion
+    const tx = token.x + radius * 0.85;
+    const ty = token.y + radius * 0.6;
     ctx.beginPath();
-    ctx.arc(token.x, token.y, radius + 6, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(245, 158, 11, 0.65)';
-    ctx.lineWidth = 2;
-    ctx.shadowColor = '#f59e0b';
-    ctx.shadowBlur = 10;
-    ctx.stroke();
-    ctx.shadowBlur = 0;
-
-    // Hampe de la torche
-    ctx.beginPath();
-    ctx.moveTo(tx - 3, ty + 12);
-    ctx.lineTo(tx + 3, ty + 12);
-    ctx.lineTo(tx + 2, ty + 2);
-    ctx.lineTo(tx - 2, ty + 2);
-    ctx.closePath();
-    ctx.fillStyle = '#78350f';
+    ctx.arc(tx, ty, 11, 0, Math.PI * 2);
+    ctx.fillStyle = MAP_THEME.ink;
     ctx.fill();
-
-    // Flamme ardente
-    ctx.beginPath();
-    ctx.arc(tx, ty, 5.5 + flicker, 0, Math.PI * 2);
-    ctx.fillStyle = '#f59e0b';
-    ctx.shadowColor = '#ea580c';
-    ctx.shadowBlur = 12;
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.arc(tx, ty - 1, 2.5, 0, Math.PI * 2);
-    ctx.fillStyle = '#fef08a';
-    ctx.fill();
-
-    ctx.restore();
+    Icons.draw(ctx, 'torch', tx, ty, 16, MAP_THEME.line);
   }
 
+  const scale = Math.min(1.8, Math.max(0.7, 1 / mapCamera.zoom));
+  const label = token.name || (isMonster ? 'Monstre' : 'Joueur');
+  ctx.font = MAP_THEME.font;
+  const box = { x: token.x, y: token.y + radius + (isCurrentTurn ? 14 : 8) + 11 * scale, w: (ctx.measureText(label).width + 14) * scale, h: 22 * scale };
+  const overlap = (o) => Math.abs(o.x - box.x) < (o.w + box.w) / 2 && Math.abs(o.y - box.y) < box.h;
+  for (let hit = tokenLabelBoxes.find(overlap); hit; hit = tokenLabelBoxes.find(overlap)) box.y = hit.y + box.h + 1;
+  tokenLabelBoxes.push(box);
+  drawMapBadge(ctx, box.x, box.y + (scale - 1) * 11, label);
   ctx.restore();
 }
 
@@ -6160,277 +5404,118 @@ function findLightAtPoint(x, y, threshold = 22) {
 function drawWalls(ctx, walls, isGM) {
   if (!walls || !walls.length) return;
 
+  const segment = (w, width, color, dash = []) => {
+    ctx.beginPath();
+    ctx.moveTo(w.x1, w.y1);
+    ctx.lineTo(w.x2, w.y2);
+    ctx.lineWidth = width;
+    ctx.strokeStyle = color;
+    ctx.setLineDash(dash);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  };
+
+  const isChasm = (w) => w.wallType !== 'door' && (w.wallType === 'chasm' || w.blocksLight === false);
+  const isHovered = (w) => Boolean(hoveredWall && hoveredWall.id === w.id);
+  const solid = walls.filter((w) => w.wallType !== 'door' && !isChasm(w));
+
   ctx.save();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
-  walls.forEach((w) => {
-    const isHovered = hoveredWall && hoveredWall.id === w.id;
-    const isDoor = w.wallType === 'door';
-    const isChasm = !isDoor && (w.wallType === 'chasm' || w.blocksLight === false);
-
-    if (isDoor) {
-      const isOpen = Boolean(w.isOpen);
-      const isLocked = Boolean(w.isLocked);
-
-      // Calcul géométrique de la porte
-      const dx = w.x2 - w.x1;
-      const dy = w.y2 - w.y1;
-      const len = Math.hypot(dx, dy);
-      const angle = Math.atan2(dy, dx);
-      const midX = (w.x1 + w.x2) / 2;
-      const midY = (w.y1 + w.y2) / 2;
-
-      // 1. Poteaux et chambranles de pierre/fer à chaque extrémité
-      [ { x: w.x1, y: w.y1 }, { x: w.x2, y: w.y2 } ].forEach((pt) => {
-        ctx.beginPath();
-        ctx.arc(pt.x, pt.y, 6, 0, Math.PI * 2);
-        ctx.fillStyle = '#292524';
-        ctx.strokeStyle = isHovered ? '#ef4444' : '#78350f';
-        ctx.lineWidth = 2;
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.arc(pt.x, pt.y, 2.5, 0, Math.PI * 2);
-        ctx.fillStyle = '#d4af37';
-        ctx.fill();
-      });
-
-      if (isOpen) {
-        // --- PORTE OUVERTE ---
-        // Vantail pivoté ouvert le long d'un montant (angle ~75 degrés)
-        const openAngle = angle + Math.PI * 0.42;
-        const leafLen = Math.min(len * 0.85, 45);
-        const leafEndX = w.x1 + Math.cos(openAngle) * leafLen;
-        const leafEndY = w.y1 + Math.sin(openAngle) * leafLen;
-
-        ctx.save();
-        // Arc de pivotement en pointillés
-        ctx.beginPath();
-        ctx.arc(w.x1, w.y1, leafLen, angle, openAngle, false);
-        ctx.strokeStyle = 'rgba(212, 175, 55, 0.45)';
-        ctx.lineWidth = 1.2;
-        ctx.setLineDash([3, 3]);
-        ctx.stroke();
-        ctx.setLineDash([]);
-
-        // Vantail ouvert en chêne foncé
-        ctx.beginPath();
-        ctx.moveTo(w.x1, w.y1);
-        ctx.lineTo(leafEndX, leafEndY);
-        ctx.lineWidth = 5;
-        ctx.strokeStyle = isHovered ? '#ef4444' : '#573318';
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.moveTo(w.x1, w.y1);
-        ctx.lineTo(leafEndX, leafEndY);
-        ctx.lineWidth = 1.5;
-        ctx.strokeStyle = '#d4af37';
-        ctx.stroke();
-
-        // Passage dégagé avec filet émeraude doux
-        ctx.beginPath();
-        ctx.moveTo(w.x1, w.y1);
-        ctx.lineTo(w.x2, w.y2);
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = 'rgba(16, 185, 129, 0.4)';
-        ctx.setLineDash([6, 4]);
-        ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.restore();
-
-        // Badge informatif au survol
-        if (isHovered) {
-          const badgeText = isGM ? '✦ Porte Ouverte [Clic: Fermer | Clic Droit: Verrouiller] ✦' : '✦ Porte Ouverte (Cliquer pour fermer) ✦';
-          drawMapBadge(ctx, midX, midY - 14, badgeText, 'rgba(6, 78, 59, 0.95)', '#10b981', '#a7f3d0');
-        }
-
-      } else {
-        // --- PORTE FERMÉE ---
-        ctx.save();
-
-        // 1. Ombre portée sous le battant fermé
-        ctx.beginPath();
-        ctx.moveTo(w.x1, w.y1);
-        ctx.lineTo(w.x2, w.y2);
-        ctx.lineWidth = 9;
-        ctx.strokeStyle = isHovered ? 'rgba(239, 68, 68, 0.5)' : 'rgba(0, 0, 0, 0.8)';
-        ctx.shadowColor = '#000000';
-        ctx.shadowBlur = 6;
-        ctx.stroke();
-
-        // 2. Battant de bois noble massif (chêne / fer forgé)
-        ctx.beginPath();
-        ctx.moveTo(w.x1, w.y1);
-        ctx.lineTo(w.x2, w.y2);
-        ctx.lineWidth = 6;
-        ctx.strokeStyle = isHovered ? '#b91c1c' : '#451a03';
-        ctx.shadowBlur = 0;
-        ctx.stroke();
-
-        // 3. Bandes de renfort métalliques en bronze / laiton
-        ctx.beginPath();
-        ctx.moveTo(w.x1, w.y1);
-        ctx.lineTo(w.x2, w.y2);
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = isLocked ? '#b91c1c' : (isHovered ? '#fca5a5' : '#b45309');
-        ctx.stroke();
-
-        // 4. Serrure / Cadenas central
-        ctx.beginPath();
-        ctx.arc(midX, midY, isLocked ? 5.5 : 4.5, 0, Math.PI * 2);
-        ctx.fillStyle = isLocked ? '#991b1b' : '#d4af37';
-        ctx.strokeStyle = isLocked ? '#ef4444' : '#78350f';
-        ctx.lineWidth = 1.5;
-        ctx.fill();
-        ctx.stroke();
-
-        if (isLocked) {
-          // Anneau supérieur du cadenas
-          ctx.beginPath();
-          ctx.arc(midX, midY - 4.5, 3, Math.PI, 0, false);
-          ctx.strokeStyle = '#fca5a5';
-          ctx.lineWidth = 1.5;
-          ctx.stroke();
-        }
-
-        ctx.restore();
-
-        // Badge au survol
-        if (isHovered) {
-          let badgeText = '';
-          if (isLocked) {
-            badgeText = isGM ? '✦ Porte Verrouillée [Clic: Ouvrir | Clic Droit: Déverrouiller] ✦' : '✦ Porte Verrouillée à Clé ✦';
-            drawMapBadge(ctx, midX, midY - 16, badgeText, 'rgba(69, 10, 10, 0.95)', '#ef4444', '#fecaca');
-          } else {
-            badgeText = isGM ? '✦ Porte Fermée [Clic: Ouvrir | Clic Droit: Verrouiller] ✦' : '✦ Porte Fermée (Cliquer pour ouvrir) ✦';
-            drawMapBadge(ctx, midX, midY - 16, badgeText, 'rgba(12, 10, 9, 0.95)', '#f59e0b', '#fef08a');
-          }
-        }
-      }
-
-    } else if (isChasm) {
-      // 1. Fond d'abîme et néant ténébreux
+  // Gouffres : bord à l'encre et hachures, comme sur un relevé de falaise
+  walls.filter(isChasm).forEach((w) => {
+    const color = isHovered(w) ? MAP_THEME.danger : MAP_THEME.ink;
+    const len = Math.hypot(w.x2 - w.x1, w.y2 - w.y1) || 1;
+    const ux = (w.x2 - w.x1) / len;
+    const uy = (w.y2 - w.y1) / len;
+    segment(w, 9, MAP_THEME.line);
+    segment(w, 5, color);
+    for (let d = 6, i = 0; d < len; d += 11, i++) {
+      const reach = i % 2 ? 13 : 22;
+      const px = w.x1 + ux * d;
+      const py = w.y1 + uy * d;
       ctx.beginPath();
-      ctx.moveTo(w.x1, w.y1);
-      ctx.lineTo(w.x2, w.y2);
-      ctx.lineWidth = 14;
-      ctx.strokeStyle = isHovered ? 'rgba(239, 68, 68, 0.6)' : 'rgba(2, 6, 23, 0.95)';
-      ctx.shadowColor = isHovered ? '#ef4444' : '#000000';
-      ctx.shadowBlur = isHovered ? 12 : 8;
-      ctx.stroke();
-
-      // 2. Cœur de faille abyssale indigo sombre
-      ctx.beginPath();
-      ctx.moveTo(w.x1, w.y1);
-      ctx.lineTo(w.x2, w.y2);
-      ctx.lineWidth = 7;
-      ctx.strokeStyle = isHovered ? '#b91c1c' : '#1e1b4b';
-      ctx.shadowBlur = 0;
-      ctx.stroke();
-
-      // 3. Fissure éthérée / bord de gouffre
-      ctx.beginPath();
-      ctx.moveTo(w.x1, w.y1);
-      ctx.lineTo(w.x2, w.y2);
-      ctx.lineWidth = 2.5;
-      ctx.strokeStyle = isHovered ? '#fca5a5' : '#6366f1';
-      ctx.stroke();
-
-      // 4. Ligne centrale brisée
-      ctx.beginPath();
-      ctx.moveTo(w.x1, w.y1);
-      ctx.lineTo(w.x2, w.y2);
-      ctx.lineWidth = 1;
-      ctx.strokeStyle = isHovered ? '#ffffff' : '#c7d2fe';
-      ctx.setLineDash([8, 5]);
-      ctx.stroke();
-      ctx.setLineDash([]);
-    } else {
-      // Mur en pierre taillée / fer forgé standard
-      // 1. Ombre portée et fondation des murs
-      ctx.beginPath();
-      ctx.moveTo(w.x1, w.y1);
-      ctx.lineTo(w.x2, w.y2);
-      ctx.lineWidth = 10;
-      ctx.strokeStyle = isHovered ? 'rgba(239, 68, 68, 0.5)' : 'rgba(0, 0, 0, 0.75)';
-      ctx.shadowColor = isHovered ? '#ef4444' : '#000000';
-      ctx.shadowBlur = isHovered ? 12 : 6;
-      ctx.stroke();
-
-      // 2. Corps du mur en pierre volcanique / fer forgé
-      ctx.beginPath();
-      ctx.moveTo(w.x1, w.y1);
-      ctx.lineTo(w.x2, w.y2);
-      ctx.lineWidth = 6;
-      ctx.strokeStyle = isHovered ? '#b91c1c' : '#1c1917';
-      ctx.shadowBlur = 0;
-      ctx.stroke();
-
-      // 3. Filet d'ornement métallique / laiton terni
-      ctx.beginPath();
-      ctx.moveTo(w.x1, w.y1);
-      ctx.lineTo(w.x2, w.y2);
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = isHovered ? '#fca5a5' : '#78350f';
-      ctx.stroke();
-
-      // 4. Filet central doré fin
-      ctx.beginPath();
-      ctx.moveTo(w.x1, w.y1);
-      ctx.lineTo(w.x2, w.y2);
-      ctx.lineWidth = 0.8;
-      ctx.strokeStyle = isHovered ? '#ffffff' : '#d4af37';
+      ctx.moveTo(px, py);
+      ctx.lineTo(px - uy * reach, py + ux * reach);
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = color;
       ctx.stroke();
     }
   });
 
-  // 5. Piliers et rivets d'ancrage aux extrémités (Visibles pour le MJ)
-  if (isGM) {
-    walls.forEach((w) => {
-      if (w.wallType === 'door') return; // Déjà pourvu de chambranles dédiés
-      const isHovered = hoveredWall && hoveredWall.id === w.id;
-      const isChasm = w.wallType === 'chasm' || w.blocksLight === false;
-      const nodeColor = isHovered ? '#ef4444' : (isChasm ? '#818cf8' : '#d4af37');
-      const nodeBorder = isHovered ? '#fee2e2' : (isChasm ? '#312e81' : '#78350f');
+  // Murs : tous les contours d'abord, pour que les angles se rejoignent sans couture
+  solid.forEach((w) => segment(w, 12, MAP_THEME.ink));
+  solid.forEach((w) => segment(w, 7, isHovered(w) ? MAP_THEME.danger : MAP_THEME.line));
 
-      [ { x: w.x1, y: w.y1 }, { x: w.x2, y: w.y2 } ].forEach((pt) => {
-        ctx.beginPath();
-        ctx.arc(pt.x, pt.y, 4, 0, Math.PI * 2);
-        ctx.fillStyle = nodeColor;
-        ctx.strokeStyle = nodeBorder;
-        ctx.lineWidth = 1.5;
-        ctx.fill();
-        ctx.stroke();
-      });
-    });
-  }
-
-  // 6. Effet visuel d'impact / blocage de collision actif
-  if (wallCollisionActive && Date.now() - wallCollisionActive.time < 500) {
-    const age = Date.now() - wallCollisionActive.time;
-    const alpha = Math.max(0, 1 - age / 500);
-    const pulseR = 14 + (age / 500) * 12;
-    const isChasm = wallCollisionActive.isChasm;
-    const isDoor = wallCollisionActive.isDoor;
+  walls.filter((w) => w.wallType === 'door').forEach((w) => {
+    const hovered = isHovered(w);
+    const isOpen = Boolean(w.isOpen);
+    const isLocked = Boolean(w.isLocked);
+    const len = Math.hypot(w.x2 - w.x1, w.y2 - w.y1);
+    const midX = (w.x1 + w.x2) / 2;
+    const midY = (w.y1 + w.y2) / 2;
 
     ctx.save();
-    ctx.beginPath();
-    ctx.arc(wallCollisionActive.x, wallCollisionActive.y, pulseR, 0, Math.PI * 2);
-    ctx.strokeStyle = isChasm ? `rgba(129, 140, 248, ${alpha})` : `rgba(239, 68, 68, ${alpha})`;
-    ctx.lineWidth = 2.5;
-    ctx.shadowColor = isChasm ? '#4f46e5' : '#dc2626';
-    ctx.shadowBlur = 12;
-    ctx.stroke();
-
-    ctx.font = 'bold 9px Cinzel, Georgia, serif';
-    ctx.fillStyle = isChasm ? `rgba(224, 231, 255, ${alpha})` : `rgba(254, 226, 226, ${alpha})`;
-    ctx.textAlign = 'center';
-    const collText = isDoor ? '✦ PORTE FERMÉE ✦' : (isChasm ? '✦ GOUFFRE INFRANCHISSABLE ✦' : '✦ MUR INFRANCHISSABLE ✦');
-    ctx.fillText(collText, wallCollisionActive.x, wallCollisionActive.y - pulseR - 4);
+    ctx.translate(w.x1, w.y1);
+    ctx.rotate(Math.atan2(w.y2 - w.y1, w.x2 - w.x1));
+    ctx.strokeStyle = MAP_THEME.ink;
+    ctx.fillStyle = hovered ? MAP_THEME.danger : (isLocked && !isOpen ? MAP_THEME.ink : MAP_THEME.line);
+    ctx.lineWidth = 3;
+    if (isOpen) {
+      const leaf = Math.min(len * 0.9, 48);
+      ctx.save();
+      ctx.strokeStyle = MAP_THEME.line;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 5]);
+      ctx.beginPath();
+      ctx.arc(0, 0, leaf, 0, Math.PI * 0.42);
+      ctx.stroke();
+      ctx.restore();
+      ctx.rotate(Math.PI * 0.42);
+      ctx.beginPath();
+      ctx.rect(0, -5, leaf, 10);
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      if (isLocked) { ctx.lineWidth = 7; ctx.strokeStyle = MAP_THEME.line; ctx.strokeRect(0, -8, len, 16); ctx.strokeStyle = MAP_THEME.ink; ctx.lineWidth = 3; }
+      ctx.beginPath();
+      ctx.rect(0, -8, len, 16);
+      ctx.fill();
+      ctx.stroke();
+      if (isLocked) {
+        ctx.beginPath();
+        ctx.arc(len / 2, 0, 4, 0, Math.PI * 2);
+        ctx.fillStyle = MAP_THEME.line;
+        ctx.fill();
+      }
+    }
     ctx.restore();
+
+    if (hovered) {
+      const state = isOpen ? 'Porte ouverte' : isLocked ? 'Porte verrouillée' : 'Porte fermée';
+      const help = isGM
+        ? `. Clic : ${isOpen ? 'fermer' : 'ouvrir'}. Clic droit : ${isLocked ? 'déverrouiller' : 'verrouiller'}`
+        : (isLocked && !isOpen ? '' : `. Clic : ${isOpen ? 'fermer' : 'ouvrir'}`);
+      drawMapBadge(ctx, midX, midY - 26, state + help);
+    }
+  });
+
+  // Point d'impact lors d'une collision
+  if (wallCollisionActive && Date.now() - wallCollisionActive.time < 500) {
+    const { x, y } = wallCollisionActive;
+    ctx.beginPath();
+    ctx.moveTo(x - 9, y - 9);
+    ctx.lineTo(x + 9, y + 9);
+    ctx.moveTo(x + 9, y - 9);
+    ctx.lineTo(x - 9, y + 9);
+    ctx.lineWidth = 9;
+    ctx.strokeStyle = MAP_THEME.line;
+    ctx.stroke();
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = MAP_THEME.danger;
+    ctx.stroke();
+    drawMapBadge(ctx, x, y - 26, wallCollisionActive.isDoor ? 'Porte fermée' : (wallCollisionActive.isChasm ? 'Gouffre' : 'Mur'), 'danger');
   }
 
   ctx.restore();
@@ -6442,59 +5527,27 @@ function drawWalls(ctx, walls, isGM) {
 function drawLights(ctx, lights) {
   if (!lights || !lights.length) return;
 
-  const now = Date.now();
-  const flicker = Math.sin(now / 160) * 3 + Math.cos(now / 90) * 1.5;
-
   lights.forEach((l) => {
     if (l.enabled === false) return;
-    const r = (l.radius || 400) + flicker * 2;
-
     ctx.save();
-
-    // 1. Halo d'illumination au sol
-    const grad = ctx.createRadialGradient(l.x, l.y, 8, l.x, l.y, r);
-    grad.addColorStop(0, 'rgba(251, 191, 36, 0.40)');
-    grad.addColorStop(0.3, 'rgba(245, 158, 11, 0.22)');
-    grad.addColorStop(0.7, 'rgba(217, 119, 6, 0.08)');
-    grad.addColorStop(1, 'rgba(180, 83, 9, 0)');
-
     ctx.beginPath();
-    ctx.arc(l.x, l.y, r, 0, Math.PI * 2);
-    ctx.fillStyle = grad;
+    ctx.arc(l.x, l.y, l.radius || 400, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.07)';
     ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([3, 7]);
+    ctx.stroke();
+    ctx.setLineDash([]);
 
-    // 2. Socle métallique / vasque du brasero
     ctx.beginPath();
-    ctx.arc(l.x, l.y, 13, 0, Math.PI * 2);
-    ctx.fillStyle = '#1c1917';
-    ctx.strokeStyle = '#78350f';
+    ctx.arc(l.x, l.y, 17, 0, Math.PI * 2);
+    ctx.fillStyle = MAP_THEME.line;
+    ctx.strokeStyle = MAP_THEME.ink;
     ctx.lineWidth = 2.5;
-    ctx.shadowColor = 'rgba(0,0,0,0.85)';
-    ctx.shadowBlur = 8;
     ctx.fill();
     ctx.stroke();
-
-    // 3. Braises ardentes et flamme vacillante
-    ctx.beginPath();
-    ctx.arc(l.x, l.y, 8, 0, Math.PI * 2);
-    ctx.fillStyle = '#ef4444';
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.arc(l.x, l.y, 4.5 + Math.sin(now / 120) * 1.2, 0, Math.PI * 2);
-    ctx.fillStyle = '#fef08a';
-    ctx.shadowColor = '#f59e0b';
-    ctx.shadowBlur = 14;
-    ctx.fill();
-
-    // 4. Cartouche descriptif pour le MJ
-    if (CURRENT_ROLE === 'mj') {
-      ctx.font = 'bold 8px Cinzel, Georgia, serif';
-      ctx.fillStyle = '#fef08a';
-      ctx.textAlign = 'center';
-      ctx.fillText(l.label || 'Brasero 12m', l.x, l.y + 22);
-    }
-
+    Icons.draw(ctx, 'brazier', l.x, l.y, 24, MAP_THEME.ink);
     ctx.restore();
   });
 }
@@ -6505,153 +5558,39 @@ function drawLights(ctx, lights) {
 function drawZones(ctx, zones) {
   if (!Array.isArray(zones) || zones.length === 0) return;
 
-  const now = Date.now();
-  ctx.save();
-
   zones.forEach((z) => {
-    const isHovered = hoveredZone && hoveredZone.id === z.id;
     const isHazard = z.type === 'hazard';
-    const subType = z.subType || 'swamp';
+    const style = ZONE_STYLES[z.subType] || ZONE_STYLES.swamp;
+    const isHovered = hoveredZone && hoveredZone.id === z.id;
+    const isCircle = z.shape === 'circle';
+    const minX = isCircle ? z.x - (z.r || 50) : Math.min(z.x, z.x + (z.w || 100));
+    const minY = isCircle ? z.y - (z.r || 50) : Math.min(z.y, z.y + (z.h || 100));
+    const w = isCircle ? (z.r || 50) * 2 : Math.abs(z.w || 100);
+    const h = isCircle ? (z.r || 50) * 2 : Math.abs(z.h || 100);
 
     ctx.save();
+    ctx.beginPath();
+    if (isCircle) ctx.arc(z.x, z.y, z.r || 50, 0, Math.PI * 2);
+    else ctx.rect(minX, minY, w, h);
+    ctx.fillStyle = style.fill;
+    ctx.fill();
+    ctx.lineWidth = isHovered ? 5 : 3;
+    ctx.strokeStyle = style.line;
+    ctx.setLineDash(isHazard ? [] : [9, 6]);
+    ctx.stroke();
+    ctx.setLineDash([]);
 
-    // 1. Définition des couleurs selon le sous-type
-    let fillColor = 'rgba(77, 124, 15, 0.35)';
-    let strokeColor = '#65a30d';
-    let label = z.name || 'Terrain Difficile';
-
-    if (subType === 'water') {
-      fillColor = 'rgba(2, 132, 199, 0.35)';
-      strokeColor = '#38bdf8';
-    } else if (subType === 'rubble') {
-      fillColor = 'rgba(120, 113, 108, 0.38)';
-      strokeColor = '#a8a29e';
-    } else if (subType === 'web') {
-      fillColor = 'rgba(241, 245, 249, 0.14)';
-      strokeColor = '#cbd5e1';
-    } else if (subType === 'fire') {
-      const pulse = Math.sin(now / 180) * 0.08;
-      fillColor = `rgba(234, 88, 12, ${0.40 + pulse})`;
-      strokeColor = '#f97316';
-    } else if (subType === 'poison') {
-      const pulse = Math.cos(now / 220) * 0.06;
-      fillColor = `rgba(22, 163, 74, ${0.38 + pulse})`;
-      strokeColor = '#22c55e';
-    } else if (subType === 'acid') {
-      const pulse = Math.sin(now / 150) * 0.07;
-      fillColor = `rgba(132, 204, 22, ${0.38 + pulse})`;
-      strokeColor = '#a3e635';
-    }
-
-    if (isHovered) {
-      strokeColor = '#fef08a';
-      ctx.shadowColor = strokeColor;
-      ctx.shadowBlur = 10;
-    }
-
-    // 2. Tracé géométrique (Rectangle ou Cercle)
-    if (z.shape === 'circle') {
-      const r = z.r || 50;
-      ctx.beginPath();
-      ctx.arc(z.x, z.y, r, 0, Math.PI * 2);
-      ctx.fillStyle = fillColor;
-      ctx.fill();
-      ctx.strokeStyle = strokeColor;
-      ctx.lineWidth = 2;
-      ctx.setLineDash(isHazard ? [6, 4] : [8, 5]);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      // Texture interne pour les toiles d'araignées
-      if (subType === 'web') {
-        ctx.strokeStyle = 'rgba(241, 245, 249, 0.45)';
-        ctx.lineWidth = 1;
-        for (let a = 0; a < Math.PI * 2; a += Math.PI / 4) {
-          ctx.beginPath();
-          ctx.moveTo(z.x, z.y);
-          ctx.lineTo(z.x + Math.cos(a) * r, z.y + Math.sin(a) * r);
-          ctx.stroke();
-        }
-        [0.35, 0.65, 0.95].forEach((frac) => {
-          ctx.beginPath();
-          ctx.arc(z.x, z.y, r * frac, 0, Math.PI * 2);
-          ctx.stroke();
-        });
+    // Semis de pictogrammes, comme les symboles de terrain d'un plan imprimé
+    ctx.clip();
+    for (let row = 0, py = minY + 28; py < minY + h; py += 56, row++) {
+      for (let px = minX + (row % 2 ? 56 : 28); px < minX + w; px += 56) {
+        Icons.draw(ctx, style.icon, px, py, 24, style.line);
       }
-
-      // Badge informatif au centre de la zone circulaire
-      drawMapBadge(
-        ctx,
-        z.x,
-        z.y,
-        label,
-        'rgba(12, 10, 9, 0.92)',
-        strokeColor,
-        isHazard ? '#fed7aa' : '#ecfccb'
-      );
-    } else {
-      // Rectangle
-      const minX = Math.min(z.x, z.x + (z.w || 100));
-      const minY = Math.min(z.y, z.y + (z.h || 100));
-      const w = Math.abs(z.w || 100);
-      const h = Math.abs(z.h || 100);
-
-      ctx.beginPath();
-      ctx.rect(minX, minY, w, h);
-      ctx.fillStyle = fillColor;
-      ctx.fill();
-      ctx.strokeStyle = strokeColor;
-      ctx.lineWidth = 2;
-      ctx.setLineDash(isHazard ? [6, 4] : [8, 5]);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      // Ondulations d'eau pour l'eau profonde
-      if (subType === 'water') {
-        ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
-        ctx.lineWidth = 1.5;
-        const waveStep = 35;
-        for (let wy = minY + 20; wy < minY + h - 10; wy += waveStep) {
-          const shift = Math.sin((now / 300) + wy) * 6;
-          ctx.beginPath();
-          ctx.moveTo(minX + 15, wy);
-          ctx.bezierCurveTo(
-            minX + w * 0.33 + shift, wy - 5,
-            minX + w * 0.66 - shift, wy + 5,
-            minX + w - 15, wy
-          );
-          ctx.stroke();
-        }
-      }
-
-      // Braises vacillantes pour les flammes
-      if (subType === 'fire') {
-        ctx.fillStyle = '#fef08a';
-        for (let i = 0; i < 4; i++) {
-          const sx = minX + 20 + ((i * 47 + Math.sin(now / 200 + i) * 15) % Math.max(10, w - 40));
-          const sy = minY + 20 + ((i * 31 + Math.cos(now / 180 + i) * 10) % Math.max(10, h - 40));
-          ctx.beginPath();
-          ctx.arc(sx, sy, 2.5, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-
-      // Badge informatif au centre de la zone rectangulaire
-      drawMapBadge(
-        ctx,
-        minX + w / 2,
-        minY + h / 2,
-        label,
-        'rgba(12, 10, 9, 0.92)',
-        strokeColor,
-        isHazard ? '#fed7aa' : '#ecfccb'
-      );
     }
-
     ctx.restore();
-  });
 
-  ctx.restore();
+    if (isHovered) drawMapBadge(ctx, minX + w / 2, minY + h / 2, z.name || style.name, isHazard ? 'danger' : 'ink');
+  });
 }
 
 /**
@@ -6664,27 +5603,19 @@ function drawZonePreview(ctx, state) {
   const minY = Math.min(state.startY, state.currentY);
   const w = Math.abs(state.currentX - state.startX);
   const h = Math.abs(state.currentY - state.startY);
-
-  const subType = state.subType || 'swamp';
-  const isHazard = ['fire', 'poison', 'acid'].includes(subType);
-  const color = isHazard ? '#ea580c' : '#84cc16';
+  const style = ZONE_STYLES[state.subType] || ZONE_STYLES.swamp;
 
   ctx.save();
-  ctx.beginPath();
-  ctx.rect(minX, minY, w, h);
-  ctx.fillStyle = isHazard ? 'rgba(234, 88, 12, 0.25)' : 'rgba(132, 204, 22, 0.25)';
-  ctx.fill();
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 2.5;
-  ctx.setLineDash([8, 5]);
-  ctx.stroke();
-  ctx.setLineDash([]);
-
-  const wM = ((w / 50) * 1.5).toFixed(1);
-  const hM = ((h / 50) * 1.5).toFixed(1);
-  const badgeText = `✦ Zone ${subType.toUpperCase()} : ${wM}m x ${hM}m ✦`;
-  drawMapBadge(ctx, minX + w / 2, minY + h / 2, badgeText, 'rgba(12, 10, 9, 0.95)', color, '#ffffff');
+  ctx.fillStyle = style.fill;
+  ctx.fillRect(minX, minY, w, h);
+  ctx.strokeStyle = style.line;
+  ctx.lineWidth = 3;
+  ctx.setLineDash([9, 6]);
+  ctx.strokeRect(minX, minY, w, h);
   ctx.restore();
+
+  const metres = (px) => ((px / 50) * 1.5).toFixed(1);
+  drawMapBadge(ctx, minX + w / 2, minY + h / 2, `${style.name}, ${metres(w)} × ${metres(h)} m`);
 }
 
 /**
@@ -6695,125 +5626,39 @@ function drawZonePreview(ctx, state) {
 function drawTraps(ctx, traps, isGM) {
   if (!Array.isArray(traps) || traps.length === 0) return;
 
-  const now = Date.now();
-  ctx.save();
-
   traps.forEach((t) => {
     // Règle d'invisibilité stricte pour les joueurs
-    if (!isGM && !t.revealed && !t.triggered) {
-      return;
-    }
+    if (!isGM && !t.revealed && !t.triggered) return;
 
     const r = t.r || 25;
     const isSecretPassage = t.subType === 'secret_passage';
+    const isHidden = !t.triggered && !t.disarmed && !t.revealed;
+    const color = isSecretPassage || t.disarmed ? MAP_THEME.ink : MAP_THEME.danger;
     const isHovered = hoveredTrap && hoveredTrap.id === t.id;
 
     ctx.save();
-
-    if (t.triggered) {
-      // --- PIÈGE DÉCLENCHÉ ---
+    ctx.beginPath();
+    ctx.arc(t.x, t.y, r, 0, Math.PI * 2);
+    ctx.fillStyle = t.triggered ? color : (isHidden ? 'rgba(255, 255, 255, 0.65)' : MAP_THEME.line);
+    ctx.fill();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 3;
+    ctx.setLineDash(isHidden ? [6, 5] : []);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    Icons.draw(ctx, TRAP_ICONS[t.subType] || 'trap', t.x, t.y, r * 1.3, t.triggered ? MAP_THEME.line : color);
+    if (t.disarmed) {
       ctx.beginPath();
-      ctx.arc(t.x, t.y, r, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(127, 29, 29, 0.35)';
-      ctx.fill();
-      ctx.strokeStyle = '#ef4444';
-      ctx.lineWidth = 2.5;
+      ctx.moveTo(t.x - r * 0.7, t.y + r * 0.7);
+      ctx.lineTo(t.x + r * 0.7, t.y - r * 0.7);
+      ctx.lineWidth = 4;
       ctx.stroke();
-
-      // Croix de déflagration / mâchoires refermées
-      ctx.beginPath();
-      ctx.moveTo(t.x - 12, t.y - 12);
-      ctx.lineTo(t.x + 12, t.y + 12);
-      ctx.moveTo(t.x + 12, t.y - 12);
-      ctx.lineTo(t.x - 12, t.y + 12);
-      ctx.strokeStyle = '#fee2e2';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-
-      drawMapBadge(ctx, t.x, t.y - r - 10, `[DÉCLENCHÉ] ${t.name}`, 'rgba(69, 10, 10, 0.95)', '#ef4444', '#fecaca');
-
-    } else if (t.disarmed) {
-      // --- PIÈGE DÉSAMORCÉ ---
-      ctx.beginPath();
-      ctx.arc(t.x, t.y, r, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(6, 78, 59, 0.30)';
-      ctx.fill();
-      ctx.strokeStyle = '#10b981';
-      ctx.lineWidth = 2;
-      ctx.setLineDash([4, 4]);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      // Symbole sécurisé
-      ctx.font = 'bold 12px Cinzel, monospace';
-      ctx.fillStyle = '#a7f3d0';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('[✓]', t.x, t.y);
-
-      drawMapBadge(ctx, t.x, t.y - r - 10, `[DÉSAMORCÉ] ${t.name}`, 'rgba(6, 78, 59, 0.95)', '#10b981', '#d1fae5');
-
-    } else if (t.revealed) {
-      // --- PIÈGE RÉVÉLÉ (DÉCOUVERT PAR PERCEPTION PASSIVE) ---
-      const pulse = Math.sin(now / 180) * 3;
-      ctx.beginPath();
-      ctx.arc(t.x, t.y, r + pulse, 0, Math.PI * 2);
-      ctx.fillStyle = isSecretPassage ? 'rgba(56, 189, 248, 0.25)' : 'rgba(245, 158, 11, 0.25)';
-      ctx.fill();
-      ctx.strokeStyle = isSecretPassage ? '#38bdf8' : '#f59e0b';
-      ctx.lineWidth = 2.5;
-      ctx.shadowColor = isSecretPassage ? '#0284c7' : '#d97706';
-      ctx.shadowBlur = 12;
-      ctx.stroke();
-      ctx.shadowBlur = 0;
-
-      // Symbole d'alerte runique
-      ctx.font = 'bold 13px Cinzel, monospace';
-      ctx.fillStyle = isSecretPassage ? '#e0f2fe' : '#fef08a';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(isSecretPassage ? '[⊓]' : '[!]', t.x, t.y);
-
-      const badgeColor = isSecretPassage ? '#38bdf8' : '#f59e0b';
-      const badgeText = isSecretPassage ? `[SECRET] ${t.name}` : `[RÉVÉLÉ: DD ${t.dc}] ${t.name}`;
-      drawMapBadge(ctx, t.x, t.y - r - 12, badgeText, 'rgba(12, 10, 9, 0.95)', badgeColor, '#ffffff');
-
-    } else if (isGM) {
-      // --- PIÈGE DISSIMULÉ (VISIBLE POUR LE MJ AVEC CONTOUR TRANSLUCIDE) ---
-      ctx.beginPath();
-      ctx.arc(t.x, t.y, r, 0, Math.PI * 2);
-      ctx.fillStyle = isSecretPassage ? 'rgba(99, 102, 241, 0.15)' : 'rgba(239, 68, 68, 0.15)';
-      ctx.fill();
-      ctx.strokeStyle = isSecretPassage ? 'rgba(129, 140, 248, 0.70)' : 'rgba(248, 113, 113, 0.70)';
-      ctx.lineWidth = 2;
-      ctx.setLineDash([5, 4]);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      // Repère discret pour le MJ
-      ctx.font = 'bold 11px Cinzel, monospace';
-      ctx.fillStyle = isSecretPassage ? 'rgba(165, 180, 252, 0.90)' : 'rgba(252, 165, 165, 0.90)';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(isSecretPassage ? '[⊓]' : '[?]', t.x, t.y);
-
-      // Cartouche informatif pour le MJ
-      const badgeBorder = isSecretPassage ? '#6366f1' : '#dc2626';
-      drawMapBadge(
-        ctx,
-        t.x,
-        t.y - r - 10,
-        `[Dissimulé: DD ${t.dc}] ${t.name}`,
-        'rgba(12, 10, 9, 0.90)',
-        badgeBorder,
-        '#fef08a'
-      );
     }
-
     ctx.restore();
-  });
 
-  ctx.restore();
+    const state = t.triggered ? 'déclenché' : t.disarmed ? 'désamorcé' : isHidden ? `caché, DD ${t.dc}` : `DD ${t.dc}`;
+    if (isHovered || !isHidden) drawMapBadge(ctx, t.x, t.y - r - 14, `${t.name}, ${state}`, t.triggered ? 'danger' : 'ink');
+  });
 }
 
 /**
@@ -6822,129 +5667,38 @@ function drawTraps(ctx, traps, isGM) {
 function drawTeleporters(ctx, teleporters, isGM) {
   if (!Array.isArray(teleporters) || teleporters.length === 0) return;
 
-  const now = Date.now();
-  ctx.save();
-
   teleporters.forEach((tp) => {
     const r = tp.r || 30;
     const isHovered = hoveredTeleport && hoveredTeleport.id === tp.id;
     const type = tp.type || 'stairs_down';
 
     ctx.save();
-    ctx.translate(tp.x, tp.y);
-
-    // Halo d'aura externe pulsant
-    const pulse = Math.sin(now / 220) * 2;
-    ctx.beginPath();
-    ctx.arc(0, 0, r + pulse + (isHovered ? 4 : 0), 0, Math.PI * 2);
-
-    if (type === 'portal') {
-      ctx.fillStyle = isHovered ? 'rgba(99, 102, 241, 0.40)' : 'rgba(99, 102, 241, 0.25)';
-      ctx.strokeStyle = '#818cf8';
-      ctx.lineWidth = 2.5;
-      ctx.shadowColor = '#6366f1';
-      ctx.shadowBlur = isHovered ? 18 : 10;
-    } else if (type === 'stairs_up') {
-      ctx.fillStyle = isHovered ? 'rgba(14, 165, 233, 0.40)' : 'rgba(14, 165, 233, 0.25)';
-      ctx.strokeStyle = '#38bdf8';
-      ctx.lineWidth = 2.5;
-      ctx.shadowColor = '#0284c7';
-      ctx.shadowBlur = isHovered ? 16 : 8;
-    } else if (type === 'stairs_down') {
-      ctx.fillStyle = isHovered ? 'rgba(6, 182, 212, 0.40)' : 'rgba(6, 182, 212, 0.25)';
-      ctx.strokeStyle = '#06b6d4';
-      ctx.lineWidth = 2.5;
-      ctx.shadowColor = '#0891b2';
-      ctx.shadowBlur = isHovered ? 16 : 8;
+    ctx.fillStyle = MAP_THEME.line;
+    ctx.strokeStyle = MAP_THEME.ink;
+    ctx.lineWidth = isHovered ? 5 : 3;
+    ctx.fillRect(tp.x - r, tp.y - r, r * 2, r * 2);
+    ctx.strokeRect(tp.x - r, tp.y - r, r * 2, r * 2);
+    if (type === 'portal' || type === 'ladder') {
+      Icons.draw(ctx, type, tp.x, tp.y, r * 1.5, MAP_THEME.ink);
     } else {
-      ctx.fillStyle = isHovered ? 'rgba(217, 119, 6, 0.40)' : 'rgba(217, 119, 6, 0.25)';
-      ctx.strokeStyle = '#f59e0b';
-      ctx.lineWidth = 2.5;
-      ctx.shadowColor = '#b45309';
-      ctx.shadowBlur = isHovered ? 16 : 8;
+      // Escalier de plan : les marches se resserrent vers le bas
+      ctx.lineWidth = 3;
+      for (let i = 0; i < 6; i++) {
+        const half = (r - 6) * (1 - i * 0.14);
+        const y = tp.y + (type === 'stairs_up' ? 1 : -1) * (r - 8 - i * ((r * 2 - 16) / 5));
+        ctx.beginPath();
+        ctx.moveTo(tp.x - half, y);
+        ctx.lineTo(tp.x + half, y);
+        ctx.stroke();
+      }
     }
-
-    ctx.fill();
-    ctx.stroke();
-    ctx.shadowBlur = 0;
-
-    // Motif intérieur selon le type
-    if (type === 'portal') {
-      const angle = (now / 600) % (Math.PI * 2);
-      ctx.save();
-      ctx.rotate(angle);
-      ctx.beginPath();
-      ctx.arc(0, 0, r * 0.55, 0, Math.PI * 1.5);
-      ctx.strokeStyle = '#c7d2fe';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.restore();
-
-      ctx.font = 'bold 13px Cinzel, monospace';
-      ctx.fillStyle = '#e0e7ff';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('[◎]', 0, 0);
-
-    } else if (type === 'stairs_down' || type === 'stairs_up') {
-      ctx.beginPath();
-      ctx.arc(0, 0, r * 0.65, 0, Math.PI * 2);
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.arc(0, 0, r * 0.35, 0, Math.PI * 2);
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-
-      ctx.font = 'bold 13px Cinzel, monospace';
-      ctx.fillStyle = '#ecfeff';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(type === 'stairs_down' ? '[▼]' : '[▲]', 0, 0);
-
-    } else {
-      ctx.beginPath();
-      ctx.moveTo(-10, -12); ctx.lineTo(-10, 12);
-      ctx.moveTo(10, -12); ctx.lineTo(10, 12);
-      ctx.moveTo(-10, -6); ctx.lineTo(10, -6);
-      ctx.moveTo(-10, 0); ctx.lineTo(10, 0);
-      ctx.moveTo(-10, 6); ctx.lineTo(10, 6);
-      ctx.strokeStyle = '#fef3c7';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-
-      ctx.font = 'bold 11px Cinzel, monospace';
-      ctx.fillStyle = '#fef3c7';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('[H]', 0, 0);
-    }
-
     ctx.restore();
 
-    // Cartouche informatif au-dessus du téléporteur
-    const typeIcons = {
-      'stairs_down': '[▼]',
-      'stairs_up': '[▲]',
-      'portal': '[◎]',
-      'ladder': '[H]'
-    };
-    const icon = typeIcons[type] || '[▼]';
-    const badgeText = `${icon} ${tp.name || 'Transition'}`;
-    const badgeColor = type === 'portal' ? '#818cf8' : (type === 'ladder' ? '#f59e0b' : '#06b6d4');
-    drawMapBadge(ctx, tp.x, tp.y - r - 12, badgeText, 'rgba(12, 10, 9, 0.95)', badgeColor, '#ffffff');
-
-    // Pour le MJ : afficher les coordonnées cibles
-    if (isGM && tp.targetSceneId) {
-      const coordText = `-> (${tp.targetX ?? 500}, ${tp.targetY ?? 500})`;
-      drawMapBadge(ctx, tp.x, tp.y + r + 12, coordText, 'rgba(12, 10, 9, 0.85)', '#475569', '#cbd5e1');
+    drawMapBadge(ctx, tp.x, tp.y - r - 14, tp.name || 'Passage');
+    if (isGM && isHovered && tp.targetSceneId) {
+      drawMapBadge(ctx, tp.x, tp.y + r + 26, `Arrivée en ${tp.targetX ?? 500}, ${tp.targetY ?? 500}`);
     }
   });
-
-  ctx.restore();
 }
 
 /**
@@ -6968,127 +5722,65 @@ function findTeleporterAtPoint(x, y, maxDist = 35) {
 function drawProps(ctx, props, isGM) {
   if (!Array.isArray(props) || props.length === 0) return;
 
-  const now = Date.now();
-
   props.forEach((prop) => {
     if (!prop || typeof prop.x !== 'number' || typeof prop.y !== 'number') return;
 
-    const x = prop.x;
-    const y = prop.y;
+    const { x, y } = prop;
     const size = prop.size || 44;
-    const radius = size / 2;
-    const isHovered = hoveredProp && hoveredProp.id === prop.id;
-    const isDragged = draggedProp && draggedProp.id === prop.id;
+    const half = size / 2;
+    const isActive = (hoveredProp && hoveredProp.id === prop.id) || (draggedProp && draggedProp.id === prop.id);
 
     ctx.save();
-
-    // 1. Cercle de portée d'interaction si survolé ou si MJ
-    if (isHovered || isGM) {
-      ctx.save();
+    if (isActive) {
       ctx.beginPath();
       ctx.arc(x, y, prop.interactionRadius || 120, 0, Math.PI * 2);
-      ctx.strokeStyle = isHovered ? 'rgba(245, 158, 11, 0.45)' : 'rgba(217, 119, 6, 0.2)';
+      ctx.strokeStyle = MAP_THEME.line;
       ctx.lineWidth = 1.5;
-      ctx.setLineDash([4, 4]);
+      ctx.setLineDash([4, 6]);
       ctx.stroke();
-      ctx.restore();
+      ctx.setLineDash([]);
     }
 
-    // 2. Halo lumineux d'interactivité si survolé
-    if (isHovered || isDragged) {
-      const pulse = 1 + 0.1 * Math.sin(now / 150);
-      ctx.beginPath();
-      ctx.arc(x, y, radius * pulse + 4, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(245, 158, 11, 0.35)';
-      ctx.shadowColor = '#f59e0b';
-      ctx.shadowBlur = 12;
-      ctx.fill();
+    // Les objets sont carrés, les pions sont ronds
+    ctx.fillStyle = MAP_THEME.line;
+    ctx.fillRect(x - half, y - half, size, size);
+
+    let image = prop.imageUrl && propImageCache.get(prop.imageUrl);
+    if (prop.imageUrl && !image) {
+      image = new Image();
+      image.onload = requestMapRender;
+      image.src = prop.imageUrl;
+      propImageCache.set(prop.imageUrl, image);
     }
-
-    // 3. Ombre portée sous l'objet
-    ctx.beginPath();
-    ctx.arc(x + 2, y + 3, radius, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.65)';
-    ctx.fill();
-
-    // 4. Fond du socle / pion
-    ctx.beginPath();
-    ctx.arc(x, y, radius, 0, Math.PI * 2);
-    ctx.fillStyle = '#1c1917';
-    ctx.fill();
-
-    // 5. Image de l'objet si présente
-    let imageDrawn = false;
-    if (prop.imageUrl) {
-      let cachedImg = propImageCache.get(prop.imageUrl);
-      if (!cachedImg) {
-        cachedImg = new Image();
-        cachedImg.src = prop.imageUrl;
-        cachedImg.onload = () => {
-          if (typeof requestMapRender === 'function') requestMapRender();
-        };
-        propImageCache.set(prop.imageUrl, cachedImg);
-      }
-      if (cachedImg.complete && cachedImg.naturalWidth > 0) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(x, y, radius - 2, 0, Math.PI * 2);
-        ctx.clip();
-        ctx.drawImage(cachedImg, x - radius + 2, y - radius + 2, size - 4, size - 4);
-        ctx.restore();
-        imageDrawn = true;
-      }
-    }
-
-    // 6. Si pas d'image, affichage du symbole iconique
-    if (!imageDrawn) {
-      ctx.beginPath();
-      ctx.arc(x, y, radius - 2, 0, Math.PI * 2);
-      ctx.fillStyle = '#292524';
-      ctx.fill();
-
-      ctx.fillStyle = isHovered ? '#fef08a' : '#f59e0b';
-      ctx.font = `bold ${Math.round(size * 0.42)}px monospace`;
+    if (image?.complete && image.naturalWidth > 0) {
+      ctx.drawImage(image, x - half, y - half, size, size);
+    } else if (!Icons.draw(ctx, prop.icon || 'chest', x, y, size * 0.76, MAP_THEME.ink)) {
+      ctx.fillStyle = MAP_THEME.ink;
+      ctx.font = `600 ${Math.round(size * 0.42)}px "Hanken Grotesk", sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(prop.icon || '[■]', x, y);
+      ctx.fillText(prop.icon, x, y);
     }
 
-    // 7. Cerclage en bronze / or antique
-    ctx.beginPath();
-    ctx.arc(x, y, radius, 0, Math.PI * 2);
-    ctx.strokeStyle = isHovered ? '#fbbf24' : '#b45309';
-    ctx.lineWidth = isHovered ? 2.5 : 2;
-    ctx.stroke();
+    ctx.strokeStyle = MAP_THEME.ink;
+    ctx.lineWidth = isActive ? 5 : 3;
+    ctx.strokeRect(x - half, y - half, size, size);
 
-    // 8. Indicateur visuel si un document / secret est révélé
+    // Document joint : plein s'il est révélé, contour s'il est encore secret
     if (prop.isDocRevealed || (isGM && prop.revealedDoc)) {
-      const docAngle = -Math.PI / 4;
-      const badgeX = x + Math.cos(docAngle) * radius;
-      const badgeY = y + Math.sin(docAngle) * radius;
       ctx.beginPath();
-      ctx.arc(badgeX, badgeY, 7, 0, Math.PI * 2);
-      ctx.fillStyle = prop.isDocRevealed ? '#eab308' : '#78716c';
-      ctx.strokeStyle = '#0c0a09';
-      ctx.lineWidth = 1.5;
+      ctx.arc(x + half, y - half, 11, 0, Math.PI * 2);
+      ctx.fillStyle = prop.isDocRevealed ? MAP_THEME.ink : MAP_THEME.line;
+      ctx.lineWidth = 2;
       ctx.fill();
       ctx.stroke();
-
-      ctx.fillStyle = '#0c0a09';
-      ctx.font = 'bold 8px monospace';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(prop.isDocRevealed ? '!' : '?', badgeX, badgeY);
+      Icons.draw(ctx, 'scroll', x + half, y - half, 14, prop.isDocRevealed ? MAP_THEME.line : MAP_THEME.ink);
     }
-
-    // 9. Pastille d'état au survol ou si l'objet a un nom/statut
-    if (isHovered || isGM) {
-      const statusText = prop.stateLabel ? ` • ${prop.stateLabel}` : '';
-      const label = `${prop.name || 'Objet'}${statusText}`;
-      drawMapBadge(ctx, x, y - radius - 10, label, 'rgba(12, 10, 9, 0.94)', isHovered ? '#f59e0b' : '#78350f', '#fef3c7');
-    }
-
     ctx.restore();
+
+    if (isActive) {
+      drawMapBadge(ctx, x, y - half - 18, `${prop.name || 'Objet'}${prop.stateLabel ? `, ${prop.stateLabel}` : ''}`);
+    }
   });
 }
 
@@ -7144,60 +5836,31 @@ function showMapTooltip(token, clientX, clientY) {
   const tooltip = document.getElementById('map-token-tooltip');
   if (!tooltip || !mapContainer) return;
 
-  const iconEl = document.getElementById('tooltip-token-icon');
-  const nameEl = document.getElementById('tooltip-token-name');
-  const typeEl = document.getElementById('tooltip-token-type');
-  const hpContainer = document.getElementById('tooltip-token-hp-container');
-  const hpValEl = document.getElementById('tooltip-token-hp-val');
-  const hpBarEl = document.getElementById('tooltip-token-hp-bar');
+  document.getElementById('tooltip-token-icon').innerHTML = Icons.html(token.icon || 'pawn');
+  document.getElementById('tooltip-token-name').textContent = token.name || 'Pion';
+  document.getElementById('tooltip-token-type').textContent = token.type === 'monster' ? 'Monstre ou PNJ' : 'Héros';
 
-  if (iconEl) iconEl.textContent = token.icon || '[H]';
-  if (nameEl) nameEl.textContent = token.name || 'Pion';
-  if (typeEl) {
-    typeEl.textContent = token.type === 'monster' ? 'Monstre / PNJ' : (token.slot !== undefined ? `Héros (Slot #${token.slot})` : 'Héros');
+  const hasHp = typeof token.hp === 'number' && typeof token.maxHp === 'number' && token.maxHp > 0;
+  document.getElementById('tooltip-token-hp-container').classList.toggle('hidden', !hasHp);
+  if (hasHp) {
+    const pct = Math.max(0, Math.min(100, Math.round((token.hp / token.maxHp) * 100)));
+    document.getElementById('tooltip-token-hp-val').textContent = `${token.hp} / ${token.maxHp}`;
+    document.getElementById('tooltip-token-hp-bar').style.width = `${pct}%`;
   }
 
-  if (hpContainer) {
-    if (typeof token.hp === 'number' && typeof token.maxHp === 'number' && token.maxHp > 0) {
-      hpContainer.classList.remove('hidden');
-      if (hpValEl) hpValEl.textContent = `${token.hp} / ${token.maxHp}`;
-      if (hpBarEl) {
-        const pct = Math.max(0, Math.min(100, Math.round((token.hp / token.maxHp) * 100)));
-        hpBarEl.style.width = `${pct}%`;
-        hpBarEl.className = `h-full transition-all duration-200 ${pct > 50 ? 'bg-emerald-500' : (pct > 25 ? 'bg-amber-500' : 'bg-rose-600')}`;
-      }
-    } else {
-      hpContainer.classList.add('hidden');
-    }
-  }
+  const conditions = getTokenConditions(token);
+  document.getElementById('tooltip-token-conditions-container').classList.toggle('hidden', !conditions.length);
+  document.getElementById('tooltip-token-conditions-list').textContent = conditions
+    .map((c) => `${c.name}${typeof c.duration === 'number' ? ` (${c.duration} tours)` : ''}`).join(', ');
 
-  // Feature 5 : Affichage des altérations d'état dans l'infobulle tactique
-  const condContainer = document.getElementById('tooltip-token-conditions-container');
-  const condList = document.getElementById('tooltip-token-conditions-list');
-  if (condContainer && condList) {
-    const activeConds = getTokenConditions(token);
-    if (activeConds.length > 0) {
-      condContainer.classList.remove('hidden');
-      condList.innerHTML = activeConds.map((c) => {
-        const durText = typeof c.duration === 'number' ? ` (${c.duration}t)` : '';
-        return `<span class="px-1.5 py-0.5 text-[9px] font-mono border rounded-none font-bold" style="color: ${c.color || '#f59e0b'}; border-color: ${c.color || '#f59e0b'}66; background: ${c.color || '#f59e0b'}18">${c.icon || '[?]'} ${c.name}${durText}</span>`;
-      }).join('');
-    } else {
-      condContainer.classList.add('hidden');
-      condList.innerHTML = '';
-    }
-  }
-
-  const containerRect = mapContainer.getBoundingClientRect();
-  let left = clientX - containerRect.left + 15;
-  let top = clientY - containerRect.top + 15;
-
-  if (left + 160 > containerRect.width) left = clientX - containerRect.left - 170;
-  if (top + 100 > containerRect.height) top = clientY - containerRect.top - 110;
-
-  tooltip.style.left = `${Math.max(10, left)}px`;
-  tooltip.style.top = `${Math.max(10, top)}px`;
   tooltip.classList.remove('hidden');
+  const frame = mapContainer.getBoundingClientRect();
+  let left = clientX - frame.left + 18;
+  let top = clientY - frame.top + 18;
+  if (left + tooltip.offsetWidth > frame.width) left = clientX - frame.left - tooltip.offsetWidth - 14;
+  if (top + tooltip.offsetHeight > frame.height) top = clientY - frame.top - tooltip.offsetHeight - 14;
+  tooltip.style.left = `${Math.max(8, left)}px`;
+  tooltip.style.top = `${Math.max(8, top)}px`;
 }
 
 /**
@@ -7215,220 +5878,28 @@ function setMapTool(toolName) {
   mapActiveTool = toolName;
   document.querySelectorAll('.map-tool-btn').forEach((btn) => {
     const isCurrent = btn.getAttribute('data-map-tool') === toolName;
-    if (isCurrent) {
-      btn.classList.add('rpg-btn-gold');
-      btn.classList.remove('rpg-btn-subtle');
-    } else {
-      btn.classList.remove('rpg-btn-gold');
-    }
+    btn.classList.toggle('active', isCurrent);
+    btn.classList.toggle('is-active', isCurrent);
+    btn.setAttribute('aria-pressed', String(isCurrent));
+  });
+  // Le bouton du rail reste marqué quand l'outil actif vient de son menu
+  document.querySelectorAll('.tool-group').forEach((group) => {
+    group.querySelector('.tool-trigger')?.classList.toggle('is-active', Boolean(group.querySelector(`.menu [data-map-tool="${toolName}"]`)));
   });
 
-  // Mise à jour de l'état actif dans les menus déroulants
-  document.querySelectorAll('.rpg-dropdown-item').forEach((item) => {
-    const isCurrent = item.getAttribute('data-map-tool') === toolName;
-    if (isCurrent) {
-      item.classList.add('active');
-    } else {
-      item.classList.remove('active');
-    }
-  });
-
-  // Mise en surbrillance du bouton déclencheur de la catégorie active
-  document.querySelectorAll('.rpg-dropdown-container').forEach((container) => {
-    const hasActiveTool = container.querySelector(`.rpg-dropdown-item[data-map-tool="${toolName}"]`);
-    const trigger = container.querySelector('.rpg-dropdown-trigger');
-    if (trigger) {
-      if (hasActiveTool) {
-        trigger.classList.add('rpg-btn-gold');
-      } else {
-        trigger.classList.remove('rpg-btn-gold');
-      }
-    }
-  });
-
-  // Badge d'outil actif dans la barre
-  const activeToolName = document.getElementById('hud-active-tool-name');
-  if (activeToolName) {
-    const toolNames = {
-      'select': 'Déplacer Pions',
-      'pan': 'Vue Caméra',
-      'measure': 'Réglette Tactique',
-      'aoe-circle': 'Sphère AoE',
-      'aoe-cone': 'Cône AoE',
-      'aoe-line': 'Ligne AoE',
-      'wall': 'Tracer Murs',
-      'chasm': 'Tracer Gouffre',
-      'door': 'Poser Porte',
-      'light': 'Poser Brasero',
-      'wall-delete': 'Démolir Mur',
-      'fog-rect': 'Révéler Rect',
-      'fog-circle': 'Révéler Cercle',
-      // Terrains et Dangers (Feature 3)
-      'zone-swamp': 'Zone Marais (Vitesse / 2)',
-      'zone-water': 'Zone Eau Profonde (Vitesse / 2)',
-      'zone-rubble': 'Zone Gravats (Vitesse / 2)',
-      'zone-web': 'Zone Toiles d\'Araignée (Vitesse / 2)',
-      'zone-fire': 'Danger : Flammes (4 dégâts + Brûlé)',
-      'zone-poison': 'Danger : Poison (3 dégâts + Empoisonné)',
-      'zone-acid': 'Danger : Acide (5 dégâts corrosifs)',
-      'zone-delete': 'Dissiper Zone',
-      // Pièges et Secrets (Feature 4)
-      'trap-pit': 'Poser Fosse (DD 12 | 5 dégâts + À terre)',
-      'trap-snare': 'Poser Mâchoires (DD 13 | 6 dégâts + Entravé)',
-      'trap-poison-dart': 'Poser Fléchettes (DD 14 | 4 dégâts + Empoisonné)',
-      'trap-secret-passage': 'Poser Passage Secret (DD 13)',
-      'trap-delete': 'Démanteler Piège',
-      // Scènes et Téléporteurs (Feature 6)
-      'teleport': 'Poser Téléporteur',
-      'teleport-delete': 'Démanteler Téléporteur',
-      // Objets et PNJ Bac à Sable (Feature 3)
-      'prop': 'Poser Objet / PNJ',
-      'prop-delete': 'Supprimer Objet',
-      // Craie et Pings (Feature 2)
-      'chalk': 'Craie Tactique',
-      'ping': 'Signal d\'Attention (Ping)',
-      'chalk-eraser': 'Gomme à Craie'
-    };
-    activeToolName.textContent = toolNames[toolName] || toolName;
-  }
-
-  // Affichage dynamique de la palette flottante de craie
-  const chalkBar = document.getElementById('chalk-settings-bar');
-  if (chalkBar) {
-    if (toolName === 'chalk') {
-      chalkBar.classList.remove('hidden');
-    } else {
-      chalkBar.classList.add('hidden');
-    }
-  }
-
-  const fogNotice = document.getElementById('hud-fog-drawing-notice');
-  if (fogNotice) {
-    if (toolName.startsWith('fog-') && CURRENT_ROLE === 'mj') {
-      fogNotice.classList.remove('hidden');
-    } else {
-      fogNotice.classList.add('hidden');
-    }
-  }
+  document.getElementById('chalk-settings-bar')?.classList.toggle('hidden', toolName !== 'chalk');
+  document.getElementById('hud-fog-drawing-notice')?.classList.toggle('hidden', !(toolName.startsWith('fog-') && CURRENT_ROLE === 'mj'));
 
   const measureNotice = document.getElementById('hud-measure-notice');
   if (measureNotice) {
-    if (toolName === 'measure') {
-      measureNotice.textContent = '✦ Réglette Tactique : Cliquez-glissez pour mesurer les portées ✦';
-      measureNotice.classList.remove('hidden');
-    } else if (toolName === 'aoe-circle') {
-      measureNotice.textContent = '✦ Sphère AoE (Boule de feu) : Cliquez-glissez pour ajuster le rayon d\'impact ✦';
-      measureNotice.classList.remove('hidden');
-    } else if (toolName === 'aoe-cone') {
-      measureNotice.textContent = '✦ Cône AoE (Souffle) : Cliquez à l\'origine et étirez pour orienter le souffle ✦';
-      measureNotice.classList.remove('hidden');
-    } else if (toolName === 'aoe-line') {
-      measureNotice.textContent = '✦ Ligne AoE (Foudre) : Cliquez et étirez pour tracer la trajectoire ✦';
-      measureNotice.classList.remove('hidden');
-    } else if (toolName === 'wall') {
-      measureNotice.textContent = '✦ Outil Murs (MJ) : Cliquez-glissez pour ériger un mur infranchissable (aimantation aux sommets) ✦';
-      measureNotice.classList.remove('hidden');
-    } else if (toolName === 'chasm') {
-      measureNotice.textContent = '✦ Outil Gouffre (MJ) : Cliquez-glissez pour creuser une faille infranchissable mais transparente à la vue ✦';
-      measureNotice.classList.remove('hidden');
-    } else if (toolName === 'door') {
-      measureNotice.textContent = '✦ Outil Porte (MJ) : Cliquez-glissez pour poser un passage interactif (ouvrable et verrouillable) ✦';
-      measureNotice.classList.remove('hidden');
-    } else if (toolName === 'light') {
-      measureNotice.textContent = '✦ Outil Brasero (MJ) : Cliquez n\'importe où sur la carte pour déposer un foyer lumineux (12 m) ✦';
-      measureNotice.classList.remove('hidden');
-    } else if (toolName === 'wall-delete') {
-      measureNotice.textContent = '✦ Démolition de Mur (MJ) : Cliquez sur un segment de mur ou une porte pour le détruire ✦';
-      measureNotice.classList.remove('hidden');
-    } else if (toolName === 'zone-swamp') {
-      measureNotice.textContent = '✦ Outil Marais (MJ) : Cliquez-glissez pour tracer une zone de boue ralentissant de 50% ✦';
-      measureNotice.classList.remove('hidden');
-    } else if (toolName === 'zone-water') {
-      measureNotice.textContent = '✦ Outil Eau Profonde (MJ) : Cliquez-glissez pour tracer un bassin ou rivière ralentissant de 50% ✦';
-      measureNotice.classList.remove('hidden');
-    } else if (toolName === 'zone-rubble') {
-      measureNotice.textContent = '✦ Outil Gravats (MJ) : Cliquez-glissez pour tracer des décombres ralentissant de 50% ✦';
-      measureNotice.classList.remove('hidden');
-    } else if (toolName === 'zone-web') {
-      measureNotice.textContent = '✦ Outil Toiles d\'Araignée (MJ) : Cliquez-glissez pour tracer des toiles collantes ralentissant de 50% ✦';
-      measureNotice.classList.remove('hidden');
-    } else if (toolName === 'zone-fire') {
-      measureNotice.textContent = '✦ Danger Nappe de Flammes (MJ) : Cliquez-glissez pour tracer une zone de feu (4 dégâts + Brûlé) ✦';
-      measureNotice.classList.remove('hidden');
-    } else if (toolName === 'zone-poison') {
-      measureNotice.textContent = '✦ Danger Nappe de Poison (MJ) : Cliquez-glissez pour tracer une zone toxique (3 dégâts + Empoisonné) ✦';
-      measureNotice.classList.remove('hidden');
-    } else if (toolName === 'zone-acid') {
-      measureNotice.textContent = '✦ Danger Flaque d\'Acide (MJ) : Cliquez-glissez pour tracer une zone d\'acide corrosif (5 dégâts) ✦';
-      measureNotice.classList.remove('hidden');
-    } else if (toolName === 'zone-delete') {
-      measureNotice.textContent = '✦ Dissipation de Zone (MJ) : Cliquez sur une zone d\'effet pour la dissiper ✦';
-      measureNotice.classList.remove('hidden');
-    } else if (toolName === 'trap-pit') {
-      measureNotice.textContent = '✦ Poser Fosse Dissimulée (MJ) : Cliquez pour placer une fosse secrète (DD 12 | 5 dégâts + À terre) ✦';
-      measureNotice.classList.remove('hidden');
-    } else if (toolName === 'trap-snare') {
-      measureNotice.textContent = '✦ Poser Piège à Mâchoires (MJ) : Cliquez pour placer des mâchoires d\'acier (DD 13 | 6 dégâts + Entravé) ✦';
-      measureNotice.classList.remove('hidden');
-    } else if (toolName === 'trap-poison-dart') {
-      measureNotice.textContent = '✦ Poser Fléchettes Empoisonnées (MJ) : Cliquez pour placer un mécanisme (DD 14 | 4 dégâts + Empoisonné) ✦';
-      measureNotice.classList.remove('hidden');
-    } else if (toolName === 'trap-secret-passage') {
-      measureNotice.textContent = '✦ Poser Passage Secret (MJ) : Cliquez pour placer un passage dérobé secret (DD 13) ✦';
-      measureNotice.classList.remove('hidden');
-    } else if (toolName === 'trap-delete') {
-      measureNotice.textContent = '✦ Démanteler un Piège (MJ) : Cliquez sur un mécanisme pour le supprimer ✦';
-      measureNotice.classList.remove('hidden');
-    } else if (toolName === 'teleport') {
-      measureNotice.textContent = '✦ Poser un Téléporteur (MJ) : Cliquez sur la carte pour définir l\'emplacement du point de transition ✦';
-      measureNotice.classList.remove('hidden');
-    } else if (toolName === 'teleport-delete') {
-      measureNotice.textContent = '✦ Démanteler Téléporteur (MJ) : Cliquez sur un escalier ou portail pour le retirer ✦';
-      measureNotice.classList.remove('hidden');
-    } else if (toolName === 'prop') {
-      measureNotice.textContent = '✦ Poser Objet / PNJ (MJ) : Cliquez sur la carte pour déposer un nouvel élément interactif ✦';
-      measureNotice.classList.remove('hidden');
-    } else if (toolName === 'prop-delete') {
-      measureNotice.textContent = '✦ Supprimer Objet (MJ) : Cliquez sur un objet ou PNJ interactif pour le retirer ✦';
-      measureNotice.classList.remove('hidden');
-    } else if (toolName === 'chalk') {
-      measureNotice.textContent = '✦ Craie Tactique : Dessinez librement à main levée sur la carte (Éphémère 5s ou Permanent) ✦';
-      measureNotice.classList.remove('hidden');
-    } else if (toolName === 'ping') {
-      measureNotice.textContent = '✦ Signal d\'Attention (Ping) : Cliquez sur la carte pour émettre un halo lumineux animé (ou Alt + Clic à tout moment) ✦';
-      measureNotice.classList.remove('hidden');
-    } else if (toolName === 'chalk-eraser') {
-      measureNotice.textContent = '✦ Gomme à Craie : Cliquez sur un trait permanent pour le gommer ✦';
-      measureNotice.classList.remove('hidden');
-    } else {
-      measureNotice.classList.add('hidden');
-    }
+    measureNotice.textContent = TOOL_HINTS[toolName] || '';
+    measureNotice.classList.toggle('hidden', !TOOL_HINTS[toolName]);
   }
 
   if (!mapCanvas) return;
-  if (toolName === 'pan') {
-    mapCanvas.style.cursor = 'grab';
-  } else if (
-    toolName.startsWith('fog-') ||
-    toolName === 'measure' ||
-    toolName.startsWith('aoe-') ||
-    toolName === 'wall' ||
-    toolName === 'chasm' ||
-    toolName === 'door' ||
-    toolName === 'light' ||
-    toolName === 'teleport' ||
-    toolName === 'prop' ||
-    toolName === 'chalk' ||
-    toolName === 'ping' ||
-    (toolName.startsWith('zone-') && toolName !== 'zone-delete') ||
-    (toolName.startsWith('trap-') && toolName !== 'trap-delete')
-  ) {
-    mapCanvas.style.cursor = 'crosshair';
-  } else if (toolName === 'wall-delete' || toolName === 'zone-delete' || toolName === 'trap-delete' || toolName === 'teleport-delete' || toolName === 'prop-delete' || toolName === 'chalk-eraser') {
-    mapCanvas.style.cursor = 'pointer';
-  } else {
-    mapCanvas.style.cursor = 'default';
-  }
+  if (toolName === 'pan') mapCanvas.style.cursor = 'grab';
+  else if (toolName === 'select') mapCanvas.style.cursor = 'default';
+  else mapCanvas.style.cursor = toolName.endsWith('-delete') || toolName === 'chalk-eraser' ? 'pointer' : 'crosshair';
   requestMapRender();
 }
 
@@ -7436,39 +5907,34 @@ function setMapTool(toolName) {
  * Initialise l'ouverture, fermeture et interaction des menus déroulants tactiques
  */
 function initDropdowns() {
-  document.querySelectorAll('.rpg-dropdown-trigger').forEach((trigger) => {
+  const containers = document.querySelectorAll('.tool-group, .campaign');
+  const setOpen = (container, isOpen) => {
+    container.classList.toggle('open', isOpen);
+    container.querySelector('[aria-expanded]')?.setAttribute('aria-expanded', String(isOpen));
+  };
+  const closeAll = () => containers.forEach((container) => {
+    if (container.classList.contains('open') && container.id !== 'tactical-shortcuts-panel') setOpen(container, false);
+  });
+
+  document.querySelectorAll('.tool-trigger, #btn-campaign-menu').forEach((trigger) => {
     trigger.addEventListener('click', (e) => {
       e.stopPropagation();
-      const container = trigger.closest('.rpg-dropdown-container');
-      if (!container) return;
+      const container = trigger.closest('.tool-group, .campaign');
       const wasOpen = container.classList.contains('open');
-
-      // Fermer tous les menus déroulants ouverts
-      document.querySelectorAll('.rpg-dropdown-container.open').forEach((c) => {
-        c.classList.remove('open');
-      });
-
-      if (!wasOpen) {
-        container.classList.add('open');
-      }
+      closeAll();
+      setOpen(container, !wasOpen);
     });
   });
 
-  // Fermer le menu lors du clic sur un item
-  document.querySelectorAll('.rpg-dropdown-item').forEach((item) => {
-    item.addEventListener('click', () => {
-      const container = item.closest('.rpg-dropdown-container');
-      if (container) container.classList.remove('open');
-    });
-  });
-
-  // Fermer les menus lors d'un clic en dehors
+  // Choisir une action ou cliquer ailleurs referme le menu
   window.addEventListener('click', (e) => {
-    if (!e.target.closest('.rpg-dropdown-container')) {
-      document.querySelectorAll('.rpg-dropdown-container.open').forEach((c) => {
-        c.classList.remove('open');
-      });
-    }
+    if (e.target.closest('.menu-item') || !e.target.closest('.tool-group .menu, .campaign .menu')) closeAll();
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const open = [...containers].find((container) => container.classList.contains('open') && container.contains(document.activeElement));
+    closeAll();
+    open?.querySelector('[aria-expanded]')?.focus();
   });
 }
 
@@ -7476,43 +5942,17 @@ function initDropdowns() {
  * Met à jour les libellés de paramètres HUD (brouillard, éclairage jour/nuit, torche)
  */
 function updateMapSettingsUI() {
-  const hudFog = document.getElementById('hud-fog-status');
-  if (hudFog) {
-    hudFog.textContent = tacticalMapState.fogEnabled
-      ? (CURRENT_ROLE === 'mj' ? 'Brouillard Actif (MJ)' : 'Brouillard Actif')
-      : 'Brouillard Inactif';
-  }
+  const isNight = tacticalMapState.lightingMode === 'night';
+  const setText = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
+  setText('hud-fog-status', tacticalMapState.fogEnabled ? 'Brouillard' : 'Sans brouillard');
+  setText('hud-lighting-status', isNight ? 'Nuit' : 'Jour');
+  setText('label-day-night-btn', isNight ? 'Passer au jour' : 'Passer à la nuit');
 
-  // Statut de l'ambiance lumineuse (Mini HUD)
-  const hudLighting = document.getElementById('hud-lighting-status');
-  if (hudLighting) {
-    const isNight = tacticalMapState.lightingMode === 'night';
-    hudLighting.textContent = isNight ? 'Nuit Obscure' : 'Plein Jour';
-    hudLighting.className = isNight ? 'text-indigo-400 font-bold' : 'text-sky-300';
-  }
-
-  // Libellé et icône du bouton Mode Jour / Nuit dans le menu Ambiance
-  const labelDayNight = document.getElementById('label-day-night-btn');
-  const iconDayNight = document.getElementById('icon-day-night-btn');
-  if (labelDayNight && iconDayNight) {
-    const isNight = tacticalMapState.lightingMode === 'night';
-    labelDayNight.textContent = isNight ? 'Mode : Nuit Obscure' : 'Mode : Plein Jour';
-    iconDayNight.textContent = isNight ? '[☽]' : '[☀]';
-  }
-
-  // Libellé et style du bouton Torche personnelle
-  const myToken = getMyPlayerToken();
-  const torchText = document.getElementById('torch-status-text');
+  const hasTorch = Boolean(getMyPlayerToken()?.hasTorch);
+  setText('torch-status-text', CURRENT_ROLE === 'mj' ? 'Torche du pion survolé' : hasTorch ? 'Éteindre ma torche' : 'Allumer ma torche');
   const torchBtn = document.getElementById('btn-toggle-my-torch');
-  if (torchText && torchBtn) {
-    const hasTorch = Boolean(myToken && myToken.hasTorch);
-    torchText.textContent = hasTorch ? 'Torche : Allumée (12m)' : 'Torche : Éteinte';
-    if (hasTorch) {
-      torchBtn.classList.add('bg-amber-950', 'text-amber-200', 'border-amber-400');
-    } else {
-      torchBtn.classList.remove('bg-amber-950', 'text-amber-200', 'border-amber-400');
-    }
-  }
+  torchBtn?.classList.toggle('is-active', hasTorch);
+  torchBtn?.setAttribute('aria-pressed', String(hasTorch));
 }
 
 /**
@@ -7525,7 +5965,7 @@ function initTacticalMapUI() {
   mapCtx = mapCanvas.getContext('2d');
 
   resizeMapCanvas();
-  window.addEventListener('resize', resizeMapCanvas);
+  new ResizeObserver(resizeMapCanvas).observe(mapContainer);
 
   // Initialisation des menus déroulants par catégorie
   initDropdowns();
@@ -8083,7 +6523,7 @@ function initTacticalMapUI() {
     // Mise à jour des coordonnées HUD
     const hudCoords = document.getElementById('hud-coordinates');
     if (hudCoords) {
-      hudCoords.textContent = `X: ${Math.round(worldX)} | Y: ${Math.round(worldY)}`;
+      hudCoords.textContent = `${Math.round(worldX)}, ${Math.round(worldY)}`;
     }
 
     // 1. Pan de caméra actif
@@ -8206,7 +6646,7 @@ function initTacticalMapUI() {
           currentX: measureState.currentX,
           currentY: measureState.currentY,
           sender: CURRENT_USER_NAME || (CURRENT_ROLE === 'mj' ? 'Maître du Jeu' : 'Joueur'),
-          color: mySelectedColor || (CURRENT_ROLE === 'mj' ? '#f59e0b' : '#38bdf8'),
+          color: mySelectedColor || (MAP_THEME.line),
           isMJ: CURRENT_ROLE === 'mj'
         });
       }
@@ -8675,112 +7115,50 @@ function initTacticalMapUI() {
  */
 function initChalkUI() {
   const chalkBar = document.getElementById('chalk-settings-bar');
-  const modeToggle = document.getElementById('chalk-mode-toggle');
-  const btnClose = document.getElementById('btn-close-chalk-bar');
-  const btnClearMy = document.getElementById('btn-clear-my-chalk');
-  const btnClearAll = document.getElementById('btn-clear-all-chalk');
+  const authorName = () => CURRENT_USER_NAME || (CURRENT_ROLE === 'mj' ? 'Maître du Jeu' : 'Aventurier');
 
-  // Empêcher les clics sur la palette flottante de déclencher des tracés sur le canvas
-  if (chalkBar) {
-    chalkBar.addEventListener('pointerdown', (e) => e.stopPropagation());
-    chalkBar.addEventListener('mousedown', (e) => e.stopPropagation());
-    chalkBar.addEventListener('click', (e) => e.stopPropagation());
-  }
+  // Un clic sur la palette ne doit rien tracer sur la carte
+  ['pointerdown', 'mousedown', 'click'].forEach((type) => chalkBar?.addEventListener(type, (e) => e.stopPropagation()));
 
-  // Bascule Éphémère (5s) vs Permanent
-  if (modeToggle) {
-    modeToggle.addEventListener('click', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      chalkState.isEphemeral = !chalkState.isEphemeral;
-      if (chalkState.isEphemeral) {
-        modeToggle.textContent = '[Éphémère ~5s]';
-        modeToggle.className = 'px-2 py-0.5 text-[10px] font-mono font-bold border border-amber-500/70 bg-amber-950/80 text-amber-300 hover:bg-amber-900/80 transition cursor-pointer';
-        modeToggle.title = 'Les tracés s\'effacent automatiquement au bout de 5 secondes';
-      } else {
-        modeToggle.textContent = '[Permanent]';
-        modeToggle.className = 'px-2 py-0.5 text-[10px] font-mono font-bold border border-emerald-500/80 bg-emerald-950/90 text-emerald-300 hover:bg-emerald-900/80 transition cursor-pointer';
-        modeToggle.title = 'Les tracés restent sauvegardés sur la carte jusqu\'à leur effacement manuel';
-      }
-    });
-  }
+  document.getElementById('chalk-permanent')?.addEventListener('change', (e) => {
+    chalkState.isEphemeral = !e.target.checked;
+  });
 
-  // Nuancier de sélection des couleurs
-  const colorBtns = document.querySelectorAll('.chalk-color-btn');
-  colorBtns.forEach((btn) => {
-    btn.addEventListener('click', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      const col = btn.getAttribute('data-color') || '#f8fafc';
-      chalkState.color = col;
-      colorBtns.forEach((b) => {
-        b.classList.remove('border-2', 'border-amber-300', 'scale-110');
-        b.classList.add('border', 'border-stone-600');
+  const bindChoice = (selector, apply) => {
+    const buttons = document.querySelectorAll(selector);
+    buttons.forEach((btn) => btn.addEventListener('click', () => {
+      apply(btn);
+      buttons.forEach((other) => {
+        other.classList.toggle('is-active', other === btn);
+        other.setAttribute('aria-pressed', String(other === btn));
       });
-      btn.classList.add('border-2', 'border-amber-300', 'scale-110');
-      btn.classList.remove('border-stone-600');
+    }));
+  };
+  bindChoice('.chalk-color-btn', (btn) => { chalkState.color = btn.dataset.color || '#f8fafc'; });
+  bindChoice('.chalk-width-btn', (btn) => { chalkState.width = Number(btn.dataset.width) || 6; });
+
+  document.getElementById('btn-close-chalk-bar')?.addEventListener('click', () => setMapTool('select'));
+
+  document.getElementById('btn-clear-my-chalk')?.addEventListener('click', () => {
+    if (!CURRENT_ROOM) return;
+    const author = authorName();
+    socket.emit('draw:clear', { roomId: CURRENT_ROOM, author, all: false }, (res) => {
+      if (!res?.success) return;
+      tacticalMapState.drawings = (tacticalMapState.drawings || []).filter((d) => d.author !== author);
+      ephemeralDrawings = ephemeralDrawings.filter((d) => d.author !== author);
+      requestMapRender();
     });
   });
 
-  // Sélecteur d'épaisseur de trait
-  const widthBtns = document.querySelectorAll('.chalk-width-btn');
-  widthBtns.forEach((btn) => {
-    btn.addEventListener('click', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      const w = Number(btn.getAttribute('data-width')) || 6;
-      chalkState.width = w;
-      widthBtns.forEach((b) => {
-        b.classList.remove('active', 'border-amber-500', 'bg-amber-950', 'text-amber-200');
-        b.classList.add('border-stone-700', 'bg-stone-900', 'text-stone-300');
-      });
-      btn.classList.add('active', 'border-amber-500', 'bg-amber-950', 'text-amber-200');
-      btn.classList.remove('border-stone-700', 'bg-stone-900', 'text-stone-300');
+  document.getElementById('btn-clear-all-chalk')?.addEventListener('click', () => {
+    if (!CURRENT_ROOM || !confirm('Effacer tous les traits de craie de la carte ?')) return;
+    socket.emit('draw:clear', { roomId: CURRENT_ROOM, all: true, role: CURRENT_ROLE }, (res) => {
+      if (!res?.success) return;
+      tacticalMapState.drawings = [];
+      ephemeralDrawings = [];
+      requestMapRender();
     });
   });
-
-  // Bouton fermeture de la barre flottante
-  if (btnClose) {
-    btnClose.addEventListener('click', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      setMapTool('select');
-    });
-  }
-
-  // Effacer uniquement mes tracés permanents
-  if (btnClearMy) {
-    btnClearMy.addEventListener('click', (e) => {
-      e.preventDefault();
-      const authorName = CURRENT_USER_NAME || (CURRENT_ROLE === 'mj' ? 'Maître du Jeu' : 'Aventurier');
-      if (CURRENT_ROOM) {
-        socket.emit('draw:clear', { roomId: CURRENT_ROOM, author: authorName, all: false }, (res) => {
-          if (res?.success) {
-            tacticalMapState.drawings = (tacticalMapState.drawings || []).filter((d) => d.author !== authorName);
-            ephemeralDrawings = ephemeralDrawings.filter((d) => d.author !== authorName);
-            requestMapRender();
-          }
-        });
-      }
-    });
-  }
-
-  // Effacer tous les tracés de la carte
-  if (btnClearAll) {
-    btnClearAll.addEventListener('click', (e) => {
-      e.preventDefault();
-      if (!confirm('Voulez-vous effacer l\'intégralité des tracés de craie de la carte ?')) return;
-      if (CURRENT_ROOM) {
-        socket.emit('draw:clear', { roomId: CURRENT_ROOM, all: true, role: CURRENT_ROLE }, (res) => {
-          if (res?.success) {
-            tacticalMapState.drawings = [];
-            ephemeralDrawings = [];
-            requestMapRender();
-          }
-        });
-      }
-    });
-  }
 }
 
 /**
@@ -9464,91 +7842,45 @@ function playTurnChime() {
 /**
  * Met à jour l'affichage du tour actif dans la barre d'outils
  */
+/**
+ * Liste des héros dans le panneau de table, dans l'ordre d'initiative s'il est connu
+ */
+function renderPartyList() {
+  const list = document.getElementById('party-list');
+  if (!list) return;
+  const order = (tacticalMapState.turnOrder || []).map((turn) => Number(turn.slot));
+  const rank = (char) => { const index = order.indexOf(Number(char.slot)); return index < 0 ? 99 + Number(char.slot) : index; };
+  const current = tacticalMapState.currentTurn;
+  list.innerHTML = [...charactersCache.values()].sort((a, b) => rank(a) - rank(b)).map((char) => {
+    const percent = Math.max(0, Math.min(100, Math.round((char.hp / char.maxHp) * 100))) || 0;
+    const isTurn = Boolean(current && typeof current.slot === 'number' && Number(char.slot) === current.slot);
+    return `
+      <div class="party-row${isTurn ? ' is-turn' : ''}" style="--hero: ${escapeHtml(char.color || '#14242e')}"${isTurn ? ' aria-current="true"' : ''}>
+        ${Icons.html(char.classIcon || char.raceIcon || 'pawn')}
+        <strong>${escapeHtml(char.name)}</strong>
+        <span>${char.hp} / ${char.maxHp} PV</span>
+        <div class="gauge"><div style="width: ${percent}%"></div></div>
+      </div>`;
+  }).join('');
+}
+
 function updateTurnDisplay(currentTurn) {
-  const turnNameEl = document.getElementById('turn-active-name');
-  if (turnNameEl) {
-    if (currentTurn && currentTurn.name) {
-      turnNameEl.textContent = `${currentTurn.icon || '👤'} ${currentTurn.name}`;
-      turnNameEl.style.color = currentTurn.color || '#f59e0b';
-    } else {
-      turnNameEl.textContent = 'En attente';
-      turnNameEl.style.color = '#a8a29e';
-    }
-  }
+  const setText = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
+  setText('turn-active-name', currentTurn?.name || 'Combat non lancé');
+  setText('turn-round-badge', `Manche ${tacticalMapState.turnRound || currentTurn?.round || 1}`);
+  document.getElementById('turn-round-badge')?.classList.toggle('hidden', !currentTurn?.name);
 
-  // Badge du numéro de Manche (Round)
-  const roundEl = document.getElementById('turn-round-badge');
-  if (roundEl) {
-    const roundNum = tacticalMapState.turnRound || currentTurn?.round || 1;
-    roundEl.textContent = `M. ${roundNum}`;
-  }
+  const hasRoll = typeof currentTurn?.roll === 'number';
+  setText('turn-d20-badge', hasRoll ? `Initiative ${currentTurn.roll}` : '');
+  document.getElementById('turn-d20-badge')?.classList.toggle('hidden', !hasRoll);
 
-  // Badge du jet d'initiative d20
-  const d20Badge = document.getElementById('turn-d20-badge');
-  if (d20Badge) {
-    if (currentTurn && typeof currentTurn.roll === 'number') {
-      d20Badge.textContent = `Init: ${currentTurn.roll}`;
-      d20Badge.classList.remove('hidden');
-    } else {
-      d20Badge.classList.add('hidden');
-    }
-  }
+  const isMyTurn = CURRENT_ROLE === 'player' && Boolean(currentTurn) && typeof myAssignedSlot === 'number' && currentTurn.slot === myAssignedSlot;
+  document.getElementById('btn-finish-my-turn')?.classList.toggle('hidden', !isMyTurn);
 
-  // Bouton "Fin de Tour" pour le joueur actif
-  const btnFinish = document.getElementById('btn-finish-my-turn');
-  const isMyTurn = (CURRENT_ROLE === 'player') && Boolean(
-    currentTurn && (
-      (typeof myAssignedSlot === 'number' && currentTurn.slot === myAssignedSlot)
-    )
-  );
-
-  if (btnFinish) {
-    if (isMyTurn) {
-      btnFinish.classList.remove('hidden');
-      btnFinish.classList.add('flex');
-    } else {
-      btnFinish.classList.add('hidden');
-      btnFinish.classList.remove('flex');
-    }
-  }
-
-  // Boutons du MJ : Tour Suivant & Lancer Initiative
-  const btnNext = document.getElementById('btn-next-turn');
-  const btnRollInit = document.getElementById('btn-roll-initiative');
-  if (btnNext) {
-    if (CURRENT_ROLE === 'mj') {
-      btnNext.classList.remove('hidden');
-      btnNext.classList.add('flex');
-    } else {
-      btnNext.classList.add('hidden');
-      btnNext.classList.remove('flex');
-    }
-  }
-  if (btnRollInit) {
-    if (CURRENT_ROLE === 'mj') {
-      btnRollInit.classList.remove('hidden');
-      btnRollInit.classList.add('flex');
-    } else {
-      btnRollInit.classList.add('hidden');
-      btnRollInit.classList.remove('flex');
-    }
-  }
-
-  // Mettre à jour l'aura arcanique dorée sur la fiche d'aventurier dans la vue Équipe
   document.querySelectorAll('article[data-slot]').forEach((card) => {
-    const cardSlot = Number(card.getAttribute('data-slot'));
-    const isCurrent = Boolean(
-      currentTurn && (
-        (typeof currentTurn.slot === 'number' && cardSlot === currentTurn.slot) ||
-        (currentTurn.name && card.textContent && card.textContent.toLowerCase().includes(currentTurn.name.toLowerCase()))
-      )
-    );
-    if (isCurrent) {
-      card.classList.add('active-turn-card');
-    } else {
-      card.classList.remove('active-turn-card');
-    }
+    card.classList.toggle('is-turn', Boolean(currentTurn) && Number(card.dataset.slot) === currentTurn.slot);
   });
+  renderPartyList();
 }
 
 let turnAlertTimeout = null;
@@ -10832,11 +9164,7 @@ function isUserTyping() {
  * Vérifie si une fenêtre modale bloquante est actuellement ouverte à l'écran
  */
 function isAnyModalOpen() {
-  const modals = document.querySelectorAll('.fixed.z-50, .fixed.z-40');
-  for (const m of modals) {
-    if (!m.classList.contains('hidden')) return true;
-  }
-  return false;
+  return Boolean(document.querySelector('.modal:not(.hidden), .fixed.z-50:not(.hidden), dialog[open]'));
 }
 
 /**
@@ -10848,16 +9176,14 @@ function showShortcutTriggerFeedback(actionName) {
   const toastText = document.getElementById('hud-shortcut-toast-text');
   if (!toast || !toastText) return;
 
-  toastText.textContent = `✦ Raccourci : ${actionName} ✦`;
+  toastText.textContent = actionName;
   toast.classList.remove('hidden');
   toast.style.opacity = '1';
 
   if (shortcutToastTimeout) clearTimeout(shortcutToastTimeout);
   shortcutToastTimeout = setTimeout(() => {
     toast.style.opacity = '0';
-    setTimeout(() => {
-      toast.classList.add('hidden');
-    }, 300);
+    setTimeout(() => toast.classList.add('hidden'), 300);
   }, 1200);
 }
 
@@ -10920,92 +9246,92 @@ function finishMyTurnShortcut() {
 const TACTICAL_SHORTCUTS = {
   player: [
     {
-      category: 'Déplacement & Caméra',
+      category: 'Pions et vue',
       items: [
-        { key: 'C', action: 'Centrer caméra sur mon héros', run: () => { const tok = getMyPlayerToken(); tok ? centerCameraOnToken(tok) : centerMapCamera(); } },
-        { key: 'V', action: 'Mode Déplacer pions (Sélection)', run: () => setMapTool('select') },
-        { key: 'O', action: 'Mode Caméra libre (Pan)', run: () => setMapTool('pan') },
+        { key: 'C', action: 'Centrer la vue sur mon héros', run: () => { const tok = getMyPlayerToken(); tok ? centerCameraOnToken(tok) : centerMapCamera(); } },
+        { key: 'V', action: 'Déplacer les pions', run: () => setMapTool('select') },
+        { key: 'O', action: 'Déplacer la vue', run: () => setMapTool('pan') },
         { key: '+', action: 'Zoom avant', run: () => setZoom(mapCamera.zoom * 1.2) },
         { key: '-', action: 'Zoom arrière', run: () => setZoom(mapCamera.zoom / 1.2) },
-        { key: '0', action: 'Réinitialiser le zoom (100%)', run: () => setZoom(1) },
+        { key: '0', action: 'Zoom à 100 %', run: () => setZoom(1) },
       ]
     },
     {
-      category: 'Actions & Interactions',
+      category: 'Actions',
       items: [
-        { key: 'T', action: 'Allumer / Éteindre ma torche (12m)', run: () => document.getElementById('btn-toggle-my-torch')?.click() },
-        { key: 'E', action: 'Actionner la porte la plus proche (< 2m)', run: () => toggleNearestDoor() },
-        { key: 'M', action: 'Outil Règle & Mesure de distance', run: () => setMapTool('measure') },
-        { key: 'Q', action: 'Craie Tactique (Dessin libre à main levée)', run: () => setMapTool('chalk') },
-        { key: 'Shift + Q', action: 'Gomme à Craie permanente', run: () => setMapTool('chalk-eraser') },
-        { key: 'I', action: 'Signal d\'Attention lumineux (Ping)', run: () => setMapTool('ping') },
-        { key: 'P', action: 'Terminer mon tour', run: () => finishMyTurnShortcut() },
+        { key: 'T', action: 'Allumer ou éteindre ma torche', run: () => document.getElementById('btn-toggle-my-torch')?.click() },
+        { key: 'E', action: 'Ouvrir ou fermer la porte proche', run: () => toggleNearestDoor() },
+        { key: 'M', action: 'Mesurer une distance', run: () => setMapTool('measure') },
+        { key: 'Q', action: 'Dessiner à la craie', run: () => setMapTool('chalk') },
+        { key: 'Shift + Q', action: 'Gommer un trait', run: () => setMapTool('chalk-eraser') },
+        { key: 'I', action: 'Signaler un point', run: () => setMapTool('ping') },
+        { key: 'P', action: 'Finir mon tour', run: () => finishMyTurnShortcut() },
       ]
     }
   ],
   mj: [
     {
-      category: 'Architecture & Passages',
+      category: 'Murs et portes',
       items: [
-        { key: 'W', action: 'Tracer un Mur de pierre (Bloque vue & pas)', run: () => setMapTool('wall') },
-        { key: 'D', action: 'Poser une Porte interactive', run: () => setMapTool('door') },
-        { key: 'G', action: 'Tracer un Gouffre (Bloque pas, vue libre)', run: () => setMapTool('chasm') },
-        { key: 'X', action: 'Démolition Mur / Porte / Gouffre', run: () => setMapTool('wall-delete') },
+        { key: 'W', action: 'Tracer un mur', run: () => setMapTool('wall') },
+        { key: 'D', action: 'Poser une porte', run: () => setMapTool('door') },
+        { key: 'G', action: 'Tracer un gouffre', run: () => setMapTool('chasm') },
+        { key: 'X', action: 'Retirer un segment', run: () => setMapTool('wall-delete') },
       ]
     },
     {
-      category: 'Lumière, Ambiance & Brouillard',
+      category: 'Lumière et brouillard',
       items: [
-        { key: 'L', action: 'Déposer un Foyer lumineux / Brasero (12m)', run: () => setMapTool('light') },
-        { key: 'N', action: 'Basculer Plein Jour / Nuit Obscure', run: () => document.getElementById('btn-toggle-day-night')?.click() },
-        { key: 'F', action: 'Révéler le Brouillard (Gommer)', run: () => setMapTool('fog-rect') },
-        { key: 'H', action: 'Révéler le brouillard (cercle)', run: () => setMapTool('fog-circle') },
-        { key: 'Shift + F', action: 'Réinitialiser tout le Brouillard', run: () => document.getElementById('btn-reset-fog')?.click() },
+        { key: 'L', action: 'Poser un brasero', run: () => setMapTool('light') },
+        { key: 'N', action: 'Passer du jour à la nuit', run: () => document.getElementById('btn-toggle-day-night')?.click() },
+        { key: 'F', action: 'Révéler un rectangle', run: () => setMapTool('fog-rect') },
+        { key: 'H', action: 'Révéler un cercle', run: () => setMapTool('fog-circle') },
+        { key: 'Shift + F', action: 'Recouvrir toute la carte', run: () => document.getElementById('btn-reset-fog')?.click() },
       ]
     },
     {
-      category: 'Terrains Difficiles & Dangers',
+      category: 'Terrains et dangers',
       items: [
-        { key: '1', action: 'Zone Marais (Vitesse -50%)', run: () => setMapTool('zone-swamp') },
-        { key: '2', action: 'Zone Eau Profonde (Vitesse -50%)', run: () => setMapTool('zone-water') },
-        { key: '3', action: 'Zone Gravats (Vitesse -50%)', run: () => setMapTool('zone-rubble') },
-        { key: '4', action: 'Zone Toiles d\'araignée (Vitesse -50%)', run: () => setMapTool('zone-web') },
-        { key: '5', action: 'Zone Flammes (4 dégâts + Brûlé)', run: () => setMapTool('zone-fire') },
-        { key: '6', action: 'Zone Poison (3 dégâts + Empoisonné)', run: () => setMapTool('zone-poison') },
-        { key: '7', action: 'Zone Acide (5 dégâts corrosifs)', run: () => setMapTool('zone-acid') },
-        { key: '8', action: 'Dissiper une Zone d\'effet', run: () => setMapTool('zone-delete') },
+        { key: '1', action: 'Marais', run: () => setMapTool('zone-swamp') },
+        { key: '2', action: 'Eau profonde', run: () => setMapTool('zone-water') },
+        { key: '3', action: 'Gravats', run: () => setMapTool('zone-rubble') },
+        { key: '4', action: 'Toiles d\'araignée', run: () => setMapTool('zone-web') },
+        { key: '5', action: 'Flammes', run: () => setMapTool('zone-fire') },
+        { key: '6', action: 'Poison', run: () => setMapTool('zone-poison') },
+        { key: '7', action: 'Acide', run: () => setMapTool('zone-acid') },
+        { key: '8', action: 'Retirer une zone', run: () => setMapTool('zone-delete') },
       ]
     },
     {
-      category: 'Pièges & Découvertes Dissimulées',
+      category: 'Pièges et secrets',
       items: [
-        { key: 'Shift + 1', action: 'Poser Fosse secrète (DD 12 | 5 dégâts + À terre)', run: () => setMapTool('trap-pit') },
-        { key: 'Shift + 2', action: 'Poser Mâchoires d\'acier (DD 13 | 6 dégâts + Entravé)', run: () => setMapTool('trap-snare') },
-        { key: 'Shift + 3', action: 'Poser Fléchettes (DD 14 | 4 dégâts + Empoisonné)', run: () => setMapTool('trap-poison-dart') },
-        { key: 'Shift + 4', action: 'Poser Passage Secret (DD 13)', run: () => setMapTool('trap-secret-passage') },
-        { key: 'Shift + 5', action: 'Démanteler un Piège', run: () => setMapTool('trap-delete') },
-        { key: 'K', action: 'Ouvrir Panneau d\'inspection des Pièges', run: () => document.getElementById('btn-open-traps-modal')?.click() },
+        { key: 'Shift + 1', action: 'Poser une fosse', run: () => setMapTool('trap-pit') },
+        { key: 'Shift + 2', action: 'Poser des mâchoires', run: () => setMapTool('trap-snare') },
+        { key: 'Shift + 3', action: 'Poser des fléchettes', run: () => setMapTool('trap-poison-dart') },
+        { key: 'Shift + 4', action: 'Poser un passage secret', run: () => setMapTool('trap-secret-passage') },
+        { key: 'Shift + 5', action: 'Retirer un piège', run: () => setMapTool('trap-delete') },
+        { key: 'K', action: 'Gérer les pièges', run: () => document.getElementById('btn-open-traps-modal')?.click() },
       ]
     },
     {
-      category: 'Scènes, Téléporteurs & Bestiaire',
+      category: 'Scènes, pions et tours',
       items: [
-        { key: 'S', action: 'Ouvrir Gestionnaire de Scènes & Donjons', run: () => document.getElementById('btn-open-scene-manager')?.click() },
-        { key: 'Shift + T', action: 'Poser Téléporteur / Escalier', run: () => setMapTool('teleport') },
-        { key: 'Shift + X', action: 'Démanteler Téléporteur', run: () => setMapTool('teleport-delete') },
-        { key: 'B', action: 'Invoquer un Monstre / PNJ', run: () => document.getElementById('btn-open-monster-modal')?.click() },
-        { key: 'Shift + B', action: 'Invoquer Pion Joueur sur le plateau', run: () => document.getElementById('btn-open-player-tokens-modal')?.click() },
-        { key: 'A', action: 'Panneau Altérations d\'état & Conditions', run: () => document.getElementById('btn-open-conditions-modal')?.click() },
-        { key: 'R', action: 'Passer au tour de combat suivant', run: () => document.getElementById('btn-next-turn')?.click() },
-        { key: 'Shift + R', action: 'Relancer l’initiative', run: () => document.getElementById('btn-roll-initiative')?.click() },
+        { key: 'S', action: 'Gérer les scènes', run: () => document.getElementById('btn-open-scene-manager')?.click() },
+        { key: 'Shift + T', action: 'Poser un passage', run: () => setMapTool('teleport') },
+        { key: 'Shift + X', action: 'Retirer un passage', run: () => setMapTool('teleport-delete') },
+        { key: 'B', action: 'Ajouter un monstre ou un PNJ', run: () => document.getElementById('btn-open-monster-modal')?.click() },
+        { key: 'Shift + B', action: 'Placer un héros', run: () => document.getElementById('btn-open-player-tokens-modal')?.click() },
+        { key: 'A', action: 'États des pions', run: () => document.getElementById('btn-open-conditions-modal')?.click() },
+        { key: 'R', action: 'Tour suivant', run: () => document.getElementById('btn-next-turn')?.click() },
+        { key: 'Shift + R', action: 'Lancer l’initiative', run: () => document.getElementById('btn-roll-initiative')?.click() },
       ]
     },
     {
-      category: 'Objets & PNJ Bac à Sable',
+      category: 'Objets et PNJ',
       items: [
-        { key: 'Shift + O', action: 'Poser un Objet / PNJ interactif', run: () => setMapTool('prop') },
-        { key: 'Shift + P', action: 'Catalogue & Fiche d\'Objet', run: () => document.getElementById('btn-open-prop-modal')?.click() },
-        { key: 'Shift + D', action: 'Supprimer un Objet interactif', run: () => setMapTool('prop-delete') },
+        { key: 'Shift + O', action: 'Poser un objet', run: () => setMapTool('prop') },
+        { key: 'Shift + P', action: 'Rédiger une fiche d\'objet', run: () => document.getElementById('btn-open-prop-modal')?.click() },
+        { key: 'Shift + D', action: 'Retirer un objet', run: () => setMapTool('prop-delete') },
       ]
     }
   ]
@@ -11047,61 +9373,49 @@ function shortcutSave() {
  */
 function renderTacticalShortcutsPanel(tab = 'player') {
   if (shortcutCapture) { shortcutCapture.abort(); shortcutCapture = null; }
+  document.querySelectorAll('[data-shortcut]').forEach((hint) => {
+    const item = shortcutItems.find((entry) => entry.id === hint.dataset.shortcut);
+    if (item) hint.textContent = shortcutLabel(shortcutBinding(item));
+  });
   const container = document.getElementById('shortcuts-list-container');
   if (!container) return;
-
-  const tabPlayer = document.getElementById('tab-shortcuts-player');
-  const tabMj = document.getElementById('tab-shortcuts-mj');
-
-  if (tabPlayer && tabMj) {
-    if (tab === 'player') {
-      tabPlayer.className = 'flex-1 py-1 px-2 text-center bg-stone-900 text-amber-300 border-b-2 border-amber-500 cursor-pointer';
-      tabMj.className = 'flex-1 py-1 px-2 text-center text-stone-400 hover:text-stone-200 cursor-pointer';
-    } else {
-      tabPlayer.className = 'flex-1 py-1 px-2 text-center text-stone-400 hover:text-stone-200 cursor-pointer';
-      tabMj.className = 'flex-1 py-1 px-2 text-center bg-stone-900 text-amber-300 border-b-2 border-amber-500 cursor-pointer';
-    }
-  }
+  document.getElementById('tab-shortcuts-player')?.classList.toggle('is-active', tab === 'player');
+  document.getElementById('tab-shortcuts-mj')?.classList.toggle('is-active', tab === 'mj');
 
   const sections = TACTICAL_SHORTCUTS[tab] || [];
   container.innerHTML = '';
   const reset = document.createElement('button');
   reset.type = 'button';
-  reset.className = 'text-xs text-amber-300 underline';
-  reset.textContent = 'Réinitialiser tous les raccourcis';
+  reset.className = 'link';
+  reset.textContent = 'Rétablir les raccourcis d\'origine';
   reset.addEventListener('click', () => { shortcutBindings = {}; shortcutSave(); renderTacticalShortcutsPanel(tab); });
   container.appendChild(reset);
 
   sections.forEach((sec) => {
-    const secEl = document.createElement('div');
-    secEl.className = 'space-y-1.5';
+    const secEl = document.createElement('section');
 
-    const header = document.createElement('div');
-    header.className = 'font-cinzel text-[10px] font-bold text-amber-400/90 uppercase tracking-wider pb-0.5 border-b border-stone-800';
+    const header = document.createElement('h4');
     header.textContent = sec.category;
     secEl.appendChild(header);
 
     const list = document.createElement('div');
-    list.className = 'space-y-1';
 
     sec.items.forEach((item) => {
       const row = document.createElement('div');
-      row.className = 'flex items-center justify-between gap-2 p-1.5 bg-stone-900/60 border border-stone-800';
+      row.className = 'shortcut';
       const action = document.createElement('button');
       action.type = 'button';
-      action.className = 'text-left font-cinzel text-stone-200 text-xs';
       action.textContent = item.action;
       action.disabled = item.role === 'mj' && CURRENT_ROLE !== 'mj';
       action.addEventListener('click', () => { item.run(); });
       const binding = document.createElement('button');
       binding.type = 'button';
-      binding.className = 'px-2 py-1 bg-stone-950 border border-amber-800 text-amber-300 font-mono text-xs';
       binding.textContent = shortcutLabel(shortcutBinding(item));
       binding.setAttribute('aria-label', `Modifier le raccourci : ${item.action}`);
       binding.addEventListener('click', () => {
         if (shortcutCapture) shortcutCapture.abort();
         shortcutCapture = new AbortController();
-        binding.textContent = 'Appuyez sur une touche (Échap annule)';
+        binding.textContent = 'Appuyez sur une touche, Échap annule';
         const capture = (e) => {
           e.preventDefault(); e.stopImmediatePropagation();
           if (e.key === 'Escape') { renderTacticalShortcutsPanel(tab); return; }
@@ -11139,37 +9453,22 @@ function renderTacticalShortcutsPanel(tab = 'player') {
 function initTacticalShortcutsUI() {
   const panel = document.getElementById('tactical-shortcuts-panel');
   const btnToggle = document.getElementById('btn-toggle-shortcuts-panel');
-  const content = document.getElementById('shortcuts-panel-content');
   const btnClose = document.getElementById('btn-close-shortcuts-panel');
-  const arrow = document.getElementById('shortcuts-toggle-arrow');
 
   const tabPlayer = document.getElementById('tab-shortcuts-player');
   const tabMj = document.getElementById('tab-shortcuts-mj');
 
   let currentTab = CURRENT_ROLE === 'mj' ? 'mj' : 'player';
 
-  const togglePanel = () => {
-    if (!content) return;
-    const isHidden = content.classList.contains('hidden');
-    if (isHidden) {
-      content.classList.remove('hidden');
-      if (arrow) arrow.textContent = '▼';
-      renderTacticalShortcutsPanel(currentTab);
-    } else {
-      content.classList.add('hidden');
-      if (shortcutCapture) { shortcutCapture.abort(); shortcutCapture = null; }
-      if (arrow) arrow.textContent = '◀';
-    }
+  const setPanelOpen = (isOpen) => {
+    panel?.classList.toggle('open', isOpen);
+    btnToggle?.setAttribute('aria-expanded', String(isOpen));
+    if (isOpen) renderTacticalShortcutsPanel(currentTab);
+    else if (shortcutCapture) { shortcutCapture.abort(); shortcutCapture = null; }
   };
 
-  if (btnToggle) btnToggle.addEventListener('click', togglePanel);
-  if (btnClose) {
-    btnClose.addEventListener('click', () => {
-      if (content) content.classList.add('hidden');
-      if (shortcutCapture) { shortcutCapture.abort(); shortcutCapture = null; }
-      if (arrow) arrow.textContent = '◀';
-    });
-  }
+  btnToggle?.addEventListener('click', () => setPanelOpen(!panel?.classList.contains('open')));
+  btnClose?.addEventListener('click', () => { setPanelOpen(false); btnToggle?.focus(); });
 
   // Éviter que les clics dans le panneau n'interagissent avec le canvas sous-jacent
   if (panel) {
@@ -11196,7 +9495,7 @@ function initTacticalShortcutsUI() {
   window.addEventListener('keydown', (e) => {
     if (!isTacticalMapActive() || isUserTyping() || isAnyModalOpen() || e.isComposing || e.keyCode === 229 || e.repeat || e.ctrlKey || e.altKey || e.metaKey || e.defaultPrevented) return;
     // Ne pas intercepter la navigation ou l'activation d'un contrôle focalisé.
-    if (document.activeElement?.closest('button, a, [role="button"]')) return;
+    if ((e.key === 'Enter' || e.key === ' ') && document.activeElement?.closest('button, a, [role="button"]')) return;
     const item = shortcutItems.find((entry) => {
       const binding = shortcutBinding(entry);
       return (entry.role === 'player' || CURRENT_ROLE === 'mj') && binding.code === e.code && binding.shift === e.shiftKey;

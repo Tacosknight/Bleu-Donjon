@@ -66,6 +66,7 @@ test('recovery restores the campaign identity and rotates the recovery code', as
     await recovered.locator('#username').fill('MJ retrouvé');
     await recovered.locator('#btn-join').click();
     await expect(recovered.locator('#current-room')).toHaveText('recovery-campaign');
+    await recovered.getByRole('button', { name: 'Campagne', exact: true }).click();
     await expect(recovered.getByRole('button', { name: 'Inviter', exact: true })).toBeVisible();
 
     const response = await recovered.request.post(`${url}/api/session/recover`, {
@@ -87,6 +88,7 @@ test('MJ invites a player who forges a stable character, reconnects and survives
     const errors = [];
     for (const page of [gm, player]) page.on('pageerror', error => errors.push(error.message));
     await join(gm, { room: 'browser-campaign', name: 'MJ', create: true });
+    await gm.getByRole('button', { name: 'Campagne', exact: true }).click();
     await gm.getByRole('button', { name: 'Inviter', exact: true }).click();
     const invitation = await gm.getByLabel('Code d’invitation', { exact: true }).inputValue();
     await gm.getByRole('dialog').getByRole('button', { name: 'Fermer', exact: true }).click();
@@ -124,6 +126,7 @@ test('MJ invites a player who forges a stable character, reconnects and survives
     expect(restored.success).toBe(true);
     await expect.poll(() => player.evaluate(() => getMyCharacter()?.name)).toBe('Héroïne');
     await expect.poll(() => player.evaluate(() => getMyCharacter()?.id)).toBe(identity);
+    await gm.getByRole('button', { name: 'Campagne', exact: true }).click();
     await gm.getByRole('button', { name: 'Exporter', exact: true }).click();
     const downloadPromise = gm.waitForEvent('download');
     await gm.getByRole('dialog').getByRole('button', { name: 'Télécharger le JSON' }).click();
@@ -132,6 +135,7 @@ test('MJ invites a player who forges a stable character, reconnects and survives
     await gm.getByRole('dialog').getByRole('button', { name: 'Fermer' }).click();
     const renamedAgain = await player.evaluate(() => new Promise(resolve => socket.emit('char:rename', { name: 'Avant import' }, resolve)));
     expect(renamedAgain.success).toBe(true);
+    await gm.getByRole('button', { name: 'Campagne', exact: true }).click();
     await gm.getByRole('button', { name: 'Importer', exact: true }).click();
     await gm.getByLabel('Fichier JSON').setInputFiles({ name: 'campagne.json', mimeType: 'application/json', buffer: exported });
     gm.once('dialog', dialog => dialog.accept());

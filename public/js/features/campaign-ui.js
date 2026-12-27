@@ -2,8 +2,8 @@
 
 // Interface de campagne : l'identité et la connexion Socket.IO restent gérées par app.js.
 (() => {
-  const inputClass = 'w-full px-3 py-2 bg-stone-950 border border-amber-900 text-stone-100';
-  const buttonClass = 'px-3 py-2 rpg-btn rpg-btn-gold text-xs font-cinzel';
+  const inputClass = 'input';
+  const buttonClass = 'btn';
   const el = (tag, text, cls) => {
     const node = document.createElement(tag);
     if (text != null) node.textContent = text;
@@ -17,8 +17,8 @@
     return node;
   };
   const field = (label, type = 'text') => {
-    const wrapper = el('label', null, 'block space-y-1 text-amber-200');
-    wrapper.append(el('span', label, 'block text-sm'));
+    const wrapper = el('label', null, 'field');
+    wrapper.append(el('span', label, 'label'));
     const control = document.createElement('input');
     control.type = type;
     control.className = inputClass;
@@ -26,8 +26,8 @@
     return { wrapper, control };
   };
   const selectField = (label, choices) => {
-    const wrapper = el('label', null, 'block space-y-1 text-amber-200');
-    wrapper.append(el('span', label, 'block text-sm'));
+    const wrapper = el('label', null, 'field');
+    wrapper.append(el('span', label, 'label'));
     const control = el('select', null, inputClass);
     choices.forEach(([value, text]) => {
       const option = el('option', text);
@@ -51,14 +51,14 @@
     try { await action(); } catch (error) { status.textContent = error.message || 'Une erreur est survenue.'; }
   };
   const dialog = (title) => {
-    const box = el('dialog', null, 'fixed z-50 bg-stone-950 text-stone-100 border-2 border-amber-800 p-5 w-[min(94vw,48rem)] max-h-[90dvh] overflow-y-auto shadow-2xl');
-    const heading = el('h2', title, 'font-cinzel text-lg text-amber-300 font-bold');
+    const box = el('dialog', null, 'dialog');
+    const heading = el('h2', title);
     const headingId = `campaign-dialog-${Math.random().toString(36).slice(2)}`;
     heading.id = headingId;
     box.setAttribute('aria-labelledby', headingId);
-    const status = el('p', '', 'text-amber-300 text-sm');
+    const status = el('p', '', 'dialog-status');
     status.setAttribute('role', 'status');
-    const body = el('div', null, 'space-y-4 my-4');
+    const body = el('div', null, 'dialog-body');
     const close = button('Fermer', () => box.close());
     box.append(heading, status, body, close);
     document.body.append(box);
@@ -78,19 +78,7 @@
   };
 
   function initLogin() {
-    const form = document.getElementById('join-form');
-    if (!form) return;
-    const create = document.createElement('input');
-    create.type = 'checkbox';
-    create.id = 'campaign-create';
-    const createLabel = el('label', null, 'flex items-center gap-2 text-amber-200 text-sm');
-    createLabel.append(create, document.createTextNode('Créer une campagne en tant que MJ'));
-    const invitation = field('Code d’invitation (si nécessaire)');
-    invitation.control.id = 'campaign-invitation';
-    invitation.control.autocomplete = 'off';
-    form.insertBefore(createLabel, document.getElementById('btn-join'));
-    form.insertBefore(invitation.wrapper, document.getElementById('btn-join'));
-    const recover = button('Récupérer mon identité', () => {
+    document.getElementById('btn-recover')?.addEventListener('click', () => {
       const d = dialog('Récupérer mon identité');
       const code = field('Code de récupération');
       code.control.autocomplete = 'off';
@@ -100,7 +88,7 @@
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || 'Récupération impossible.');
         d.body.replaceChildren();
-        d.body.append(el('p', 'Identité récupérée. Le code précédent est invalidé. Conservez le nouveau code ci-dessous avant de recharger.', 'text-amber-200'));
+        d.body.append(el('p', 'Identité récupérée. Le code précédent est invalidé. Conservez le nouveau code ci-dessous avant de recharger.'));
         const newCode = field('Nouveau code de récupération');
         newCode.control.value = result.recoveryCode || '';
         newCode.control.readOnly = true;
@@ -110,22 +98,20 @@
       d.body.append(code.wrapper, submit);
       code.control.focus();
     });
-    recover.classList.add('w-full');
-    form.insertAdjacentElement('afterend', recover);
   }
 
   function snapshotUI() {
     const d = dialog('Points de sauvegarde');
     const name = field('Nom du point');
     name.control.maxLength = 200;
-    const list = el('div', null, 'space-y-2');
+    const list = el('div', null, 'dialog-list');
     const refresh = async () => {
       const { result } = await emit('room:snapshot:list');
       list.replaceChildren();
-      if (!result?.length) list.append(el('p', 'Aucun point de sauvegarde.', 'text-stone-400'));
+      if (!result?.length) list.append(el('p', 'Aucun point de sauvegarde.', 'hint'));
       (result || []).forEach((item) => {
-        const row = el('div', null, 'border border-stone-700 p-2 flex flex-wrap gap-2 items-center');
-        row.append(el('span', `${item.name} — ${new Date(item.createdAt).toLocaleString('fr-FR')}`, 'flex-1'));
+        const row = el('div', null, 'dialog-row');
+        row.append(el('span', `${item.name}, ${new Date(item.createdAt).toLocaleString('fr-FR')}`));
         row.append(button('Restaurer', run(d.status, async () => {
           if (!confirm(`Restaurer « ${item.name} » ? Une sauvegarde préalable sera créée.`)) return;
           await emit('room:snapshot:restore', { snapshotId: item.id });
@@ -153,27 +139,27 @@
     const name = field('Nom du modèle');
     name.control.maxLength = 200;
     const type = selectField('Type', [['map', 'Carte active'], ['token', 'Pion non joueur'], ['encounter', 'Rencontre']]);
-    const tokenArea = el('fieldset', null, 'border border-stone-700 p-2 space-y-1');
-    tokenArea.append(el('legend', 'Pions de la scène active', 'text-amber-200'));
+    const tokenArea = el('fieldset', null, 'dialog-set');
+    tokenArea.append(el('legend', 'Pions de la scène active'));
     const tokens = (tacticalMapState.tokens || []).filter(t => t.type !== 'player');
     tokens.forEach((token) => {
-      const label = el('label', null, 'flex gap-2 items-center');
+      const label = el('label', null, 'check');
       const checkbox = document.createElement('input');
       checkbox.type = 'checkbox'; checkbox.value = token.id;
       label.append(checkbox, document.createTextNode(token.name || token.id));
       tokenArea.append(label);
     });
-    if (!tokens.length) tokenArea.append(el('p', 'Aucun pion non joueur sur la scène active.', 'text-stone-400'));
+    if (!tokens.length) tokenArea.append(el('p', 'Aucun pion non joueur sur la scène active.', 'hint'));
     const search = field('Rechercher dans la bibliothèque', 'search');
-    const list = el('div', null, 'space-y-2');
+    const list = el('div', null, 'dialog-list');
     let entries = [];
     const draw = () => {
       list.replaceChildren();
       const filtered = entries.filter(item => item.name.toLocaleLowerCase().includes(search.control.value.toLocaleLowerCase()));
-      if (!filtered.length) list.append(el('p', 'Aucun modèle.', 'text-stone-400'));
+      if (!filtered.length) list.append(el('p', 'Aucun modèle.', 'hint'));
       filtered.forEach(item => {
-        const row = el('div', null, 'border border-stone-700 p-2 flex flex-wrap gap-2 items-center');
-        row.append(el('span', `${item.name} (${item.type})`, 'flex-1'));
+        const row = el('div', null, 'dialog-row');
+        row.append(el('span', `${item.name} (${item.type})`));
         row.append(button('Instancier', run(d.status, async () => {
           await emit('library:instantiate', { id: item.id, sceneId: tacticalMapState.activeSceneId });
           d.status.textContent = 'Modèle instancié côté serveur. Rechargez la scène pour voir le résultat.';
@@ -230,13 +216,13 @@
 
   function historyUI() {
     const d = dialog('Journal de campagne');
-    const list = el('ol', null, 'space-y-2');
-    const paging = el('div', null, 'flex gap-2');
+    const list = el('ol', null, 'dialog-list');
+    const paging = el('div', null, 'dialog-row');
     let offset = 0;
     const refresh = async () => {
       const { result } = await emit('history:list', { offset, limit: 50 });
       list.replaceChildren();
-      (result.entries || []).forEach(entry => list.append(el('li', `${new Date(entry.timestamp).toLocaleString('fr-FR')} — ${entry.actor} — ${entry.action}`, 'border-b border-stone-800 py-1')));
+      (result.entries || []).forEach(entry => list.append(el('li', `${new Date(entry.timestamp).toLocaleString('fr-FR')}, ${entry.actor} : ${entry.action}`)));
       if (!result.entries.length) list.append(el('li', 'Aucune entrée.'));
       paging.replaceChildren();
       if (offset > 0) paging.append(button('Plus récent', run(d.status, async () => { offset = Math.max(0, offset - 50); await refresh(); })));
@@ -249,8 +235,7 @@
   function initTools() {
     const save = document.getElementById('btn-save-room');
     if (!save) return;
-    const tools = el('span', null, 'hidden flex-wrap gap-1');
-    tools.id = 'campaign-tools';
+    const tools = document.getElementById('campaign-menu-items');
     const invite = () => {
       const d = dialog('Invitation');
       run(d.status, async () => {
@@ -263,7 +248,7 @@
     };
     const exportGame = () => {
       const d = dialog('Exporter la campagne');
-      d.body.append(el('p', 'L’export JSON contient des références aux médias, pas les fichiers images. Conservez-les séparément.', 'text-amber-200'));
+      d.body.append(el('p', 'L’export JSON contient des références aux médias, pas les fichiers images. Conservez-les séparément.'));
       d.body.append(button('Télécharger le JSON', run(d.status, async () => {
         const { result } = await emit('room:export');
         const url = URL.createObjectURL(new Blob([JSON.stringify(result, null, 2)], { type: 'application/json' }));
@@ -275,7 +260,7 @@
       const d = dialog('Importer une campagne');
       const file = field('Fichier JSON', 'file');
       file.control.accept = '.json,application/json';
-      d.body.append(el('p', 'L’import remplace la partie actuelle et crée un point de sauvegarde préalable. Les fichiers médias ne sont pas inclus dans le JSON.', 'text-amber-200'), file.wrapper);
+      d.body.append(el('p', 'L’import remplace la partie actuelle et crée un point de sauvegarde préalable. Les fichiers médias ne sont pas inclus dans le JSON.'), file.wrapper);
       d.body.append(button('Importer et remplacer', run(d.status, async () => {
         const selected = file.control.files[0];
         if (!selected) throw new Error('Sélectionnez un fichier JSON.');
@@ -287,12 +272,8 @@
         d.status.textContent = 'Campagne importée.';
       })));
     };
-    tools.append(button('Inviter', invite), button('Points', snapshotUI), button('Bibliothèque', libraryUI), button('Scènes', sceneUI), button('Journal', historyUI), button('Exporter', exportGame), button('Importer', importGame));
-    save.insertAdjacentElement('afterend', tools);
-    // Le bouton existant reflète déjà les permissions et l'état de connexion.
-    const update = () => { tools.classList.toggle('hidden', save.classList.contains('hidden')); tools.classList.toggle('flex', !save.classList.contains('hidden')); };
-    new MutationObserver(update).observe(save, { attributes: true, attributeFilter: ['class'] });
-    update();
+    const entry = (text, action) => { const node = button(text, action); node.className = 'menu-item'; return node; };
+    tools.append(entry('Inviter', invite), entry('Points de sauvegarde', snapshotUI), entry('Bibliothèque', libraryUI), entry('Dupliquer une scène', sceneUI), entry('Journal', historyUI), document.createElement('hr'), entry('Exporter', exportGame), entry('Importer', importGame));
   }
   initLogin();
   initTools();

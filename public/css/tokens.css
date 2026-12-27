@@ -1,0 +1,55 @@
+/* Foundry Lite : encre, papier et bleu de plan.
+   La moutarde désigne le MJ et le tour actif, rien d'autre. */
+@font-face {
+  font-family: 'Federo';
+  src: url('/fonts/federo.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Hanken Grotesk';
+  src: url('/fonts/hanken-grotesk-ext.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+1E00-1E9F, U+20A0-20C0;
+}
+@font-face {
+  font-family: 'Hanken Grotesk';
+  src: url('/fonts/hanken-grotesk.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  --plan: #1f5f8b;
+  --plan-deep: #17496c;
+  --pale: #dce9ef;
+  --pale-deep: #c5d9e3;
+  --paper: #ffffff;
+  --ink: #14242e;
+  --ink-soft: #435a67;
+  --gm: #e3b021;
+  --blood: #b3282d;
+  --blood-pale: #f6dedd;
+  --energy: #1f5f8b;
+  --ok: #2c6e49;
+
+  --line: 1px solid #9dbccb;
+  --line-strong: 1px solid var(--plan);
+
+  --font-title: 'Federo', Georgia, serif;
+  --font-text: 'Hanken Grotesk', system-ui, sans-serif;
+
+  --text-s: 0.8125rem;
+  --text-m: 0.9375rem;
+  --text-l: 1.125rem;
+  --title-s: 1.25rem;
+  --title-m: 1.625rem;
+  --title-l: 2.5rem;
+
+  --radius: 3px;
+  --float: 0 6px 20px rgb(20 36 46 / 0.28);
+
+  --bar: 52px;
+  --rail: 56px;
+  --dock: 344px;
+}

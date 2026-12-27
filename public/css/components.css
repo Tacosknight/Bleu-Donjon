@@ -1,0 +1,164 @@
+/* Pictogrammes ------------------------------------------------------------ */
+.icon { width: 1.25em; height: 1.25em; flex: none; }
+.icon-l { width: 24px; height: 24px; }
+.icon-text { font-size: 0.875em; line-height: 1; }
+
+/* Boutons ----------------------------------------------------------------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 14px;
+  border: var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--plan-deep);
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+}
+.btn:hover:not(:disabled) { background: var(--pale-deep); }
+.btn-primary { background: var(--plan); color: var(--paper); }
+.btn-primary:hover:not(:disabled) { background: var(--plan-deep); }
+.btn-gm { background: var(--gm); border-color: var(--ink); color: var(--ink); }
+.btn-gm:hover:not(:disabled) { background: #d09e12; }
+.btn-danger { border-color: var(--blood); color: var(--blood); }
+.btn-danger:hover:not(:disabled) { background: var(--blood-pale); }
+.btn-s { min-height: 30px; padding: 3px 10px; font-size: var(--text-s); }
+.btn-block { width: 100%; }
+
+.btn-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: inherit;
+}
+.btn-icon:hover { background: var(--pale-deep); }
+
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--plan-deep);
+  font-size: var(--text-s);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Champs ------------------------------------------------------------------ */
+.field { display: grid; gap: 4px; }
+.field > label, .field > .label { font-weight: 600; font-size: var(--text-s); }
+.field .hint, .hint { color: var(--ink-soft); font-size: var(--text-s); }
+
+.input {
+  width: 100%;
+  min-height: 40px;
+  padding: 7px 10px;
+  border: 1px solid #6f95a9;
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+}
+.input::placeholder { color: #61798a; }
+.input:focus { outline: 3px solid var(--plan); outline-offset: -1px; border-color: var(--plan); }
+
+.check { display: flex; align-items: flex-start; gap: 10px; }
+.check input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--plan); flex: none; }
+
+kbd {
+  padding: 1px 6px;
+  border: var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink-soft);
+  font: 600 var(--text-s) / 1.4 var(--font-text);
+  white-space: nowrap;
+}
+
+/* Jauges ------------------------------------------------------------------ */
+.gauge { height: 8px; border: 1px solid var(--ink); background: var(--paper); overflow: hidden; }
+.gauge > * { height: 100%; background: var(--blood); transition: width 0.25s ease-out; }
+.gauge > .is-energy { background: var(--energy); }
+
+/* Bascule à choix exclusifs ----------------------------------------------- */
+.segments { display: flex; border: var(--line-strong); border-radius: var(--radius); overflow: hidden; }
+.segments button {
+  flex: 1;
+  min-height: 30px;
+  padding: 3px 10px;
+  border: 0;
+  background: var(--paper);
+  color: var(--plan-deep);
+  font-weight: 600;
+  font-size: var(--text-s);
+}
+.segments button + button { border-left: var(--line-strong); }
+.segments .is-active { background: var(--plan); color: var(--paper); }
+
+/* Menus flottants --------------------------------------------------------- */
+.menu {
+  position: absolute;
+  z-index: 60;
+  display: none;
+  min-width: 260px;
+  padding: 6px;
+  border: var(--line-strong);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--float);
+}
+.open > .menu { display: block; }
+.menu-title { padding: 6px 10px; font-weight: 700; }
+.menu-note { padding: 8px 10px 4px; color: var(--ink-soft); font-size: var(--text-s); }
+.menu hr { margin: 6px 0; border: 0; border-top: var(--line); }
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 38px;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  text-align: left;
+}
+.menu-item > span { flex: 1; }
+.menu-item small { display: block; color: var(--ink-soft); font-size: var(--text-s); }
+.menu-item .icon { color: var(--plan); }
+.menu-item:hover { background: var(--pale); }
+.menu-item.active { background: var(--plan); color: var(--paper); }
+.menu-item.active .icon, .menu-item.active small { color: inherit; }
+.menu-item.is-danger, .menu-item.is-danger .icon { color: var(--blood); }
+.menu-item.is-danger:hover { background: var(--blood-pale); }
+
+/* Boîtes de dialogue ------------------------------------------------------ */
+.dialog {
+  width: min(94vw, 34rem);
+  max-height: 90dvh;
+  margin: auto;
+  padding: 20px 24px 24px;
+  border: var(--line-strong);
+  background: var(--pale);
+  color: var(--ink);
+  box-shadow: var(--float);
+  overflow: auto;
+}
+.dialog::backdrop { background: rgb(20 36 46 / 0.55); }
+.dialog h2 { font-size: var(--title-m); }
+.dialog-status { min-height: 1.45em; font-weight: 600; }
+.dialog-body { display: grid; gap: 14px; margin: 4px 0 20px; }
+.dialog-body > .btn { justify-self: start; }
+.dialog-list { display: grid; margin: 0; padding: 0; list-style: none; }
+.dialog-list > li { padding: 7px 0; border-bottom: var(--line); font-size: var(--text-s); }
+.dialog-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.dialog-list > .dialog-row { padding: 8px 0; border-bottom: var(--line); }
+.dialog-row > span { flex: 1; }
+.dialog-set { display: grid; gap: 6px; margin: 0; padding: 10px 14px 14px; border: var(--line); }
