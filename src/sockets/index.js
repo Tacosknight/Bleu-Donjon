@@ -5,19 +5,30 @@ const registerCharHandlers = require('./char.handler');
 const registerChatHandlers = require('./chat.handler');
 const registerInvHandlers = require('./inv.handler');
 const registerMapHandlers = require('./map.handler');
+const registerTurnHandlers = require('./turn.handler');
+const registerTableHandlers = require('./table.handler');
 const registerTools = require('./tools.handler');
 const { installGuard } = require('../security/authorization');
+const { createCampaignSync } = require('./campaignSync');
+const { startLatencyMonitor } = require('./latency');
 const { recordCommand } = require('../security/commandJournal');
 const { createOutbound, project } = require('../security/outbound');
 
-function initSocketServer(httpServer, services, { allowedOrigins = [] } = {}) {
-  const allowed = origin => !origin || allowedOrigins.includes(origin);
+function initSocketServer(httpServer, services, { isAllowedOrigin = origin => !origin, latency } = {}) {
   const io = new Server(httpServer, {
     maxHttpBufferSize: 6 * 1024 * 1024,
-    allowRequest: (req, callback) => callback(null, allowed(req.headers.origin)),
-    cors: { origin: (origin, callback) => callback(null, allowed(origin)), credentials: true }
+    allowRequest: (req, callback) => callback(null, isAllowedOrigin(req.headers.origin, req.headers.host))
   });
-  const outbound = createOutbound(io, services.roomManager, services.roomService, services.sessions);
+  // Tout message ou jet diffusé est conservé avec ses destinataires. Le journal est ouvert dès l'arrivée à la table.
+  const record = (roomId, event, payload, identities) => {
+    const log = services.openChats.get(roomId);
+    if (!log || (event !== 'chat:broadcast' && event !== 'dice:result')) return payload;
+    // Une annonce sans identifiant ne concerne que le MJ (voir project()).
+    const masters = () => Object.entries(services.roomManager.rooms.get(roomId).access.members).filter(([, m]) => m.role === 'mj').map(([id]) => id);
+    const to = identities || (event === 'chat:broadcast' && !payload.id ? masters() : null);
+    return { ...payload, seq: services.chatLog.append(log, roomId, event, payload, to) };
+  };
+  const outbound = createOutbound(io, services.roomManager, services.roomService, services.sessions, record);
   io.use((socket, next) => {
     const identityId = services.sessions.fromRequest(socket.request);
     if (!identityId) return next(new Error('Session requise. Rechargez la page.'));
@@ -25,39 +36,60 @@ function initSocketServer(httpServer, services, { allowedOrigins = [] } = {}) {
     socket.data.services = services;
     next();
   });
+  const sync = createCampaignSync(io, services);
+  // La table voit le résultat avant l'écriture du journal.
+  function synchronize({ event, data, result, socket }) {
+    if (!socket.data.roomId || data.preview) return;
+    const room = services.roomManager.rooms.get(socket.data.roomId);
+    if (!room) return;
+    if (event === 'campaign:sync') return sync.reset(room, socket);
+    const readOnly = /(:get|:get_all|:get_state|:get_conditions_catalogue|:list|:export)$/.test(event);
+    if (readOnly || /^(chat:|dice:|map:(measure|clear_measure|ping|drag_token)$)/.test(event)) return;
+    // Un déplacement refusé est aussi confirmé, pour annuler la position affichée par avance.
+    if (result?.success === false && event !== 'map:move_token') return;
+    sync.push(room, socket);
+  }
   io.on('connection', socket => {
     installGuard(socket, services, (value, viewer) => project(value, viewer, services.roomManager), async ({ event, data, result, before }) => {
+      synchronize({ event, data, result, socket });
       try { await recordCommand({ event, data, result, before, socket, services }); }
       catch (error) {
         services.roomManager.lastPersistenceError = error;
         services.roomManager.onPersistenceError(error);
       }
-      if (!socket.data.roomId || data.preview) return;
-      const readOnly = /(:get|:get_all|:get_state|:get_conditions_catalogue|:list|:export)$/.test(event);
-      if (readOnly || /^(chat:|dice:|map:(measure|clear_measure|ping))/.test(event)) return;
-      const room = services.roomManager.rooms.get(socket.data.roomId);
-      if (!room) return;
-      // A replacement is also sent after rejected movement to undo optimistic positions.
-      if (result?.success === false && event !== 'map:move_token') return;
-      for (const viewer of io.sockets.sockets.values()) {
-        if (!viewer.rooms.has(room.id) || services.sessions.fromRequest(viewer.request) !== viewer.data.identityId) continue;
-        const member = services.roomService.membership(room.id, viewer.data.identityId);
-        if (!member) continue;
-        viewer.data.user.role = member.role;
-        const own = room.characters.find(c => c.ownerId === viewer.data.identityId);
-        viewer.emit('campaign:authoritative', project({
-          epoch: room.epoch, ownCharacterId: own?.id ?? null, ownSlot: own?.slot ?? null,
-          characters: room.characters, map: services.roomManager.getMapState(room.id), investigation: room.investigation
-        }, viewer, services.roomManager, 'campaign:authoritative'));
-      }
     });
     const guarded = outbound.socketFor(socket);
-    for (const register of [registerRoomHandlers, registerCharHandlers, registerChatHandlers, registerInvHandlers, registerMapHandlers, registerTools]) register(outbound, guarded, services);
+    for (const register of [registerRoomHandlers, registerCharHandlers, registerChatHandlers, registerInvHandlers, registerMapHandlers, registerTurnHandlers, registerTableHandlers, registerTools]) register(outbound, guarded, services);
+    guarded.on('campaign:sync', () => {});
     socket.on('error', error => console.error('[Socket error]', error.message));
   });
-  services.roomManager.onPersistenceError = () => {
-    for (const socket of io.sockets.sockets.values()) if (socket.data.user?.role === 'mj') socket.emit('room:save_error', { error: 'Échec de sauvegarde disque. Les dernières modifications ne sont pas garanties.' });
+  /** Fait quitter la table à un participant, ou à tous. */
+  async function dismiss(roomId, message, concerns = () => true) {
+    for (const socket of io.sockets.sockets.values()) {
+      if (socket.data.roomId !== roomId || !concerns(socket)) continue;
+      socket.data.roomId = null;
+      socket.data.user = null;
+      await socket.leave(roomId);
+      await services.roomService.removeUser(socket.id);
+      socket.emit('room:closed_by_mj', { message });
+    }
+  }
+  services.live = {
+    restored(roomId, result) {
+      outbound.to(roomId).emit('room:restored', { roomId, ...result });
+      sync.push(services.roomManager.rooms.get(roomId));
+    },
+    async close(roomId, message) {
+      services.openChats.delete(roomId);
+      await dismiss(roomId, message);
+      await services.roomService.deleteRoom(roomId);
+    },
+    dismiss: (roomId, identityId, message) => dismiss(roomId, message, socket => socket.data.identityId === identityId)
   };
+  services.roomManager.onPersistenceError = (_error, roomId) => {
+    for (const socket of io.sockets.sockets.values()) if (socket.data.user?.role === 'mj' && (!roomId || socket.data.roomId === roomId)) socket.emit('room:save_error', { error: 'Échec de sauvegarde disque. Les dernières modifications ne sont pas garanties.' });
+  };
+  io.stopLatency = startLatencyMonitor(io, latency);
   return io;
 }
 module.exports = initSocketServer;

@@ -1,6 +1,7 @@
 'use strict';
 const express = require('express');
 const http = require('node:http');
+const fs = require('node:fs/promises');
 const path = require('node:path');
 const { RoomManager } = require('./state/RoomManager');
 const { RoomService } = require('./services/roomService');
@@ -8,27 +9,39 @@ const { SessionService } = require('./services/sessionService');
 const { AssetService } = require('./services/assetService');
 const { createUploadRouter } = require('./routes/uploadRoutes');
 const { createCampaignTools } = require('./services/campaignTools');
+const { ArchiveService } = require('./services/archiveService');
+const { ChatLog } = require('./services/chatLog');
+const { createUpdateCheck } = require('./services/updateCheck');
+const { createCampaignRouter } = require('./routes/campaignRoutes');
 const { drainCommands } = require('./security/authorization');
+const { createOriginCheck, shareableOrigins } = require('./security/origins');
 const initSocketServer = require('./sockets');
 
-async function createServer({ dataDirectory, allowedOrigins = ['http://localhost:3000'], secureCookies = false, debounceDelay = 1000 } = {}) {
+async function createServer({ dataDirectory, allowedOrigins = ['http://localhost:3000'], allowLan = false, secureCookies = false, debounceDelay = 1000, latency, mediaQuota, updateCheck = false } = {}) {
   if (!dataDirectory) throw new Error('An explicit dataDirectory is required');
   const directory = path.resolve(dataDirectory);
   const roomManager = new RoomManager(path.join(directory, 'rooms.json'), debounceDelay);
   const roomService = new RoomService(roomManager);
   const sessions = new SessionService(path.join(directory, 'identities.json'), { secure: secureCookies });
   await Promise.all([roomManager.init(), sessions.init()]);
-  const assetService = new AssetService({ directory: path.join(directory, 'assets'), roomManager, roomService });
+  const assetService = new AssetService({ directory: path.join(directory, 'assets'), roomManager, roomService, ...(mediaQuota && { quota: mediaQuota }) });
   await assetService.init();
+  for (const { room } of await roomManager.repository.purgeTrash()) await assetService.removeFiles(Object.keys(room.assets || {}));
+  const incoming = path.join(directory, 'incoming'); // archives en cours de réception
+  await fs.rm(incoming, { recursive: true, force: true });
+  await fs.mkdir(incoming, { mode: 0o700 });
   const tools = createCampaignTools(roomManager);
-  const services = { roomManager, roomService, sessions, assetService, tools };
+  const chatLog = new ChatLog(roomManager.repository);
+  const archives = new ArchiveService({ roomManager, roomService, assetService, tools });
+  const services = { roomManager, roomService, sessions, assetService, tools, archives, chatLog, openChats: new Map() };
+  const isAllowedOrigin = createOriginCheck({ allowedOrigins, allowLan });
   const app = express();
   app.disable('x-powered-by');
   app.use((req, res, next) => {
     res.set('X-Content-Type-Options', 'nosniff');
     res.set('Referrer-Policy', 'no-referrer');
     const origin = req.headers.origin;
-    if (origin && !allowedOrigins.includes(origin)) return res.status(403).json({ success: false, error: 'Origine refusée.' });
+    if (!isAllowedOrigin(origin, req.headers.host)) return res.status(403).json({ success: false, error: 'Origine refusée.' });
     if (!['GET','HEAD','OPTIONS'].includes(req.method) && req.headers['sec-fetch-site'] === 'cross-site') return res.status(403).json({ success: false, error: 'Requête intersite refusée.' });
     next();
   });
@@ -67,6 +80,7 @@ async function createServer({ dataDirectory, allowedOrigins = ['http://localhost
       res.json({ success: true });
     } catch (error) { next(error); }
   });
+  app.use('/api', createCampaignRouter(services, { incoming, updateCheck: createUpdateCheck({ enabled: updateCheck }) }));
   app.use('/api', createUploadRouter(services));
   app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
   app.use('/uploads', (_req, res) => res.status(404).end());
@@ -76,16 +90,19 @@ async function createServer({ dataDirectory, allowedOrigins = ['http://localhost
     res.status(error.status || 500).json({ success: false, error: error.status ? error.message : 'Erreur interne du serveur.' });
   });
   const server = http.createServer(app);
-  const io = initSocketServer(server, services, { allowedOrigins });
+  services.shareableOrigins = () => shareableOrigins({ allowedOrigins, allowLan, port: server.address()?.port });
+  const io = initSocketServer(server, services, { isAllowedOrigin, latency });
   let closing;
   function close() {
     if (!closing) closing = (async () => {
       services.closing = true;
+      io.stopLatency();
       for (const socket of io.sockets.sockets.values()) socket.disconnect(true);
       await new Promise(resolve => io.close(resolve));
       await drainCommands(services);
       clearTimeout(roomManager.debounceTimer);
       await assetService.queue.catch(() => {});
+      await chatLog.flush();
       await roomManager.flush();
       await sessions.flush();
     })();

@@ -4,6 +4,118 @@ Toutes les modifications notables apportées à la plateforme Foundry Lite sont 
 
 ---
 
+## [v1.5.0] - 2026-12-27
+
+Données en sécurité.
+
+### Ajouté
+- Archive ZIP complète : scènes, héros, indices, réglages, bibliothèque et images. Elle se restaure depuis l'accueil, même sur une installation vierge, ou remplace la partie en cours.
+- « Vos tables » à l'accueil : ouvrir, supprimer, reprendre. Une campagne supprimée reste 30 jours dans la corbeille.
+- Participants : retirer un joueur, annuler les invitations, confier un héros à un joueur.
+- Copies automatiques toutes les dix minutes de jeu, puis espacées jusqu'à six mois, restaurables depuis la table.
+- Chat et jets conservés entre les séances, chargés par pages. Chacun ne relit que ce qu'il avait reçu.
+- Avis de nouvelle version dans le menu Campagne, sans installation. `UPDATE_CHECK=false` le désactive.
+- Espace d'images réglable par `MEDIA_QUOTA_MB`.
+- `npm run campaign:rollback` pour revenir à la v1.4 ou antérieure avec la progression.
+
+### Modifié
+- Un dossier par campagne dans `data/campaigns/`, au lieu d'un seul `rooms.json`. Seule la campagne modifiée est réécrite, et une campagne illisible n'empêche plus d'ouvrir les autres.
+- Migration automatique au premier démarrage : tout est préparé et relu à part, puis mis en place d'un coup. `rooms.json` n'est jamais modifié.
+- L'export JSON laisse place au ZIP ; les anciens exports restent importables.
+
+### Corrigé
+- L'import d'une campagne de plus de 256 Ko était refusé.
+- Sous Windows, un dossier impossible à synchroniser ou un fichier brièvement tenu par un antivirus ne fait plus échouer l'enregistrement.
+- `start.bat` met à jour les dépendances après une nouvelle version.
+- Un MJ reconnecté garde son pseudo.
+
+### À savoir
+- Le chat, chuchotements compris, est enregistré en clair sur la machine du serveur. Le MJ peut l'effacer.
+- L'archive ne contient ni le chat, ni les participants, ni les points de sauvegarde.
+
+---
+
+## [v1.4.0] - 2026-12-27
+
+Table fluide. Mesuré avec un MJ, 4 joueurs, 60 murs et 100 explorations : un déplacement passe d'environ 280 ms et 800 Ko par joueur à environ 15 ms et 4 Ko au plus.
+
+### Ajouté
+- Brouillard manuel : révéler ou masquer à nouveau, au rectangle, au cercle ou au polygone.
+- Glissement des pions visible en direct par ceux qui voient cet endroit, avec la distance.
+- Latence de chaque joueur, visible par le MJ sous la liste des héros.
+- Avertissement quand une fiche ou un pion a changé pendant sa modification, au lieu d'écraser la valeur récente.
+- Test de performance automatisé (100 ms et 20 Ko par joueur et par déplacement au maximum).
+
+### Modifié
+- Après un premier état complet, le serveur n'envoie que les différences.
+- Les zones explorées sont fondues dans une grille de cases de 10 px, de taille bornée. Les anciennes campagnes et archives sont converties à l'ouverture.
+- Vision et brouillard ne sont recalculés à l'écran que si un point de vue, un mur ou l'exploration change.
+- Les images restent sept jours dans le cache privé du navigateur.
+- Une action partie juste avant un changement de scène est refusée, au lieu de s'appliquer à la nouvelle scène.
+- `app.js` est découpé : réseau, vision et dessin de la carte ont leur propre fichier.
+
+### À savoir
+- Une campagne enregistrée en v1.4 puis rouverte en v1.3 perd ses zones explorées, le reste est conservé.
+- Une image déjà affichée reste dans le cache du navigateur du joueur, même si le MJ la retire ensuite.
+
+---
+
+## [v1.3.0] - 2026-12-27
+
+### Refonte de l'interface
+- Refonte complète de l'interface, inspirée des plans de donjon des modules des années 1980. Les règles et les campagnes enregistrées ne changent pas.
+- Carte plein cadre, outils dans un rail vertical, tour et journal toujours visibles à droite ; l'onglet Taverne devient ce journal commun.
+- Équipe en lignes comparables, création de héros avec fiche en direct, commandes de campagne réunies dans un menu.
+- Textes simplifiés. Les alertes du navigateur deviennent des messages brefs en bas de l'écran ; Échap ferme les fenêtres.
+- Tailwind et les polices en ligne sont retirés : styles, polices et pictogrammes sont servis localement.
+
+### Ajouté
+- Formules composées, avantage, dés gardés ou retirés (`2d20kh1+5`, `1d20+1d4+2`, `4d6dl1`).
+- Composeur de jets dans le panneau de table et jets enregistrés par participant.
+- Jets publics, privés ou cachés au lanceur ; chuchotements (`/w`). Destinataires choisis par le serveur.
+- Réglages de campagne : vitesse, pièges, dégâts, vision, barres de PV, PV des créatures, pause des déplacements.
+- Barres de PV, manche et centrage dans l'ordre d'initiative.
+- Pions verrouillés, créatures dupliquées, états personnalisés, états sans limite de durée.
+- Pièges et zones réglables au clic droit, dégâts par formule.
+- Notes de carte réservées au MJ ; son du signal d'attention, désactivable.
+
+### Modifié
+- Tirages par le générateur cryptographique de Node.js.
+- L'export de campagne contient les réglages et les états personnalisés, pas les jets enregistrés.
+
+### Corrigé
+- Panneau des pièges : changer la difficulté ou masquer un piège créait un doublon ; « Réarmer » ne fonctionnait pas.
+- Un glisser de caméra au bouton droit n'ouvre plus de menu sous Windows.
+- Textes des états et pièges échappés dans l'interface.
+- Les joueurs voient le symbole des créatures au lieu de leur initiale.
+- « Retirer tous les pièges » envoyait un mauvais identifiant de salle depuis un des deux boutons.
+- Les titres, textes et noms saisis par les joueurs sont échappés dans l'enquête et la liste des héros.
+
+---
+
+## [v1.2.0] - 2026-12-27
+
+### Ajouté
+- Dés pour les joueurs (boutons et `/r`), lancés en leur nom.
+- Créatures dans l'initiative avec modificateur ; ordre conservé entre les manches et modifiable, tour précédent, fin de combat. Les créatures cachées ne sont pas révélées aux joueurs.
+- Édition d'un pion au clic droit : PV, nom, taille, illustration, modificateur.
+- Accès par le réseau local (`ALLOW_LAN`), adresses affichées au démarrage, lien d'invitation, guide de tunnel.
+- Fichier LICENSE (ISC).
+
+### Modifié
+- Exploration libre hors combat ; déplacements du MJ sans limite de vitesse, à travers les murs avec `Maj`.
+- Téléporteurs déclenchés par le serveur : ils fonctionnent enfin pour les joueurs, qui n'en reçoivent pas la position.
+- Chacun peut effacer ses propres traits de craie.
+- Styles, polices et confettis servis localement : aucune requête vers Internet.
+- `start.sh` et `start.bat` lancent `npm start` ; `npm run dev` utilise `node --watch` (nodemon retiré). Node.js 20.9 minimum.
+
+### Corrigé
+- Erreur `cumulativeDistPx` qui interrompait le dessin de la carte pendant un glisser.
+- Onglet actif illisible ; retour forcé à l'onglet Équipe 500 ms après la connexion.
+- Dépendances de production mises à jour (`npm audit --omit=dev` : aucune alerte).
+
+---
+
 ## [v1.1.0] - 2026-11-11
 
 - Réorganisation du stockage, des sessions et des médias ; outil hors ligne de migration des médias legacy avec simulation par défaut, formats limités et sauvegarde préalable. Voir le [guide d'exploitation](docs/OPERATIONS.md) pour les limites et précautions.

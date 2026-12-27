@@ -1,14 +1,15 @@
 {
   "name": "foundry-lite",
-  "version": "1.1.0",
-  "description": "",
-  "main": "index.js",
+  "version": "1.5.0",
+  "description": "Table virtuelle de jeu de rôle, gratuite, légère et auto-hébergée",
+  "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "nodemon server.js",
+    "dev": "node --watch server.js",
     "test": "node --test test/*.test.js",
     "test:e2e": "playwright test",
-    "campaign:admin": "node scripts/campaign-admin.js"
+    "campaign:admin": "node scripts/campaign-admin.js",
+    "campaign:rollback": "node scripts/campaign-rollback.js"
   },
   "keywords": [],
   "author": "",
@@ -19,11 +20,15 @@
     "express": "^5.3.0",
     "multer": "^2.4.0",
     "sharp": "^0.35.5",
-    "socket.io": "^4.8.4"
+    "socket.io": "^4.8.4",
+    "yauzl": "^3.4.0",
+    "yazl": "^3.3.1"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.0",
-    "nodemon": "^3.1.14",
     "socket.io-client": "^4.8.4"
+  },
+  "engines": {
+    "node": ">=20.9"
   }
 }

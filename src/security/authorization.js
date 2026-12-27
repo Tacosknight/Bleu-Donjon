@@ -1,12 +1,12 @@
 'use strict';
 const { captureBefore } = require('./commandJournal');
 const MEMBER_EVENTS = new Set([
-  'char:create', 'char:rename', 'char:roll_stats', 'char:get_all', 'chat:message',
-  'inv:add_item', 'inv:remove_item', 'inv:update_qty', 'map:get_state', 'map:move_token', 'map:explore_fog',
+  'char:create', 'char:rename', 'char:roll_stats', 'char:get_all', 'chat:message', 'chat:history',
+  'inv:add_item', 'inv:remove_item', 'inv:update_qty', 'map:get_state', 'map:move_token', 'map:explore_fog', 'map:drag_token', 'campaign:sync',
   'turn:finish', 'map:measure', 'map:clear_measure', 'map:toggle_door', 'map:toggle_torch',
   'token:get_conditions_catalogue', 'scene:list', 'scene:trigger_teleporter', 'investigation:get',
   'investigation:add_clue', 'investigation:add_deduction', 'investigation:add_link',
-  'draw:stroke', 'map:ping', 'prop:trigger_door', 'prop:export_investigation', 'history:list'
+  'draw:stroke', 'draw:erase', 'draw:clear', 'dice:roll', 'dice:saved_list', 'dice:save', 'dice:delete', 'map:ping', 'prop:trigger_door', 'prop:export_investigation', 'history:list'
 ]);
 const BOOTSTRAP = new Set(['room:create', 'room:join']);
 // One command queue per server instance: gameplay and its journal finish before
@@ -26,6 +26,8 @@ function authorize(event, socket, data, services) {
   const room = roomManager.rooms.get(roomId);
   if (room?._restoring) throw new Error('Restauration en cours.');
   if (data?.epoch && data.epoch !== room.epoch) throw new Error('État périmé. Rechargez la campagne.');
+  // La scène a pu changer pendant que la commande voyageait : elle visait l'ancienne.
+  if (data?.onScene && room && data.onScene !== room.activeSceneId) throw new Error('La scène vient de changer : action annulée.');
   if (membership.role === 'mj') return;
   if (!MEMBER_EVENTS.has(event)) throw new Error('Action réservée au MJ.');
   const character = room.characters.find(c => c.ownerId === identityId);
@@ -88,4 +90,11 @@ function installGuard(socket, services, project = value => value, afterCommand =
     });
   };
 }
-module.exports = { authorize, installGuard, MEMBER_EVENTS, drainCommands: services => commandQueues.get(services) || Promise.resolve() };
+/** Pour les requêtes HTTP : même file que les commandes de jeu, jamais au milieu de l'une d'elles. */
+function runExclusive(services, action) {
+  const previous = commandQueues.get(services) || Promise.resolve();
+  const pending = previous.then(action, action);
+  commandQueues.set(services, pending.catch(() => {}));
+  return pending;
+}
+module.exports = { authorize, installGuard, runExclusive, MEMBER_EVENTS, drainCommands: services => commandQueues.get(services) || Promise.resolve() };

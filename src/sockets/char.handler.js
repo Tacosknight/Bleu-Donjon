@@ -1,3 +1,4 @@
+const { assertUnchanged } = require('../rules/conflicts');
 
 /**
  * Paquetages de départ stricts par Classe :
@@ -93,7 +94,7 @@ function registerCharHandlers(io, socket, { roomManager, roomService, tools }) {
         desc: item.type === 'spell' ? 'Capacité innée de classe' : 'Équipement de départ',
         imgUrl: null
       }));
-      roomManager.triggerAutoSave();
+      roomManager.triggerAutoSave(roomId);
 
       const allCharacters = roomManager.getCharacters(roomId);
 
@@ -144,7 +145,7 @@ function registerCharHandlers(io, socket, { roomManager, roomService, tools }) {
       const oldName = character.name;
       character.name = newName;
       roomObj.updatedAt = new Date().toISOString();
-      roomManager.triggerAutoSave();
+      roomManager.triggerAutoSave(roomId);
 
       const allCharacters = roomManager.getCharacters(roomId);
 
@@ -297,6 +298,7 @@ function registerCharHandlers(io, socket, { roomManager, roomService, tools }) {
         throw new Error('Action non autorisée : seul le Maître du Jeu peut modifier les fiches de personnages.');
       }
 
+      assertUnchanged(roomManager.getRoom(roomId).characters[Number(slot)], data.expect);
       const updatedCharacter = roomManager.updateCharacterFull(roomId, slot, fields);
 
       const payload = {
@@ -316,7 +318,7 @@ function registerCharHandlers(io, socket, { roomManager, roomService, tools }) {
     } catch (error) {
       console.error(`[CharHandler Error] Échec update_full (${socket.id}) :`, error.message);
       if (typeof callback === 'function') {
-        callback({ success: false, error: error.message });
+        callback({ success: false, error: error.message, ...(error.current && { current: error.current }) });
       }
     }
   });

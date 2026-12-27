@@ -42,7 +42,7 @@ test('uploads sanitized images and enforces reference visibility', async t => {
   const get = identity => fetch(base + url, { headers: { 'x-identity': identity } });
   assert.equal((await get('player')).status, 404);
   assert.equal((await get('outsider')).status, 403);
-  const gm = await get('gm'); assert.equal(gm.status, 200); assert.equal(gm.headers.get('cache-control'), 'private, no-store'); assert.equal(gm.headers.get('x-content-type-options'), 'nosniff');
+  const gm = await get('gm'); assert.equal(gm.status, 200); assert.equal(gm.headers.get('cache-control'), 'private, max-age=604800, immutable'); assert.equal(gm.headers.get('vary'), 'Cookie'); assert.equal((await get('outsider')).headers.get('cache-control'), 'private, no-store'); assert.equal(gm.headers.get('x-content-type-options'), 'nosniff');
   room.map.backgroundUrl = url;
   assert.equal((await get('player')).status, 200);
   room.map.backgroundUrl = null;

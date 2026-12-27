@@ -6,6 +6,7 @@ const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const sharp = require('sharp');
 const CampaignRepository = require('../src/persistence/CampaignRepository');
+const { openMigrated } = require('../src/persistence/CampaignStore');
 const { DEFAULT_MAX_BYTES, DEFAULT_QUOTA } = require('../src/services/assetService');
 
 const usage = 'Usage: node scripts/migrate-legacy-media.js --data-directory DIR --uploads-directory DIR [--apply]\nOffline only: stop the server and all other processes using these directories.';
@@ -66,8 +67,9 @@ async function main(argv) {
   await optionalDirectory(assetsDir);
   await optionalDirectory(backupDir);
   const roomsFile = path.join(dataDir, 'rooms.json');
-  const original = await readRegular(roomsFile);
-  const { envelope } = CampaignRepository.parseDocument(original.toString('utf8'));
+  const migrated = await openMigrated(dataDir); // v1.5 et suivantes : un dossier par campagne
+  const original = migrated ? null : await readRegular(roomsFile);
+  const envelope = migrated ? { revision: 0, rooms: migrated.rooms } : CampaignRepository.parseDocument(original.toString('utf8')).envelope;
   if (envelope.revision === Number.MAX_SAFE_INTEGER) throw new Error('Campaign revision cannot be incremented');
   const plans = [];
   for (const [roomId, room] of Object.entries(envelope.rooms)) {
@@ -102,7 +104,7 @@ async function main(argv) {
   for (const plan of plans) console.log(`${JSON.stringify(plan.roomId)} ${plan.ref} -> ${plan.id}`);
   if (!args['--apply']) { console.log('Dry run only; no files changed. IDs will differ on apply.'); return; }
   // Recheck the source before making any changes. All writers must be stopped.
-  if (!(await readRegular(roomsFile)).equals(original)) throw new Error('rooms.json changed during migration');
+  if (original && !(await readRegular(roomsFile)).equals(original)) throw new Error('rooms.json changed during migration');
   await fs.mkdir(assetsDir, { recursive: true, mode: 0o700 });
   await directory(assetsDir);
   for (const plan of plans) {
@@ -111,6 +113,11 @@ async function main(argv) {
     if (Object.hasOwn(room.assets, plan.id)) throw new Error('Asset ID collision');
     await fs.writeFile(path.join(assetsDir, `${plan.id}.webp`), plan.output, { flag: 'wx', mode: 0o600 });
     room.assets[plan.id] = { id: plan.id, size: plan.output.length, contentType: 'image/webp', createdAt: new Date().toISOString() };
+  }
+  if (migrated) {
+    for (const roomId of new Set(plans.map(plan => plan.roomId))) await migrated.store.save(roomId, envelope.rooms[roomId]);
+    console.log(`Migrated ${plans.length} campaign media references. Previous campaign files kept in their backups/ directory; source media unchanged.`);
+    return;
   }
   envelope.revision++;
   const repo = new CampaignRepository(roomsFile, { retention: Number.MAX_SAFE_INTEGER });

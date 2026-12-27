@@ -36,6 +36,9 @@ function createUploadRouter({ roomManager, roomService, sessions, assetService }
   router.get('/assets/:id', headers, authenticate, async (req, res) => {
     try {
       const data = await assetService.get(req.assetRoomId, req.assetIdentityId, req.params.id);
+      // Une image ne change jamais sous le même identifiant : inutile de la retélécharger.
+      // « private » et « Vary » la réservent au navigateur et à la session qui l'ont obtenue.
+      res.set('Cache-Control', 'private, max-age=604800, immutable').set('Vary', 'Cookie');
       res.type('image/webp').send(data);
     } catch (err) { respondError(res, err); }
   });

@@ -3,6 +3,7 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const CampaignRepository = require('../src/persistence/CampaignRepository');
+const { openMigrated } = require('../src/persistence/CampaignStore');
 
 const usage = 'Usage: node scripts/campaign-admin.js --data-directory DIR --campaign ID --identity ID [--apply]\nOffline only: stop the server and all other processes using this data directory.';
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -26,6 +27,17 @@ function argumentsFrom(argv) {
   return result;
 }
 
+function assign(room, campaign, identity, apply) {
+  // Any access record is ambiguous, including a malformed or ownerless one.
+  if (Object.hasOwn(room, 'access')) throw new Error('Campaign already has an access record; refusing assignment');
+  if (!apply) {
+    console.log(`Dry run: would assign campaign ${JSON.stringify(campaign)} to identity ${JSON.stringify(identity)} as owner and MJ. No files changed.`);
+    return false;
+  }
+  room.access = { ownerId: identity, members: { [identity]: { role: 'mj' } }, invitations: {} };
+  return true;
+}
+
 async function main(argv) {
   if (argv.length === 1 && argv[0] === '--help') { console.log(usage); return; }
   const args = argumentsFrom(argv);
@@ -35,6 +47,17 @@ async function main(argv) {
   if (!isObject(identities) || identities.version !== 1 || !isObject(identities.identities) || !isObject(identities.sessions) ||
       !Object.hasOwn(identities.identities, identity) || !isObject(identities.identities[identity])) {
     throw new Error('Identity storage invalid or identity not found');
+  }
+  const campaign = args['--campaign'];
+  const migrated = await openMigrated(dir);
+  if (migrated) {
+    const room = Object.hasOwn(migrated.rooms, campaign) && migrated.rooms[campaign];
+    if (!room) throw new Error('Campaign not found');
+    if (assign(room, campaign, identity, args['--apply'])) {
+      await migrated.store.save(campaign, room);
+      console.log(`Assigned campaign ${JSON.stringify(campaign)} to identity ${JSON.stringify(identity)}. Previous state kept in ${path.dirname(migrated.store.file(campaign, 'backups/x'))}.`);
+    }
+    return;
   }
   const file = path.join(dir, 'rooms.json');
   // load() otherwise treats a missing file as an empty store.
@@ -51,17 +74,10 @@ async function main(argv) {
   let envelope;
   try { envelope = await repository.load(); }
   finally { repository.fs = originalFs; repository.writeExclusive = writeExclusive; repository.syncDir = syncDir; }
-  const campaign = args['--campaign'];
   if (!Object.hasOwn(envelope.rooms, campaign)) throw new Error('Campaign not found');
   const room = envelope.rooms[campaign];
-  // Any access record is ambiguous, including a malformed or ownerless one.
-  if (Object.hasOwn(room, 'access')) throw new Error('Campaign already has an access record; refusing assignment');
   if (envelope.revision === Number.MAX_SAFE_INTEGER) throw new Error('Campaign revision cannot be incremented');
-  if (!args['--apply']) {
-    console.log(`Dry run: would assign campaign ${JSON.stringify(campaign)} to identity ${JSON.stringify(identity)} as owner and MJ. No files changed.`);
-    return;
-  }
-  room.access = { ownerId: identity, members: { [identity]: { role: 'mj' } }, invitations: {} };
+  if (!assign(room, campaign, identity, args['--apply'])) return;
   envelope.revision++;
   await repository.save(envelope);
   console.log(`Assigned campaign ${JSON.stringify(campaign)} to identity ${JSON.stringify(identity)}. Original rooms.json backed up in ${repository.backupDir}.`);

@@ -47,14 +47,13 @@ class AssetService {
     // Check again after decoding in case membership changed during the await.
     this.authorize(roomId, identityId);
     const assets = room.assets || (room.assets = {});
-    const used = Object.values(assets).reduce((total, asset) => total + (Number.isSafeInteger(asset?.size) && asset.size >= 0 ? asset.size : this.quota), 0);
-    if (used + output.length > this.quota) throw fail(413, 'Quota de campagne dépassé');
+    if (this.used(room) + output.length > this.quota) throw fail(413, 'Quota de campagne dépassé');
     const id = randomUUID();
     const filename = `${id}.webp`;
     const target = path.join(this.directory, filename);
     await fs.writeFile(target, output, { flag: 'wx', mode: 0o600 });
     assets[id] = { id, size: output.length, contentType: 'image/webp', createdAt: new Date().toISOString() };
-    try { await this.roomManager.persist(); }
+    try { await this.roomManager.persist(roomId); }
     catch (error) { delete assets[id]; await fs.rm(target, { force: true }); throw error; }
     return { assetId: id, url: urlFor(roomId, id) };
   }
@@ -65,6 +64,23 @@ class AssetService {
     try { return await fs.readFile(path.join(this.directory, `${id}.webp`)); }
     catch (error) { if (error.code === 'ENOENT') throw fail(404, 'Asset introuvable'); throw error; }
   }
+  used(room) {
+    return Object.values(room.assets || {}).reduce((total, asset) => total + (Number.isSafeInteger(asset?.size) && asset.size >= 0 ? asset.size : this.quota), 0);
+  }
+  fileOf(id) { if (!validId(id)) throw new Error('Identifiant invalide'); return path.join(this.directory, `${id}.webp`); }
+  /** Image venue d'une archive : vérifiée, puis gardée telle quelle pour ne pas la dégrader. */
+  async importFile(buffer) {
+    try {
+      const image = sharp(buffer, { limitInputPixels: this.maxPixels, animated: true, failOn: 'warning' });
+      const meta = await image.metadata();
+      if (meta.format !== 'webp' || (meta.pages || 1) !== 1 || !meta.width || !meta.height) throw new Error('unsupported');
+      await image.stats();
+    } catch (_) { throw fail(400, 'L’archive contient une image invalide.'); }
+    const id = randomUUID();
+    await fs.writeFile(this.fileOf(id), buffer, { flag: 'wx', mode: 0o600 });
+    return { id, size: buffer.length, contentType: 'image/webp', createdAt: new Date().toISOString() };
+  }
+  async removeFiles(ids) { for (const id of ids) if (validId(id)) await fs.rm(this.fileOf(id), { force: true }); }
   visible(room, identityId, url) {
     const map = projectMap(room, { role: 'player', identityId });
     if (map.backgroundUrl === url) return true;
@@ -78,4 +94,4 @@ class AssetService {
   }
 }
 
-module.exports = { AssetService, DEFAULT_MAX_BYTES, DEFAULT_QUOTA };
+module.exports = { AssetService, urlFor, validId, fail, DEFAULT_MAX_BYTES, DEFAULT_QUOTA };

@@ -1,0 +1,299 @@
+'use strict';
+
+// Plateau de dés, chuchotements, réglages de campagne et éditeurs du MJ.
+(() => {
+  const { el, button, field, selectField, dialog, ask, emit, run } = window.VttUI;
+  const small = (text, action, label) => {
+    const node = el('button', text, 'btn btn-s');
+    node.type = 'button';
+    if (label) { node.title = label; node.setAttribute('aria-label', label); }
+    node.addEventListener('click', action);
+    return node;
+  };
+  const checkbox = (text, checked) => {
+    const label = el('label', null, 'check');
+    const control = document.createElement('input');
+    control.type = 'checkbox';
+    control.checked = checked;
+    label.append(control, el('span', text));
+    return { label, control };
+  };
+  const textArea = (label, value, max) => {
+    const wrapper = el('label', null, 'field');
+    const control = el('textarea', null, 'input');
+    control.rows = 5;
+    control.maxLength = max;
+    control.value = value || '';
+    wrapper.append(el('span', label, 'label'), control);
+    return { wrapper, control };
+  };
+
+  // --- Plateau de dés -------------------------------------------------------
+  const tray = document.getElementById('dice-tray');
+  const toggle = document.getElementById('btn-dice-tray');
+  toggle.addEventListener('click', () => {
+    const open = tray.classList.toggle('hidden') === false;
+    toggle.setAttribute('aria-expanded', String(open));
+    if (open) refreshSaved();
+  });
+  const status = el('p', '', 'tray-status');
+  status.setAttribute('role', 'status');
+
+  const formula = field('Formule');
+  formula.control.maxLength = 120;
+  formula.control.placeholder = '1d20+1d4+2';
+  const compose = change => { formula.control.value = change(formula.control.value.replace(/\s+/g, '').toLowerCase()); };
+  /** Ajoute un dé, en cumulant avec le dernier terme identique : d6, d6 → 2d6. */
+  const addDie = sides => compose(text => {
+    const last = text.match(/^(.*?)(\d*)d(\d+)$/);
+    if (last && Number(last[3]) === sides) return `${last[1]}${(Number(last[2]) || 1) + 1}d${sides}`;
+    return `${text}${text ? '+' : ''}1d${sides}`;
+  });
+  const addModifier = delta => compose(text => {
+    const last = text.match(/^(.*[^+-])([+-]\d+)$/);
+    const value = (last ? Number(last[2]) : 0) + delta;
+    const base = last ? last[1] : text || '1d20';
+    return value ? `${base}${value > 0 ? '+' : ''}${value}` : base;
+  });
+  /** Transforme le premier d20 (ou en crée un) en jet avec avantage ou désavantage. */
+  const twist = keep => compose(text => {
+    const source = text || '1d20';
+    const d20 = /(^|[+-])\d*d20(?:k[hl]1)?(?=$|[+-])/;
+    return d20.test(source) ? source.replace(d20, (_, before) => `${before}2d20${keep}1`) : `2d20${keep}1+${source}`;
+  });
+
+  const dice = el('div', null, 'segments');
+  for (const sides of [4, 6, 8, 10, 12, 20, 100]) dice.append(small(`d${sides}`, () => addDie(sides), `Ajouter un d${sides}`));
+  const modifiers = el('div', null, 'segments');
+  modifiers.append(small('−1', () => addModifier(-1), 'Modificateur moins 1'), small('+1', () => addModifier(1), 'Modificateur plus 1'),
+    small('Avantage', () => twist('kh')), small('Désavantage', () => twist('kl')), small('Effacer', () => { formula.control.value = ''; }));
+
+  const visibility = selectField('Qui voit le résultat ?', [['public', 'Toute la table'], ['private', 'Moi et le MJ'], ['blind', 'Le MJ seulement']]);
+  // Les dés du panneau et la commande /r suivent le même choix.
+  window.diceVisibility = () => visibility.control.value;
+  visibility.control.addEventListener('change', () => {
+    toggle.textContent = { public: 'Composer un jet', private: 'Jets : moi et le MJ', blind: 'Jets : MJ seulement' }[visibility.control.value];
+  });
+
+  const name = field('Nom, pour l’enregistrer');
+  name.control.maxLength = 60;
+  const saved = el('ul', null, 'dialog-list');
+  const drawSaved = rolls => {
+    saved.replaceChildren(...rolls.map(item => {
+      const row = el('li', null, 'dialog-row');
+      const roll = small('Lancer', () => emitDiceRoll(item.formula, { visibility: item.visibility, label: item.name }), `Lancer ${item.name}`);
+      const text = el('span', item.name);
+      text.append(el('small', `${item.formula}${{ private: ', moi et le MJ', blind: ', MJ seulement' }[item.visibility] || ''}`));
+      const remove = small('', run(status, async () => {
+        if (confirm(`Supprimer le jet « ${item.name} » ?`)) drawSaved((await ask('dice:delete', { rollId: item.id })).rolls);
+      }), `Supprimer ${item.name}`);
+      remove.className = 'btn-icon btn-icon-s';
+      remove.innerHTML = Icons.html('trash');
+      row.append(text, roll, remove);
+      return row;
+    }));
+    if (!rolls.length) saved.append(el('li', 'Aucun jet enregistré.', 'hint'));
+  };
+  const refreshSaved = run(status, async () => drawSaved((await ask('dice:saved_list')).rolls));
+  const roll = () => {
+    if (!formula.control.value.trim()) formula.control.value = '1d20';
+    emitDiceRoll(formula.control.value);
+  };
+  formula.control.addEventListener('keydown', event => { if (event.key === 'Enter') roll(); });
+  const actions = el('div', null, 'actions');
+  actions.append(button('Lancer', roll), button('Enregistrer ce jet', run(status, async () => {
+    const { rolls } = await ask('dice:save', { roll: { name: name.control.value, formula: formula.control.value, visibility: visibility.control.value } });
+    name.control.value = '';
+    drawSaved(rolls);
+  })));
+  actions.firstChild.classList.add('btn-primary');
+  const sounds = checkbox('Sons (tour, signal)', soundsEnabled());
+  sounds.control.addEventListener('change', () => localStorage.setItem('vtt-sounds', sounds.control.checked ? 'on' : 'off'));
+  tray.append(dice, modifiers, formula.wrapper, visibility.wrapper, name.wrapper, actions, status, el('h3', 'Jets enregistrés'), saved, sounds.label);
+
+  window.showDiceToast = result => {
+    const text = `${result.sender}${result.label ? `, ${result.label}` : ''} : ${result.formula} = ${result.blind ? 'résultat caché' : result.total}`;
+    // Le journal suffit quand il est visible ; le composeur le recouvre en partie.
+    if (!tray.classList.contains('hidden')) status.textContent = text;
+    else if (document.body.classList.contains('dock-closed')) notify(text);
+  };
+
+  // --- Chuchotements --------------------------------------------------------
+  const whisper = document.getElementById('chat-whisper');
+  const recipients = () => {
+    const list = CURRENT_ROLE === 'mj' ? [] : [['mj', 'Maître du Jeu']];
+    const seen = new Set([myMemberId]);
+    for (const user of tableMembers) if (user.role !== 'mj' && !seen.has(user.memberId)) { seen.add(user.memberId); list.push([user.memberId, user.username]); }
+    return list;
+  };
+  /** Destinataire du menu, ou de la commande « /w nom message ». */
+  window.resolveWhisper = text => {
+    if (!/^\/w(\s|$)/i.test(text)) return { text, to: whisper.value || undefined };
+    const rest = text.slice(2).trim(), lower = rest.toLowerCase();
+    const names = recipients().flatMap(([id, label]) => id === 'mj' ? [[id, 'mj'], [id, label]] : [[id, label]]).sort((a, b) => b[1].length - a[1].length);
+    const match = names.find(([, label]) => lower.startsWith(`${label.toLowerCase()} `));
+    if (!match) return { error: 'Usage : /w nom message. Destinataire introuvable à la table.' };
+    return { to: match[0], text: rest.slice(match[1].length).trim() };
+  };
+
+  // --- Réglages de campagne -------------------------------------------------
+  const OPTIONS = [
+    ['speedLimit', 'Limiter la vitesse des héros'],
+    ['traps', 'Déclencher et détecter les pièges automatiquement'],
+    ['damage', 'Appliquer automatiquement les dégâts et états des pièges et zones'],
+    ['vision', 'Limiter la vue des joueurs (murs, lumière, brouillard)'],
+    ['hpBars', 'Afficher les barres de PV'],
+    ['monsterHp', 'Montrer aux joueurs les PV des créatures'],
+    ['movementPaused', 'Suspendre les déplacements des joueurs']
+  ];
+  const settingsUI = () => {
+    const d = dialog('Réglages de campagne');
+    d.body.append(el('p', 'Appliqués aussitôt à toute la table et conservés avec la campagne. Vision coupée : les joueurs voient la carte entière, sauf les éléments cachés ou invisibles.', 'hint'));
+    const inputs = new Map();
+    const change = values => run(d.status, async () => {
+      try { await emit('campaign:update_settings', { settings: values() }); }
+      finally { for (const [key, input] of inputs) input.checked = campaignSettings[key]; }
+    });
+    for (const [key, text] of OPTIONS) {
+      const { label, control } = checkbox(text, campaignSettings[key]);
+      inputs.set(key, control);
+      control.addEventListener('change', change(() => ({ [key]: control.checked })));
+      d.body.append(label);
+    }
+    d.body.append(button('Couper les 4 automatisations', change(() => ({ speedLimit: false, traps: false, damage: false, vision: false }))));
+  };
+  const settingsEntry = button('Réglages', settingsUI);
+  settingsEntry.className = 'menu-item';
+  document.getElementById('campaign-menu-items').prepend(settingsEntry);
+
+  const banner = document.getElementById('movement-paused');
+  const pause = document.getElementById('btn-pause-movement');
+  pause.addEventListener('click', () => emit('campaign:update_settings', { settings: { movementPaused: !campaignSettings.movementPaused } }).catch(error => notify(error.message)));
+
+  // --- États personnalisés --------------------------------------------------
+  const conditionsUI = () => {
+    const d = dialog('États personnalisés');
+    const label = field('Nom');
+    label.control.maxLength = 40;
+    const icon = field('Symbole (une lettre, un chiffre ou un émoji)');
+    icon.control.maxLength = 8;
+    icon.control.value = '!';
+    const color = field('Couleur', 'color');
+    color.control.value = '#f59e0b';
+    const desc = field('Description (facultative)');
+    desc.control.maxLength = 200;
+    const list = el('ul', null, 'dialog-list');
+    const draw = () => {
+      list.replaceChildren(...customConditions.map(item => {
+        const row = el('li', null, 'dialog-row');
+        const swatch = el('i', null, 'swatch');
+        swatch.style.setProperty('--hero', item.color);
+        const title = el('span', item.name);
+        row.append(swatch);
+        row.append(title, button('Supprimer', run(d.status, async () => {
+          await emit('condition:delete', { conditionId: item.id });
+          customConditions = customConditions.filter(c => c.id !== item.id);
+          draw();
+          refreshConditionsModalUI();
+        })));
+        return row;
+      }));
+      if (!customConditions.length) list.append(el('li', 'Aucun état personnalisé.', 'hint'));
+    };
+    d.body.append(label.wrapper, icon.wrapper, color.wrapper, desc.wrapper, button('Créer l’état', run(d.status, async () => {
+      const { condition } = await emit('condition:create', { condition: { name: label.control.value, icon: icon.control.value, color: color.control.value, desc: desc.control.value } });
+      if (!customConditions.some(c => c.id === condition.id)) customConditions = [...customConditions, condition];
+      label.control.value = desc.control.value = '';
+      draw();
+      refreshConditionsModalUI();
+    })), list);
+    draw();
+  };
+  const conditionsButton = small('Créer un état', conditionsUI);
+  document.getElementById('modal-conditions-catalogue-grid').insertAdjacentElement('afterend', conditionsButton);
+
+  // --- Notes, pièges et zones ----------------------------------------------
+  window.openNoteEditor = note => {
+    if (CURRENT_ROLE !== 'mj') return;
+    const d = dialog(note.id ? 'Note du MJ' : 'Nouvelle note du MJ');
+    const text = textArea('Texte (visible par le MJ seulement)', note.text, 2000);
+    const row = el('div', null, 'actions');
+    row.append(button('Enregistrer', run(d.status, async () => {
+      if (note.id) await emit('note:update', { noteId: note.id, fields: { text: text.control.value } });
+      else await emit('note:add', { note: { x: note.x, y: note.y, text: text.control.value } });
+      d.box.close();
+    })));
+    if (note.id) row.append(button('Supprimer', run(d.status, async () => {
+      if (!confirm('Supprimer cette note ?')) return;
+      await emit('note:remove', { noteId: note.id });
+      d.box.close();
+    })));
+    d.body.append(text.wrapper, row);
+    text.control.focus();
+  };
+
+  window.openMapElementEditor = item => {
+    if (CURRENT_ROLE !== 'mj') return;
+    const { traps = [], zones = [], notes = [] } = tacticalMapState;
+    if (notes.some(n => n.id === item.id)) return window.openNoteEditor(item);
+    const isTrap = traps.some(t => t.id === item.id);
+    if (!isTrap && !zones.some(z => z.id === item.id)) return;
+    const effect = isTrap ? item : item.effect || {};
+    const harmful = isTrap ? item.subType !== 'secret_passage' : item.type === 'hazard';
+    const d = dialog(isTrap ? 'Régler le piège' : 'Régler la zone');
+    const label = field('Nom');
+    label.control.maxLength = 80;
+    label.control.value = item.name || item.label || '';
+    d.body.append(label.wrapper);
+    let dc, damage, condition;
+    if (isTrap) {
+      dc = field('Difficulté de détection (DD)', 'number');
+      dc.control.min = 1;
+      dc.control.max = 99;
+      dc.control.value = item.dc ?? 12;
+      d.body.append(dc.wrapper);
+    }
+    if (harmful) {
+      damage = field('Dégâts (nombre ou formule, ex. 2d6+1)');
+      damage.control.maxLength = 40;
+      damage.control.value = effect.damage || 0;
+      condition = selectField('État infligé', [['', 'Aucun'], ...[...RPG_CONDITIONS_CATALOGUE, ...customConditions].map(c => [c.id, c.name])]);
+      condition.control.value = effect.condition || '';
+      d.body.append(damage.wrapper, condition.wrapper);
+    }
+    d.body.append(button('Enregistrer', run(d.status, async () => {
+      const fields = { name: label.control.value };
+      if (dc) fields.dc = Number(dc.control.value);
+      if (harmful) Object.assign(fields, { damage: damage.control.value, condition: condition.control.value || null });
+      if (isTrap) await emit('map:update_trap', { trapId: item.id, fields });
+      else await emit('map:update_zone', { zoneId: item.id, fields });
+      d.box.close();
+    })));
+  };
+
+  // --- Synchronisation ------------------------------------------------------
+  const refresh = () => {
+    const isGM = CURRENT_ROLE === 'mj';
+    banner.classList.toggle('hidden', !campaignSettings.movementPaused);
+    const paused = campaignSettings.movementPaused;
+    const label = paused ? 'Rendre les déplacements aux joueurs' : 'Suspendre les déplacements des joueurs';
+    pause.innerHTML = Icons.html(paused ? 'play' : 'pause');
+    pause.title = label;
+    pause.setAttribute('aria-label', label);
+    pause.setAttribute('aria-pressed', String(paused));
+    conditionsButton.classList.toggle('hidden', !isGM);
+    const chosen = whisper.value;
+    const choices = [['', 'Toute la table'], ...recipients().map(([id, label]) => [id, `${label} seulement`])];
+    // Destinataire parti : ne jamais rebasculer un chuchotement vers toute la table.
+    if (!choices.some(([id]) => id === chosen)) choices.push([chosen, 'Destinataire parti']);
+    whisper.replaceChildren(...choices.map(([value, text]) => {
+      const option = el('option', text);
+      option.value = value;
+      return option;
+    }));
+    whisper.value = chosen;
+    window.renderInitiativePanel();
+  };
+  window.addEventListener('campaign-options', refresh);
+  refresh();
+})();

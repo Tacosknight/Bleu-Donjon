@@ -1,7 +1,8 @@
 'use strict';
 const {distance,lineOfSight,visionRadius} = require('../rules/tactical');
+const {settingsOf} = require('../rules/settings');
 const pick=(o,keys)=>Object.fromEntries(keys.filter(k=>o && Object.hasOwn(o,k)).map(k=>[k,o[k]]));
-const tokenKeys=['id','type','slot','name','x','y','size','color','image','imageUrl','hp','maxHp','conditions','hasTorch','torchRadius','visionRadius'];
+const tokenKeys=['id','type','slot','name','x','y','size','color','image','imageUrl','hp','maxHp','conditions','hasTorch','torchRadius','visionRadius','locked','icon'];
 const wallKeys=['id','x1','y1','x2','y2','wallType','blocksLight','blocksMovement','isOpen','isLocked'];
 const trapKeys=['id','x','y','r','label','type','subType','revealed','triggered','disarmed'];
 const zoneKeys=['id','x','y','w','h','r','shape','type','subType','color','label'];
@@ -10,6 +11,8 @@ function own(room,viewer) {
   return (room.map?.tokens||[]).find(t=>t.type==='player' && c && t.slot===c.slot);
 }
 function visible(room,viewer,object) {
+  // Vision désactivée : le MJ montre toute la carte, hors éléments cachés.
+  if(!settingsOf(room).vision) return Number.isFinite(object?.x) && Number.isFinite(object?.y);
   const t=own(room,viewer), map=room.map||{};
   if(!t || !Number.isFinite(object?.x) || !Number.isFinite(object?.y)) return false;
   const c=(room.characters||[]).find(c=>c.slot===t.slot);
@@ -19,9 +22,12 @@ function projectMap(room,viewer) {
   const map=room?.map||{};
   if(viewer?.role==='mj'||viewer?.role==='gm') return structuredClone(map);
   const out=pick(map,['id','name','backgroundUrl','lightingMode','fogEnabled','gridSize','snapToGrid','activeSceneId']);
+  const settings=settingsOf(room);
+  if(!settings.vision) out.fogEnabled=false;
   const mine=own(room,viewer);
   out.tokens=(map.tokens||[]).filter(t=>t===mine || (!t.invisible && !t.hidden && !(t.conditions||[]).some(c=>c==='invisible' || c?.id==='invisible' || c?.type==='invisible') && visible(room,viewer,t))).map(t=>{
     const safe=pick(t,tokenKeys);
+    if(!settings.monsterHp && t.type!=='player') { delete safe.hp; delete safe.maxHp; }
     if (Array.isArray(safe.conditions)) safe.conditions=safe.conditions.map(c=>typeof c === 'string' ? c : pick(c,['id','name','icon','color','desc','duration']));
     return safe;
   });
@@ -33,20 +39,21 @@ function projectMap(room,viewer) {
     if(p.isDocRevealed) prop.revealedDoc=p.revealedDoc;
     return prop;
   });
-  const turnKeys=['slot','name','icon','color','roll','round','orderIndex','totalPlayers','startX','startY','timestamp'];
-  out.currentTurn=map.currentTurn ? pick(map.currentTurn,turnKeys) : null;
-  if(map.turnSystem) {
-    out.turnSystem=pick(map.turnSystem,['round','currentIndex','active']);
-    out.turnSystem.turnOrder=(map.turnSystem.turnOrder||[]).map(t=>pick(t,turnKeys));
-  }
+  // Une créature que le joueur ne voit pas ne doit révéler ni son nom, ni sa présence dans l'ordre.
+  const turnKeys=['id','type','tokenId','slot','name','icon','color','roll','round','startX','startY','timestamp'];
+  const seen=e=>e.type!=='monster' || out.tokens.some(t=>t.id===e.tokenId);
+  const order=(map.turnSystem?.turnOrder||[]).filter(seen);
+  const turn=map.currentTurn;
+  const position=turn ? order.findIndex(e=>(e.id??e.slot)===(turn.id??turn.slot)) : -1;
+  out.currentTurn=!turn ? null : seen(turn)
+    ? {...pick(turn,turnKeys),orderIndex:Math.max(0,position),totalPlayers:order.length}
+    : {type:'monster',slot:null,name:'Adversaire',icon:'',color:'#a8a29e',round:turn.round,timestamp:turn.timestamp};
+  if(map.turnSystem) out.turnSystem={...pick(map.turnSystem,['round','active']),currentIndex:position,turnOrder:order.map(e=>pick(e,turnKeys))};
   out.lights=(map.lights||[]).filter(l=>!l.hidden).map(l=>pick(l,['id','x','y','radius','color','type','label','enabled']));
-  out.revealedAreas=(map.revealedAreas||[]).map(a=>{
-    const area=pick(a,['id','type','x','y','w','h','r']);
-    if(Array.isArray(a.points)) area.points=a.points.map(p=>pick(p,['x','y']));
-    return area;
-  });
+  out.fog={tiles:{...map.fog?.tiles}};
   out.drawings=(map.drawings||[]).filter(d=>!d.hidden).map(d=>{
     const drawing=pick(d,['id','author','color','width','createdAt']);
+    drawing.mine=Boolean(d.ownerId && d.ownerId===viewer?.identityId);
     drawing.points=(d.points||[]).map(p=>pick(p,['x','y']));
     return drawing;
   });
@@ -65,4 +72,4 @@ function projectPayload(payload,viewer,room) {
   if(payload.trap) { const t=map.traps.find(t=>t.id===payload.trap.id); if(!t) return null; out.trap=t; }
   return Object.keys(out).length ? out : null;
 }
-module.exports={projectMap,projectPayload};
+module.exports={projectMap,projectPayload,visible};

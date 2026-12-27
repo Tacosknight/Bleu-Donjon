@@ -1,5 +1,5 @@
 'use strict';
-const { projectMap } = require('./projections');
+const { projectMap, visible } = require('./projections');
 const pick = (o, keys) => Object.fromEntries(keys.filter(k => o && Object.hasOwn(o, k)).map(k => [k, structuredClone(o[k])]));
 const CHARACTER = ['id','slot','name','title','created','raceId','race','raceIcon','classId','class','classIcon','hp','maxHp','energy','maxEnergy','attributes','stats','color','inventory','portraitUrl','imageUrl','movementSpeed','speed','perception'];
 const CLUE = ['id','type','title','content','author','authorRole','color','x','y','image','status','isSealed','sealedBy','unsealedBy','unsealedAt','deductions','createdAt','updatedAt'];
@@ -14,7 +14,7 @@ function stripPrivate(value, retainGameSecrets = false) {
   if (!value || typeof value !== 'object') return value;
   const result = {};
   for (const [key, item] of Object.entries(value)) {
-    if (/^(access|password|recoveryHash|sessions|invitations|ownerId|identityId|socketId|__proto__|constructor|prototype)$/.test(key) || (key === 'secretNotes' && !retainGameSecrets)) continue;
+    if (/^(access|password|recoveryHash|sessions|invitations|savedRolls|ownerId|identityId|socketId|__proto__|constructor|prototype)$/.test(key) || (key === 'secretNotes' && !retainGameSecrets)) continue;
     result[key] = stripPrivate(item, retainGameSecrets);
   }
   return result;
@@ -25,7 +25,9 @@ function project(value, socket, roomManager, event = '') {
   const viewer = { role: socket.data.user?.role, identityId: socket.data.identityId };
   if (!room) return stripPrivate(value);
   if (viewer.role === 'mj') return stripPrivate(value, true);
-  const map = projectMap(room, viewer);
+  // La projection de la carte est coûteuse : calculée une seule fois, et seulement si besoin.
+  let projected;
+  const mapView = () => (projected ||= projectMap(room, viewer));
   const privateEvents = /^(scene:(created|updated|deleted)|library:|room:snapshot:)/;
   if (privateEvents.test(event)) return null;
   if (event === 'history:entry' && value.audience !== 'all') return null;
@@ -37,9 +39,14 @@ function project(value, socket, roomManager, event = '') {
   if (value.link && !linkVisible(value.link)) return null;
   if (event === 'investigation:link_deleted') return null;
   if (event.startsWith('scene:teleporter_')) return null;
+  // Glisser en direct : la position n'est transmise qu'à ceux qui voient cet endroit.
+  if (event === 'map:token_dragged') {
+    if (!mapView().tokens.some(t => t.id === value.tokenId)) return null;
+    return value.end || visible(room, viewer, value) ? stripPrivate(value) : { tokenId: value.tokenId, end: true };
+  }
   const walk = (input, key = '') => {
     if (input == null || typeof input !== 'object') return input;
-    if (key === 'map' || key === 'scene') return structuredClone(map);
+    if (key === 'map' || key === 'scene') return structuredClone(mapView());
     if (key === 'room') return { id: room.id, users: stripPrivate(input.users || []) };
     if (key === 'character') return pick(input, CHARACTER);
     if (key === 'characters') return input.map(c => pick(c, CHARACTER));
@@ -51,20 +58,21 @@ function project(value, socket, roomManager, event = '') {
       const ids = new Set(clues.map(c => c.id));
       return { clues, links: stripPrivate((input.links || []).filter(l => ids.has(l.fromId) && ids.has(l.toId))) };
     }
-    if (key === 'currentTurn') return map.currentTurn;
-    if (key === 'turnOrder') return map.turnSystem?.turnOrder || [];
-    if (key === 'zone') return map.zones.find(z => z.id === input.id) || null;
-    if (key === 'zones') return map.zones;
-    if (key === 'prop') return map.props.find(p => p.id === input.id) || null;
-    if (key === 'props') return map.props;
-    if (key === 'token') return map.tokens.find(t => t.id === input.id) || null;
-    if (key === 'tokens' || key === 'updatedTokens' || key === 'transportedTokens') return input.map(t => map.tokens.find(p => p.id === t.id)).filter(Boolean);
-    if (key === 'trap') return map.traps.find(t => t.id === input.id) || null;
-    if (key === 'traps') return map.traps;
+    if (key === 'expiredConditions') return input.filter(c => mapView().tokens.some(t => t.id === c.tokenId)).map(c => pick(c, ['id', 'name', 'tokenId', 'tokenName']));
+    if (key === 'currentTurn') return mapView().currentTurn;
+    if (key === 'turnOrder') return mapView().turnSystem?.turnOrder || [];
+    if (key === 'zone') return mapView().zones.find(z => z.id === input.id) || null;
+    if (key === 'zones') return mapView().zones;
+    if (key === 'prop') return mapView().props.find(p => p.id === input.id) || null;
+    if (key === 'props') return mapView().props;
+    if (key === 'token') return mapView().tokens.find(t => t.id === input.id) || null;
+    if (key === 'tokens' || key === 'updatedTokens' || key === 'transportedTokens') return input.map(t => mapView().tokens.find(p => p.id === t.id)).filter(Boolean);
+    if (key === 'trap') return mapView().traps.find(t => t.id === input.id) || null;
+    if (key === 'traps') return mapView().traps;
     if (Array.isArray(input)) return input.map(v => walk(v));
     const out = {};
     for (const [k, item] of Object.entries(input)) {
-      if (/^(access|password|recoveryHash|sessions|invitations|secretNotes|ownerId|identityId|socketId|__proto__|constructor|prototype)$/.test(k)) continue;
+      if (/^(access|password|recoveryHash|sessions|invitations|savedRolls|secretNotes|ownerId|identityId|socketId|__proto__|constructor|prototype)$/.test(k)) continue;
       if (k === 'ownCharacterId' || k === 'ownSlot') {
         const own = (room.characters || []).find(c => viewer.identityId && c.ownerId === viewer.identityId);
         out[k] = (k === 'ownSlot' ? own?.slot : own?.id) ?? null;
@@ -76,16 +84,17 @@ function project(value, socket, roomManager, event = '') {
     }
     return out;
   };
-  for (const [key, list] of [['tokenId', map.tokens], ['trapId', map.traps], ['propId', map.props], ['zoneId', map.zones]]) {
-    if (value[key] && !list.some(item => item.id === value[key])) return null;
+  for (const [key, list] of [['tokenId', 'tokens'], ['trapId', 'traps'], ['propId', 'props'], ['zoneId', 'zones']]) {
+    if (value[key] && !mapView()[list].some(item => item.id === value[key])) return null;
   }
   if (value.clue?.hidden) return null;
   return walk(value);
 }
-function createOutbound(io, roomManager, roomService, sessions) {
-  function send(target, excluded, event, payload) {
+function createOutbound(io, roomManager, roomService, sessions, record = (_target, _event, payload) => payload) {
+  function send(target, excluded, event, payload, identities = null) {
     for (const socket of io.sockets.sockets.values()) {
       if (excluded === socket.id || (target && !socket.rooms.has(target) && target !== socket.id)) continue;
+      if (identities && !identities.has(socket.data.identityId)) continue;
       if (sessions && sessions.fromRequest(socket.request) !== socket.data.identityId) continue;
       const member = roomService.membership(socket.data.roomId, socket.data.identityId);
       if (!member) continue;
@@ -95,7 +104,9 @@ function createOutbound(io, roomManager, roomService, sessions) {
     }
   }
   return {
-    to: target => ({ emit: (event, payload) => send(target, null, event, payload) }),
+    to: target => ({ emit: (event, payload) => send(target, null, event, record(target, event, payload, null)) }),
+    // Destinataires choisis par le serveur : messages et jets privés.
+    toIdentities: (target, ids) => ({ emit: (event, payload) => send(target, null, event, record(target, event, payload, [...new Set(ids)]), new Set(ids)) }),
     in: target => ({ fetchSockets: () => io.in(target).fetchSockets() }),
     emit: () => { throw new Error('Global broadcasts are forbidden'); },
     socketFor(socket) {

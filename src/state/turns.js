@@ -1,0 +1,232 @@
+'use strict';
+
+// Initiative et tours de combat. Ces méthodes sont ajoutées au prototype de
+// RoomManager. Un combattant est identifié par `id` : `player:<slot>` pour un
+// héros, l'identifiant du pion pour une créature.
+const playerId = slot => `player:${slot}`;
+const entryId = entry => entry.id || playerId(entry.slot);
+const { randomInt } = require('node:crypto');
+const d20 = () => randomInt(1, 21);
+const defeated = token => Number(token?.maxHp) > 0 && Number(token.hp) <= 0;
+
+const same = (a, b) => Boolean(a && b && a.toLowerCase() === b.toLowerCase());
+function playerToken(map, char) {
+  return (map.tokens || []).find(t => t.type === 'player' && (t.slot === char.slot || same(t.name, char.name)));
+}
+function initiativeModifier(char) {
+  const dexterity = Number(char?.attributes?.dexterite);
+  return Number.isFinite(dexterity) ? Math.floor((dexterity - 10) / 2) : 0;
+}
+
+/** Tous les combattants possibles de la scène active : héros forgés, puis créatures. */
+function combatants(room) {
+  const list = (room.characters || []).filter(c => c && c.created).map(char => {
+    const token = playerToken(room.map, char);
+    return { id: playerId(char.slot), type: 'player', slot: char.slot, tokenId: token?.id || null, name: char.name,
+      icon: char.classIcon || char.raceIcon || '', color: char.color || '#ef4444', modifier: initiativeModifier(char), token };
+  });
+  for (const token of room.map.tokens || []) {
+    if (token.type !== 'monster') continue;
+    list.push({ id: token.id, type: 'monster', slot: null, tokenId: token.id, name: token.name || 'Monstre',
+      icon: token.icon || '', color: token.color || '#dc2626', modifier: Number(token.initiativeMod) || 0, token });
+  }
+  return list;
+}
+const toEntry = ({ token, ...entry }, roll) => ({ ...entry, roll, startX: token?.x ?? 0, startY: token?.y ?? 0 });
+function rolled(combatant) { return toEntry(combatant, d20() + combatant.modifier); }
+
+// L'ordre manuel est préservé : seul l'élément inséré cherche sa place.
+function insertByRoll(order, entry) {
+  const index = order.findIndex(other => other.roll < entry.roll);
+  order.splice(index === -1 ? order.length : index, 0, entry);
+}
+
+function turnSystemOf(map) {
+  if (!map.turnSystem || !Array.isArray(map.turnSystem.turnOrder)) map.turnSystem = { round: 1, turnOrder: [], currentIndex: 0, active: false };
+  return map.turnSystem;
+}
+
+const methods = {
+  _setCurrentTurn(room, entry) {
+    const system = turnSystemOf(room.map);
+    system.currentIndex = Math.max(0, system.turnOrder.findIndex(e => entryId(e) === entryId(entry)));
+    system.active = true;
+    const token = entry.type === 'monster'
+      ? (room.map.tokens || []).find(t => t.id === entry.tokenId)
+      : playerToken(room.map, entry);
+    room.map.currentTurn = {
+      id: entryId(entry), type: entry.type || 'player', tokenId: token?.id || null, slot: entry.slot ?? null,
+      name: entry.name, icon: entry.icon, color: entry.color, roll: entry.roll, round: system.round,
+      orderIndex: system.currentIndex, totalPlayers: system.turnOrder.length,
+      startX: token ? token.x : 0, startY: token ? token.y : 0, timestamp: new Date().toISOString()
+    };
+    room.updatedAt = new Date().toISOString();
+    this.triggerAutoSave(room.id);
+    return room.map.currentTurn;
+  },
+
+  _turnResult(room, isNewRound = false, effects = { expiredConditions: [], updatedTokens: [] }) {
+    const system = turnSystemOf(room.map);
+    return { round: system.round, turnOrder: system.turnOrder, currentTurn: room.map.currentTurn, isNewRound, ...effects };
+  },
+
+  /** Durées d'états : les héros à la fin de leur tour, les créatures en fin de manche. */
+  _tickConditions(roomId, tokens, effects) {
+    for (const token of tokens) {
+      const result = this.decrementTokenConditions(roomId, token.id);
+      if (result.expired.length) effects.expiredConditions.push(...result.expired);
+      if (result.token) effects.updatedTokens.push(result.token);
+    }
+  },
+  _endActiveTurn(roomId, room, effects) {
+    const turn = room.map.currentTurn;
+    if (!turn || turn.type === 'monster') return;
+    const token = playerToken(room.map, turn);
+    if (token) this._tickConditions(roomId, [token], effects);
+  },
+  _endRound(roomId, room, effects) {
+    this._tickConditions(roomId, (room.map.tokens || []).filter(t => t.type === 'monster' && t.conditions?.length), effects);
+  },
+
+  /** Lance (ou relance) l'initiative : d20 + modificateur pour chaque combattant. */
+  startNewRound(roomId, decrementPreviousPlayer = true) {
+    const room = this.getRoom(roomId);
+    const system = turnSystemOf(room.map);
+    const effects = { expiredConditions: [], updatedTokens: [] };
+    const present = combatants(room).filter(c => c.type === 'player' || !defeated(c.token));
+    if (!present.length) { this.endCombat(roomId); return null; }
+    if (room.map.currentTurn) {
+      if (decrementPreviousPlayer) this._endActiveTurn(roomId, room, effects);
+      this._endRound(roomId, room, effects);
+    }
+    const order = [];
+    for (const combatant of present) insertByRoll(order, rolled(combatant));
+    room.map.turnSystem = { round: room.map.currentTurn ? (Number(system.round) || 0) + 1 : 1, turnOrder: order, currentIndex: 0, active: true, excluded: [] };
+    this._setCurrentTurn(room, order[0]);
+    return this._turnResult(room, true, effects);
+  },
+
+  /** Donne la main à un combattant précis (slot de héros ou identifiant). */
+  setTurn(roomId, target) {
+    const room = this.getRoom(roomId);
+    const id = typeof target === 'string' && !/^\d+$/.test(target) ? target : playerId(Number(target));
+    const system = turnSystemOf(room.map);
+    let entry = system.turnOrder.find(e => entryId(e) === id);
+    if (!entry) {
+      const combatant = combatants(room).find(c => c.id === id);
+      if (!combatant) throw new Error('Combattant introuvable.');
+      entry = rolled(combatant);
+      insertByRoll(system.turnOrder, entry);
+      system.excluded = (system.excluded || []).filter(e => e !== id);
+    }
+    this._setCurrentTurn(room, entry);
+    return this._turnResult(room);
+  },
+
+  /** Passe au combattant suivant ; l'ordre est conservé d'une manche à l'autre. */
+  nextTurn(roomId) {
+    const room = this.getRoom(roomId);
+    const system = turnSystemOf(room.map);
+    const effects = { expiredConditions: [], updatedTokens: [] };
+    const merge = result => {
+      if (!result) return null;
+      return { ...result, expiredConditions: [...effects.expiredConditions, ...result.expiredConditions], updatedTokens: [...effects.updatedTokens, ...result.updatedTokens] };
+    };
+    this._endActiveTurn(roomId, room, effects);
+    const present = new Map(combatants(room).map(c => [c.id, c]));
+    if (!present.size) { this.endCombat(roomId); return null; }
+    const playable = entry => present.has(entryId(entry)) && (entry.slot != null || !defeated(present.get(entryId(entry)).token));
+    const old = system.turnOrder;
+    if (!old.some(playable)) return merge(this.startNewRound(roomId, false));
+
+    const following = old.slice(system.currentIndex + 1).find(playable);
+    system.turnOrder = old.filter(entry => present.has(entryId(entry)))
+      .map(entry => toEntry(present.get(entryId(entry)), entry.roll));
+    if (following) {
+      this._setCurrentTurn(room, system.turnOrder.find(e => e.id === entryId(following)));
+      return this._turnResult(room, false, effects);
+    }
+    this._endRound(roomId, room, effects);
+    // Les renforts arrivés pendant la manche entrent dans l'ordre à la suivante.
+    const known = new Set([...system.turnOrder.map(e => e.id), ...(system.excluded || [])]);
+    for (const combatant of present.values()) if (!known.has(combatant.id) && !defeated(combatant.type === 'monster' && combatant.token)) insertByRoll(system.turnOrder, rolled(combatant));
+    system.round = (Number(system.round) || 0) + 1;
+    this._setCurrentTurn(room, system.turnOrder.find(playable));
+    return this._turnResult(room, true, effects);
+  },
+
+  /** Revient au combattant précédent. Les durées d'états écoulées ne sont pas restituées. */
+  previousTurn(roomId) {
+    const room = this.getRoom(roomId);
+    const system = turnSystemOf(room.map);
+    if (!room.map.currentTurn || !system.turnOrder.length) throw new Error('Aucun combat en cours.');
+    if (system.currentIndex > 0) this._setCurrentTurn(room, system.turnOrder[system.currentIndex - 1]);
+    else {
+      if (system.round <= 1) throw new Error('Début du combat : aucun tour précédent.');
+      system.round--;
+      this._setCurrentTurn(room, system.turnOrder.at(-1));
+    }
+    return this._turnResult(room);
+  },
+
+  /** Termine le combat : les héros redeviennent libres d'explorer. */
+  endCombat(roomId) {
+    const room = this.getRoom(roomId);
+    room.map.currentTurn = null;
+    room.map.turnSystem = { round: 1, turnOrder: [], currentIndex: 0, active: false };
+    room.updatedAt = new Date().toISOString();
+    this.triggerAutoSave(room.id);
+    return this._turnResult(room);
+  },
+
+  /** Ajuste l'ordre : `{ roll }` fixe un score, `{ move: ±1 }` décale, `{ remove: true }` retire. */
+  editInitiative(roomId, id, { roll, move, remove } = {}) {
+    const room = this.getRoom(roomId);
+    const system = turnSystemOf(room.map);
+    const index = system.turnOrder.findIndex(e => entryId(e) === id);
+    if (index === -1) throw new Error('Combattant absent de l’initiative.');
+    if (remove) {
+      system.excluded = [...(system.excluded || []), id];
+      this._dropFromInitiative(room, id);
+      return this._turnResult(room);
+    }
+    const [entry] = system.turnOrder.splice(index, 1);
+    if (move === 1 || move === -1) {
+      system.turnOrder.splice(Math.max(0, Math.min(system.turnOrder.length, index + move)), 0, entry);
+    } else {
+      if (!Number.isInteger(roll) || Math.abs(roll) > 999) { system.turnOrder.splice(index, 0, entry); throw new Error('Score d’initiative invalide.'); }
+      entry.roll = roll;
+      insertByRoll(system.turnOrder, entry);
+    }
+    this._syncTurn(room);
+    return this._turnResult(room);
+  },
+
+  // Recale l'index et l'affichage du tour actif sans le relancer (le budget de
+  // déplacement dépend de `timestamp`).
+  _syncTurn(room) {
+    const system = turnSystemOf(room.map);
+    const turn = room.map.currentTurn;
+    const index = turn ? system.turnOrder.findIndex(e => entryId(e) === entryId(turn)) : -1;
+    if (index !== -1) {
+      const { roll, name, icon, color } = system.turnOrder[index];
+      system.currentIndex = index;
+      Object.assign(turn, { roll, name, icon, color, orderIndex: index, totalPlayers: system.turnOrder.length });
+    }
+    room.updatedAt = new Date().toISOString();
+    this.triggerAutoSave(room.id);
+  },
+  _dropFromInitiative(room, id) {
+    const system = turnSystemOf(room.map);
+    const index = system.turnOrder.findIndex(e => entryId(e) === id);
+    if (index === -1) return;
+    const wasActive = room.map.currentTurn && entryId(room.map.currentTurn) === id;
+    system.turnOrder.splice(index, 1);
+    if (!wasActive) return this._syncTurn(room);
+    if (!system.turnOrder.length) { this.endCombat(room.id); return; }
+    if (index >= system.turnOrder.length) system.round++;
+    this._setCurrentTurn(room, system.turnOrder[index] || system.turnOrder[0]);
+  }
+};
+
+module.exports = { turnMethods: methods, combatants, initiativeModifier };

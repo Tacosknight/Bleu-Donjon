@@ -1,0 +1,200 @@
+'use strict';
+
+// Ordre d'initiative et éditeur de pion. S'appuie sur VttUI (campaign-ui.js)
+// et sur l'état global de la carte (app.js).
+(() => {
+  const { el, button, field, selectField, dialog, emit, run } = window.VttUI;
+  const SIZES = [[25, 'Petite'], [40, 'Moyenne'], [90, 'Grande (2 cases)'], [140, 'Énorme (3 cases)'], [190, 'Gigantesque (4 cases)']];
+
+  const panel = document.getElementById('initiative-panel');
+  const send = (event, data) => emit(event, data).catch(error => notify(error.message));
+  const small = (icon, label, action) => {
+    const node = el('button', null, 'btn-icon btn-icon-s');
+    node.type = 'button';
+    node.title = label;
+    node.setAttribute('aria-label', label);
+    node.innerHTML = Icons.html(icon);
+    node.addEventListener('click', action);
+    return node;
+  };
+  const link = (text, action) => {
+    const node = el('button', text, 'link');
+    node.type = 'button';
+    node.addEventListener('click', action);
+    return node;
+  };
+
+  const tokenOf = entry => (tacticalMapState.tokens || []).find(t => entry.tokenId ? t.id === entry.tokenId : t.type === 'player' && t.slot === entry.slot);
+  const heroOf = entry => Number.isInteger(entry.slot) ? [...charactersCache.values()].find(c => Number(c.slot) === entry.slot) : null;
+
+  function combatantRow(entry, isGM, turn) {
+    const id = entry.id ?? `player:${entry.slot}`;
+    const active = turn && (turn.id ?? `player:${turn.slot}`) === id;
+    const token = tokenOf(entry), hero = heroOf(entry);
+    const row = el('div', null, `initiative-entry${active ? ' is-turn' : ''}`);
+    row.dataset.id = id;
+    row.style.setProperty('--hero', hero?.color || token?.color || '#14242e');
+    if (active) row.setAttribute('aria-current', 'true');
+    row.innerHTML = Icons.html(hero?.classIcon || entry.icon || token?.icon || 'pawn');
+
+    if (isGM) {
+      const give = el('button', entry.name, 'initiative-name');
+      give.type = 'button';
+      give.title = `Donner le tour à ${entry.name}`;
+      give.addEventListener('click', () => send('turn:set', { id }));
+      const roll = document.createElement('input');
+      roll.type = 'number';
+      roll.value = entry.roll;
+      roll.className = 'input input-s';
+      roll.setAttribute('aria-label', `Initiative de ${entry.name}`);
+      roll.addEventListener('change', () => { if (roll.value !== '') send('turn:edit', { id, roll: Number(roll.value) }); });
+      row.append(give, roll);
+    } else row.append(el('strong', entry.name, 'initiative-name'), el('b', String(entry.roll), 'initiative-roll'));
+
+    const line = el('div', null, 'initiative-line');
+    // Les PV des héros sont toujours affichés, comme dans la liste d'équipe.
+    const vitals = hero || (campaignSettings.hpBars ? token : null);
+    if (vitals?.maxHp > 0 && typeof vitals.hp === 'number') {
+      const gauge = el('div', null, 'gauge');
+      gauge.setAttribute('role', 'img');
+      gauge.setAttribute('aria-label', `PV de ${entry.name} : ${vitals.hp} sur ${vitals.maxHp}`);
+      const bar = el('div');
+      bar.style.width = `${Math.max(0, Math.min(100, vitals.hp / vitals.maxHp * 100))}%`;
+      gauge.append(bar);
+      line.append(gauge, el('span', `${vitals.hp} / ${vitals.maxHp}`));
+    } else line.append(el('span', null, 'push'));
+    if (token) line.append(small('locate', `Centrer la vue sur ${entry.name}`, () => {
+      switchView('map');
+      const rect = mapCanvas.getBoundingClientRect();
+      mapCamera.x = rect.width / 2 - token.x * mapCamera.zoom;
+      mapCamera.y = rect.height / 2 - token.y * mapCamera.zoom;
+      requestMapRender();
+    }));
+    if (isGM) line.append(
+      small('up', `Avancer ${entry.name} dans l’ordre`, () => send('turn:edit', { id, move: -1 })),
+      small('down', `Reculer ${entry.name} dans l’ordre`, () => send('turn:edit', { id, move: 1 })),
+      small('close', `Retirer ${entry.name} de l’initiative`, () => send('turn:edit', { id, remove: true })));
+    row.append(line);
+    return row;
+  }
+
+  let drawn = '';
+  window.renderInitiativePanel = () => {
+    const turn = tacticalMapState.currentTurn;
+    const order = tacticalMapState.turnSystem?.turnOrder || [];
+    const isGM = CURRENT_ROLE === 'mj';
+    // Évite de recréer la liste (et de perdre la saisie) quand rien n'a changé.
+    const signature = JSON.stringify([isGM, turn?.id, turn?.slot, turn?.timestamp, order, campaignSettings.hpBars,
+      order.map(entry => { const t = tokenOf(entry), h = heroOf(entry); return [t && [t.id, t.hp, t.maxHp], h && [h.hp, h.maxHp, h.color]]; })]);
+    if (signature === drawn) return;
+    drawn = signature;
+    document.body.classList.toggle('is-in-combat', Boolean(turn));
+    panel.classList.toggle('hidden', !turn);
+    panel.replaceChildren();
+    if (!turn) return;
+    const list = el('div', null, 'initiative-list');
+    order.forEach(entry => list.append(combatantRow(entry, isGM, turn)));
+    panel.append(list);
+    if (isGM) {
+      const foot = el('div', null, 'initiative-foot');
+      foot.append(link('Relancer l’initiative', () => document.getElementById('btn-roll-initiative').click()),
+        link('Terminer le combat', () => {
+          if (confirm('Terminer le combat ? L’ordre d’initiative sera effacé.')) send('turn:end_combat');
+        }));
+      panel.append(foot);
+    }
+    list.querySelector('.is-turn')?.scrollIntoView({ block: 'nearest' });
+  };
+  document.getElementById('btn-previous-turn').addEventListener('click', () => send('turn:previous'));
+  window.renderInitiativePanel();
+
+  window.openTokenEditor = (tokenId) => {
+    const token = (tacticalMapState.tokens || []).find(t => t.id === tokenId);
+    if (!token || CURRENT_ROLE !== 'mj') return;
+    hideMapTooltip();
+    const isPlayer = token.type === 'player';
+    const d = dialog(`Modifier ${token.name || 'le pion'}`);
+    const inputs = {};
+    const number = (key, label, value, parent = d.body) => {
+      inputs[key] = field(label, 'number');
+      inputs[key].control.value = value;
+      parent.append(inputs[key].wrapper);
+    };
+    if (isPlayer) d.body.append(el('p', 'Le nom et les PV de ce héros se modifient depuis sa fiche.', 'hint'));
+    else {
+      inputs.name = field('Nom');
+      inputs.name.control.maxLength = 80;
+      inputs.name.control.value = token.name || '';
+      d.body.append(inputs.name.wrapper);
+      const vitals = el('div', null, 'cols');
+      d.body.append(vitals);
+      number('hp', 'PV actuels', token.hp ?? 0, vitals);
+      number('maxHp', 'PV maximum', token.maxHp ?? 0, vitals);
+      const quick = el('div', null, 'segments');
+      quick.setAttribute('role', 'group');
+      quick.setAttribute('aria-label', 'Ajuster les PV');
+      for (const delta of [-10, -5, -1, 1, 5, 10]) quick.append(button(delta > 0 ? `+${delta}` : String(delta), () => {
+        const max = Number(inputs.maxHp.control.value) || 0;
+        inputs.hp.control.value = Math.max(0, Math.min(max, (Number(inputs.hp.control.value) || 0) + delta));
+      }));
+      d.body.append(quick);
+      number('initiativeMod', 'Modificateur d’initiative', token.initiativeMod || 0);
+    }
+    // Ce que cette fenêtre affiche : le serveur refuse d'écraser un changement survenu depuis.
+    const expect = Object.fromEntries((isPlayer ? ['size', 'locked'] : ['name', 'hp', 'maxHp', 'size', 'locked'])
+      .filter(key => token[key] !== undefined).map(key => [key, token[key]]));
+    const size = token.size || 40;
+    const choices = SIZES.some(([value]) => value === size) ? SIZES : [...SIZES, [size, `Actuelle (${size} px)`]];
+    const sizeField = selectField('Taille', choices);
+    sizeField.control.value = size;
+    const image = field('Nouvelle illustration', 'file');
+    image.control.accept = 'image/png,image/jpeg,image/webp';
+    d.body.append(sizeField.wrapper, image.wrapper);
+    let clearImage;
+    if (token.imageUrl) {
+      const label = el('label', null, 'check');
+      clearImage = document.createElement('input');
+      clearImage.type = 'checkbox';
+      label.append(clearImage, el('span', 'Retirer l’illustration actuelle'));
+      d.body.append(label);
+    }
+    const lockLabel = el('label', null, 'check');
+    const lock = document.createElement('input');
+    lock.type = 'checkbox';
+    lock.checked = Boolean(token.locked);
+    lockLabel.append(lock, el('span', 'Verrouiller la position'));
+    d.body.append(lockLabel);
+    const actions = el('div', null, 'actions');
+    actions.append(button('Enregistrer', run(d.status, async () => {
+      const fields = { size: Number(sizeField.control.value), locked: lock.checked };
+      if (!isPlayer) {
+        fields.name = inputs.name.control.value;
+        for (const key of ['hp', 'maxHp', 'initiativeMod']) fields[key] = inputs[key].control.value === '' ? null : Number(inputs[key].control.value);
+      }
+      if (image.control.files[0]) fields.imageUrl = await compressAndUploadImage(image.control.files[0]);
+      else if (clearImage?.checked) fields.imageUrl = null;
+      try { await emit('map:update_token', { tokenId, fields, expect }); }
+      catch (error) { Object.assign(expect, error.response?.current); throw error; }
+      d.box.close();
+    })), button('Retirer de la carte', run(d.status, async () => {
+      if (!confirm(`Retirer « ${token.name} » de la carte ?`)) return;
+      await emit('map:remove_token', { tokenId });
+      d.box.close();
+    })));
+    actions.firstChild.classList.add('btn-primary');
+    actions.lastChild.classList.add('btn-danger');
+    if (!isPlayer) {
+      const copies = el('div', null, 'dialog-copies');
+      const count = field('Copies', 'number');
+      count.control.min = 1;
+      count.control.max = 20;
+      count.control.value = 1;
+      copies.append(count.wrapper, button('Dupliquer', run(d.status, async () => {
+        const { tokens } = await emit('map:duplicate_token', { tokenId, count: Number(count.control.value) });
+        d.status.textContent = `${tokens.length} copie(s) ajoutée(s), PV au maximum.`;
+      })));
+      d.body.append(copies);
+    }
+    d.body.append(actions);
+  };
+})();

@@ -1,32 +1,74 @@
 # Exploitation et sécurité
 
-Ce document décrit les changements en cours. Les tests utilisent uniquement des campagnes synthétiques et des répertoires temporaires. Le parcours Chromium vérifie création MJ, invitation, forge du personnage, reconnexion, récupération d'identité, fin volontaire du tour avec `P`, restauration et export/import JSON depuis l'interface. Il ne remplace pas une recette complète ni une revue exhaustive de sécurité.
+Ce document décrit les changements en cours. Les tests utilisent uniquement des campagnes synthétiques et des répertoires temporaires. Le parcours Chromium vérifie création MJ, invitation, forge du personnage, reconnexion, récupération d'identité, fin volontaire du tour avec `P`, restauration et export/import d'archive depuis l'interface. Il ne remplace pas une recette complète ni une revue exhaustive de sécurité.
 
 ## Limites de cette version de développement
 
-- Export JSON avec références aux médias, sans archive autonome des images ; la migration hors ligne des anciens médias `/uploads` est limitée aux formats et chemins décrits ci-dessous.
+- La migration hors ligne des anciens médias `/uploads` est limitée aux formats et chemins décrits ci-dessous.
 - Journal des actions sélectionnées réservé au MJ ; certaines narrations automatiques sont masquées aux joueurs par prudence.
 - Une seule instance écrivain par répertoire. Les commandes Socket.IO sont sérialisées ; les uploads HTTP restent un chemin distinct. Une erreur disque après renommage peut laisser un résultat durable incertain : ne pas supposer un rollback transactionnel.
 - Projections et contrôles couverts par des régressions ciblées, pas par un audit exhaustif de tous les événements. Ne pas déployer cette refonte en production sans recette et sauvegarde préalable.
 - Brouillard : les pixels d’une image déjà téléchargée ne sont pas confidentiels ; une information déjà révélée ne peut pas être retirée de la mémoire des joueurs.
+- Images : le navigateur les garde sept jours dans son cache privé ; retirer une image ne l’efface pas chez un joueur qui l’a déjà vue.
 
 ## Déploiement
 
 - Utilisez Node.js 24 pour reproduire la CI, installez avec `npm ci`, puis démarrez avec `npm start`. Copiez `.env.example` vers `.env` et adaptez ses valeurs.
 - `DATA_DIRECTORY` désigne le répertoire privé contenant les campagnes, identités, sauvegardes et médias. Il vaut `./data` par défaut avec `server.js`. Limitez les droits d'accès, maintenez des sauvegardes chiffrées hors machine et testez leur restauration. Ne publiez ni ce répertoire ni `.env`.
 - `ALLOWED_ORIGINS` contient les origines exactes autorisées, séparées par des virgules (par exemple `https://vtt.example.org`, sans slash final). Pour un accès distant, utilisez HTTPS et `SECURE_COOKIES=true` derrière une terminaison TLS correctement configurée. Les cookies Secure ne fonctionnent pas sur une connexion HTTP ordinaire.
+- `ALLOW_LAN=true` (par défaut) accepte en plus une page servie par ce même serveur via une adresse privée : `localhost`, IP privées (10/8, 172.16/12, 192.168/16, 169.254/16, 100.64/10, équivalents IPv6), noms `.local` ou sans domaine. Un site externe et un nom de domaine public restent refusés. Le trafic HTTP local n'est pas chiffré : réservez-le à un réseau de confiance, ou mettez `ALLOW_LAN=false`.
+- `SECURE_COOKIES=true` empêche la session de fonctionner en HTTP, donc par une adresse du réseau local.
 - Restreignez l'accès réseau aux personnes de confiance. La liste d'origines et les cookies ne remplacent pas une politique réseau, des mises à jour ou une revue de sécurité. Ne considérez pas les descriptions historiques du README comme des garanties de sécurité.
+
+## Jouer à distance (tunnel)
+
+Ces commandes viennent de la documentation des outils et n'ont pas été testées avec cette version ; vérifiez-les auprès de leur éditeur.
+
+**Réseau privé (Tailscale)** — chaque joueur installe Tailscale et rejoint le même réseau, ou reçoit un partage de votre machine. Aucun réglage : l'adresse `http://100.x.y.z:3000` affichée au démarrage est acceptée par `ALLOW_LAN` et proposée dans le lien d'invitation. La liaison est chiffrée par Tailscale.
+
+**Adresse publique (Cloudflare Tunnel)** — les joueurs n'installent rien.
+
+1. Lancez `cloudflared tunnel --url http://localhost:3000` et notez l'adresse `https://….trycloudflare.com`.
+2. Dans `.env`, mettez `ALLOWED_ORIGINS=https://….trycloudflare.com` et `SECURE_COOKIES=true`, puis redémarrez Foundry Lite.
+3. Le MJ ouvre lui aussi cette adresse, puis invite ses joueurs.
+
+L'adresse gratuite change à chaque lancement du tunnel, et l'identité de chacun est liée à l'adresse : conservez les codes de récupération, ou utilisez un tunnel nommé avec votre domaine. L'adresse étant publique, arrêtez le tunnel après la partie.
 
 ## Identité et invitations
 
-L'application utilise une identité sans compte traditionnel : une session est créée automatiquement et associée à un cookie. Le code de récupération est sensible : conservez-le dans un gestionnaire de secrets, ne le partagez pas et ne le publiez pas. Une récupération renouvelle le code et les sessions ; l'effacement des données du navigateur sans code de récupération peut empêcher de retrouver l'identité. Les invitations de salle passent par l'événement Socket.IO `room:invite` ; une invitation est un secret à transmettre de manière privée, pas une preuve d'identité indépendante. Vérifiez le flux utilisateur avant tout déploiement.
+L'application utilise une identité sans compte traditionnel : une session est créée automatiquement et associée à un cookie. Le code de récupération est sensible : conservez-le dans un gestionnaire de secrets, ne le partagez pas et ne le publiez pas. Une récupération renouvelle le code et les sessions ; l'effacement des données du navigateur sans code de récupération peut empêcher de retrouver l'identité. Les invitations de salle passent par l'événement Socket.IO `room:invite` ; une invitation est un secret à transmettre de manière privée, pas une preuve d'identité indépendante. Le lien d'invitation place le code dans le fragment de l'adresse (`#…`), que le navigateur n'envoie pas au serveur et que la page retire aussitôt.
 
 ## Sauvegarde, export et migration
 
 - Arrêtez proprement le serveur et sauvegardez ensemble tout `DATA_DIRECTORY`, y compris les identités, les fichiers de campagne, leurs sauvegardes et les médias. Vérifiez les permissions et testez une restauration dans un répertoire isolé. Les sauvegardes locales ne protègent pas d'une perte de la machine.
-- Les exports JSON contiennent à ce stade des références aux médias, pas nécessairement leurs fichiers. Ils ne constituent donc pas une archive autonome ; conservez séparément les médias et leurs associations.
+- L'archive ZIP (Campagne, Exporter) est autonome : `campagne.json` et `images/`. Elle ne contient ni le chat, ni les participants, ni les identités, ni les sauvegardes. Pour déplacer toute une installation, copiez plutôt `DATA_DIRECTORY`, serveur arrêté.
 - Les anciens médias sous `/uploads` sont bloqués. L'outil de migration ci-dessous ne modifie pas les originaux ; conservez une sauvegarde indépendante.
 - Les données legacy ambiguës ou limitées à la présence peuvent être refusées. Faites une copie avant migration et traitez les erreurs explicitement, sans remplacer un fichier illisible par une campagne vide.
+
+## Fichiers des campagnes (v1.5)
+
+```
+data/
+  campaigns/<nom>-<empreinte>/
+    campaign.json      état actuel
+    chat.jsonl         messages et jets, 5 000 au plus, en clair
+    backups/           copies automatiques compressées (<heure>.json.gz)
+  trash/               campagnes supprimées, effacées après 30 jours avec leurs images
+  assets/              images de toutes les campagnes
+  identities.json      identités et sessions (sensible)
+```
+
+- **Migration.** Au premier démarrage, `rooms.json` est copié dans `backups/`, puis les campagnes sont écrites dans un dossier temporaire, relues, et mises en place par un seul renommage. En cas d'interruption, relancez le serveur : la migration reprend du début. `rooms.json` n'est jamais modifié, puis il est ignoré.
+- **Mise à jour depuis un autre dossier.** Copiez l'ancien contenu de `data/` avant de créer une campagne. Si des campagnes v1.5 existent déjà, `rooms.json` est ignoré et un avertissement s'affiche au démarrage.
+- **Campagne illisible.** Elle est laissée de côté et signalée au démarrage ; ses fichiers restent intacts et son nom réservé. Pour la réparer, serveur arrêté, décompressez une copie de `backups/` à la place de `campaign.json`.
+- **Retour à la v1.4 ou antérieure.** Serveur arrêté, lancez la commande ci-dessous, puis relancez-la avec `--apply`. Elle réécrit `rooms.json` avec la progression actuelle et met `campaigns/` de côté. Le chat n'existe pas dans ces versions, et la v1.3 ignore en plus les zones explorées.
+
+```sh
+npm run campaign:rollback -- --data-directory /chemin/prive/vers/donnees
+```
+
+- **Avis de version.** Une fois par jour au plus, quand une page est ouverte, le serveur demande à `api.github.com` la dernière version publiée. Rien n'est envoyé sur les campagnes. `UPDATE_CHECK=false` coupe cette demande.
+- **Espace d'images.** `MEDIA_QUOTA_MB` fixe la limite par campagne (200 par défaut). L'espace utilisé s'affiche dans Campagne, Participants.
 
 ## Migration hors ligne des médias legacy
 
@@ -36,7 +78,7 @@ Arrêtez le serveur et tout autre processus utilisant les deux répertoires ; au
 node scripts/migrate-legacy-media.js --data-directory /chemin/donnees --uploads-directory /chemin/public/uploads
 ```
 
-Sans `--apply`, la simulation ne modifie aucun fichier. Examinez son résultat avant de relancer avec les mêmes arguments et `--apply`. La commande sauvegarde le `rooms.json` original et conserve les fichiers source. Elle ne prend en charge que les références exactes `/uploads/asset-<nombre>-<nombre>.<extension>` et les images PNG, JPEG et WebP statiques valides. Les chemins ambigus, liens symboliques de fichiers, médias absents, images animées et autres formats sont refusés ; les limites de taille, pixels et quota s'appliquent. Une erreur pendant l'application peut laisser des médias orphelins : l'opération n'est pas transactionnelle ; inspectez les fichiers et sauvegardes avant toute nouvelle tentative.
+Sans `--apply`, la simulation ne modifie aucun fichier. Examinez son résultat avant de relancer avec les mêmes arguments et `--apply`. La commande fonctionne avant ou après la migration v1.5, sauvegarde l'état précédent et conserve les fichiers source. Elle ne prend en charge que les références exactes `/uploads/asset-<nombre>-<nombre>.<extension>` et les images PNG, JPEG et WebP statiques valides. Les chemins ambigus, liens symboliques de fichiers, médias absents, images animées et autres formats sont refusés ; les limites de taille, pixels et quota s'appliquent. Une erreur pendant l'application peut laisser des médias orphelins : l'opération n'est pas transactionnelle ; inspectez les fichiers et sauvegardes avant toute nouvelle tentative.
 
 ## Rattachement hors ligne d'une campagne legacy
 
@@ -46,7 +88,7 @@ Arrêtez le serveur et tout autre processus utilisant ce répertoire pendant tou
 npm run campaign:admin -- --data-directory /chemin/prive/vers/donnees --campaign 'Nom de campagne' --identity 'identifiant-existant'
 ```
 
-La simulation est strictement en lecture seule. Après vérification, relancez avec les mêmes arguments et `--apply` pour enregistrer. La commande refuse toute campagne contenant déjà un champ `access`, même vide ou invalide ; elle ne transfère jamais une propriété existante. Elle ajoute le propriétaire comme MJ, sans rattacher automatiquement les personnages ou joueurs existants. Le fichier original `rooms.json` est copié dans `backups/` avant remplacement ; conservez également votre sauvegarde indépendante. Les documents invalides ou ambigus sont refusés. Cette opération ne migre pas les médias legacy.
+La simulation est strictement en lecture seule. Après vérification, relancez avec les mêmes arguments et `--apply` pour enregistrer. La commande refuse toute campagne contenant déjà un champ `access`, même vide ou invalide ; elle ne transfère jamais une propriété existante. Elle ajoute le propriétaire comme MJ, sans rattacher automatiquement les personnages ou joueurs existants. L'état précédent est copié dans `backups/` avant remplacement ; conservez également votre sauvegarde indépendante. Les documents invalides ou ambigus sont refusés. Cette opération ne migre pas les médias legacy.
 
 ## Intégration serveur
 
@@ -67,8 +109,8 @@ L'objet retourné expose `server`, `services` et `close` (ainsi que `app` et `io
 
 ## English
 
-The storage, identity and media changes are in progress. Synthetic Chromium tests cover campaign creation, invitation, character creation, reconnect, voluntary turn completion with P, and restoration. These are targeted regressions, not a complete acceptance or security audit. JSON media bundling remains incomplete; an offline legacy media migration tool is available with the limitations described above. Use Node 24, `npm ci`, and `npm start`. Configure a private `DATA_DIRECTORY`, exact comma-separated `ALLOWED_ORIGINS`, and HTTPS with `SECURE_COOKIES=true`. Keep encrypted off-host backups of the entire data directory, including identities and assets, and test restores in isolation.
+The storage, identity and media changes are in progress. Synthetic Chromium tests cover campaign creation, invitation, character creation, reconnect, voluntary turn completion with P, and restoration. These are targeted regressions, not a complete acceptance or security audit. Since v1.5 each campaign has its own directory, a self-contained ZIP archive (scenes, heroes, settings, library and images) can be exported and restored, and `npm run campaign:rollback` returns to the v1.4 format; an offline legacy media migration tool is available with the limitations described above. Use Node 24, `npm ci`, and `npm start`. Configure a private `DATA_DIRECTORY`, exact comma-separated `ALLOWED_ORIGINS`, and HTTPS with `SECURE_COOKIES=true`. Keep encrypted off-host backups of the entire data directory, including identities and assets, and test restores in isolation.
 
 There are no traditional accounts: a session cookie is created automatically. Protect the recovery code and share `room:invite` invitations privately. Neither cookies nor origin checks alone make an internet-facing deployment safe.
 
-JSON exports currently contain media references, not a self-contained bundle. Legacy `/uploads` access is blocked. Stop all processes, independently back up data and originals, and run the offline migration tool in dry-run mode before considering `--apply`; it supports only the paths and static image formats documented above and is not transactional. Legacy presence-only or ambiguous records may be rejected. The programmatic `createServer({ dataDirectory, allowedOrigins, secureCookies })` requires an explicit data directory and returns `server`, `services` and an async `close()`; call `server.listen()` yourself and await `close()` on shutdown. Do not point tests at production data or share a data directory between concurrent server processes.
+Legacy `/uploads` access is blocked. Stop all processes, independently back up data and originals, and run the offline migration tool in dry-run mode before considering `--apply`; it supports only the paths and static image formats documented above and is not transactional. Legacy presence-only or ambiguous records may be rejected. The programmatic `createServer({ dataDirectory, allowedOrigins, secureCookies })` requires an explicit data directory and returns `server`, `services` and an async `close()`; call `server.listen()` yourself and await `close()` on shutdown. Do not point tests at production data or share a data directory between concurrent server processes.
