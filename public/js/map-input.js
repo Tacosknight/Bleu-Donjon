@@ -60,14 +60,8 @@ function openMapContext(e) {
   const clickedWall = findWallAtPoint(worldX, worldY, Math.max(14, touchReach));
   if (clickedWall) {
     if (clickedWall.wallType === 'door') {
-      // Verrouiller / Déverrouiller la porte à clé
-      socket.emit('map:lock_door', { roomId: CURRENT_ROOM, doorId: clickedWall.id, role: CURRENT_ROLE }, (res) => {
-        if (res?.success && res.door) {
-          const idx = (tacticalMapState.walls || []).findIndex((w) => w.id === res.door.id);
-          if (idx !== -1) tacticalMapState.walls[idx] = res.door;
-          requestMapRender();
-        }
-      });
+      isMapPanning = false;
+      window.openDoorEditor(clickedWall);
       return true;
     }
 
@@ -112,6 +106,8 @@ function pressMap(e) {
     mapCanvas.style.cursor = 'grabbing';
     return;
   }
+
+  if (e.button === 0 && window.spellAim.active()) return window.spellAim.press(worldX, worldY, touchReach > 0);
 
   if (e.button === 0) {
     // Raccourci universel Alt + Clic gauche : Signal d'attention lumineux (Ping)
@@ -401,6 +397,7 @@ function pressMap(e) {
               return;
             }
           }
+          if (clickedDoor.canPick) { window.pickLock({ doorId: clickedDoor.id }); return; }
         }
 
         socket.emit('map:toggle_door', { roomId: CURRENT_ROOM, doorId: clickedDoor.id, role: CURRENT_ROLE }, (res) => {
@@ -469,6 +466,8 @@ function moveMap(e) {
     requestMapRender();
     return;
   }
+
+  if (window.spellAim.active()) return window.spellAim.move(worldX, worldY);
 
   // 1b. Tracé de Craie Tactique libre en cours
   if (chalkState.isDrawing) {
@@ -753,6 +752,7 @@ function moveMap(e) {
 /** Fin d'un geste : c'est ici que le résultat part au serveur. */
 function releaseMap() {
   window.gridFitGesture.release();
+  window.spellAim.release();
   if (isMapPanning) {
     isMapPanning = false;
     mapCanvas.style.cursor = mapActiveTool === 'pan' ? 'grab' : 'default';
@@ -953,6 +953,7 @@ function releaseMap() {
 
 /** Abandonne le geste en cours sans rien envoyer : second doigt posé, ou geste repris par le système. */
 function cancelMapGesture() {
+  window.spellAim.release();
   isMapPanning = false;
   window.mapImages.cancel();
   if (draggedToken) {
@@ -994,7 +995,7 @@ let longPressTimer = null;
 let pinch = null;
 
 const fingerAt = (e) => ({ clientX: e.clientX, clientY: e.clientY, button: 0, altKey: false, shiftKey: false });
-const isTracingTool = (tool) => isWallTool(tool) || ['measure', 'chalk', 'fog-rect', 'fog-circle', 'grid-fit'].includes(tool)
+const isTracingTool = (tool) => isWallTool(tool) || ['measure', 'chalk', 'fog-rect', 'fog-circle', 'grid-fit', 'spell'].includes(tool)
   || tool.startsWith('aoe-') || (tool.startsWith('zone-') && tool !== 'zone-delete');
 
 function pinchShape() {
@@ -1019,7 +1020,7 @@ function touchDown(e) {
   if (mapTouches.size === 1) {
     touchStart = fingerAt(e);
     longPressTimer = setTimeout(longPressMap, LONG_PRESS);
-    if (!localStorage.getItem(TOUCH_HINT_KEY)) {
+    if (!window.spellAim.active() && !localStorage.getItem(TOUCH_HINT_KEY)) {
       localStorage.setItem(TOUCH_HINT_KEY, 'vu');
       notify('Un doigt déplace un pion ou la vue, deux doigts zooment, un appui long signale un point.');
     }
@@ -1102,6 +1103,7 @@ function tapMap(point) {
 function longPressMap() {
   const point = touchStart;
   touchStart = null;
+  if (window.spellAim.active()) return pressMap(point); // le doigt reste posé : il vise
   if (isSpectator()) return;
   navigator.vibrate?.(15);
   const { x, y } = screenToWorld(point.clientX, point.clientY);
@@ -1158,6 +1160,7 @@ function handleMapArrows(e) {
   if (!step || !isTacticalMapActive() || isAnyModalOpen() || e.ctrlKey || e.altKey || e.metaKey || e.defaultPrevented) return;
   if (document.activeElement !== document.body && document.activeElement !== mapCanvas) return;
   e.preventDefault();
+  if (window.spellAim.active()) return window.spellAim.step(step);
   const token = !e.shiftKey && !isSpectator() && keyboardToken();
   if (token) return stepToken(token, step);
   mapCamera.x -= step[0] * 80;

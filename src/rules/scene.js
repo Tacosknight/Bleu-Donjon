@@ -5,6 +5,7 @@ const { rescale } = require('../../public/js/shared/fog-mask');
 const { normalizeFog } = require('./fog');
 const { normalizeTriggers } = require('./triggers');
 const { readImages } = require('./sceneImages');
+const { isLevel, readLock } = require('./locks');
 
 const DEFAULT_BACKGROUND = Object.freeze({ x: 0, y: 0, scale: 1 }); // pixels du monde par pixel d'image
 const within = (value, min, max) => typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
@@ -75,6 +76,8 @@ function normalizeScene(scene) {
   scene.start = isStart(scene.start) ? { x: scene.start.x, y: scene.start.y, zoom: scene.start.zoom } : null;
   scene.showWalls = scene.showWalls !== false;
   scene.images = readImages(scene.images);
+  for (const wall of scene.walls || []) if (wall.lockLevel !== undefined && !isLevel(wall.lockLevel)) delete wall.lockLevel;
+  for (const prop of scene.props || []) if (prop.lock !== undefined) prop.lock = readLock(prop.lock);
   scene.ambience = readMood('ambience', scene.ambience);
   scene.weather = readMood('weather', scene.weather);
   // Champs d'avant la v1.6, enregistrés mais jamais utilisés.

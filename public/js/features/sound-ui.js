@@ -267,6 +267,70 @@
     noise.start(at); noise.stop(at + 0.2);
     body.start(at); body.stop(at + tail + 0.02);
   };
+  /** Souffle filtré ou note, fabriqués ici. `noise` et `tone` : fréquence de départ et d'arrivée. */
+  function synth({ noise, tone, type = 'sine', q = 1, start = 0, length, volume, rise = 0.02 }) {
+    const { ctx } = audio, at = ctx.currentTime + 0.01 + start, gain = ctx.createGain();
+    let source, pitch, last = null;
+    if (noise) {
+      if (!hiss) { hiss = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const data = hiss.getChannelData(0); for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1; }
+      source = ctx.createBufferSource();
+      Object.assign(source, { buffer: hiss, loop: true });
+      last = ctx.createBiquadFilter();
+      last.type = 'bandpass';
+      last.Q.value = q;
+      pitch = last.frequency;
+      source.connect(last);
+    } else { source = ctx.createOscillator(); source.type = type; pitch = source.frequency; }
+    const [from, to] = noise || tone;
+    pitch.setValueAtTime(from, at);
+    pitch.exponentialRampToValueAtTime(to, at + length);
+    gain.gain.setValueAtTime(0.0001, at);
+    gain.gain.exponentialRampToValueAtTime(volume + 0.0001, at + Math.min(rise, length / 2));
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
+    (last || source).connect(gain).connect(audio.effects);
+    sounding.add(source);
+    source.addEventListener('ended', () => sounding.delete(source));
+    source.start(at);
+    source.stop(at + length + 0.05);
+  }
+  let hiss = null;
+  /** Un son ne part que si l'appareil a déjà le droit d'en jouer. */
+  const canSynth = () => audible() && Boolean(context()) && audio.ctx.state === 'running';
+  // Voix de chaque matière : souffle, puis note.
+  const VOICES = {
+    none: [[600, 1400], [392, 523], 'sine'], fire: [[300, 900], [110, 70], 'sawtooth'], ice: [[2600, 5200], [1320, 1760], 'sine'], lightning: [[1800, 5000], [90, 45], 'square'],
+    brambles: [[500, 1300], [150, 110], 'triangle'], stone: [[160, 90], [80, 45], 'triangle'], water: [[500, 1100], [300, 180], 'sine'], wind: [[400, 1600], [220, 330], 'sine'],
+    light: [[1500, 3800], [660, 990], 'sine'], shadow: [[260, 120], [98, 73], 'triangle'], poison: [[700, 380], [180, 130], 'triangle'], blood: [[420, 200], [120, 80], 'sine'], arcane: [[800, 2200], [440, 660], 'triangle']
+  };
+  const CLOSINGS = {
+    explosion: { noise: [420, 60], length: 1, volume: 1.5, q: 0.5 }, wave: { noise: [200, 1500], length: 0.7, volume: 0.6, rise: 0.2 }, heal: { tone: [660, 990], length: 0.9, volume: 0.35 }, bind: { tone: [240, 120], type: 'square', length: 0.35, volume: 0.18 },
+    summon: { tone: [110, 440], type: 'triangle', length: 0.9, volume: 0.5, rise: 0.4 }, vanish: { tone: [990, 160], length: 0.6, volume: 0.3 }, mark: { noise: [900, 300], length: 0.5, volume: 0.4 }
+  };
+  /** Son d'un sort sans fichier du MJ. */
+  window.soundSpell = cast => {
+    if (!canSynth()) return;
+    const { matter, ending, from } = cast;
+    const loud = level(state.effectVolume ?? 80), [noise, tone, type] = VOICES[matter] || VOICES.none, wait = from ? 0.4 : 0;
+    audio.effects.gain.value = level(device().volume);
+    if (from) synth({ noise: [noise[0] * 0.6, noise[0]], length: 0.5, volume: 0.35 * loud, rise: 0.35 });
+    synth({ noise, start: wait, length: 0.8, volume: 0.8 * loud, rise: 0.06 });
+    synth({ tone, type, start: wait, length: 0.9, volume: (type === 'square' || type === 'sawtooth' ? 0.16 : 0.42) * loud });
+    const closing = CLOSINGS[ending];
+    if (closing) synth({ ...closing, start: window.SpellFx.beforeEnd(cast), volume: closing.volume * loud });
+  };
+  /** Mécanisme d'une serrure. `strain` : usure du crochet, de 0 à 1. */
+  window.soundLock = (kind, strain = 0) => {
+    if (!canSynth()) return;
+    const loud = level(state.effectVolume ?? 80);
+    audio.effects.gain.value = level(device().volume);
+    if (kind === 'tick') synth({ noise: [3200, 2200], length: 0.03, volume: 0.35 * loud, q: 3, rise: 0.002 });
+    else if (kind === 'turn') { synth({ noise: [900, 500], length: 0.18, volume: 0.45 * loud, q: 2, rise: 0.01 }); synth({ tone: [210, 150], type: 'triangle', length: 0.1, volume: 0.25 * loud }); }
+    else if (kind === 'creak') { const pitch = 320 + strain * 520 + Math.random() * 60; synth({ tone: [pitch, pitch * 1.12], type: 'sawtooth', length: 0.09, volume: (0.06 + strain * 0.1) * loud, rise: 0.01 }); synth({ noise: [1800 + strain * 1800, 1500], length: 0.07, volume: (0.2 + strain * 0.35) * loud, q: 4, rise: 0.005 }); }
+    else if (kind === 'snap') { synth({ noise: [4200, 700], length: 0.12, volume: 1.4 * loud, q: 0.8, rise: 0.002 }); synth({ tone: [1500, 240], type: 'square', length: 0.09, volume: 0.25 * loud, rise: 0.002 }); }
+    else if (kind === 'open') [0, 0.12, 0.3].forEach((start, i) => { synth({ noise: [1400 - i * 420, 260], start, length: 0.14, volume: (0.6 + i * 0.3) * loud, q: 1.5, rise: 0.003 }); synth({ tone: [260 - i * 60, 90], type: 'triangle', start, length: 0.2, volume: (0.35 + i * 0.15) * loud, rise: 0.003 }); });
+  };
+  window.playSound = playEffect;
+  window.campaignEffects = () => (state.list || []).filter(sound => sound.kind === 'effect');
   socket.on('room:closed_by_mj', () => { state = { ...state, music: null }; silence(); hush(); });
   window.onSoundClock = serverTime => { if (Number.isFinite(serverTime)) clockGap = serverTime - Date.now(); };
   window.onSound = (next, isLinked) => {

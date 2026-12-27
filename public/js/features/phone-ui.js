@@ -68,11 +68,14 @@
     };
     const stats = el('p', window.heroStats(hero).map(({ label, value }) => `${label} ${value}`).join('  '), 'my-stats');
     const sheet = window.VttUI.button('Ma fiche', () => window.openSheet({ slot: hero.slot }));
+    const spells = window.VttUI.button('Sorts', () => window.openSpells({ slot: hero.slot })), open = el('div', null, 'my-open');
     sheet.classList.add('btn-s');
+    spells.classList.add('btn-s');
+    open.append(sheet, spells);
     const token = getMyPlayerToken();
     const conditions = token ? getTokenConditions(token).map(condition => condition.name).join(', ') : '';
     const short = { 'Points de vie': 'PV' };
-    card.replaceChildren(name, sheet, stats, ...window.heroVitals(hero).map(({ type, label, value, max }) => gauge(short[label] || label, value, max, type === 'energy' ? 'is-energy' : undefined)));
+    card.replaceChildren(name, open, stats, ...window.heroVitals(hero).map(({ type, label, value, max }) => gauge(short[label] || label, value, max, type === 'energy' ? 'is-energy' : undefined)));
     if (conditions) card.append(el('p', conditions, 'my-conditions'));
   };
 })();

@@ -11,7 +11,8 @@ const DEFAULT_SETTINGS = Object.freeze({
   severalHeroes: false,  // un joueur peut créer plusieurs héros
   movementPaused: false, // déplacements des joueurs suspendus
   sceneAmbience: true,   // musique et lumière prévues lancées au changement de scène
-  moments: true          // réussites critiques et chutes de héros soulignées
+  moments: true,         // réussites critiques et chutes de héros soulignées
+  spells: true           // les joueurs peuvent lancer les effets de leurs sorts
 });
 const isFlag = (input, key) => Boolean(input) && typeof input === 'object' && typeof input[key] === 'boolean';
 

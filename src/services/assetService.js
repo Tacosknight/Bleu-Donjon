@@ -16,9 +16,9 @@ const urlFor = (roomId, id) => `/api/assets/${id}?roomId=${encodeURIComponent(ro
 function fail(status, message) { const error = new Error(message); error.status = status; return error; }
 
 class AssetService {
-  constructor({ directory, roomManager, roomService, shown = null, maxBytes = DEFAULT_MAX_BYTES, maxPixels = 40e6, quota = DEFAULT_QUOTA }) {
+  constructor({ directory, roomManager, roomService, shown = null, maxBytes = DEFAULT_MAX_BYTES, maxPixels = 40e6, quota = DEFAULT_QUOTA, casts = null }) {
     if (!directory || !roomManager || !roomService || ![maxBytes, maxPixels, quota].every(n => Number.isSafeInteger(n) && n > 0)) throw new Error('Configuration des assets invalide');
-    Object.assign(this, { directory: path.resolve(directory), roomManager, roomService, shown, maxBytes, maxPixels, quota });
+    Object.assign(this, { directory: path.resolve(directory), roomManager, roomService, shown, casts, maxBytes, maxPixels, quota });
     this.queue = Promise.resolve();
   }
   async init() { await fs.mkdir(this.directory, { recursive: true, mode: 0o700 }); }
@@ -101,7 +101,8 @@ class AssetService {
   }
   async removeFiles(ids) { for (const id of ids) if (validId(id)) await fs.rm(this.fileOf(id), { force: true }); }
   visible(room, viewer, url) {
-    if (this.shown?.for(room, viewer)?.url === url) return true;
+    if (this.shown?.for(room, viewer)?.url === url || this.casts?.has(room.id, url)) return true;
+    const illustrates = actor => (actor.spells || []).some(spell => spell.imageUrl === url);
     if (viewer.role !== 'screen') {
       if (pagesOf(room).some(page => page.image === url && accessOf(room, viewer, page))) return true;
       // Celle qu'on vient d'envoyer soi-même, avant de l'avoir placée.
@@ -111,11 +112,11 @@ class AssetService {
     const map = projectMap(room, viewer);
     if (map.backgroundUrl === url) return true;
     const own = (room.characters || []).filter(c => c.ownerId === viewer.identityId);
-    if (own.some(c => [c.image, c.imageUrl, c.portrait, c.portraitUrl, c.avatar, c.avatarUrl].includes(url))) return true;
+    if (own.some(c => [c.image, c.imageUrl, c.portrait, c.portraitUrl, c.avatar, c.avatarUrl].includes(url) || illustrates(c))) return true;
     if ((map.tokens || []).some(t => [t.image, t.imageUrl].includes(url))) return true;
     // Character inventories are already shared in the player character projection.
     if ((room.characters || []).some(c => [c.imageUrl, c.portraitUrl, ...(c.inventory || []).map(item => item.imgUrl)].includes(url))) return true;
-    if (viewer.role !== 'screen' && (room.sheets?.npcs || []).some(npc => npc.sheetShared && npc.portraitUrl === url)) return true;
+    if (viewer.role !== 'screen' && [...(room.sheets?.npcs || []), ...room.characters].some(actor => actor.sheetShared && (illustrates(actor) || (actor.portraitUrl === url && actor.slot === undefined)))) return true;
     if ([...(map.props || []), ...(map.images || [])].some(item => item.imageUrl === url)) return true;
     return (room.investigation?.clues || []).some(c => !c.hidden && !c.isSealed && c.image === url);
   }

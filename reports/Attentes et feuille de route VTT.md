@@ -17,6 +17,7 @@ Les utilisateurs attendent d'un VTT gratuit et léger six choses : **rejoindre p
 | **v2.0** | N'importe quel jeu simple | Fiches à champs personnalisés reliées aux dés, PNJ réutilisables | 7-12 | 54-94 |
 | **v2.1** | Immersion et musique | Listes de lecture, fondus, ambiance et météo par scène, transition, moments forts, images posées sur la carte | 4-7 | 58-101 |
 | **v2.2** | Dés runiques en 3D | Physique réaliste, cinq matières, lancer chargé en secouant le téléphone | 2-4 | 60-105 |
+| **v2.3** | Sorts composables et crochetage | Sorts en briques visés sur la carte, pions qui réagissent, serrures à crocheter | 3-5 | 63-110 |
 
 *Portée des preuves.* La plupart des forums et sites officiels étaient bloqués : ils n'ont été lus qu'à travers des extraits de moteur de recherche, donc leurs chiffres sont à revérifier (signalés **†**). Les pages GitHub ont été ouvertes. Aucun fil Reddit n'a été lu pour les attentes générales ou les concurrents. Les votes sont petits, non représentatifs et non comparables entre plateformes. Aucune source ne mesure l'usage réel de chaque fonction. La répartition par version est mon jugement, pas un résultat de sondage.
 
@@ -164,6 +165,19 @@ Chaque version contient au plus un gros chantier (L). Échelle d'effort, tests c
 **Prérequis.** Moments forts et sons (v2.1).
 **Terminé quand.** Un joueur secoue son téléphone, les dés partent quand il s'arrête, et l'écran de table montre les mêmes dés sur le même résultat.
 **État.** Développée le 27 décembre 2026. Le critère est vérifié avec un téléphone et un capteur simulés ; l'essai sur un vrai Android et un vrai iPhone reste à faire.
+
+### v2.3 : sorts composables et crochetage (3-5 semaines)
+**Contenu.**
+1. Sorts en briques : une forme (projectile, rayon, cône, cercle, mur, aura, sur soi, téléportation), une matière (feu, glace, foudre, ronces, pierre, eau, vent, lumière, ombre, poison, sang, arcane) et un effet final (explosion, onde, soin, entrave, invocation, disparition, trace au sol). Couleur, taille et durée réglables ; image et son du MJ possibles. Sans réglage : un cercle de runes neutre.
+2. Sort enregistré sur la fiche, visé au doigt, à la souris ou au clavier, et montré à toute la table.
+3. Pions vivants : ils réagissent aux coups, aux soins, aux états et à la chute à 0 PV.
+4. Crochetage : on oriente le crochet, on tourne la serrure, elle résiste et tremble près du point de rupture, puis le crochet casse. Trois essais, puis il faut attendre son tour suivant ; hors combat, le MJ redonne les essais. La serrure se lie à une porte ou à un coffre, qui s'ouvre en cas de réussite.
+5. Jet de dé à la place du mini-jeu, pour qui ne peut pas ou ne veut pas y jouer.
+
+**Contraintes.** Un effet de sort ne change ni les règles ni les résultats. Au crochetage, c'est l'adresse du joueur qui compte. Le bon angle et le compte des essais restent sur le serveur. Un sort ne trahit ni un pion caché ni un endroit que le joueur ne voit pas. Tout se fait au doigt, à la souris et au clavier ; les animations se coupent ; la carte reste fluide sur téléphone.
+**Prérequis.** Fiches (v2.0), sons (v1.11) et réglage des animations (v2.1).
+**Terminé quand.** Un joueur compose un sort sur son téléphone et le lance : tous ceux qui voient l'endroit voient le même effet. Il crochète ensuite un coffre au doigt, et la porte liée s'ouvre sans que l'angle ait quitté le serveur.
+**État.** Livré en v2.3.0. Reste à essayer sur de vrais téléphones : vibration et tenue du bouton.
 
 ### Pourquoi deux estimations différentes circulaient
 **9-15 mois** supposait une version toutes les 4 à 8 semaines, sans interruption, avec un découpage plus court. **12-24 mois** s'inspirait de projets comparables à deux à quatre versions par an ; [PlanarAlly](https://github.com/Kruptein/PlanarAlly/releases) en a livré trois principales par an de 2023 à 2025. La somme présente donne 12-21 mois de travail ; avec 25 % d'interruptions, **15-26 mois, soit environ avril 2028 à mars 2029 en partant de janvier 2027**. La v1.10, ajoutée après coup, compte pour 3-6 semaines, la v1.11 pour 1-2, et l'appairage avancé en v1.9 pour une. L'historique du dépôt (v1.0 en deux jours, v1.1 après 25 jours, puis 46 jours sans commit) ne permet pas de mieux calibrer. Mesurez le temps réel de la v1.2, puis corrigez toutes les durées par ce rapport. En cas de retard, reportez dans l'ordre : Docker, annulation, déclencheurs, écran TV. Ne coupez ni la v1.4 ni la v1.5.
@@ -390,7 +404,7 @@ Le contrat de Foundry consulté ([copie de la version 11](https://github.com/amu
 | Musique, ambiances et effets sonores | Forte à faible selon la source | Absent, carillon de tour présent | M | v1.11 ; listes de lecture et fondus : v2.1 |
 | Pont Kenku FM | Faible | Absent | S | Après, facultatif |
 | Météo, transitions et effets visuels | Moyenne | Absent | M | v2.1 |
-| Animations de sorts | Moyenne | Absent | M-L | Après, facultatif |
+| Animations de sorts | Moyenne | Absent | M-L | v2.3 |
 | Alertes de tour, jeu asynchrone | Faible | Carillon seulement | S-M | Après |
 | API, webhooks, extensions | Moyenne | Absent | XL | Après : cœur stable d'abord |
 | Découpage des très grandes images | Faible | Limite de 40 Mpx | L | Après, si mesuré utile |

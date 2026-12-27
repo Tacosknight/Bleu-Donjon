@@ -7,6 +7,7 @@ const Rules = require('../../public/js/shared/sheet-rules');
 const { parseFormula } = require('../rules/dice');
 const { heroAt } = require('../rules/party');
 const { assetIds } = require('../services/imageUrls');
+const { readSpells, publicSpells } = require('../rules/spells');
 
 const MAX_TEMPLATES = 40, MAX_SECTIONS = 20, MAX_FIELDS = 150, MAX_NPCS = 500, MAX_ROWS = 80, MAX_LONG = 10000, MAX_VALUES = 200000;
 const ID = /^[a-zA-Z0-9_-]{1,64}$/;
@@ -161,7 +162,8 @@ function normalizeNpc(npc, templates) {
     portraitUrl: typeof npc.portraitUrl === 'string' && assetIds(npc.portraitUrl).size ? npc.portraitUrl : null, sheetShared: npc.sheetShared === true,
     hp: finite(npc.hp), maxHp: finite(npc.maxHp), energy: finite(npc.energy), maxEnergy: finite(npc.maxEnergy),
     attributes: Object.fromEntries(Object.entries(npc.attributes || {}).filter(([key, value]) => Rules.BINDS[key]?.attribute && Number.isInteger(value))),
-    values: fitValues(Rules.templateOf(templates, templateId), npc.values)
+    values: fitValues(Rules.templateOf(templates, templateId), npc.values),
+    ...(npc.spells?.length && { spells: readSpells(npc.spells) })
   };
 }
 function normalizeSheets(input) {
@@ -175,6 +177,7 @@ function normalizeSheets(input) {
 function normalizeHeroSheet(hero, templates) {
   if (hero.templateId !== undefined && !Rules.templateOf(templates, hero.templateId)) hero.templateId = Rules.GENERIC;
   if (hero.values !== undefined) hero.values = fitValues(Rules.templateFor(templates, hero), hero.values);
+  if (hero.spells !== undefined) hero.spells = readSpells(hero.spells);
   hero.sheetShared = hero.sheetShared === true;
   if (!hero.sheetShared) delete hero.sheetShared;
   return hero;
@@ -190,7 +193,7 @@ function readable(room, actor) {
 /** Partie « fiche » d'un héros pour ce participant : la sienne, ou une fiche montrée. */
 function heroSheetFor(room, hero, viewer) {
   const mine = Boolean(viewer.identityId) && viewer.role === 'player' && hero.ownerId === viewer.identityId;
-  return { templateId: hero.templateId || Rules.CLASSIC, ...(viewer.role !== 'screen' && { sheetShared: hero.sheetShared === true, ...((mine || hero.sheetShared) && { values: readable(room, hero) }) }) };
+  return { templateId: hero.templateId || Rules.CLASSIC, ...(viewer.role !== 'screen' && { sheetShared: hero.sheetShared === true, ...((mine || hero.sheetShared) && { values: readable(room, hero), spells: publicSpells(hero.spells) }) }) };
 }
 /** Fiche telle qu'un ordinateur « discret » du MJ la reçoit : sans les champs cachés aux joueurs. */
 const discreetSheet = (room, actor) => (actor?.values ? { ...actor, values: readable(room, actor) } : actor);
@@ -202,7 +205,7 @@ function sheetsFor(room, viewer, discreet = false) {
   if (viewer.role === 'screen') return { templates: [], offered: [], npcs: [] };
   return { templates: templates.map(withoutSecrets), offered, npcs: npcs.filter(npc => npc.sheetShared).map(npc => {
     const { folder, sheetShared, ...shown } = npc;
-    return { ...shown, values: readable(room, npc) };
+    return { ...shown, values: readable(room, npc), spells: publicSpells(npc.spells) };
   }) };
 }
 
@@ -330,7 +333,9 @@ const sheetMethods = {
 function packNpc(room, npcId) {
   const npc = sheetsOf(room).npcs.find(item => item.id === npcId);
   if (!npc) throw new Error('PNJ introuvable.');
-  return { npc: { ...structuredClone(npc), sheetShared: false }, template: structuredClone(sheetsOf(room).templates.find(t => t.id === npc.templateId) || null) };
+  // Les sons restent dans la campagne.
+  const spells = npc.spells?.map(spell => ({ ...spell, soundId: null }));
+  return { npc: { ...structuredClone(npc), sheetShared: false, ...(spells && { spells }) }, template: structuredClone(sheetsOf(room).templates.find(t => t.id === npc.templateId) || null) };
 }
 const validPack = data => { try { const template = data.template ? normalizeTemplate(data.template) : null; normalizeNpc(data.npc, template ? [template] : []); return true; } catch { return false; } };
 /** Ajoute un PNJ de la bibliothèque. Le modèle n'est ajouté que s'il manque : celui de la campagne l'emporte. */

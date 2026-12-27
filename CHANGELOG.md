@@ -4,6 +4,31 @@ Toutes les modifications notables apportées à Bleu Donjon sont consignées dan
 
 ---
 
+## [v2.3.0] - 2026-12-27
+
+Sorts composables et crochetage.
+
+### Ajouté
+- Sorts en briques sur la fiche d'un héros ou d'un PNJ : 8 formes, 12 matières, 7 effets finaux, couleur, taille, durée, image et son du MJ. Aperçu animé pendant la composition.
+- Lancer un sort au doigt, à la souris ou au clavier ; toute la table et l'écran de table voient le même effet.
+- Pions vivants : réaction aux coups, aux soins et aux nouveaux états ; pose couchée à 0 PV, penchée à terre.
+- Crochetage de portes et de coffres : orientation, tension, tremblement, vibration, sons et casse. Trois essais, cinq difficultés, jet de dé possible.
+- Un coffre crocheté peut montrer son document et ouvrir la porte qui lui est liée.
+- Réglage de campagne pour couper les sorts des joueurs.
+
+### Modifié
+- Le clic droit du MJ sur une porte ouvre ses réglages (ouvrir, verrouiller, difficulté, essais) au lieu de la verrouiller aussitôt.
+
+### Compatibilité
+- Rien à migrer. Une porte verrouillée avant cette version ne se crochète pas tant que le MJ n'a pas choisi une difficulté.
+
+### Confidentialité
+- Le bon angle ne quitte pas le serveur, même pour le MJ. Il n'est ni dans l'état envoyé, ni dans les archives.
+- Un sort lancé par un pion caché n'indique ni sa place ni sa direction. Une cible hors de vue n'est pas transmise. Le nom du sort d'un PNJ reste caché tant que sa fiche n'est pas montrée.
+
+### Limites
+- L'iPhone ne propose pas la vibration aux sites web : la tension s'y lit et s'y entend.
+
 ## [v2.2.0] - 2026-12-27
 
 Dés runiques en 3D.

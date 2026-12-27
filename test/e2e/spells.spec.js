@@ -1,0 +1,314 @@
+'use strict';
+const { test, expect, devices } = require('@playwright/test');
+const axe = require('axe-core');
+const fs = require('node:fs/promises');
+const os = require('node:os');
+const path = require('node:path');
+const { createServer } = require('../../src/createServer');
+
+let instance, directory, url;
+const contexts = [];
+test.beforeEach(async () => {
+  directory = await fs.mkdtemp(path.join(os.tmpdir(), 'bleu-donjon-sorts-'));
+  instance = await createServer({ dataDirectory: directory, allowedOrigins: [], allowLan: true });
+  await new Promise(resolve => instance.server.listen(0, '127.0.0.1', resolve));
+  url = `http://127.0.0.1:${instance.server.address().port}`;
+});
+test.afterEach(async () => { for (const context of contexts.splice(0)) await context.close(); await instance.close(); await fs.rm(directory, { recursive: true, force: true }); });
+
+const shot = (page, name) => process.env.SHOTS && page.screenshot({ path: path.join(process.env.SHOTS, `${name}.png`) });
+const room = () => instance.services.roomManager.getRoom('Crypte');
+const ask = (page, event, data = {}) => page.evaluate(([event, data]) => new Promise(resolve => socket.emit(event, { roomId: CURRENT_ROOM, ...data }, resolve)), [event, data]);
+const spells = page => page.evaluate(() => spellStatus());
+const lock = page => page.evaluate(() => lockStatus());
+const secret = () => Object.values(room().picks)[0].angle;
+/** Position à l'écran d'un point de la carte. */
+const at = (page, x, y) => page.evaluate(([wx, wy]) => { const r = mapCanvas.getBoundingClientRect(); return { x: r.left + mapCamera.x + wx * mapCamera.zoom, y: r.top + mapCamera.y + wy * mapCamera.zoom }; }, [x, y]);
+const settled = page => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+async function accessible(page) {
+  await page.evaluate(axe.source);
+  const { violations } = await page.evaluate(() => axe.run(document.querySelector('dialog[open]') || document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa'] }));
+  expect(violations.map(({ id, nodes }) => [id, nodes.map(node => node.target.join(' ')).slice(0, 4)])).toEqual([]);
+}
+/** Table : le MJ, Ada (téléphone, ou `ada` pour un autre appareil) avec son pion en (300, 300). */
+async function tableOf(browser, { player = devices['Pixel 7'], screen = false } = {}) {
+  const problems = [];
+  const open = async options => {
+    const context = await browser.newContext(options);
+    contexts.push(context);
+    const page = await context.newPage();
+    page.on('pageerror', error => problems.push(error.message));
+    page.on('dialog', dialog => dialog.accept());
+    return page;
+  };
+  const enter = async (page, name) => { await page.goto(url); await page.evaluate(() => sessionReady); await page.locator('#roomId').fill('Crypte'); await page.locator('#username').fill(name); };
+  const pc = await open(), ada = await open(player);
+  await enter(pc, 'Sam');
+  await pc.locator('#campaign-create').check();
+  await pc.locator('#btn-join').click();
+  await expect(pc.locator('#view-map')).toBeVisible();
+  const { code } = await ask(pc, 'room:invite');
+  await enter(ada, 'Ada');
+  await ada.evaluate(code => { document.getElementById('campaign-invitation').value = code; }, code);
+  await ada.locator('#btn-join').click();
+  await expect(ada.locator('body')).toHaveClass(/is-joined/);
+  await ask(ada, 'char:create', { name: 'Ada', raceId: 'humain', classId: 'guerrier', color: '#3b82f6', attributes: { force: 18, dexterite: 18, intelligence: 8, charisme: 8 } });
+  await ask(pc, 'map:update_settings', { fogEnabled: false });
+  await ask(pc, 'campaign:update_settings', { settings: { vision: false } });
+  const { token: hero } = await ask(pc, 'map:spawn_player_token', { slot: room().characters.find(c => c.name === 'Ada').slot, x: 300, y: 300 });
+  await expect.poll(() => ada.evaluate(() => Boolean(getMyPlayerToken()))).toBe(true);
+  const tv = screen && await pc.context().newPage();
+  if (tv) { tv.on('pageerror', error => problems.push(error.message)); await tv.goto(`${url}/#ecran=Crypte`); await expect(tv.locator('body')).toHaveClass(/is-screen/); }
+  await ada.evaluate(() => { switchView('map'); showTable(false); mapCamera.zoom = 0.7; mapCamera.x = 0; mapCamera.y = 60; requestMapRender(); });
+  return { pc, ada, tv, problems, hero };
+}
+const closed = async page => { await expect(page.locator('dialog[open]')).toHaveCount(0); };
+
+test('au téléphone, un sort se compose, se vise au doigt et se voit sur l’écran de table', async ({ browser }) => {
+  const { pc, ada, tv, problems, hero } = await tableOf(browser, { screen: true });
+  await ask(pc, 'map:add_token', { token: { name: 'Orc', type: 'monster', x: 450, y: 420, hp: 9, maxHp: 9 } });
+  await ada.locator('#nav-tab-table').tap();
+  await ada.locator('#my-hero').getByRole('button', { name: 'Sorts' }).tap();
+  await ada.getByRole('dialog', { name: 'Sorts de Ada' }).getByRole('button', { name: 'Nouveau sort' }).tap();
+  const composer = ada.getByRole('dialog', { name: 'Nouveau sort' });
+  await expect(composer.getByRole('radio', { name: 'Cercle' })).toBeChecked();
+  await expect(composer.getByRole('radio', { name: 'Aucune' })).toBeChecked();
+  await accessible(ada);
+  await composer.getByRole('textbox', { name: 'Nom du sort' }).fill('Boule de feu');
+  await composer.getByRole('radio', { name: 'Projectile' }).tap();
+  await composer.getByRole('radio', { name: 'Feu' }).tap();
+  await composer.getByRole('radio', { name: 'Explosion' }).tap();
+  await expect(composer.getByRole('img')).toHaveAttribute('aria-label', 'Aperçu : Projectile, feu, explosion');
+  await expect.poll(() => composer.locator('canvas').getAttribute('data-casts')).toBe('1');
+  await composer.locator('canvas').scrollIntoViewIfNeeded();
+  await ada.waitForTimeout(500);
+  await shot(ada, 'composer');
+  await composer.getByRole('button', { name: 'Ajouter à la fiche' }).tap();
+  await expect(composer).toHaveCount(0);
+
+  const before = JSON.stringify(room().map);
+  await ada.getByRole('button', { name: 'Lancer Boule de feu' }).tap();
+  await closed(ada);
+  const bar = ada.getByRole('group', { name: 'Viser', exact: true });
+  await expect(bar).toContainText('Touchez la cible');
+  // Toucher près de l'orc pose la visée dessus, sans lancer.
+  const orc = await at(ada, 455, 428);
+  await ada.touchscreen.tap(orc.x, orc.y);
+  await expect(bar.getByRole('combobox', { name: 'Viser' })).toHaveValue(room().map.tokens.find(token => token.name === 'Orc').id);
+  expect((await spells(ada)).casts).toEqual([]);
+  await settled(ada);
+  await shot(ada, 'viser');
+  await accessible(ada);
+  await bar.getByRole('button', { name: 'Lancer' }).tap();
+  for (const page of [ada, pc, tv]) await expect.poll(async () => (await spells(page)).casts[0]).toMatchObject({ form: 'projectile', matter: 'fire', ending: 'explosion', from: { x: hero.x, y: hero.y }, to: { x: 450, y: 420 } });
+  await expect(bar).toBeHidden();
+  await ada.waitForTimeout(700);
+  await shot(ada, 'sort');
+  await shot(tv, 'sort-ecran');
+  expect(JSON.stringify(room().map)).toBe(before);
+  await expect.poll(async () => (await spells(ada)).casts.length, { timeout: 8000 }).toBe(0);
+  expect(problems).toEqual([]);
+});
+
+test('au PC, souris et clavier ; Échap annule ; une aura part sans viser', async ({ browser }) => {
+  const { pc, ada, problems, hero } = await tableOf(browser, { player: { viewport: { width: 1280, height: 860 } } });
+  const { spellId } = await ask(ada, 'spell:save', { target: { slot: hero.slot }, spell: { name: 'Mur de ronces', form: 'wall', matter: 'brambles', duration: 1 } });
+  await ask(ada, 'spell:save', { target: { slot: hero.slot }, spell: { name: 'Halo', form: 'aura', matter: 'light', duration: 1 } });
+  const open = async name => { await ada.locator('#btn-my-spells').click(); await ada.getByRole('button', { name: `Lancer ${name}` }).click(); await closed(ada); };
+  await open('Mur de ronces');
+  await ada.keyboard.press('Escape');
+  await expect(ada.locator('.spell-bar')).toBeHidden();
+  // Clavier : une case à droite de la visée de départ, puis Entrée.
+  await open('Mur de ronces');
+  const start = await ada.evaluate(() => document.activeElement.id);
+  expect(start).toBe('tactical-map-canvas');
+  await ada.keyboard.press('ArrowDown');
+  await ada.keyboard.press('ArrowRight');
+  await expect(ada.locator('#announcer')).toContainText('Vise colonne');
+  await ada.keyboard.press('Enter');
+  await expect.poll(async () => (await spells(pc)).casts.length).toBe(1);
+  expect(room().map.tokens.find(token => token.id === hero.id)).toMatchObject({ x: hero.x, y: hero.y }); // les flèches n'ont pas bougé le pion
+  await ada.waitForTimeout(750);
+  // Souris : un clic suffit.
+  await open('Mur de ronces');
+  const point = await at(ada, 520, 260);
+  await ada.mouse.move(point.x, point.y);
+  await settled(ada);
+  await shot(ada, 'viser-pc');
+  await ada.mouse.click(point.x, point.y);
+  await expect.poll(async () => (await spells(pc)).casts.at(-1)?.to.x).toBeCloseTo(520, -1);
+  await ada.waitForTimeout(750);
+  await open('Halo');
+  await expect.poll(async () => (await spells(pc)).casts.at(-1)?.form).toBe('aura');
+  await expect(ada.locator('.spell-bar')).toBeHidden();
+
+  // Le MJ change le sort depuis la fiche, puis coupe les sorts des joueurs.
+  await pc.evaluate(slot => openSheet({ slot }), hero.slot);
+  await pc.getByRole('button', { name: 'Modifier Mur de ronces' }).click();
+  const composer = pc.getByRole('dialog', { name: 'Modifier le sort' });
+  await expect(composer.getByRole('combobox', { name: 'Son' })).toBeVisible();
+  await composer.getByRole('slider', { name: 'Taille' }).fill('6');
+  await composer.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect.poll(() => room().characters.find(c => c.slot === hero.slot).spells.find(spell => spell.id === spellId).size).toBe(6);
+  await ask(pc, 'campaign:update_settings', { settings: { spells: false } });
+  await open('Mur de ronces').catch(() => {});
+  await expect(ada.locator('#toasts')).toContainText('Le MJ a coupé les effets de sorts');
+  expect(problems).toEqual([]);
+});
+
+test('animations coupées : le sort se montre sans bouger, le pion prend la pose', async ({ browser }) => {
+  const { pc, ada, problems, hero } = await tableOf(browser, { player: { viewport: { width: 1280, height: 860 }, reducedMotion: 'reduce' } });
+  await ask(ada, 'spell:save', { target: { slot: hero.slot }, spell: { name: 'Onde', form: 'circle', matter: 'water', ending: 'wave', duration: 1 } });
+  await ada.evaluate(slot => castSpell({ slot }, charactersCache.get(slot).spells[0]), hero.slot);
+  await ada.keyboard.press('Enter');
+  await expect.poll(async () => (await spells(ada)).casts.length).toBe(1);
+  expect(await spells(ada)).toMatchObject({ grains: 0, moving: false });
+  await shot(ada, 'fige');
+  await expect.poll(async () => (await spells(ada)).casts.length, { timeout: 5000 }).toBe(0);
+  await ask(pc, 'char:update_vitals', { slot: hero.slot, hpChange: -999 });
+  await expect.poll(() => ada.evaluate(() => getMyPlayerToken().hp)).toBe(0);
+  expect(await ada.evaluate(() => tokenLife())).toEqual({ reactions: [], moving: false });
+  expect(problems).toEqual([]);
+});
+
+test('pions vivants : coup, soin, état et chute se voient, puis la carte se repose', async ({ browser }) => {
+  const { pc, ada, problems } = await tableOf(browser);
+  const { token: orc } = await ask(pc, 'map:add_token', { token: { name: 'Orc', type: 'monster', x: 400, y: 420, hp: 9, maxHp: 9 } });
+  await expect.poll(() => ada.evaluate(() => tacticalMapState.tokens.length)).toBe(2);
+  await ada.evaluate(() => { window.felt = []; const { followTokens } = window; window.followTokens = () => { followTokens(); felt.push(...tokenLife().reactions.map(r => `${r.kind}${r.delta ?? ''}`)); }; });
+  const felt = () => ada.evaluate(() => felt);
+  await ask(pc, 'map:update_token', { tokenId: orc.id, fields: { hp: 5 } });
+  await expect.poll(felt).toContain('hit-4');
+  await shot(ada, 'coup');
+  await ask(pc, 'map:update_token', { tokenId: orc.id, fields: { hp: 7 } });
+  await expect.poll(felt).toContain('heal2');
+  await ask(pc, 'token:set_condition', { tokenId: orc.id, conditionId: 'poisoned', duration: 3 });
+  await expect.poll(felt).toContain('condition');
+  await ask(pc, 'map:update_token', { tokenId: orc.id, fields: { hp: 0 } });
+  await expect.poll(felt).toContain('fall');
+  await expect.poll(() => ada.evaluate(() => tokenLife().moving), { timeout: 4000 }).toBe(false);
+  await shot(ada, 'chute');
+  // PV cachés : rien ne bouge, sinon le coup se devinerait.
+  await ask(pc, 'campaign:update_settings', { settings: { monsterHp: false } });
+  await ada.evaluate(() => { felt.length = 0; });
+  await ask(pc, 'map:update_token', { tokenId: orc.id, fields: { hp: 3 } });
+  await ada.waitForTimeout(400);
+  expect(await felt()).toEqual([]);
+  expect(problems).toEqual([]);
+});
+
+const holds = async (ada, act) => { await act.down(); await expect.poll(async () => (await lock(ada))?.limit ?? null).not.toBe(null); };
+
+test('crochetage au téléphone : le crochet casse trois fois, le MJ redonne les essais, puis la porte cède', async ({ browser }) => {
+  test.setTimeout(60000);
+  const { pc, ada, problems } = await tableOf(browser);
+  const { wall } = await ask(pc, 'map:add_wall', { wall: { x1: 350, y1: 240, x2: 350, y2: 360, wallType: 'door' } });
+  // Le MJ verrouille au clic droit et choisit la difficulté.
+  await pc.evaluate(() => { mapCamera.zoom = 1; mapCamera.x = mapCamera.y = 0; requestMapRender(); });
+  const door = await at(pc, 350, 300);
+  await pc.mouse.click(door.x, door.y, { button: 'right' });
+  const editor = pc.getByRole('dialog', { name: 'Porte' });
+  await editor.getByRole('button', { name: 'Verrouiller', exact: true }).click();
+  await expect(editor.getByRole('button', { name: 'Déverrouiller' })).toBeVisible();
+  await editor.getByRole('combobox', { name: 'Crochetage' }).selectOption('master');
+  await expect.poll(() => room().map.walls[0].lockLevel).toBe('master');
+  await expect(editor).toContainText('Personne n’a entamé');
+  await accessible(pc);
+
+  await expect.poll(() => ada.evaluate(() => tacticalMapState.walls[0].canPick)).toBe(true);
+  const tap = await at(ada, 350, 300);
+  await ada.touchscreen.tap(tap.x, tap.y);
+  const game = ada.getByRole('dialog', { name: 'Porte verrouillée' }), hold = game.getByRole('button', { name: 'Maintenir pour tourner' });
+  await expect(game).toContainText('Difficulté : Maître');
+  await expect(game).toContainText('3 essais');
+  await accessible(ada);
+  // Vrai doigt : glisser oriente le crochet, tenir le bouton force la serrure.
+  const cdp = await ada.context().newCDPSession(ada), touch = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+  const view = await game.locator('canvas').boundingBox(), side = secret() > 0 ? -1 : 1;
+  await touch('touchStart', [{ x: view.x + view.width / 2, y: view.y + 20 }]);
+  await touch('touchMove', [{ x: view.x + view.width / 2 + side * 60, y: view.y + 60 }]);
+  await touch('touchMove', [{ x: view.x + view.width / 2 + side * 130, y: view.y + view.height * 0.6 }]);
+  await touch('touchEnd', []);
+  expect((await lock(ada)).angle * side).toBeGreaterThan(80);
+  await ada.evaluate(() => { window.buzzed = 0; navigator.vibrate = () => { buzzed++; return true; }; });
+  const button = await hold.boundingBox(), spot = [{ x: button.x + button.width / 2, y: button.y + button.height / 2 }];
+  for (let left = 2; left >= 0; left--) {
+    await holds(ada, { down: () => touch('touchStart', spot) });
+    if (left === 2) { await ada.waitForTimeout(500); await shot(ada, 'serrure'); }
+    await expect.poll(async () => (await lock(ada)).left, { timeout: 5000 }).toBe(left);
+    await touch('touchEnd', []);
+  }
+  expect(await ada.evaluate(() => buzzed)).toBeGreaterThan(5);
+  await expect(game).toContainText('Demandez au MJ de vous en redonner');
+  await expect(hold).toBeDisabled();
+  await shot(ada, 'serrure-cassee');
+  await editor.press('Escape');
+  await closed(pc);
+  await pc.mouse.click(door.x, door.y, { button: 'right' });
+  await expect(editor).toContainText('Ada : 0 essai');
+  await editor.getByRole('button', { name: 'Redonner les essais' }).click();
+  await expect(editor).toContainText('Trois essais redonnés');
+  await game.getByRole('button', { name: 'Réessayer' }).tap();
+  await expect(game).toContainText('3 essais');
+
+  // Au bon angle, la serrure tourne et la porte s'ouvre pour tous.
+  await game.getByRole('slider', { name: 'Orientation du crochet' }).fill(String(secret()));
+  await holds(ada, { down: () => touch('touchStart', spot) });
+  await expect.poll(() => room().map.walls.find(item => item.id === wall.id).isOpen).toBe(true);
+  await touch('touchEnd', []);
+  await closed(ada);
+  await expect.poll(() => pc.evaluate(() => tacticalMapState.walls[0].isOpen)).toBe(true);
+  expect(problems).toEqual([]);
+});
+
+test('crochetage à la souris, au clavier et aux dés ; un coffre montre son contenu', async ({ browser }) => {
+  test.setTimeout(60000);
+  const { pc, ada, problems } = await tableOf(browser, { player: { viewport: { width: 1280, height: 860 } } });
+  // Coffre rédigé par le MJ.
+  await pc.evaluate(() => openPropEditModal(null, { x: 340, y: 340 }));
+  await pc.locator('#prop-edit-name').fill('Coffre');
+  await pc.locator('#prop-edit-doc').fill('Une carte au trésor');
+  await pc.locator('#prop-edit-lock').selectOption('easy');
+  await expect(pc.locator('#prop-edit-locked')).toBeChecked();
+  await pc.locator('#btn-save-prop-edit').click();
+  await expect.poll(() => ada.evaluate(() => tacticalMapState.props[0]?.canPick)).toBe(true);
+  expect(await ada.evaluate(() => JSON.stringify(tacticalMapState.props))).not.toContain('trésor');
+  const chest = await at(ada, 340, 340);
+  await ada.mouse.click(chest.x, chest.y);
+  await ada.getByRole('button', { name: 'Crocheter la serrure' }).click();
+  const game = ada.getByRole('dialog', { name: 'Coffre' }), hold = game.getByRole('button', { name: 'Maintenir pour tourner' });
+  await expect(hold).toBeFocused();
+  // Clavier : flèches pour orienter, Espace maintenu. Relâcher à temps sauve le crochet.
+  const away = secret() > 0 ? 'ArrowLeft' : 'ArrowRight';
+  for (let i = 0; i < 45; i++) await ada.keyboard.press(away);
+  expect(Math.abs((await lock(ada)).angle)).toBe(90);
+  await holds(ada, { down: () => ada.keyboard.down('Space') });
+  await ada.waitForTimeout(500);
+  await ada.keyboard.up('Space');
+  await expect.poll(async () => (await lock(ada)).limit).toBe(null);
+  expect(await lock(ada)).toMatchObject({ left: 3 });
+  expect((await lock(ada)).wear).toBeGreaterThan(0.08);
+  await expect(game).toContainText('l’angle est loin');
+  // Souris : survoler oriente, maintenir le clic tourne.
+  const view = await game.locator('canvas').boundingBox(), angle = secret() * Math.PI / 180;
+  await ada.mouse.move(view.x + view.width / 2 + Math.sin(angle) * 80, view.y + view.height * 0.6 - Math.cos(angle) * 80);
+  await expect.poll(async () => Math.abs((await lock(ada)).angle - secret())).toBeLessThan(4);
+  await shot(ada, 'serrure-pc');
+  await ada.mouse.down();
+  await expect.poll(() => room().map.props[0].lock.locked).toBe(false);
+  await ada.mouse.up();
+  await expect(ada.locator('#modal-prop-detail')).toContainText('Une carte au trésor');
+  await expect(ada.locator('#prop-detail-state')).toHaveText('Ouvert');
+  await ada.locator('#btn-close-modal-prop-detail').click();
+
+  // Une porte, aux dés : les essais baissent, ou elle s'ouvre.
+  const { wall } = await ask(pc, 'map:add_wall', { wall: { x1: 340, y1: 200, x2: 340, y2: 280, wallType: 'door' } });
+  await ask(pc, 'lock:set', { target: { doorId: wall.id }, level: 'easy', locked: true });
+  await expect.poll(() => ada.evaluate(() => tacticalMapState.walls[0]?.canPick)).toBe(true);
+  await ada.evaluate(id => { pickLock({ doorId: id }); }, wall.id);
+  const doorGame = ada.getByRole('dialog', { name: 'Porte verrouillée' });
+  await doorGame.getByRole('button', { name: 'Lancer les dés à la place' }).click();
+  await expect(doorGame.getByRole('status')).toContainText(/\d+ \(1d20\+4\) : (la serrure cède|le crochet casse)/, { timeout: 12000 });
+  await expect.poll(async () => { const now = room().map.walls[0]; return now.isOpen || (await lock(ada))?.left === 2; }).toBe(true);
+  expect(problems).toEqual([]);
+});
