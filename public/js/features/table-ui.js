@@ -107,9 +107,7 @@
     drawSaved(rolls);
   })));
   actions.firstChild.classList.add('btn-primary');
-  const sounds = checkbox('Sons (tour, signal)', soundsEnabled());
-  sounds.control.addEventListener('change', () => localStorage.setItem('vtt-sounds', sounds.control.checked ? 'on' : 'off'));
-  tray.append(dice, modifiers, formula.wrapper, visibility.wrapper, name.wrapper, actions, status, el('h3', 'Jets enregistrés'), saved, sounds.label);
+  tray.append(dice, modifiers, formula.wrapper, visibility.wrapper, name.wrapper, actions, status, el('h3', 'Jets enregistrés'), saved);
 
   window.showDiceToast = result => {
     const text = `${result.sender}${result.label ? `, ${result.label}` : ''} : ${result.formula} = ${result.blind ? 'résultat caché' : result.total}`;

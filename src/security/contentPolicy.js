@@ -9,7 +9,7 @@ function contentSecurityPolicy(host) {
   const live = /^[a-z0-9.:[\]-]+$/i.test(host || '') ? ` ws://${host} wss://${host}` : '';
   return [
     "default-src 'none'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "font-src 'self'",
-    "img-src 'self' data: blob: http: https:", "media-src 'self'", `connect-src 'self'${live}`, "worker-src 'self' blob:",
+    "img-src 'self' data: blob: http: https:", "media-src 'self' blob:", `connect-src 'self'${live}`, "worker-src 'self' blob:",
     "manifest-src 'self'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'"
   ].join('; ');
 }

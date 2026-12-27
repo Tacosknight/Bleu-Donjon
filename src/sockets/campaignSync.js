@@ -9,8 +9,11 @@ const { journalSummary } = require('../state/journal');
 const { isDiscreet, maskSecrets } = require('../security/discreet');
 
 function createCampaignSync(io, services) {
-  const { roomManager, roomService, sessions, shown } = services;
+  const { roomManager, roomService, sessions, shown, sounds } = services;
   const sent = new WeakMap(); // socket → { key, seq, state }, dernier état transmis
+
+  const tokenOf = socket => sessions.tokenFromRequest(socket.request);
+  const screenBeside = (room, viewer) => [...io.sockets.sockets.values()].some(s => s.data.asScreen && s.data.roomId === room.id && tokenOf(s) === tokenOf(viewer));
 
   function stateFor(room, viewer, role) {
     const state = project({
@@ -21,7 +24,10 @@ function createCampaignSync(io, services) {
     // Déjà réduits à ce que ce participant peut lire.
     const who = { role, identityId: viewer.data.identityId };
     const tokens = new Set(state.map.tokens.map(token => token.id));
-    const rest = { shown: shown.for(room, who), ...(role !== 'screen' && { journal: journalSummary(room, who, id => tokens.has(id)) }) };
+    const sound = sounds.for(room, role);
+    // L'écran de table ouvert dans ce même navigateur joue déjà le son : deux fois ferait un écho.
+    if (role !== 'screen' && screenBeside(room, viewer)) sound.elsewhere = true;
+    const rest = { sound, shown: shown.for(room, who), ...(role !== 'screen' && { journal: journalSummary(room, who, id => tokens.has(id)) }) };
     if (role !== 'mj') return { ...state, ...rest };
     const secrets = { onPhone: Boolean(room.access.members[viewer.data.identityId]?.secretsOnPhone), linked: Boolean(viewer.data.linked) };
     if (!isDiscreet(viewer, room)) return { ...state, ...rest, secrets };

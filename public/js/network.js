@@ -785,6 +785,7 @@ function changeRole(role) {
 function replaceCampaignState(state, { resetView = false } = {}) {
   CURRENT_EPOCH = state.epoch || CURRENT_EPOCH;
   if (state.secrets) window.onSecrets(state.secrets);
+  if (state.sound || state.secrets) window.onSound(state.sound, state.secrets?.linked);
   if (state.settings || state.customConditions) applyCampaignOptions(state);
   if (state.role && state.role !== CURRENT_ROLE) changeRole(state.role);
   if (state.ownSlots) setMySlots(state.ownSlots);

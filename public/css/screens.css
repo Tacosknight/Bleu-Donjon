@@ -647,11 +647,32 @@ body.is-leading .lead { display: flex; flex: 1; flex-direction: column; min-heig
 .lead-foot { flex: none; padding: 8px 14px 12px; border-top: var(--line-strong); }
 .lead-more, .lead-thumb { display: flex; gap: 8px; }
 .lead-more { margin-bottom: 8px; }
-.lead-more .btn { flex: 1; }
+.lead-more .btn { flex: 1; padding-inline: 4px; }
 .lead-thumb .btn { min-height: 56px; padding-inline: 10px; }
 .lead-thumb .lead-next { flex: 1; }
-.lead-thumb [aria-pressed='true'] { background: var(--gm); color: var(--ink); }
+:is(.lead-thumb, .lead-more) [aria-pressed='true'] { background: var(--gm); color: var(--ink); }
 .lead-notes span { overflow-wrap: anywhere; white-space: pre-wrap; }
+
+/* Musiques et bruitages */
+.sound-board { display: grid; gap: 12px; }
+.lead .sound-board { padding: 14px; }
+.lead .sound-board.hidden { display: none; }
+.sound-board h3 { margin: 0; padding: 0; font-size: var(--text-m); }
+.sound-effects { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 8px; }
+.sound-effects:empty, .sound-tracks:empty { display: none; }
+.sound-effect, .sound-track { min-height: 56px; overflow-wrap: anywhere; white-space: normal; }
+.sound-effect:active { background: var(--gm); color: var(--ink); }
+.sound-tracks { display: grid; gap: 8px; }
+.sound-track { display: flex; justify-content: flex-start; align-items: center; gap: 10px; text-align: left; }
+.sound-track.is-playing, .sound-track.is-playing:hover { background: var(--gm); color: var(--ink); }
+.sound-board .segments .btn { flex: 1; border-width: 0; border-radius: 0; }
+.sound-board .segments .btn + .btn { border-left: var(--line-strong); }
+.sound-slider .label { display: flex; justify-content: space-between; }
+.sound-slider input { width: 100%; min-height: 32px; accent-color: var(--plan); }
+.sound-line .input { flex: 1 1 10rem; min-width: 0; }
+.sound-line select.input { flex: 0 1 8rem; }
+.sound-unlock { position: fixed; z-index: 70; left: 50%; bottom: calc(24px + var(--nav, 0px)); transform: translateX(-50%); }
+body:not(.is-joined) .sound-unlock { display: none; }
 
 /* Fiche rapide d'un combattant */
 .sheet-vitals { display: grid; gap: 6px; }

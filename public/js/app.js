@@ -51,6 +51,7 @@ let campaignSettings = { speedLimit: true, traps: true, damage: true, vision: tr
 let customConditions = [];
 
 function applyCampaignOptions(state) {
+  if (state?.serverTime) window.onSoundClock(state.serverTime);
   if (state?.user?.memberId) myMemberId = state.user.memberId;
   if (Array.isArray(state?.room?.users)) tableMembers = state.room.users;
   if (typeof state?.owner === 'boolean') amOwner = state.owner;

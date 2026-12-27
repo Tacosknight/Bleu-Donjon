@@ -201,6 +201,11 @@ L'application assure une synchronisation multijoueur en temps réel via WebSocke
 - **Onglet Diriger (téléphone du MJ) :** tours, ordre, pause, PV, états, notes et cadrage de l'écran de table.
 - **Secrets sur le téléphone :** messages privés, jets cachés et notes ne sont plus envoyés à l'ordinateur.
 
+#### 17. Sons et musiques
+- **Préparer (Campagne, Sons) :** musiques et bruitages du MJ, en MP3, OGG, WAV ou M4A.
+- **Lancer (Diriger, Sons) :** bruitages en un appui, une musique en boucle, pour toute la table ou l'écran de table seul.
+- **Chez soi :** chaque participant règle ou coupe le son de son appareil.
+
 ---
 
 ### Architecture Technique
@@ -210,6 +215,7 @@ L'application assure une synchronisation multijoueur en temps réel via WebSocke
 │   ├── campaigns/              # Un dossier par campagne : état, chat, copies automatiques
 │   ├── trash/                  # Campagnes supprimées depuis moins de 30 jours
 │   ├── library/                # Bibliothèque de chaque MJ
+│   ├── sounds/                 # Musiques et bruitages
 │   └── assets/                 # Images
 ├── public/
 │   ├── css/
@@ -444,6 +450,7 @@ The application delivers real-time multiplayer synchronization via WebSockets wi
 * **Shared Library & Journal:** One GM library across campaigns (creatures, props, notes, maps, images) with folders, tags and search; journal pages with per-player rights, links between pages and tokens, and private GM notes; show an image to all or some; tokens visible to chosen players only.
 * **Simple Triggers:** Entering a zone sends a message, moves a door, teleports the token, or reveals something. No code, invisible to players.
 * **GM's Second Device:** Pair a phone by QR code under the same identity; one-time code, removable device.
+* **Sounds & Music:** The GM uploads music and sound effects, then plays them from a phone, to the whole table or the table screen only. Everyone sets their own volume or mutes.
 * **Investigation Board (Detective Wall):** Shared conspiracy pinboard with clue cards, evidence linking red strings, and PC image uploads.
 * **Chalk Drawing & Animated Pings:** Freehand drawing with 7 colors, 3 stroke widths, ephemeral (5s fade) or permanent mode, eraser tool, and animated pings (`Alt + Click` or `I`).
 * **Sandbox Freeform Props & NPCs:** Deposit chests, altars, levers, corpses, or books with PC images; 2m range check; revealable secret documents; linked door toggles; and direct chat improvisation.
@@ -457,6 +464,7 @@ The application delivers real-time multiplayer synchronization via WebSockets wi
 │   ├── campaigns/              # One directory per campaign: state, chat, automatic backups
 │   ├── trash/                  # Campaigns deleted less than 30 days ago
 │   ├── library/                # Each GM's library
+│   ├── sounds/                 # Musiques et bruitages
 │   └── assets/                 # Images
 ├── public/
 │   ├── css/

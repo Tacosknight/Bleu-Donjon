@@ -8,6 +8,7 @@ const registerMapHandlers = require('./map.handler');
 const registerTurnHandlers = require('./turn.handler');
 const registerTableHandlers = require('./table.handler');
 const registerJournalHandlers = require('./journal.handler');
+const registerSoundHandlers = require('./sound.handler');
 const registerTools = require('./tools.handler');
 const { installGuard } = require('../security/authorization');
 const { createCampaignSync } = require('./campaignSync');
@@ -61,8 +62,10 @@ function initSocketServer(httpServer, services, { isAllowedOrigin = origin => !o
       }
     });
     const guarded = outbound.socketFor(socket);
-    for (const register of [registerRoomHandlers, registerCharHandlers, registerChatHandlers, registerInvHandlers, registerMapHandlers, registerTurnHandlers, registerTableHandlers, registerJournalHandlers, registerTools]) register(outbound, guarded, services);
+    for (const register of [registerRoomHandlers, registerCharHandlers, registerChatHandlers, registerInvHandlers, registerMapHandlers, registerTurnHandlers, registerTableHandlers, registerJournalHandlers, registerSoundHandlers, registerTools]) register(outbound, guarded, services);
     guarded.on('campaign:sync', () => {});
+    // Écran fermé : l'ordinateur qui l'affichait reprend le son.
+    socket.on('disconnect', () => { if (socket.data.asScreen) services.live.refresh(socket.data.roomId); });
     socket.on('error', error => console.error('[Socket error]', error.message));
   });
   /** Fait quitter la table à un participant, ou à tous. */
@@ -77,6 +80,7 @@ function initSocketServer(httpServer, services, { isAllowedOrigin = origin => !o
     }
   }
   services.live = {
+    refresh(roomId) { const room = services.roomManager.rooms.get(roomId); if (room) sync.push(room); },
     restored(roomId, result) {
       outbound.to(roomId).emit('room:restored', { roomId, ...result });
       sync.push(services.roomManager.rooms.get(roomId));
@@ -89,6 +93,7 @@ function initSocketServer(httpServer, services, { isAllowedOrigin = origin => !o
     async close(roomId, message) {
       services.screenFrames.delete(roomId);
       services.shown.delete(roomId);
+      services.sounds.close(roomId);
       services.openChats.delete(roomId);
       await dismiss(roomId, message);
       await services.roomService.deleteRoom(roomId);

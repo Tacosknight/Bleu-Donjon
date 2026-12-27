@@ -210,7 +210,7 @@
     const before = window.secretsAway();
     secrets = next;
     box.checked = next.onPhone;
-    keep.classList.toggle('hidden', !next.linked);
+    keep.classList.toggle('hidden', !next.linked || list.classList.contains('hidden'));
     const now = window.secretsAway();
     away.classList.toggle('hidden', !now);
     document.body.classList.toggle('has-secrets-away', now);
@@ -234,14 +234,25 @@
   const next = big('Tour suivant', press('btn-next-turn'), 'btn-gm in-combat lead-next');
   const start = big('Lancer l’initiative', press('btn-roll-initiative'), 'out-of-combat lead-next');
   previous.setAttribute('aria-label', 'Revenir au combattant précédent');
+  const scroll = el('div', null, 'lead-scroll');
   const more = el('div', null, 'lead-more'), thumb = el('div', null, 'lead-thumb');
-  more.append(big('Notes', notesUI), big('Écran', () => window.screenUI()), big('Journal', () => switchView('journal')));
+  // Les sons remplacent la liste des combattants ; « Tour suivant » reste sous le pouce.
+  const board = window.soundBoard();
+  board.classList.add('hidden');
+  const soundTab = big('Sons', () => {
+    const open = board.classList.toggle('hidden') === false;
+    list.classList.toggle('hidden', open);
+    keep.classList.toggle('hidden', open || !secrets.linked);
+    soundTab.setAttribute('aria-pressed', String(open));
+    scroll.scrollTop = 0;
+  });
+  soundTab.setAttribute('aria-pressed', 'false');
+  more.append(soundTab, big('Notes', notesUI), big('Écran', () => window.screenUI()), big('Journal', () => switchView('journal')));
   more.lastChild.addEventListener('click', () => window.showTable(false));
   thumb.append(previous, pause, next, start);
   const foot = el('div', null, 'lead-foot');
   foot.append(more, thumb);
-  const scroll = el('div', null, 'lead-scroll');
-  scroll.append(list, keep);
+  scroll.append(list, board, keep);
   panel.append(title, secret, scroll, foot);
   window.renderLead();
 })();

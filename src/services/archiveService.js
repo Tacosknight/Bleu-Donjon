@@ -9,12 +9,14 @@ const { version } = require('../../package.json');
 const { MAX_GAME_BYTES } = require('./campaignTools');
 const { assetIds, mapUrls } = require('./imageUrls');
 const { urlFor, validId, fail } = require('./assetService');
+const { MAX_SOUNDS, MAX_SOUND_BYTES } = require('./soundService');
 
 const ARCHIVE_VERSION = 2; // 1 : ancien export JSON, sans images
 const MAX_MANIFEST = 2 * MAX_GAME_BYTES;
 const MAX_ENTRIES = 10000;
 // Un dossier de premier niveau est toléré : beaucoup d'outils en ajoutent un en recompressant.
 const MANIFEST = /^(?:[^/]+\/)?campagne\.json$/;
+const SOUND = /^(?:[^/]+\/)?sons\/([0-9a-f-]{36})\.(?:mp3|ogg|wav|m4a)$/;
 const IMAGE = /^(?:[^/]+\/)?images\/([0-9a-f-]{36})\.webp$/;
 
 async function readEntry(zip, entry, limit) {
@@ -34,26 +36,28 @@ async function openZip(file) {
   try {
     if (zip.entryCount > MAX_ENTRIES) throw fail(400, 'L’archive contient trop de fichiers.');
     let manifest = null;
-    const images = new Map();
+    const images = new Map(), sounds = new Map();
     await new Promise((resolve, reject) => {
       zip.on('error', reject).on('end', resolve).on('entry', entry => {
         if (MANIFEST.test(entry.fileName)) manifest ||= entry;
         const id = entry.fileName.match(IMAGE)?.[1];
         if (id) images.set(id, entry);
+        const sound = entry.fileName.match(SOUND)?.[1];
+        if (sound) sounds.set(sound, entry);
         zip.readEntry();
       });
       zip.readEntry();
     });
     if (!manifest) throw fail(400, 'Ce fichier n’est pas une archive de campagne.');
-    return { zip, manifest, images };
+    return { zip, manifest, images, sounds };
   } catch (error) { zip.close(); throw error; }
 }
 
 class ArchiveService {
-  constructor({ roomManager, roomService, assetService, tools, library }) { Object.assign(this, { roomManager, roomService, assetService, tools, library }); }
+  constructor({ roomManager, roomService, assetService, tools, library, sounds }) { Object.assign(this, { roomManager, roomService, assetService, tools, library, sounds }); }
 
   /** Flux ZIP : les données, et les images qu'elles citent. `fileOf` rend le chemin d'une image, ou rien. */
-  async pack(content, fileOf) {
+  async pack(content, fileOf, extra = []) {
     const zip = new yazl.ZipFile();
     // « foundry-lite » est l'ancien nom du projet. Il reste l'identifiant du format, déjà présent dans les archives.
     zip.addBuffer(Buffer.from(JSON.stringify({ format: 'foundry-lite', schemaVersion: ARCHIVE_VERSION, appVersion: version, exportedAt: new Date().toISOString(), ...content })), 'campagne.json');
@@ -62,6 +66,10 @@ class ArchiveService {
       if (!file) continue;
       try { await fs.access(file); } catch { console.error(`[Archive] Image absente du disque : ${id}`); continue; }
       zip.addFile(file, `images/${id}.webp`, { compress: false });
+    }
+    for (const { file, name } of extra) {
+      try { await fs.access(file); } catch { console.error(`[Archive] Son absent du disque : ${name}`); continue; }
+      zip.addFile(file, name, { compress: false });
     }
     zip.end();
     return zip.outputStream;
@@ -73,14 +81,17 @@ class ArchiveService {
     // Les droits individuels désignent des participants de cette table : ils n'ont pas de sens ailleurs.
     for (const page of game.journal?.pages || []) { page.rights.members = {}; delete page.authorId; }
     for (const scene of game.scenes) for (const token of scene.tokens || []) if (token.visibleTo) token.visibleTo = [];
-    return this.pack({ name: room.id, game }, id => Object.hasOwn(room.assets || {}, id) && this.assetService.fileOf(id));
+    const { list, ...settings } = this.sounds.of(room);
+    const sounds = { ...settings, list: list.map(({ id, name, kind }) => ({ id, name, kind })) };
+    return this.pack({ name: room.id, game, ...(list.length && { sounds }) }, id => Object.hasOwn(room.assets || {}, id) && this.assetService.fileOf(id),
+      list.map(sound => ({ file: this.sounds.fileOf(sound), name: `sons/${sound.id}.${sound.format}` })));
   }
 
   async read(file) {
     const handle = await fs.open(file, 'r');
     const head = Buffer.alloc(2);
     try { await handle.read(head, 0, 2, 0); } finally { await handle.close(); }
-    let archive = { images: new Map(), zip: null }, text;
+    let archive = { images: new Map(), sounds: new Map(), zip: null }, text;
     try {
       if (head.toString('latin1') === 'PK') {
         archive = await openZip(file);
@@ -102,10 +113,27 @@ class ArchiveService {
     return async (id, fileOf) => images.has(id) ? this.assetService.importFile(await readEntry(zip, images.get(id), this.assetService.maxBytes), fileOf) : null;
   }
 
+  /** Sons de l'archive ajoutés à ceux de la campagne. `added` retient les fichiers écrits, à effacer en cas d'échec. */
+  async readSounds(room, archive, added, reserved) {
+    const { data, zip } = archive, entries = Array.isArray(data.sounds?.list) ? data.sounds.list : [];
+    if (!entries.length) return { missing: 0 };
+    const current = this.sounds.of(room);
+    if (current.list.length + entries.length > MAX_SOUNDS) throw fail(400, `${MAX_SOUNDS} sons maximum par campagne.`);
+    let missing = 0;
+    for (const item of entries) {
+      if (current.list.some(sound => sound.id === item?.id)) continue; // déjà dans cette campagne
+      if (!archive.sounds.has(item?.id)) { missing++; continue; }
+      const sound = await this.sounds.store(room, await readEntry(zip, archive.sounds.get(item.id), MAX_SOUND_BYTES), item, reserved);
+      added.push(sound);
+      reserved += sound.size;
+    }
+    return { missing, sounds: { ...current, list: [...current.list, ...added] } };
+  }
+
   async applyTo(room, identityId, file, options = {}) {
     const archive = await this.read(file);
     const { data } = archive, readImage = this.imageReader(archive);
-    const assets = {};
+    const assets = {}, addedSounds = [];
     try {
       if (!data.game) throw fail(400, 'Cette archive ne contient qu’une bibliothèque. Importez-la depuis la bibliothèque.');
       // Les modèles rejoignent la bibliothèque du MJ ; ils n'y restent pas si la partie est refusée.
@@ -122,12 +150,15 @@ class ArchiveService {
           if (used > this.assetService.quota) throw fail(413, 'Les images de l’archive dépassent l’espace prévu par campagne (MEDIA_QUOTA_MB).');
           urls.set(id, urlFor(room.id, asset.id));
         }
+        const heard = await this.readSounds(room, archive, addedSounds, used - this.assetService.used(room));
+        missing += heard.missing;
         const game = mapUrls(data.game, id => urls.get(id) || null);
-        try { return { result: await this.tools.applyGame(room, game, { ...options, assets }), missing }; }
+        try { return { result: await this.tools.applyGame(room, game, { ...options, assets, ...(heard.sounds && { sounds: heard.sounds }) }), missing }; }
         catch (error) { throw error.code ? error : fail(error.status || 400, error.message); }
       }).then(({ result, missing }) => ({ ...result, missing: result.missing + missing }));
     } catch (error) {
       await this.assetService.removeFiles(Object.keys(assets));
+      await this.sounds.removeFiles(addedSounds);
       throw error;
     } finally { archive.zip?.close(); }
   }

@@ -4,6 +4,28 @@ Toutes les modifications notables apportées à Bleu Donjon sont consignées dan
 
 ---
 
+## [v1.11.0] - 2026-12-27
+
+Sons et musiques.
+
+### Ajouté
+- Sons de la campagne (Campagne, Sons) : le MJ ajoute ses musiques et bruitages en MP3, OGG, WAV ou M4A, les renomme et les écoute avant la partie.
+- Bouton « Sons » dans l'onglet Diriger du téléphone : bruitages en un appui, une musique en boucle, volume de chacun, et « Tout couper ».
+- Sortie au choix : toute la table, ou seulement l'écran de table quand on joue dans la même pièce.
+- Son de cet appareil, dans la barre du haut : chacun règle ou coupe musiques et bruitages chez lui. Le téléphone lié du MJ est muet au départ.
+- Musique calée sur l'heure du serveur : qui arrive en cours de partie ou recharge sa page la reprend au même endroit.
+- Sons inclus dans l'archive ZIP et comptés dans l'espace de la campagne.
+
+### Modifié
+- Le réglage des signaux de tour et de ping passe du plateau de dés à « Son de cet appareil ».
+
+### Limites
+- Une seule musique à la fois, sans liste de lecture ni fondu.
+- Le navigateur exige un premier appui sur la page avant de jouer un son. Un bouton « Activer le son » le demande, y compris sur l'écran de table.
+- La musique s'arrête au redémarrage du serveur ; le MJ la relance.
+
+---
+
 ## [v1.10.0] - 2026-12-27
 
 Second écran du MJ.
