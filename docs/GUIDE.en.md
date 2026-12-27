@@ -57,7 +57,7 @@ A Node.js server (Express 5, Socket.io) is authoritative. The browser only recei
 | `src/security/` | Permissions, and the filter on everything sent to each device |
 | `src/state/`, `src/persistence/` | Campaign state, disk writes, migrations |
 | `src/services/`, `src/routes/` | Images, sounds, archives, library, sign-in |
-| `public/js/` | Map, network, tools; `features/` by feature; `shared/` used by both sides |
+| `public/js/` | `app.js` (core, loaded first), `map-*.js` (map), `network.js` (network); `features/` by feature; `shared/` used by both sides |
 | `public/js/i18n/` | English texts; the French text in the code is the key |
 | `public/css/` | Colours, components, screens |
 | `data/` | Campaigns, images, sounds, library, trash |

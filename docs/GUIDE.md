@@ -289,7 +289,7 @@ Un serveur Node.js (Express 5, Socket.io) fait autorité. Le navigateur reçoit 
 | `src/security/` | Autorisations et filtre de tout ce qui sort vers chaque appareil |
 | `src/state/`, `src/persistence/` | État des campagnes, écriture sur disque, migrations |
 | `src/services/`, `src/routes/` | Images, sons, archives, bibliothèque, connexion |
-| `public/js/` | Carte, réseau, outils ; `features/` par fonction ; `shared/` commun au serveur |
+| `public/js/` | `app.js` (socle, chargé en premier), `map-*.js` (carte), `network.js` (réseau) ; `features/` par fonction ; `shared/` commun au serveur |
 | `public/js/i18n/` | Textes anglais ; le texte français du code sert de clé |
 | `public/css/` | Couleurs, composants, écrans |
 | `data/` | Campagnes, images, sons, bibliothèque, corbeille |
