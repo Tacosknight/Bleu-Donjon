@@ -4,10 +4,33 @@ Toutes les modifications notables apportées à Bleu Donjon sont consignées dan
 
 ---
 
-## [Non publié]
+## [v1.9.0] - 2026-12-27
+
+Préparer et réutiliser.
+
+### Ajouté
+- Bibliothèque commune à toutes les campagnes du MJ : créatures, objets, notes, cartes et images, rangés par dossier et étiquette, avec recherche. Une rencontre préparée dans une campagne se copie dans une autre avec ses images.
+- Pion créé depuis une image : on cadre le visage, l'application découpe le rond.
+- Images de la campagne : liste, taille, usages, et suppression de celles qui ne servent plus.
+- Journal partagé : pages par dossier, droits par participant, notes pour le MJ seul, liens entre pages et vers les pions. Un joueur ouvre la page d'un pion d'un clic droit ou d'un appui long.
+- Image montrée à toute la table ou à quelques participants, écran de table compris.
+- Pion visible par certains joueurs, ou par le MJ seul.
+- Déclencheurs : entrer dans une zone envoie un message, agit sur une porte, téléporte le pion ou révèle un élément. Le tout se règle sans code et reste invisible aux joueurs.
+- Second appareil du MJ : un QR code lie son téléphone à la même identité, sans participant de plus. Le code sert une fois et expire après deux minutes ; un appareil perdu se retire dans la liste.
 
 ### Modifié
 - Foundry Lite s'appelle maintenant Bleu Donjon. Campagnes, sauvegardes, archives, sessions et volume Docker restent valables sans rien faire.
+- La bibliothèque de chaque campagne rejoint celle de son propriétaire au premier usage. Une archive de campagne ne contient plus la bibliothèque : elle a son propre export.
+- Vision dans le noir, vitesse et perception suivent des identifiants de race et de classe. Renommer « Rôdeur » en « Chasseur » sur une fiche n'enlève plus ses effets.
+- L'historique des actions du MJ s'appelle « Historique », pour ne pas le confondre avec le journal.
+
+### Corrigé
+- Une zone rectangulaire agit sur toute sa surface. Le serveur ne comptait qu'un cercle autour de son coin, donc marais et flammes étaient souvent sans effet.
+- Une zone se voit dès qu'un de ses coins ou son centre est visible.
+
+### Limites
+- Un déclencheur téléporte sur la même scène ; pour changer de scène, utilisez un passage.
+- Revenir à la v1.8 rend visibles à tous les pions réservés à certains joueurs : supprimez-les avant.
 
 ---
 

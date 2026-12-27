@@ -123,6 +123,7 @@ L'application assure une synchronisation multijoueur en temps réel via WebSocke
   * Acide (`7`) : 5 dégâts corrosifs immédiats.
 - **Zones réglables :** clic droit du MJ pour changer nom, dégâts (nombre ou formule comme `2d6+1`) et état infligé.
 - **Dissipation de zone (`8`) :** Retrait d'un clic d'une surface d'effet.
+- **Déclencheurs (`9`) :** entrer dans la zone envoie un message, agit sur une porte, téléporte le pion ou révèle un pion, un piège, le brouillard d'une zone ou une page du journal. Cinq actions au plus, une seule fois ou à chaque passage. Les joueurs ne voient pas la zone. Toute zone peut porter un déclencheur (clic droit).
 
 #### 8. Pièges & Secrets Détectables
 - **Mécanismes dissimulés :** Fosse secrète (`Shift + 1`, DD 12), Mâchoires d'acier (`Shift + 2`, DD 13), Fléchettes empoisonnées (`Shift + 3`, DD 14), Passage secret (`Shift + 4`, DD 13).
@@ -188,12 +189,23 @@ L'application assure une synchronisation multijoueur en temps réel via WebSocke
 
 ---
 
+#### 15. Préparer & Réutiliser
+- **Bibliothèque commune (Campagne, Bibliothèque) :** créatures, objets, notes, cartes et images du MJ, disponibles dans toutes ses campagnes. Dossiers, étiquettes, recherche, export et import.
+- **Jeton depuis une image :** cadrage au doigt ou à la souris, découpe ronde faite dans le navigateur.
+- **Journal partagé :** pages rangées par dossier, lues ou modifiées selon les droits de chacun, avec notes réservées au MJ. `[[Titre]]` mène à une autre page ; une page liée à un pion s'ouvre d'un clic droit ou d'un appui long.
+- **Image montrée :** à toute la table ou à quelques participants, écran de table compris.
+- **Pions réservés :** visibles par certains joueurs, ou par le MJ seul.
+- **Second appareil du MJ (Campagne, Lier mon téléphone) :** un QR code lie son téléphone à la même identité.
+
+---
+
 ### Architecture Technique
 
 ```text
 ├── data/
 │   ├── campaigns/              # Un dossier par campagne : état, chat, copies automatiques
 │   ├── trash/                  # Campagnes supprimées depuis moins de 30 jours
+│   ├── library/                # Bibliothèque de chaque MJ
 │   └── assets/                 # Images
 ├── public/
 │   ├── css/
@@ -214,6 +226,8 @@ L'application assure une synchronisation multijoueur en temps réel via WebSocke
 │   │   │   ├── campaign-ui.js  # Menu Campagne et ses fenêtres
 │   │   │   ├── combat-ui.js    # Initiative et éditeur de pion
 │   │   │   ├── table-ui.js     # Jets, messages privés, réglages, éditeurs du MJ
+│   │   │   ├── library-ui.js   # Bibliothèque commune
+│   │   │   ├── journal-ui.js   # Journal partagé
 │   │   │   ├── phone-ui.js     # Vue téléphone
 │   │   │   ├── accessibility-ui.js # Annonces, liste des pions, affichage, carte X
 │   │   │   └── icons.js        # Pictogrammes SVG
@@ -358,7 +372,7 @@ Accès par défaut : `http://localhost:3000`
 | `N` | MJ | Basculer Plein Jour / Nuit Obscure |
 | `F` / `H` / `Shift + H` | MJ | Brouillard : rectangle / cercle / polygone |
 | `J` / `Shift + F` | MJ | Basculer entre révéler et masquer / tout recouvrir |
-| `1` à `8` | MJ | Poser des zones de terrain / danger et dissiper |
+| `1` à `9` | MJ | Poser des zones de terrain / danger, dissiper (`8`), tracer un déclencheur (`9`) |
 | `Shift + 1` à `5` | MJ | Poser des pièges secrets et passage dérobé |
 | `K` | MJ | Ouvrir le panneau de contrôle des pièges |
 | `A` | MJ | Ouvrir le panneau des altérations d'état |
@@ -422,6 +436,9 @@ The application delivers real-time multiplayer synchronization via WebSockets wi
 * **Anchored Keyboard Shortcuts Panel:** Collapsible right-hand panel with dedicated Player and GM tabs, on-screen trigger feedback, and full battlemap keybindings.
 * **Phone, Tablet & Keyboard:** Drag your token, pan, pinch to zoom, long-press to ping or edit. On phones, a bottom tab gathers hero, turn, dice and chat. Arrow keys move a token, and a text list describes the map. Text size, contrast and screen-reader announcements are built in.
 * **X-Card:** Anyone can ask the table to stop or change the subject, anonymously.
+* **Shared Library & Journal:** One GM library across campaigns (creatures, props, notes, maps, images) with folders, tags and search; journal pages with per-player rights, links between pages and tokens, and private GM notes; show an image to all or some; tokens visible to chosen players only.
+* **Simple Triggers:** Entering a zone sends a message, moves a door, teleports the token, or reveals something. No code, invisible to players.
+* **GM's Second Device:** Pair a phone by QR code under the same identity; one-time code, removable device.
 * **Investigation Board (Detective Wall):** Shared conspiracy pinboard with clue cards, evidence linking red strings, and PC image uploads.
 * **Chalk Drawing & Animated Pings:** Freehand drawing with 7 colors, 3 stroke widths, ephemeral (5s fade) or permanent mode, eraser tool, and animated pings (`Alt + Click` or `I`).
 * **Sandbox Freeform Props & NPCs:** Deposit chests, altars, levers, corpses, or books with PC images; 2m range check; revealable secret documents; linked door toggles; and direct chat improvisation.
@@ -434,6 +451,7 @@ The application delivers real-time multiplayer synchronization via WebSockets wi
 ├── data/
 │   ├── campaigns/              # One directory per campaign: state, chat, automatic backups
 │   ├── trash/                  # Campaigns deleted less than 30 days ago
+│   ├── library/                # Each GM's library
 │   └── assets/                 # Images
 ├── public/
 │   ├── css/
