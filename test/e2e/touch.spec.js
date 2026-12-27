@@ -52,7 +52,10 @@ async function fingers(page) {
     async slide(from, to, { lift = true } = {}) {
       await send('touchStart', [from]);
       for (let i = 1; i <= 8; i++) await send('touchMove', [{ x: from.x + (to.x - from.x) * i / 8, y: from.y + (to.y - from.y) * i / 8 }]);
-      if (lift) await send('touchEnd', []);
+      if (!lift) return;
+      // Le doigt s'arrête avant de se lever. Sinon Chromium croit à un élan, et l'appui suivant l'arrête au lieu de cliquer.
+      await page.waitForTimeout(120);
+      await send('touchEnd', []);
     },
     async hold(point) { await send('touchStart', [point]); await page.waitForTimeout(650); await send('touchEnd', []); },
     async pinch(center, before, after) {
@@ -161,50 +164,29 @@ test('au doigt : rejoindre, lancer un dé, déplacer son pion, zoomer et lever l
   expect(problems).toEqual([]);
 });
 
-test('MJ sur tablette : tracer un mur, déplacer une créature, appui long pour la modifier', async ({ browser }, info) => {
-  let step = 'arrivée';
-  const watchdog = setTimeout(() => console.error(`[tablette] figé à l’étape : ${step}`), info.timeout - 5000);
+test('MJ sur tablette : tracer un mur, déplacer une créature, appui long pour la modifier', async ({ browser }) => {
   const problems = [];
   const { defaultBrowserType: _tablet, ...ipad } = devices['iPad Mini landscape'];
   const gm = await host(browser, problems, 'Tablette', ipad);
   await ask(gm, 'map:add_token', { token: { name: 'Orc', type: 'monster', x: 300, y: 300, hp: 9, maxHp: 9 } });
   await gm.evaluate(() => { mapCamera.zoom = 1; mapCamera.x = 0; mapCamera.y = 0; requestMapRender(); });
-  step = 'glisser le pion';
   const hand = await fingers(gm);
   const orc = () => room('Tablette').map.tokens.find(t => t.name === 'Orc');
   await hand.slide(await at(gm, 300, 300), await at(gm, 400, 350));
   await expect.poll(() => [Math.round(orc().x), Math.round(orc().y)]).toEqual([400, 350]);
 
-  step = 'ouvrir le menu des murs';
-  await gm.evaluate(() => {
-    const log = window.touchLog = [], name = node => node.id || node.getAttribute?.('aria-label') || node.className?.baseVal || node.className || node.nodeName || 'window';
-    const note = (type, target) => log.push(`${Math.round(performance.now())} ${type} ${name(target)}`);
-    ['touchstart', 'touchend', 'touchcancel', 'pointerdown', 'pointerup', 'pointercancel', 'click', 'keydown', 'blur'].forEach(type => window.addEventListener(type, e => note(type, e.target), true));
-    new MutationObserver(list => list.forEach(m => note(`classe « ${m.target.className} »`, m.target))).observe(document.getElementById('mj-wall-tools'), { attributes: true, attributeFilter: ['class'] });
-  });
   await gm.getByRole('button', { name: 'Murs et portes' }).tap();
-  step = 'choisir le mur';
-  await gm.locator('#map-tool-wall').tap().catch(async error => {
-    console.error(await gm.evaluate(() => JSON.stringify({ log: window.touchLog, menu: getComputedStyle(document.querySelector('#mj-wall-tools .menu')).display, width: innerWidth, height: innerHeight })));
-    throw error;
-  });
-  step = 'tracer le mur';
+  await gm.locator('#map-tool-wall').tap();
   await hand.slide(await at(gm, 200, 450), await at(gm, 400, 450));
   await expect.poll(() => room('Tablette').map.walls.length).toBe(1);
   // Un pincement pendant un tracé ne laisse pas de mur.
-  step = 'pincer';
   await hand.pinch({ x: 500, y: 400 }, 40, 80);
-  step = 'après le pincement';
   await gm.waitForTimeout(200);
   expect(room('Tablette').map.walls.length).toBe(1);
 
-  step = 'reprendre la sélection';
   await gm.locator('#map-tool-select').tap();
-  step = 'appui long';
   await hand.hold(await at(gm, orc().x, orc().y));
-  step = 'fenêtre du pion';
   await expect(gm.getByRole('dialog', { name: 'Modifier Orc' })).toBeVisible();
-  clearTimeout(watchdog);
   await shot(gm, 'tablette-mj');
   expect(problems).toEqual([]);
 });
