@@ -41,6 +41,13 @@ function registerTableHandlers(io, socket, { roomManager, undo }) {
   on('note:remove', (roomId, { noteId }) => { roomManager.removeNote(roomId, noteId); });
 
   const personal = { gm: false };
+  // Carte X : la table est prévenue, jamais de qui. Ni journal, ni nom, ni trace.
+  on('safety:raise', roomId => {
+    const now = Date.now();
+    if (now - (socket.data.safetyRaised || 0) < 30000) throw new Error('La table vient d’être prévenue.');
+    socket.data.safetyRaised = now;
+    io.to(roomId).emit('safety:raised', {});
+  }, personal);
   on('dice:saved_list', roomId => ({ rolls: roomManager.getSavedRolls(roomId, socket.data.identityId) }), personal);
   on('dice:save', (roomId, { roll }) => ({ rolls: roomManager.saveRoll(roomId, socket.data.identityId, roll) }), personal);
   on('dice:delete', (roomId, { rollId }) => ({ rolls: roomManager.deleteRoll(roomId, socket.data.identityId, rollId) }), personal);

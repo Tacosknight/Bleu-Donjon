@@ -156,6 +156,8 @@ L'application assure une synchronisation multijoueur en temps réel via WebSocke
 - **Feedback visuel discret (HUD Toast) :** Confirmation en temps réel de chaque raccourci activé sans perturber la partie.
 - **Protection de saisie :** Les raccourcis sont ignorés intelligemment si l'utilisateur saisit du texte dans un champ ou si une modale est ouverte.
 
+* **Téléphone, tablette, clavier :** voir [Au doigt et au clavier](#au-doigt-et-au-clavier).
+
 #### 12. Le Carnet d'Enquête & Mur de Liens Collaboratif
 - **Mur de détective partagé :** Espace d'investigation où aventuriers et MJ épinglent des indices, témoignages, rumeurs, portraits de suspects et parchemins.
 - **Ficelles d'investigation rouges :** Outil interactif permettant de relier deux indices entre eux pour tracer des déductions et hypothèses collectives.
@@ -203,11 +205,15 @@ L'application assure une synchronisation multijoueur en temps réel via WebSocke
 │   │   ├── network.js          # Réception de l'état, différences, glissements, latence
 │   │   ├── map-vision.js       # Vision et brouillard
 │   │   ├── map-render.js       # Dessin de la carte
+│   │   ├── map-input.js        # Souris, doigts et clavier sur la carte
+│   │   ├── display.js          # Taille du texte et contraste
 │   │   ├── shared/             # Code commun au serveur et au navigateur
 │   │   ├── features/
 │   │   │   ├── campaign-ui.js  # Menu Campagne et ses fenêtres
 │   │   │   ├── combat-ui.js    # Initiative et éditeur de pion
 │   │   │   ├── table-ui.js     # Jets, messages privés, réglages, éditeurs du MJ
+│   │   │   ├── phone-ui.js     # Vue téléphone
+│   │   │   ├── accessibility-ui.js # Annonces, liste des pions, affichage, carte X
 │   │   │   └── icons.js        # Pictogrammes SVG
 │   │   └── vendor/
 │   │       └── confetti.js     # canvas-confetti
@@ -361,6 +367,22 @@ Accès par défaut : `http://localhost:3000`
 | `Shift + P` | MJ | Ouvrir le catalogue d'objets interactifs |
 | `Tab` / `Shift + R` | MJ | Passer au tour suivant / Nouveau round de combat |
 
+#### Au doigt et au clavier
+| Geste | Effet |
+| :--- | :--- |
+| Glisser son pion | Le déplacer |
+| Glisser à côté | Déplacer la vue |
+| Pincer | Zoomer ; annule un geste commencé |
+| Toucher un pion | Voir son nom, ses PV et ses états |
+| Appui long | Signaler un point ; pour le MJ, modifier l'élément touché |
+| Flèches ou pavé numérique | Avancer le pion d'une case (MJ : le dernier pion choisi) |
+| `Maj` + flèches | Déplacer la vue |
+| `Maj + L` ou bouton « Pions » | Lister ce que montre la carte |
+
+- Sur téléphone, l'onglet **Jeu** réunit le héros, le tour, les dés et le chat.
+- **Aa** règle la taille du texte et le contraste de l'appareil.
+- **Carte X** prévient toute la table qu'il faut s'arrêter ou changer de sujet. Ni le MJ ni les joueurs ne savent qui l'a levée, et rien n'est enregistré.
+
 ---
 
 ### Sécurité et Anti-Triche
@@ -394,6 +416,8 @@ The application delivers real-time multiplayer synchronization via WebSockets wi
 * **Conditions Tracker:** Blinded (blackout vision), Restrained, Asleep, Prone, Burning, Poisoned, and Invisible (client-side transparency) with round tracking.
 * **Multi-Level Scenes & Teleporters:** 100% local map loading from PC, Universal VTT import (`.dd2vtt`, `.uvtt`: image, walls, doors, lights), starting view, instant scene preloading, and interactable teleporters/stairs connecting dungeon floors.
 * **Anchored Keyboard Shortcuts Panel:** Collapsible right-hand panel with dedicated Player and GM tabs, on-screen trigger feedback, and full battlemap keybindings.
+* **Phone, Tablet & Keyboard:** Drag your token, pan, pinch to zoom, long-press to ping or edit. On phones, a bottom tab gathers hero, turn, dice and chat. Arrow keys move a token, and a text list describes the map. Text size, contrast and screen-reader announcements are built in.
+* **X-Card:** Anyone can ask the table to stop or change the subject, anonymously.
 * **Investigation Board (Detective Wall):** Shared conspiracy pinboard with clue cards, evidence linking red strings, and PC image uploads.
 * **Chalk Drawing & Animated Pings:** Freehand drawing with 7 colors, 3 stroke widths, ephemeral (5s fade) or permanent mode, eraser tool, and animated pings (`Alt + Click` or `I`).
 * **Sandbox Freeform Props & NPCs:** Deposit chests, altars, levers, corpses, or books with PC images; 2m range check; revealable secret documents; linked door toggles; and direct chat improvisation.

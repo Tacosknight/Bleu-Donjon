@@ -4,6 +4,33 @@ Toutes les modifications notables apportées à la plateforme Foundry Lite sont 
 
 ---
 
+## [v1.8.0] - 2026-12-27
+
+Téléphone et tablette.
+
+### Ajouté
+- Carte au doigt : glisser son pion, déplacer la vue, pincer pour zoomer, appui long pour signaler un point ou, pour le MJ, modifier ce qui est dessous. Un second doigt annule le geste en cours.
+- Vue téléphone : onglets en bas de l'écran et onglet « Jeu » qui réunit son héros, le tour, les dés et le chat. Une pastille signale ce qui arrive pendant qu'on regarde autre chose.
+- Carte au clavier : les flèches et le pavé numérique déplacent le pion d'une case, Maj + flèches la vue.
+- Bouton « Pions » (Maj + L) : la carte en texte, avec PV, distance, direction et états.
+- Lecteurs d'écran : messages, jets, tours et déplacements annoncés. Les fenêtres gardent le clavier et le rendent à la fermeture.
+- « Aa » : taille du texte et contraste, propres à chaque appareil. Le contraste renforcé suit par défaut le réglage du système.
+- Carte X : prévenir toute la table qu'il faut s'arrêter ou changer de sujet, sans que personne sache qui l'a levée.
+- Message au joueur dont le pion n'est pas encore sur la carte.
+
+### Modifié
+- Boutons d'au moins 44 pixels sur écran tactile.
+- Les gestes de la carte ont leur propre fichier, `public/js/map-input.js`.
+
+### Corrigé
+- La carte s'ouvre toujours sur son héros, même si le MJ le place à cet instant.
+- Une grande carte tient en entier sur un petit écran.
+- Un geste interrompu par le système ne laisse plus un indice d'enquête collé au doigt.
+
+### Limites
+- Au doigt, rien ne remplace Maj (traverser les murs) ni Alt (ignorer l'aimantation).
+- Dessiner la carte (murs, zones, brouillard) demande la souris, le stylet ou le doigt : pas le clavier seul.
+
 ## [v1.7.0] - 2026-12-27
 
 Toute la table.

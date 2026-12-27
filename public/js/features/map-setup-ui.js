@@ -56,18 +56,17 @@
     [[4, MAP_THEME.line], [2, MAP_THEME.danger]].forEach(([width, color]) => { ctx.lineWidth = width / mapCamera.zoom; ctx.strokeStyle = color; ctx.stroke(); });
     ctx.restore();
   };
-  const canvas = document.getElementById('tactical-map-canvas');
-  canvas.addEventListener('mousedown', (event) => {
+  const press = (event) => {
     if (mapActiveTool !== 'grid-fit' || event.button !== 0 || event.altKey) return;
     fit.start = fit.end = screenToWorld(event.clientX, event.clientY);
     fit.drawing = true;
-  });
-  window.addEventListener('mousemove', (event) => {
+  };
+  const move = (event) => {
     if (!fit.drawing) return;
     fit.end = screenToWorld(event.clientX, event.clientY);
     requestMapRender();
-  });
-  window.addEventListener('mouseup', () => {
+  };
+  const release = () => {
     if (!fit.drawing) return;
     fit.drawing = false;
     if (mapActiveTool !== 'grid-fit') return;
@@ -78,7 +77,9 @@
     setMapTool('select');
     // La grille s'affiche : le MJ voit aussitôt si elle tombe juste.
     openSceneSetup({ ...fit.draft, show: true, fit: { size, left: modulo((x - background.x) / background.scale, size), top: modulo((y - background.y) / background.scale, size) } });
-  });
+  };
+  // Appelé par map-input.js, qui reconnaît les gestes de la souris et des doigts
+  window.gridFitGesture = { press, move, release, cancel: () => { fit.drawing = false; } };
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && mapActiveTool === 'grid-fit') { fit.drawing = false; setMapTool('select'); }
   });
@@ -133,7 +134,7 @@
     });
     const row = el('div', null, 'actions');
     row.append(button('Utiliser la vue actuelle', setStart(() => {
-      const rect = canvas.getBoundingClientRect();
+      const rect = mapCanvas.getBoundingClientRect();
       const center = screenToWorld(rect.left + rect.width / 2, rect.top + rect.height / 2);
       return { x: Math.max(0, center.x), y: Math.max(0, center.y), zoom: mapCamera.zoom };
     })), button('Carte entière', setStart(() => null)));

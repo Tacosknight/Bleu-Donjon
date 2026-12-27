@@ -8,11 +8,11 @@ const MEMBER_EVENTS = new Set([
   'turn:finish', 'map:measure', 'map:clear_measure', 'map:toggle_door', 'map:toggle_torch',
   'token:get_conditions_catalogue', 'scene:list', 'scene:trigger_teleporter', 'investigation:get',
   'investigation:add_clue', 'investigation:add_deduction', 'investigation:add_link',
-  'draw:stroke', 'draw:erase', 'draw:clear', 'dice:roll', 'dice:saved_list', 'dice:save', 'dice:delete', 'map:ping', 'prop:trigger_door', 'prop:export_investigation', 'history:list'
+  'draw:stroke', 'draw:erase', 'draw:clear', 'dice:roll', 'dice:saved_list', 'dice:save', 'dice:delete', 'map:ping', 'prop:trigger_door', 'prop:export_investigation', 'history:list', 'safety:raise'
 ]);
 // Un observateur lit et écrit dans le chat ; un écran de table ne fait que recevoir.
 const SCREEN_EVENTS = new Set(['campaign:sync', 'map:get_state', 'token:get_conditions_catalogue']);
-const OBSERVER_EVENTS = new Set([...SCREEN_EVENTS, 'char:get_all', 'chat:message', 'chat:history', 'scene:list', 'investigation:get', 'history:list', 'dice:saved_list']);
+const OBSERVER_EVENTS = new Set([...SCREEN_EVENTS, 'char:get_all', 'chat:message', 'chat:history', 'scene:list', 'investigation:get', 'history:list', 'dice:saved_list', 'safety:raise']);
 const BOOTSTRAP = new Set(['room:create', 'room:join']);
 // One command queue per server instance: gameplay and its journal finish before
 // the next command can observe or mutate the campaigns.

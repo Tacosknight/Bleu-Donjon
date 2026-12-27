@@ -62,7 +62,8 @@ let ownTokenFocused = false;
 function focusOwnTokenOnce() {
   if (ownTokenFocused || !cameraInitialized || CURRENT_ROLE === 'mj') return;
   const token = getMyPlayerToken();
-  if (!token) return;
+  // Carte masquée par un autre écran : attendre qu'elle ait une taille
+  if (!token || !mapCanvas.clientWidth) return;
   ownTokenFocused = true;
   mapCamera.zoom = Math.max(mapCamera.zoom, 0.8);
   updateZoomDisplay();
@@ -1004,6 +1005,17 @@ function drawToken(ctx, token, isHovered, isDragged) {
     ctx.lineWidth = 2;
     ctx.fill();
     ctx.stroke();
+  }
+
+  // Pion que les flèches déplacent, tant que la carte a le clavier
+  if (document.activeElement === mapCanvas && keyboardToken()?.id === token.id) {
+    ctx.beginPath();
+    ctx.arc(token.x, token.y, radius + 14, 0, Math.PI * 2);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = MAP_THEME.line;
+    ctx.setLineDash([10, 6]);
+    ctx.stroke();
+    ctx.setLineDash([]);
   }
 
   // Socle : liseré blanc pour les héros, encre pour les monstres
