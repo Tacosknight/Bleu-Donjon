@@ -137,6 +137,7 @@ test('carte prête : import, calage, aimantation, fenêtre, lumière, départ et
     await shot('lumiere');
     await dialog.getByRole('button', { name: 'Enregistrer' }).click();
     await expect.poll(() => scene().lights[0].radius).toBe(200);
+    await expect(dialog).toHaveCount(0); // Ctrl + Z est ignoré tant qu'une fenêtre est ouverte
     await shot('scene-calee');
     await gm.keyboard.press('Control+z');
     await expect.poll(() => scene().lights[0].radius).toBe(400);
