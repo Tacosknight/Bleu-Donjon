@@ -1,28 +1,17 @@
-#!/usr/bin/env bash
-set -e
+#!/bin/sh
+# Lance Bleu Donjon sous Linux et macOS. Sous macOS, double-cliquez plutôt sur start.command.
+cd "$(dirname "$0")" || exit 1
 
-cd "$(dirname "$0")"
-
-# 1. Vérification de Node.js
-if ! command -v node &> /dev/null; then
-    echo "[ERREUR] Node.js n'est pas installé."
-    exit 1
+# 1. Node.js de l'ordinateur s'il est assez récent, sinon celui du dossier .runtime, installé au besoin
+node_exe=node
+if ! command -v node >/dev/null 2>&1 || ! node scripts/launcher/check-node.js 2>/dev/null; then
+  node_exe="$PWD/.runtime/node/bin/node"
+  if ! "$node_exe" scripts/launcher/check-node.js 2>/dev/null; then
+    echo "Premier lancement : téléchargement de Node.js (environ 50 Mo)..."
+    echo "First start: downloading Node.js (about 50 MB)..."
+    sh scripts/launcher/get-node.sh || { echo "[ERREUR] Node.js n'a pas pu être installé. / Node.js could not be installed."; exit 1; }
+  fi
 fi
 
-# 2. Création du fichier .env si absent
-if [ ! -f .env ] && [ -f .env.example ]; then
-    echo "[INFO] Création du fichier .env depuis .env.example..."
-    cp .env.example .env
-fi
-
-# 3. Installation des dépendances si nécessaire
-# (relancé aussi après une mise à jour du projet)
-if [ ! -f node_modules/.package-lock.json ] || [ package-lock.json -nt node_modules/.package-lock.json ]; then
-    echo "[INFO] Installation des dépendances npm..."
-    npm install
-fi
-
-# 4. Lancement
-echo "[INFO] Lancement sur http://localhost:3000..."
-which xdg-open > /dev/null && xdg-open http://localhost:3000 &
-npm start
+# 2. Le reste est commun à Windows, macOS et Linux
+exec "$node_exe" scripts/launcher/launch.js

@@ -28,6 +28,18 @@ jobs:
           path: test-results/
           retention-days: 7
 
+  # Le lanceur à double-cliquer, sur un ordinateur où Node.js n'est pas installé.
+  launcher:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: node scripts/launcher/try-launcher.js
+
   docker:
     runs-on: ubuntu-latest
     steps:
