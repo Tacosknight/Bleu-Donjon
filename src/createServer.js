@@ -18,6 +18,8 @@ const { createCampaignRouter } = require('./routes/campaignRoutes');
 const { drainCommands } = require('./security/authorization');
 const { createOriginCheck, shareableOrigins } = require('./security/origins');
 const { contentSecurityPolicy } = require('./security/contentPolicy');
+const { createSessionRouter } = require('./routes/sessionRoutes');
+const { PairingService } = require('./services/pairingService');
 const { createLinkCheck } = require('./services/linkCheck');
 const initSocketServer = require('./sockets');
 
@@ -37,7 +39,7 @@ async function createServer({ dataDirectory, allowedOrigins = ['http://localhost
   const tools = createCampaignTools(roomManager);
   const chatLog = new ChatLog(roomManager.repository);
   const archives = new ArchiveService({ roomManager, roomService, assetService, tools });
-  const services = { roomManager, roomService, sessions, assetService, tools, archives, chatLog, undo: new UndoService(roomManager), openChats: new Map(), screenFrames: new Map() };
+  const services = { roomManager, roomService, sessions, pairing: new PairingService(sessions), assetService, tools, archives, chatLog, undo: new UndoService(roomManager), openChats: new Map(), screenFrames: new Map() };
   const isAllowedOrigin = createOriginCheck({ allowedOrigins, allowLan });
   const instanceId = randomUUID(); // reconnaître ce serveur derrière une adresse à partager
   const app = express();
@@ -52,40 +54,7 @@ async function createServer({ dataDirectory, allowedOrigins = ['http://localhost
     next();
   });
   app.use(express.json({ limit: '6mb' }));
-  const attempts = new Map();
-  app.use('/api/session', (req, res, next) => {
-    res.set('Cache-Control', 'no-store');
-    if (req.method === 'GET') return next();
-    const key = req.socket.remoteAddress;
-    const now = Date.now();
-    const bucket = attempts.get(key);
-    if (!bucket || now - bucket.time > 60000) attempts.set(key, { time: now, count: 1 });
-    else if (++bucket.count > 20) return res.status(429).json({ success: false, error: 'Trop de tentatives. Réessayez dans une minute.' });
-    next();
-  });
-  app.get('/api/session', (req, res) => res.json({ success: true, authenticated: Boolean(sessions.fromRequest(req)) }));
-  app.post('/api/session', async (req, res, next) => {
-    try {
-      if (sessions.fromRequest(req)) return res.json({ success: true });
-      const identity = await sessions.create();
-      res.set('Set-Cookie', sessions.cookie(identity.token));
-      res.json({ success: true, recoveryCode: identity.recoveryCode });
-    } catch (error) { next(error); }
-  });
-  app.post('/api/session/recover', async (req, res, next) => {
-    try {
-      const identity = await sessions.recover(req.body?.code);
-      res.set('Set-Cookie', sessions.cookie(identity.token));
-      res.json({ success: true, recoveryCode: identity.recoveryCode });
-    } catch (error) { error.status = 400; next(error); }
-  });
-  app.post('/api/session/logout', async (req, res, next) => {
-    try {
-      await sessions.revoke(sessions.tokenFromRequest(req));
-      res.set('Set-Cookie', 'vtt_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0');
-      res.json({ success: true });
-    } catch (error) { next(error); }
-  });
+  app.use('/api/session', createSessionRouter(services));
   app.use('/api', createCampaignRouter(services, { incoming, updateCheck: createUpdateCheck({ enabled: updateCheck }) }));
   app.use('/api', createUploadRouter(services));
   app.get('/api/health', (_req, res) => res.set('Cache-Control', 'no-store').json({ status: 'ok', instance: instanceId }));

@@ -11,7 +11,11 @@ function newOperationId() {
   return [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 let CURRENT_EPOCH = null;
-const sessionReady = fetch('/api/session', { credentials: 'same-origin' })
+// Ouvert par le QR code du MJ : #appareil=code. devices-ui.js demande l'accord, puis laisse la page continuer.
+const PAIRING_CODE = new URLSearchParams(location.hash.slice(1)).get('appareil');
+let endPairing = null;
+const pairingDone = PAIRING_CODE ? new Promise((resolve) => { endPairing = resolve; }) : Promise.resolve();
+const sessionReady = pairingDone.then(() => fetch('/api/session', { credentials: 'same-origin' }))
   .then(r => r.json())
   .then(async status => {
     if (!status.authenticated) {

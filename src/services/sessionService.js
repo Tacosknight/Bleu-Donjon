@@ -50,20 +50,22 @@ class SessionService {
   cookie(token) {
     return `vtt_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${Math.floor(this.ttl / 1000)}${this.secure ? '; Secure' : ''}`;
   }
-  async issue(identityId) {
-    const token = secret();
-    this.state.sessions[hash(token)] = { identityId, expiresAt: Date.now() + this.ttl };
+  /** `linked` : second appareil, ouvert par un code. Il a les mêmes droits de jeu, mais ne gère pas les autres. */
+  async issue(identityId, { device = null, linked = false } = {}) {
+    const token = secret(), now = Date.now();
+    for (const [key, session] of Object.entries(this.state.sessions)) if (session.expiresAt <= now) delete this.state.sessions[key];
+    this.state.sessions[hash(token)] = { identityId, expiresAt: now + this.ttl, createdAt: now, ...(device && { device }), ...(linked && { linked }) };
     await this.persist();
     return token;
   }
-  async create() {
+  async create(device) {
     const identityId = crypto.randomUUID();
     const recoveryCode = secret();
     this.state.identities[identityId] = { recoveryHash: hash(recoveryCode), createdAt: new Date().toISOString() };
-    const token = await this.issue(identityId);
+    const token = await this.issue(identityId, { device });
     return { identityId, token, recoveryCode };
   }
-  async recover(code) {
+  async recover(code, device) {
     if (typeof code !== 'string' || code.length > 128) throw new Error('Code de récupération invalide.');
     const digest = hash(code);
     const found = Object.entries(this.state.identities).find(([, value]) => value.recoveryHash === digest);
@@ -72,9 +74,24 @@ class SessionService {
     for (const [key, session] of Object.entries(this.state.sessions)) if (session.identityId === identityId) delete this.state.sessions[key];
     const recoveryCode = secret();
     identity.recoveryHash = hash(recoveryCode);
-    return { identityId, token: await this.issue(identityId), recoveryCode };
+    return { identityId, token: await this.issue(identityId, { device }), recoveryCode };
   }
   async revoke(token) { if (token) delete this.state.sessions[hash(token)]; await this.persist(); }
+  isLinked(token) { return Boolean(this.state.sessions[hash(String(token))]?.linked); }
+  /** Navigateurs ouverts avec cette identité. L'identifiant rendu ne permet pas de retrouver la session. */
+  devices(identityId, token) {
+    const own = token && hash(token), now = Date.now();
+    return Object.entries(this.state.sessions).filter(([, s]) => s.identityId === identityId && s.expiresAt > now)
+      .map(([key, s]) => ({ id: hash(key).slice(0, 16), device: s.device || null, linked: Boolean(s.linked), createdAt: s.createdAt ? new Date(s.createdAt).toISOString() : null, current: key === own }))
+      .sort((a, b) => Number(b.current) - Number(a.current) || String(b.createdAt).localeCompare(String(a.createdAt)));
+  }
+  async removeDevice(identityId, id, token) {
+    const key = Object.keys(this.state.sessions).find(k => hash(k).slice(0, 16) === id && this.state.sessions[k].identityId === identityId && k !== hash(token));
+    if (!key) return false;
+    delete this.state.sessions[key];
+    await this.persist();
+    return true;
+  }
   async flush() { await this.queue; }
 }
 module.exports = { SessionService, hash, secret };

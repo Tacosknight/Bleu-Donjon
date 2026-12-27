@@ -308,3 +308,10 @@ input.input-s { width: 3.75rem; }
   #modal-scene-manager .row, #modal-traps-manager .row { flex-wrap: wrap; }
   #modal-scene-manager .row-main, #modal-traps-manager .row-main { flex-basis: 60%; }
 }
+
+/* Second appareil --------------------------------------------------------- */
+.qr { width: min(100%, 280px); height: auto; justify-self: center; border: var(--line-strong); background: #fff; image-rendering: pixelated; }
+.steps { margin: 0; padding-left: 1.4em; list-style: decimal; }
+.steps li + li { margin-top: 4px; }
+.dialog-row > span > small { display: block; color: var(--ink-soft); }
+.notice { padding: 10px 12px; border: 2px solid var(--ink); background: var(--paper); font-weight: 600; }

@@ -90,6 +90,13 @@ function initSocketServer(httpServer, services, { isAllowedOrigin = origin => !o
       await dismiss(roomId, message);
       await services.roomService.deleteRoom(roomId);
     },
+    /** Coupe aussitôt les connexions dont la session vient d'être retirée. */
+    dropRevoked() {
+      for (const socket of io.sockets.sockets.values()) if (!services.sessions.fromRequest(socket.request)) { socket.emit('session:revoked'); socket.disconnect(true); }
+    },
+    tell(identityId, event, payload) {
+      for (const socket of io.sockets.sockets.values()) if (socket.data.identityId === identityId) socket.emit(event, payload);
+    },
     dismiss: (roomId, identityId, message) => dismiss(roomId, message, socket => socket.data.identityId === identityId)
   };
   services.roomManager.onPersistenceError = (_error, roomId) => {
