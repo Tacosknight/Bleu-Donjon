@@ -218,6 +218,11 @@ L'application assure une synchronisation multijoueur en temps réel via WebSocke
 - **Images :** glissez un fichier sur la carte, ou « Ajouter une image » au téléphone ; déplacez, redimensionnez, pivotez, cachez ou supprimez sur place.
 - **Animations :** chacun peut les couper sur son appareil (bouton « Aa »).
 
+#### 20. Dés runiques en 3D
+- **Mes dés :** l'icône à côté des dés rapides ouvre le choix de la matière : Pierre, Braise, Glace, Foudre ou Ronces.
+- **Charger le lancer :** cochez l'option, touchez un dé, secouez le téléphone, puis arrêtez-vous : les dés partent. Sans adresse en `https://`, frottez les dés du doigt.
+- **Sans tricherie :** le serveur tire le résultat ; la force ne change que l'élan. Toute la table et l'écran de table voient le même lancer.
+
 ---
 
 ### Architecture Technique
@@ -468,6 +473,7 @@ The application delivers real-time multiplayer synchronization via WebSockets wi
 * **Sheets for Any Simple Game:** Built-in classic, generic and minimal 5E templates, or build your own without code: text, numbers, counters, checkboxes, lists, computed values, portrait, and rolls that read the sheet. Players edit their own sheet, share it or print it. NPC roster with tokens. Templates export as documented JSON.
 * **Sounds & Music:** The GM uploads music and sound effects, then plays them from a phone, to the whole table or the table screen only. Everyone sets their own volume or mutes. Playlists loop or shuffle, with adjustable crossfades.
 * **Scene Mood:** Each scene can carry a playlist, a light setting and animated weather. The GM switches scenes from a phone and the table screen follows, with a fade to black and the place name. Everyone can turn animations off.
+* **3D Rune Dice:** Carved stone dice with real physics, in five materials. Players can shake their phone to charge a throw (HTTPS required; rubbing the dice works everywhere). The server always draws the result.
 * **Images on the Map:** The GM drops an image on the scene, then moves, resizes, rotates, hides or deletes it in place.
 * **Investigation Board (Detective Wall):** Shared conspiracy pinboard with clue cards, evidence linking red strings, and PC image uploads.
 * **Chalk Drawing & Animated Pings:** Freehand drawing with 7 colors, 3 stroke widths, ephemeral (5s fade) or permanent mode, eraser tool, and animated pings (`Alt + Click` or `I`).

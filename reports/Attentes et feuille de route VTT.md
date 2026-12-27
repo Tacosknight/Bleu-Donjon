@@ -16,6 +16,7 @@ Les utilisateurs attendent d'un VTT gratuit et léger six choses : **rejoindre p
 | **v1.11** | Sons et musiques | Bruitages en un appui, une musique en boucle, volume, sortie table ou écran | 1-2 | 47-82 |
 | **v2.0** | N'importe quel jeu simple | Fiches à champs personnalisés reliées aux dés, PNJ réutilisables | 7-12 | 54-94 |
 | **v2.1** | Immersion et musique | Listes de lecture, fondus, ambiance et météo par scène, transition, moments forts, images posées sur la carte | 4-7 | 58-101 |
+| **v2.2** | Dés runiques en 3D | Physique réaliste, cinq matières, lancer chargé en secouant le téléphone | 2-4 | 60-105 |
 
 *Portée des preuves.* La plupart des forums et sites officiels étaient bloqués : ils n'ont été lus qu'à travers des extraits de moteur de recherche, donc leurs chiffres sont à revérifier (signalés **†**). Les pages GitHub ont été ouvertes. Aucun fil Reddit n'a été lu pour les attentes générales ou les concurrents. Les votes sont petits, non représentatifs et non comparables entre plateformes. Aucune source ne mesure l'usage réel de chaque fonction. La répartition par version est mon jugement, pas un résultat de sondage.
 
@@ -151,6 +152,19 @@ Chaque version contient au plus un gros chantier (L). Échelle d'effort, tests c
 **Terminé quand.** Le MJ change de scène depuis son téléphone, et la musique, la lumière et la météo suivent sur l'écran de table sans autre action.
 **État.** Développée le 27 décembre 2026. Le critère est vérifié par un test automatique avec un téléphone, un écran de table et une joueuse simulés ; l'essai sur de vrais appareils reste à faire.
 
+### v2.2 : dés runiques en 3D (2-4 semaines)
+**Contenu.**
+1. Dés en pierre gravée, dont les runes s'illuminent : pierre, braise, glace, foudre ou ronces, au choix de chaque joueur.
+2. Physique réaliste : poids, rebonds, frottement, chocs entre dés, bruit selon la matière et la vitesse.
+3. Lancer chargé en secouant le téléphone, au choix du joueur ; le doigt remplace la secousse là où le capteur est refusé.
+4. Runes qui s'embrasent sur un 20 naturel ; dé qui se fissure et s'éteint sur un 1.
+5. Même lancer sur tous les écrans, écran de table compris.
+
+**Contraintes.** Le serveur tire toujours le résultat : ni la force ni la matière ne le changent. Un jet privé ou caché ne paraît pas ailleurs. Les dés 3D se coupent sur chaque appareil et suivent « réduire les animations ». Aucune bibliothèque 3D ajoutée.
+**Prérequis.** Moments forts et sons (v2.1).
+**Terminé quand.** Un joueur secoue son téléphone, les dés partent quand il s'arrête, et l'écran de table montre les mêmes dés sur le même résultat.
+**État.** Développée le 27 décembre 2026. Le critère est vérifié avec un téléphone et un capteur simulés ; l'essai sur un vrai Android et un vrai iPhone reste à faire.
+
 ### Pourquoi deux estimations différentes circulaient
 **9-15 mois** supposait une version toutes les 4 à 8 semaines, sans interruption, avec un découpage plus court. **12-24 mois** s'inspirait de projets comparables à deux à quatre versions par an ; [PlanarAlly](https://github.com/Kruptein/PlanarAlly/releases) en a livré trois principales par an de 2023 à 2025. La somme présente donne 12-21 mois de travail ; avec 25 % d'interruptions, **15-26 mois, soit environ avril 2028 à mars 2029 en partant de janvier 2027**. La v1.10, ajoutée après coup, compte pour 3-6 semaines, la v1.11 pour 1-2, et l'appairage avancé en v1.9 pour une. L'historique du dépôt (v1.0 en deux jours, v1.1 après 25 jours, puis 46 jours sans commit) ne permet pas de mieux calibrer. Mesurez le temps réel de la v1.2, puis corrigez toutes les durées par ce rapport. En cas de retard, reportez dans l'ordre : Docker, annulation, déclencheurs, écran TV. Ne coupez ni la v1.4 ni la v1.5.
 
@@ -164,7 +178,7 @@ Chaque version contient au plus un gros chantier (L). Échelle d'effort, tests c
 | Vision dynamique : très demandée ou trop lourde ? | Elle existe déjà ; brouillard manuel en v1.4 et vision désactivable dès la v1.3. |
 | Déclencheurs : demande forte, automatisation clivante ? | Déclencheurs simples et facultatifs en v1.9 ; pas de moteur de règles. |
 | Musique : 395 votes sur [Fantasy Grounds](http://fgapp.idea.informer.com/?page=6) †, ambiances sonores : 72 voix sur 1 724 chez [Foundry](https://www.patreon.com/foundryvtt/posts/version-12-vote-84671200) † | Essentiel avancé en v1.11 à la demande du propriétaire ; listes de lecture et fondus après v2.0. |
-| Dés 3D : module n° 3 de Foundry, mais plus lourds | Dés cliquables en v1.3 ; 3D facultative après v2.0. |
+| Dés 3D : module n° 3 de Foundry, mais plus lourds | Dés cliquables en v1.3 ; 3D facultative en v2.2. |
 | Interface anglaise en v1.7 ? | Après v2.0 : peu de preuves d'une demande pour ce projet ; identifiants et textes préparés avant. |
 
 ## Six décisions vous appartiennent
@@ -302,7 +316,7 @@ Le contrat de Foundry consulté ([copie de la version 11](https://github.com/amu
 | Chat conservé, messages limités à l'écran | Moyenne | Absent (`chat.handler.js:115-126`) | S-M | v1.5 |
 | Couleur du joueur dans le chat | Faible | Présent | - | Présent |
 | Avatar, saisie en cours, fusion des messages | Faible | Absent | S-M | Après |
-| Dés 3D facultatifs | Forte | Absent, animation 2D | M | Après |
+| Dés 3D facultatifs | Forte | Absent, animation 2D | M | v2.2 |
 | Barre d'actions du pion | Moyenne | Absent | M | Après, sur les fiches v2.0 |
 | Demandes de jets, jets opposés | Moyenne | Absent | S-M | Après |
 | Dégâts et effets appliqués en un clic | Moyenne, clivante | Partiel : pièges et zones | M-L | Après |
@@ -391,7 +405,7 @@ Le contrat de Foundry consulté ([copie de la version 11](https://github.com/amu
 
 ## Après la v2.0, laissez l'usage choisir
 
-Le meilleur ordre de départ serait tables aléatoires, sélection multiple, dés 3D facultatifs, puis interface anglaise. Le SRD vient ensuite, avec l'attribution exacte demandée par Wizards († [SRD 5.2.1](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf)). Les systèmes déclaratifs et l'API demandent chacun un cycle propre.
+Le meilleur ordre de départ serait tables aléatoires, sélection multiple, puis interface anglaise ; les dés 3D sont passés devant en v2.2, à la demande du propriétaire. Le SRD vient ensuite, avec l'attribution exacte demandée par Wizards († [SRD 5.2.1](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf)). Les systèmes déclaratifs et l'API demandent chacun un cycle propre.
 
 ## Conclusion
 

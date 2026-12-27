@@ -1,0 +1,411 @@
+'use strict';
+
+// Dés 3D : scène du lancer, charge en secouant le téléphone, réglages « Mes dés ».
+// Le résultat vient toujours du serveur ; ici, on ne fait que le montrer.
+(() => {
+  const { el, button, selectField, dialog } = window.VttUI;
+  const NAMES = { stone: 'Pierre', ember: 'Braise', frost: 'Glace', storm: 'Foudre', thorn: 'Ronces' };
+  const KEY = 'vtt-dice';
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { /* Stockage indisponible : réglages d'origine. */ }
+  const prefs = () => ({
+    element: Object.hasOwn(NAMES, saved.element) ? saved.element : 'stone',
+    // Le MJ garde la carte dégagée : seuls ses propres jets s'affichent, sauf avis contraire.
+    show: ['all', 'mine', 'off'].includes(saved.show) ? saved.show : CURRENT_ROLE === 'mj' ? 'mine' : 'all',
+    charge: saved.charge === true
+  });
+  const save = changes => {
+    saved = { ...saved, ...changes };
+    try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (_) { /* Valable jusqu'au rechargement. */ }
+  };
+
+  // --- Scène -------------------------------------------------------------------------------------
+  const stage = el('dialog', null, 'dice-stage'), canvas = el('canvas');
+  const who = el('p', null, 'dice-who'), shown = el('div', null, 'dice-shown');
+  const total = el('strong'), verdict = el('span', null, 'dice-verdict'), detail = el('span');
+  const hand = el('div', null, 'dice-hand'), advice = el('p'), meter = el('progress');
+  meter.max = 100;
+  meter.setAttribute('aria-label', 'Charge du lancer');
+  const letGo = button('Lancer', () => release()), giveUp = button('Annuler', () => stage.close());
+  letGo.classList.add('btn-primary');
+  const choices = el('div', null, 'actions');
+  choices.append(letGo, giveUp);
+  hand.append(advice, meter, choices);
+  shown.append(total, verdict, detail);
+  canvas.setAttribute('aria-hidden', 'true'); // le résultat est annoncé et inscrit au journal
+  stage.setAttribute('aria-label', 'Lancer de dés');
+  stage.append(canvas, who, shown, hand);
+  document.body.append(stage);
+
+  let view = null, broken = false;
+  function ready() {
+    if (view?.lost()) view = null;
+    if (!view && !broken) {
+      try { view = window.createDiceView(canvas); } catch (error) { console.error(error); }
+      broken = !view;
+    }
+    return Boolean(view);
+  }
+  canvas.addEventListener('webglcontextlost', event => { event.preventDefault(); view = null; broken = true; finish(); });
+  const wanted = () => prefs().show !== 'off' && window.motionAllowed() && !document.hidden;
+
+  let scene = null;        // { mode: 'hand' | 'waiting' | 'roll', … }
+  let loop = 0, ratio = Math.min(2, window.devicePixelRatio || 1), slow = 0, before = 0, sparks = [];
+  const queue = [];
+
+  const smooth = (from, to, x) => { const t = Math.max(0, Math.min(1, (x - from) / (to - from))); return t * t * (3 - 2 * t); };
+  const mix = (a, b, t) => a + (b - a) * t;
+  function openStage(modal) {
+    if (stage.open || stage.matches(':popover-open')) hideStage();
+    stage.classList.toggle('is-hand', modal);
+    if (modal) { stage.removeAttribute('popover'); stage.showModal(); }
+    // Au-dessus des fenêtres ouvertes (fiche), sans jamais prendre un appui.
+    else if (stage.showPopover) { stage.setAttribute('popover', 'manual'); stage.showPopover(); }
+    else stage.show();
+  }
+  let hiding = false;
+  function hideStage() {
+    hiding = true;
+    if (stage.hasAttribute('popover') && stage.matches(':popover-open')) stage.hidePopover();
+    else if (stage.open) stage.close();
+    // « close » arrive après coup : il ne doit pas passer pour une annulation.
+    setTimeout(() => { hiding = false; });
+  }
+  function start() { if (!loop) { before = performance.now(); loop = requestAnimationFrame(frame); } }
+  function finish() {
+    const ended = scene;
+    cancelAnimationFrame(loop);
+    loop = 0; scene = null; sparks = [];
+    document.body.classList.remove('dice-rolling');
+    if (ended) hideStage();
+    if (ended?.mode === 'roll') settle(ended);
+    if (ended?.mode === 'hand') { sensor?.(); ended.resolve({ element: ended.element }); }
+    const next = queue.shift();
+    if (next) play(next);
+  }
+
+  function burst(element, at, count, speed, hot) {
+    for (let i = 0; i < count && sparks.length < 220; i++) {
+      const a = Math.random() * Math.PI * 2, out = speed * (0.3 + Math.random() * 0.7);
+      sparks.push({ element, hot, p: [...at], v: [Math.cos(a) * out, Math.sin(a) * out, speed * Math.random() * 0.9], size: 0.09 + Math.random() * 0.17, life: 1, fade: 1.1 + Math.random() * 1.6 });
+    }
+  }
+  const PULL = { stone: 14, ember: -4, frost: 5, storm: 2, thorn: 6 };
+  function moveSparks(seconds) {
+    for (const s of sparks) {
+      s.life -= seconds * s.fade;
+      s.v[2] -= PULL[s.element] * seconds;
+      for (let i = 0; i < 3; i++) { s.v[i] *= 1 - 1.5 * seconds; s.p[i] += s.v[i] * seconds; }
+      if (s.p[2] < 0.03) { s.p[2] = 0.03; s.v[2] *= -0.4; }
+    }
+    sparks = sparks.filter(s => s.life > 0);
+  }
+
+  function frame(now) {
+    loop = requestAnimationFrame(frame);
+    const seconds = Math.min(0.1, (now - before) / 1000);
+    before = now;
+    // Appareil à la peine : moins de pixels, même mouvement.
+    slow = seconds > 0.028 ? slow + 1 : Math.max(0, slow - 0.5);
+    if (slow > 12 && ratio > 0.7) { ratio *= 0.75; slow = 0; }
+    if (!view || !scene) return finish();
+    view.resize(ratio);
+    moveSparks(seconds);
+    (scene.mode === 'roll' ? drawRoll : drawHand)(now, seconds);
+  }
+
+  // --- Lancer montré ----------------------------------------------------------------------------------
+  let lastThrow = null;
+  function settle(roll) {
+    if (roll.settled) return;
+    roll.settled = true;
+    for (const action of roll.waiting) action();
+    document.body.classList.remove('dice-rolling');
+  }
+  /** Exécute `action` quand le dernier jet reçu s'est posé ici ; sinon après `delay`. */
+  window.afterDice = (action, delay = 0) => {
+    if (!lastThrow) setTimeout(action, delay);
+    else if (lastThrow.settled) action();
+    else lastThrow.waiting.push(action);
+  };
+
+  window.inThrow = () => Boolean(lastThrow);
+
+  /** Montre un résultat en 3D. Renvoie faux si l'ancienne animation doit servir. */
+  window.showThrow = result => {
+    lastThrow = null;
+    const mine = result.by !== undefined && result.by === myMemberId, { show } = prefs();
+    if (scene?.mode === 'waiting' && mine) finishHand();
+    if (result.blind || !result.cast || !wanted() || (show === 'mine' && !mine)) return show === 'mine' && !mine;
+    const dice = DicePhysics.diceOf(result.terms);
+    if (!dice || !ready()) return false;
+    const roll = lastThrow = { mode: 'roll', result, dice, mine, waiting: [], settled: false, step: 0 };
+    if (!scene || (scene.mode === 'roll' && scene.settled)) { queue.length = 0; play(roll); }
+    else {
+      queue.push(roll);
+      // Personne n'attend une file : au-delà de deux jets, le journal suffit.
+      if (queue.length > 2) settle(queue.splice(Math.max(0, queue.findIndex(item => !item.mine)), 1)[0]);
+    }
+    return true;
+  };
+
+  function play(roll) {
+    const { result, dice } = roll;
+    try { roll.sim = DicePhysics.simulate(dice, result.cast); } catch (error) { console.error(error); settle(roll); return; }
+    roll.element = Object.hasOwn(NAMES, result.cast.element) ? result.cast.element : 'stone';
+    who.textContent = `${result.isMJ ? 'Le MJ' : result.sender} lance ${result.formula}${result.label ? ` : ${result.label}` : ''}${result.target ? `, pour ${result.target.name}` : ''}`;
+    total.textContent = verdict.textContent = detail.textContent = '';
+    stage.className = 'dice-stage';
+    document.body.classList.add('dice-rolling');
+    cancelAnimationFrame(loop);
+    loop = 0;
+    scene = roll;
+    sparks = [];
+    openStage(false);
+    roll.started = performance.now();
+    start();
+  }
+
+  const isNatural = (roll, die) => die.kept && die.kind === 'd20' && Number.isInteger(roll.result.natural);
+  function land(roll, dice) {
+    const { result } = roll;
+    settle(roll);
+    total.textContent = result.total;
+    verdict.textContent = result.isCriticalSuccess ? 'Réussite critique' : result.isCriticalFailure ? 'Échec critique' : '';
+    const plain = result.terms.length === 1 && result.terms[0].dice?.length === 1;
+    const words = el('span');
+    words.innerHTML = diceDetailHTML(result.terms); // nombres seulement
+    if (!plain) detail.replaceChildren(...words.childNodes);
+    stage.classList.add('is-landed');
+    stage.classList.toggle('is-crit', Boolean(result.isCriticalSuccess));
+    stage.classList.toggle('is-fumble', Boolean(result.isCriticalFailure));
+    dice.forEach(die => {
+      if (!die.kept) return;
+      if (result.isCriticalSuccess && die.natural) { burst(roll.element, die.p, 110, 11, true); burst(roll.element, die.p, 50, 6, false); }
+      else if (!result.isCriticalFailure) burst(roll.element, [die.p[0], die.p[1], 0.1], 9, 3, false);
+    });
+    if (roll.mine && prefs().charge) navigator.vibrate?.(result.isCriticalSuccess ? [40, 40, 90] : 25);
+  }
+
+  function drawRoll(now, seconds) {
+    const roll = scene, { sim, result } = roll;
+    const time = Math.max(0, now - roll.started) / 1000, at = Math.min(sim.frames - 1, time * 60), rest = time - sim.duration - 0.12;
+    const glow = smooth(0, 0.4, rest);
+    const dice = sim.dice.map(({ form, kind, skin, kept, frames }, i) => {
+      const a = frames[Math.min(frames.length - 1, Math.floor(at))], b = frames[Math.min(frames.length - 1, Math.floor(at) + 1)], t = at % 1;
+      const near = a[3] * b[3] + a[4] * b[4] + a[5] * b[5] + a[6] * b[6] < 0 ? -1 : 1;
+      const natural = isNatural(roll, dice0(i));
+      const fumble = natural && result.isCriticalFailure, crit = natural && result.isCriticalSuccess;
+      return {
+        form, kind, skin, kept, natural, element: roll.element,
+        p: [0, 1, 2].map(k => mix(a[k], b[k], t)), q: DicePhysics.normalized([3, 4, 5, 6].map(k => mix(a[k], b[k] * near, t))),
+        size: smooth(-0.05, 0.12, time),
+        glow: fumble ? mix(0.45, 0.05, glow) : crit ? mix(0.45, 2 + 0.35 * Math.sin(time * 9), glow) : mix(0.45, 1.05, glow),
+        crack: fumble ? glow : 0, dim: kept ? 0 : glow * 0.8
+      };
+    });
+    function dice0(i) { return sim.dice[i]; }
+    for (; roll.step < sim.impacts.length && sim.impacts[roll.step].time <= time; roll.step++) {
+      const { speed, at: point, dice: together } = sim.impacts[roll.step];
+      window.soundImpact?.(roll.element, speed, together);
+      if (speed > 6) burst(roll.element, point, Math.min(10, speed * 0.45), speed * 0.35, false);
+    }
+    if (rest >= 0 && !roll.settled) land(roll, dice);
+    // Une fois les dés posés, l'œil s'approche d'eux.
+    const near = smooth(0, 0.55, rest), xs = dice.map(d => d.p[0]), ys = dice.map(d => d.p[1]);
+    const middle = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
+    const span = Math.min(sim.radius * 1.36, Math.max(2.5, Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) / 2 + 1.7));
+    const hold = queue.length ? 1 : result.isCriticalSuccess || result.isCriticalFailure ? 3 : 2.3;
+    const leaving = smooth(hold, hold + 0.25, rest);
+    stage.style.opacity = 1 - leaving;
+    view.draw({ dice, sparks, time, camera: { x: middle[0] * near, y: middle[1] * near, span: mix(sim.radius * 1.36, span, near) }, ring: { radius: sim.radius, progress: result.cast.force, element: roll.element, quiet: near } });
+    if (rest > hold + 0.25) finish();
+  }
+  // Un appui n'importe où range les dés posés, sans bloquer ce qu'il touche.
+  document.addEventListener('pointerdown', () => { if (scene?.mode === 'roll' && scene.settled) finish(); }, true);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { queue.splice(0).forEach(settle); if (scene?.mode === 'roll') finish(); } });
+  window.addEventListener('motion-changed', () => { if (scene && !window.motionAllowed()) { queue.splice(0).forEach(settle); if (scene.mode === 'hand') stage.close(); else finish(); } });
+
+  // --- Charge du lancer ------------------------------------------------------------------------------------
+  const canShake = () => window.isSecureContext && 'DeviceMotionEvent' in window && matchMedia('(pointer: coarse)').matches;
+  /** iPhone : l'accès au mouvement se demande pendant un appui, à chaque ouverture de la page. */
+  const askMotion = async () => {
+    if (typeof DeviceMotionEvent === 'undefined' || !DeviceMotionEvent.requestPermission) return true;
+    try { return await DeviceMotionEvent.requestPermission() === 'granted'; } catch { return false; }
+  };
+  /** Dés d'une formule avant son tirage : seulement leur forme. */
+  function diceFor(formula) {
+    const terms = [...String(formula).toLowerCase().matchAll(/(\d*)d(\d+|%)/g)].filter((match, i, all) => match[0] && all)
+      .map(([, count, sides]) => ({ sides: sides === '%' ? 100 : Number(sides), dice: Array.from({ length: Math.min(99, Number(count) || 1) }, () => ({ value: 1, kept: true })) }));
+    return DicePhysics.diceOf(terms);
+  }
+
+  let sensor = null;
+  function listen(charge) {
+    const settleGravity = DiceCharge.gravityFilter();
+    const onMotion = event => {
+      const free = event.acceleration, full = event.accelerationIncludingGravity;
+      const values = free && free.x !== null ? [free.x, free.y, free.z] : full && full.x !== null ? settleGravity([full.x, full.y, full.z]) : null;
+      if (!values || scene?.mode !== 'hand') return;
+      if (!scene.felt) { scene.felt = true; advice.textContent = 'Secouez, puis arrêtez-vous pour lancer.'; }
+      scene.jolt = [values[0], values[1]].map(v => Math.max(-25, Math.min(25, v)));
+      charge.motion(values, performance.now());
+    };
+    window.addEventListener('devicemotion', onMotion);
+    sensor = () => { window.removeEventListener('devicemotion', onMotion); sensor = null; };
+  }
+
+  /**
+   * À appeler juste avant d'envoyer un jet. Renvoie la mise en scène choisie, ou une promesse si le
+   * joueur charge son lancer ; elle vaut null s'il renonce.
+   */
+  window.prepareThrow = formula => {
+    const { element, charge } = prefs();
+    if (scene?.mode === 'hand' || scene?.mode === 'waiting') return Promise.resolve(null);
+    const dice = charge && wanted() && diceFor(formula);
+    if (!dice || !ready()) return { element };
+    return new Promise(resolve => {
+      const shake = canShake(), gauge = DiceCharge.createCharge();
+      document.activeElement?.matches('input, textarea') && document.activeElement.blur(); // le clavier du téléphone cacherait les dés
+      queue.splice(0).forEach(settle);
+      if (scene) { const old = scene; scene = null; settle(old); }
+      sparks = [];
+      scene = { mode: 'hand', dice: dice.map((die, i) => ({ ...die, form: DicePhysics.shape(die.kind), p: [0, 0, 3], q: DicePhysics.normalized([Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5, 0.4]), axis: [Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5], turn: i * 2.4 })), element, gauge, resolve, started: performance.now(), jolt: [0, 0], sway: [0, 0], swing: [0, 0], step: 0, radius: DicePhysics.arena(dice.length) };
+      who.textContent = `Vous lancez ${String(formula).trim()}`;
+      total.textContent = verdict.textContent = detail.textContent = '';
+      advice.textContent = shake ? 'Secouez le téléphone, ou frottez les dés du doigt.' : 'Frottez les dés, puis relâchez pour lancer.';
+      stage.className = 'dice-stage';
+      stage.style.opacity = 1;
+      meter.value = 0;
+      openStage(true);
+      letGo.focus({ preventScroll: true });
+      if (shake) { const mine = scene; askMotion().then(ok => { if (scene === mine && !ok) advice.textContent = 'Mouvement refusé par le téléphone : frottez les dés du doigt.'; }); listen(gauge); }
+      start();
+    });
+  };
+  function release() {
+    if (scene?.mode !== 'hand') return;
+    const { gauge, resolve, element } = scene;
+    sensor?.();
+    scene.mode = 'waiting';
+    scene.until = performance.now() + 5000; // sans réponse du serveur, la main se rouvre
+    resolve({ element, force: Math.max(0.15, gauge.level), angle: gauge.angle });
+  }
+  function finishHand() {
+    if (scene?.mode !== 'waiting') return;
+    cancelAnimationFrame(loop);
+    loop = 0; scene = null; sparks = [];
+    hideStage();
+  }
+  /** Le serveur a répondu : si aucun dé n'est venu (jet caché, erreur, résultat sur un autre appareil), on referme. */
+  window.throwDone = finishHand;
+  stage.addEventListener('close', () => {
+    if (hiding || scene?.mode !== 'hand') return;
+    const { resolve } = scene;
+    sensor?.();
+    cancelAnimationFrame(loop);
+    loop = 0; scene = null; sparks = [];
+    resolve(null);
+  });
+
+  let finger = null;
+  canvas.addEventListener('pointerdown', event => { if (scene?.mode !== 'hand') return; finger = { x: event.clientX, y: event.clientY }; canvas.setPointerCapture(event.pointerId); });
+  canvas.addEventListener('pointermove', event => {
+    if (!finger || scene?.mode !== 'hand') return;
+    const dx = event.clientX - finger.x, dy = event.clientY - finger.y;
+    finger = { x: event.clientX, y: event.clientY };
+    scene.gauge.rub(dx, dy);
+    scene.jolt = [dx, -dy].map(v => Math.max(-25, Math.min(25, v)));
+  });
+  const lift = () => { if (finger && scene?.mode === 'hand' && scene.gauge.level >= DiceCharge.ENOUGH) release(); finger = null; };
+  canvas.addEventListener('pointerup', lift);
+  canvas.addEventListener('pointercancel', () => { finger = null; });
+
+  function drawHand(now, seconds) {
+    const { dice, gauge, element } = scene, { level } = gauge, time = Math.max(0, now - scene.started) / 1000;
+    if (scene.mode === 'waiting' && now > scene.until) return finishHand();
+    // Les dés sont portés par la main : ils suivent les secousses avec un ressort.
+    for (const i of [0, 1]) {
+      scene.swing[i] += (scene.jolt[i] * 5 - scene.sway[i] * 90 - scene.swing[i] * 7) * seconds;
+      scene.sway[i] = Math.max(-1.6, Math.min(1.6, scene.sway[i] + scene.swing[i] * seconds));
+      scene.jolt[i] *= Math.exp(-8 * seconds);
+    }
+    const agitation = Math.hypot(...scene.swing), wide = dice.length > 1 ? 0.85 + 0.52 * Math.sqrt(dice.length) : 0;
+    dice.forEach((die, i) => {
+      const ring = dice.length > 6 && i % 2 ? 0.45 : 1, a = i / dice.length * Math.PI * 2 + time * (0.35 + level * 0.8);
+      die.p = [Math.cos(a) * wide * ring + scene.sway[0] * (0.8 + (i % 3) * 0.2), Math.sin(a) * wide * ring + scene.sway[1] * (0.8 + (i % 2) * 0.3), 2.4 + (ring < 1 ? 1.6 : 0) + Math.sin(time * 2 + i * 1.7) * 0.15];
+      const spin = (0.5 + level * 2 + agitation * 0.5) * seconds, size = Math.hypot(...die.axis) || 1;
+      const half = Math.sin(spin / 2) / size;
+      die.q = DicePhysics.normalized(DicePhysics.multiply([die.axis[0] * half, die.axis[1] * half, die.axis[2] * half, Math.cos(spin / 2)], die.q));
+      die.element = element; die.size = smooth(-0.1, 0.2, time); die.glow = 0.3 + level * 1.5; die.crack = 0; die.dim = 0;
+    });
+    if (Math.random() < level * seconds * 60 * 0.6) burst(element, dice[Math.floor(Math.random() * dice.length)].p, 2, 3 + level * 4, level > 0.7);
+    // Un entrechoc et une petite vibration à chaque dixième gagné.
+    const step = Math.floor(level * 10);
+    if (step > scene.step) { scene.step = step; window.soundImpact?.(element, 5 + step, true); navigator.vibrate?.(12 + step * 2); }
+    meter.value = Math.round(level * 100);
+    view.draw({ dice, sparks, time, camera: { x: 0, y: 0, span: scene.radius * 1.36 }, ring: { radius: scene.radius, progress: level, element } });
+    if (scene.mode === 'hand' && gauge.released(performance.now())) release();
+  }
+
+  // --- Réglages « Mes dés » ----------------------------------------------------------------------------------
+  window.diceSettings = () => {
+    const d = dialog('Mes dés'), current = prefs();
+    const sample = el('canvas', null, 'dice-sample');
+    sample.setAttribute('aria-hidden', 'true');
+    const group = el('div', null, 'segments');
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-label', 'Matière des dés');
+    const picks = Object.entries(NAMES).map(([element, name]) => {
+      const pick = button(name, () => { save({ element }); picks.forEach(other => { const on = other === pick; other.classList.toggle('is-active', on); other.setAttribute('aria-pressed', on); }); still(); });
+      pick.classList.toggle('is-active', element === current.element);
+      pick.setAttribute('aria-pressed', element === current.element);
+      return pick;
+    });
+    group.append(...picks);
+    const show = selectField('Dés 3D sur cet appareil', [['all', 'Tous les jets'], ['mine', 'Mes jets seulement'], ['off', 'Coupés']]);
+    show.control.value = current.show;
+    show.control.addEventListener('change', () => save({ show: show.control.value }));
+    const charge = el('label', null, 'check'), box = el('input');
+    box.type = 'checkbox';
+    box.checked = current.charge;
+    const phone = matchMedia('(pointer: coarse)').matches;
+    charge.append(box, el('span', phone ? 'Charger le lancer en secouant le téléphone' : 'Charger le lancer en frottant les dés'));
+    const hint = el('p', null, 'hint');
+    const explain = () => {
+      hint.textContent = !box.checked ? 'Un appui lance aussitôt.'
+        : !phone ? 'Frottez les dés à la souris, puis relâchez.'
+          : canShake() ? 'Secouez, puis arrêtez-vous : les dés partent. Le doigt fonctionne aussi.'
+            : 'Cette adresse n’est pas en https:// : le téléphone refuse d’y lire ses mouvements. Frottez les dés du doigt, puis relâchez.';
+      hint.textContent += ' La force change l’élan des dés, jamais le résultat.';
+    };
+    box.addEventListener('change', async () => {
+      save({ charge: box.checked });
+      explain();
+      if (box.checked && canShake() && !await askMotion()) hint.textContent = 'Le téléphone a refusé l’accès au mouvement. Autorisez-le dans les réglages du navigateur, ou frottez les dés du doigt.';
+    });
+    explain();
+    d.body.append(sample, group, show.wrapper, charge, hint);
+    if (!window.motionAllowed()) d.body.append(el('p', 'Les animations sont coupées sur cet appareil : les dés 3D ne s’affichent pas.', 'hint'));
+
+    let preview = null, q = [0.3, 0.2, 0.1, 0.92], last = performance.now(), ticking = 0;
+    try { preview = window.createDiceView(sample); } catch (_) { /* Sans aperçu. */ }
+    const form = DicePhysics.shape('d20');
+    const paint = now => {
+      if (!sample.isConnected || !preview || preview.lost()) return;
+      const spin = window.motionAllowed() ? Math.min(0.05, (now - last) / 1000) * 0.6 : 0;
+      last = now;
+      q = DicePhysics.normalized(DicePhysics.multiply([Math.sin(spin / 2) * 0.5, Math.sin(spin / 2) * 0.85, 0, Math.cos(spin / 2)], q));
+      preview.resize(Math.min(2, window.devicePixelRatio || 1));
+      preview.draw({ time: now / 1000, camera: { x: 0, y: 0.05, span: 1.45 }, dice: [{ kind: 'd20', skin: 'plain', form, element: prefs().element, p: [0, 0, 0], q, size: 1, glow: 1, crack: 0, dim: 0 }] });
+      if (window.motionAllowed()) ticking = requestAnimationFrame(paint);
+    };
+    const still = () => { if (!window.motionAllowed()) paint(performance.now()); };
+    if (preview) requestAnimationFrame(paint); else sample.remove();
+    d.box.addEventListener('close', () => { cancelAnimationFrame(ticking); preview?.dispose(); });
+  };
+  document.getElementById('btn-my-dice').addEventListener('click', window.diceSettings);
+
+  /** Pour les tests et le diagnostic. */
+  window.diceStatus = () => ({ mode: scene?.mode ?? null, settled: scene?.settled ?? null, element: scene?.element ?? null, dice: scene?.sim ? scene.sim.dice.map(DicePhysics.read) : null, values: scene?.sim?.dice.map(d => d.value) ?? null, level: scene?.gauge?.level ?? null, queue: queue.length, ratio, frames: scene?.sim?.frames ?? null, supported: !broken, position: scene?.mode === 'roll' ? scene.sim.dice.map(d => d.frames.at(-1).slice(0, 3)) : null });
+})();

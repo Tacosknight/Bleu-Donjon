@@ -6,7 +6,7 @@ const { isDiscreet, isPrivate, isPrivateEntry, maskSecrets } = require('./discre
 const pick = (o, keys) => Object.fromEntries(keys.filter(k => o && Object.hasOwn(o, k)).map(k => [k, structuredClone(o[k])]));
 const CHARACTER = ['id','slot','name','title','created','raceId','race','raceIcon','classId','class','classIcon','hp','maxHp','energy','maxEnergy','attributes','stats','color','inventory','portraitUrl','imageUrl','movementSpeed','speed','perception'];
 const CLUE = ['id','type','title','content','author','authorRole','color','x','y','image','status','isSealed','sealedBy','unsealedBy','unsealedAt','deductions','createdAt','updatedAt'];
-const SCREEN_EVENTS = new Set(['campaign:authoritative', 'map:token_dragged', 'map:ping', 'map:measured', 'map:measure_cleared', 'scene:switched', 'room:restored', 'campaign:settings_updated', 'screen:framed', 'sound:effect', 'sound:hush', 'table:moment']);
+const SCREEN_EVENTS = new Set(['campaign:authoritative', 'map:token_dragged', 'map:ping', 'map:measured', 'map:measure_cleared', 'scene:switched', 'room:restored', 'campaign:settings_updated', 'screen:framed', 'sound:effect', 'sound:hush', 'table:moment', 'dice:result']);
 function safeClue(c) {
   if (!c || c.hidden) return null;
   const out = pick(c, CLUE);
@@ -31,6 +31,8 @@ function project(value, socket, roomManager, event = '') {
   const viewer = { role: socket.data.user?.role, identityId: socket.data.identityId };
   // L'écran de table est vu de tous : il ne reçoit que ce qu'il affiche, jamais les messages.
   if (viewer.role === 'screen' && event && !SCREEN_EVENTS.has(event)) return null;
+  // L'écran de table partage l'identité du MJ : un jet privé ou caché s'arrête ici.
+  if (viewer.role === 'screen' && event === 'dice:result' && value?.visibility !== 'public') return null;
   if (!room) return stripPrivate(value);
   if (event === 'sound:effect' && value.output === 'screen' && viewer.role !== 'screen') return null;
   if (viewer.role === 'mj') {

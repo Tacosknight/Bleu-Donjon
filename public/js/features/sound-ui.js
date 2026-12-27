@@ -239,6 +239,34 @@
     if (kind === 'critical') [523, 659, 784, 1047].forEach((hertz, i) => { note('triangle', hertz, hertz, i * 0.09, 1.1, 0.35); note('sine', hertz * 2, hertz * 2, i * 0.09, 0.7, 0.12); });
     else { note('sine', 130, 38, 0, 1.3, 0.9); note('triangle', 98, 92, 0.25, 1.9, 0.35); note('triangle', 117, 110, 0.25, 1.9, 0.3); }
   };
+  const STRIKES = { stone: [190, 900, 0.09], ember: [150, 700, 0.11], frost: [620, 3200, 0.14], storm: [240, 1700, 0.1], thorn: [130, 520, 0.08] };
+  let lastStrike = 0, grit = null;
+  /** Choc d'un dé : un claquement bref, plus sourd ou plus cristallin selon sa matière. */
+  window.soundImpact = (element, speed, together) => {
+    if (!audible() || !audio || audio.ctx.state !== 'running') return;
+    const { ctx } = audio, at = ctx.currentTime, loud = level(state.effectVolume ?? 80) * Math.min(1, speed / 22) ** 1.3;
+    if (at - lastStrike < 0.022 || loud < 0.01) return;
+    lastStrike = at;
+    audio.effects.gain.value = level(device().volume);
+    if (!grit) { grit = ctx.createBuffer(1, ctx.sampleRate * 0.2, ctx.sampleRate); const data = grit.getChannelData(0); for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1; }
+    const [tone, bright, tail] = STRIKES[element] || STRIKES.stone, sway = 0.85 + Math.random() * 0.3;
+    const noise = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), snap = ctx.createGain(), body = ctx.createOscillator(), ring = ctx.createGain();
+    noise.buffer = grit;
+    Object.assign(filter, { type: 'bandpass' });
+    filter.frequency.value = bright * sway * (together ? 1.7 : 1);
+    filter.Q.value = 1.1;
+    snap.gain.setValueAtTime(loud * 1.4, at);
+    snap.gain.exponentialRampToValueAtTime(0.0001, at + 0.05 + tail * 0.4);
+    body.type = element === 'frost' ? 'sine' : 'triangle';
+    body.frequency.setValueAtTime(tone * sway * (together ? 1.5 : 1), at);
+    body.frequency.exponentialRampToValueAtTime(tone * sway * 0.6, at + tail);
+    ring.gain.setValueAtTime(loud * 0.7, at);
+    ring.gain.exponentialRampToValueAtTime(0.0001, at + tail);
+    noise.connect(filter).connect(snap).connect(audio.effects);
+    body.connect(ring).connect(audio.effects);
+    noise.start(at); noise.stop(at + 0.2);
+    body.start(at); body.stop(at + tail + 0.02);
+  };
   socket.on('room:closed_by_mj', () => { state = { ...state, music: null }; silence(); hush(); });
   window.onSoundClock = serverTime => { if (Number.isFinite(serverTime)) clockGap = serverTime - Date.now(); };
   window.onSound = (next, isLinked) => {

@@ -38,9 +38,13 @@
       if (mode) ready = ready.replace(D20, `$12d20${mode === 'up' ? 'kh1' : 'kl1'}`);
       // Un PNJ dont la fiche est cachée ne donne pas son nom à la table.
       const who = target.npcId && !actor.sheetShared ? '' : `${actor.name}, `;
-      const { result } = await ask('dice:roll', { formula: ready, label: `${who}${label}`.slice(0, 60), visibility: window.diceVisibility?.() || 'public' });
-      status.textContent = result.blind ? `${label} : jet envoyé au MJ.` : `${label} : ${result.total} (${result.formula})`;
+      const cast = await window.prepareThrow(ready);
+      if (!cast) return;
+      const { result } = await ask('dice:roll', { cast, formula: ready, label: `${who}${label}`.slice(0, 60), visibility: window.diceVisibility?.() || 'public' });
+      const text = result.blind ? `${label} : jet envoyé au MJ.` : `${label} : ${result.total} (${result.formula})`;
+      window.afterDice(() => { status.textContent = text; });
     } catch (error) { status.textContent = error.message; }
+    finally { window.throwDone(); }
   }
   const shownFormula = (actor, formula) => { try { return SheetRules.expand(templateOf(actor), actor, formula); } catch { return null; } };
 

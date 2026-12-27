@@ -19,11 +19,12 @@
   // Le serveur ne signale que les jets publics.
   socket.on('table:moment', ({ kind, who: name }) => {
     if (kind !== 'critical') return;
-    // Au même instant pour tous : quand le dé se pose à l'écran.
-    setTimeout(() => {
+    // Quand le dé se pose à l'écran.
+    const in3d = window.inThrow();
+    window.afterDice(() => {
       if (!CURRENT_ROOM) return;
       window.soundMoment('critical');
-      if (CURRENT_ROLE !== 'screen') return; // les joueurs voient déjà le dé et son verdict
+      if (CURRENT_ROLE !== 'screen' || in3d) return; // le dé et son verdict sont déjà à l'écran
       show('critical', name, 'Réussite critique');
       if (window.motionAllowed() && typeof confetti === 'function') confetti({ particleCount: 140, spread: 100, startVelocity: 42, origin: { y: 0.5 }, colors: ['#1f5f8b', '#dce9ef', '#ffffff'], shapes: ['square'], disableForReducedMotion: true });
     }, window.motionAllowed() ? 2000 : 0);

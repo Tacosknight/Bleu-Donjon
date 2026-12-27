@@ -1145,7 +1145,8 @@ function emitDiceRoll(formula, { visibility = window.diceVisibility?.() || 'publ
     }
   }
 
-  socket.emit('dice:roll', {
+  const send = (cast) => socket.emit('dice:roll', {
+    cast,
     roomId: CURRENT_ROOM,
     sender: getSenderName(),
     isMJ: CURRENT_ROLE === 'mj',
@@ -1154,9 +1155,14 @@ function emitDiceRoll(formula, { visibility = window.diceVisibility?.() || 'publ
     label,
     formula: formula.trim()
   }, (res) => {
+    window.throwDone?.();
     if (res && !res.success) notify(res.error);
     else if (visibility !== 'public' && window.secretsAway?.()) notify('Jet lancé : le résultat est sur votre téléphone.');
   });
+  // Le joueur peut d'abord charger son lancer, ou y renoncer.
+  const cast = window.prepareThrow?.(formula);
+  if (cast instanceof Promise) cast.then((chosen) => { if (chosen) send(chosen); });
+  else send(cast);
 }
 
 // ============================================================

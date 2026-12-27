@@ -73,6 +73,7 @@ test('dés, secrets, réglages et outils du MJ dans le navigateur', async ({ bro
   await expect(player.locator('#table-log')).toContainText('Seul le MJ connaît le résultat.');
   expect(await player.content()).not.toMatch(/77000[12]/);
   await expect(player.locator('#dice-suspense-overlay')).toBeHidden({ timeout: 10000 });
+  await expect(player.locator('.dice-stage')).toBeHidden({ timeout: 15000 });
   await player.screenshot({ path: 'test-results/dice-tray.png' });
   await expect(player.locator('#btn-dice-tray')).toHaveText('Jets : MJ seulement');
   await player.locator('#btn-dice-tray').click();

@@ -96,6 +96,7 @@ test('au doigt : rejoindre, lancer un dé, déplacer son pion, zoomer et lever l
   await expect(gm.locator('#table-log .roll')).toHaveCount(1);
   await expect(phone.locator('#table-log .roll')).toHaveCount(1);
   await expect(phone.locator('#dice-suspense-overlay')).toBeHidden({ timeout: 10000 });
+  await expect(phone.locator('.dice-stage')).toBeHidden({ timeout: 15000 });
   await shot(phone, 'telephone-jeu');
 
   // Un message arrivé pendant qu'on regarde la carte se signale sur l'onglet.
@@ -219,6 +220,7 @@ test('au clavier : rejoindre, lancer un dé et déplacer son pion sans souris', 
   await expect(gm.locator('#table-log .roll')).toHaveCount(1);
   await expect(page.locator('#announcer')).toContainText('Ada : 1d20, résultat');
   await expect(page.locator('#dice-suspense-overlay')).toBeHidden({ timeout: 10000 });
+  await expect(page.locator('.dice-stage')).toBeHidden({ timeout: 15000 });
 
   await ask(gm, 'map:spawn_player_token', { slot: room('Clavier').characters[0].slot, x: 625, y: 425 });
   await ask(gm, 'map:add_token', { token: { name: 'Orc', type: 'monster', x: 775, y: 425, hp: 9, maxHp: 9 } });
