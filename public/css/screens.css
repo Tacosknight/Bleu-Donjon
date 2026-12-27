@@ -72,6 +72,9 @@ body:not(.is-joined) .topbar { display: none; }
   background: var(--pale);
 }
 .home-panel h1 { font-size: 3rem; line-height: 1; }
+/* Le logo à gauche du nom ; la phrase dessous, sur toute la largeur. */
+.home-title { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 18px; }
+.home-title p { grid-column: 1 / -1; }
 .home-panel h1 + p { max-width: 38ch; margin-top: 10px; color: var(--ink-soft); }
 .home-form { display: grid; gap: 16px; }
 .home-form .btn { min-height: 46px; font-size: var(--text-l); }
@@ -537,6 +540,9 @@ body.is-screen .screen-strip:not(:has(strong:not(:empty), .screen-lost:not(.hidd
 
   #view-home { grid-template-columns: 1fr; grid-template-rows: 180px auto; }
   .home-panel { justify-content: flex-start; padding: 28px 20px 40px; }
+  .home-title { column-gap: 14px; }
+  .home-title img { width: 64px; height: 75px; }
+  .home-panel h1 { font-size: min(3rem, 13vw); }
 
   .topbar { gap: 6px; padding-left: 10px; }
   .topbar-room { display: none; }
