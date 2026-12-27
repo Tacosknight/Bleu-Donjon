@@ -176,9 +176,18 @@ test('MJ sur tablette : tracer un mur, déplacer une créature, appui long pour 
   await expect.poll(() => [Math.round(orc().x), Math.round(orc().y)]).toEqual([400, 350]);
 
   step = 'ouvrir le menu des murs';
+  await gm.evaluate(() => {
+    const log = window.touchLog = [], name = node => node.id || node.getAttribute?.('aria-label') || node.className?.baseVal || node.className || node.nodeName || 'window';
+    const note = (type, target) => log.push(`${Math.round(performance.now())} ${type} ${name(target)}`);
+    ['touchstart', 'touchend', 'touchcancel', 'pointerdown', 'pointerup', 'pointercancel', 'click', 'keydown', 'blur'].forEach(type => window.addEventListener(type, e => note(type, e.target), true));
+    new MutationObserver(list => list.forEach(m => note(`classe « ${m.target.className} »`, m.target))).observe(document.getElementById('mj-wall-tools'), { attributes: true, attributeFilter: ['class'] });
+  });
   await gm.getByRole('button', { name: 'Murs et portes' }).tap();
   step = 'choisir le mur';
-  await gm.locator('#map-tool-wall').tap();
+  await gm.locator('#map-tool-wall').tap().catch(async error => {
+    console.error(await gm.evaluate(() => JSON.stringify({ log: window.touchLog, menu: getComputedStyle(document.querySelector('#mj-wall-tools .menu')).display, width: innerWidth, height: innerHeight })));
+    throw error;
+  });
   step = 'tracer le mur';
   await hand.slide(await at(gm, 200, 450), await at(gm, 400, 450));
   await expect.poll(() => room('Tablette').map.walls.length).toBe(1);
