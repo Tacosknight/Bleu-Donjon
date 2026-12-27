@@ -19,6 +19,8 @@ if not errorlevel 1 goto launch
 :download
 echo Premier lancement : telechargement de Node.js (environ 35 Mo)...
 echo First start: downloading Node.js (about 35 MB)...
+rem Un PowerShell 7 parent transmettrait des modules que Windows PowerShell ne sait pas lire
+set "PSModulePath="
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\launcher\get-node.ps1
 if errorlevel 1 goto failed
 
