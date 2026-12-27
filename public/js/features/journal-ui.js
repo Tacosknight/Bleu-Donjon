@@ -216,6 +216,7 @@
 
   // --- Pions liés -----------------------------------------------------------------------------
   const pagesOfToken = tokenId => pages.filter(page => page.tokenIds.includes(tokenId));
+  window.journalPages = () => pages;
   window.hasPages = tokenId => pages.some(page => page.tokenIds.includes(tokenId));
   /** Ouvre la page d'un pion, ou laisse choisir s'il en a plusieurs. Rend false s'il n'en a pas. */
   window.openTokenPages = tokenId => {

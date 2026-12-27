@@ -8,7 +8,8 @@ const { isMemberId } = require('../rules/members');
 const { turnMethods } = require('./turns');
 const { normalizeFog, paint } = require('../rules/fog');
 const { DEFAULT_BACKGROUND, DEFAULT_GRID, normalizeScene } = require('../rules/scene');
-const { MAX_HEROES, heroAt, heroOfToken, nextSlot, repairSlots } = require('../rules/party');
+const { MAX_HEROES, heroAt, heroOfToken, nextSlot, repairSlots, stableIds } = require('../rules/party');
+const HeroTraits = require('../../public/js/shared/hero-traits');
 const { sceneMethods, buildWall, buildLight, landing } = require('./sceneSetup');
 
 const ROOMS_FILE_PATH = path.join(__dirname, '../../data/rooms.json');
@@ -154,7 +155,7 @@ class RoomManager {
     if (!room.characters || !Array.isArray(room.characters)) {
       room.characters = [];
     }
-    repairSlots(room.characters.filter(Boolean));
+    repairSlots(room.characters.filter(Boolean)).forEach(stableIds);
     if (!room.map || typeof room.map !== 'object') {
       room.map = this.createDefaultMap();
     } else {
@@ -424,6 +425,8 @@ class RoomManager {
     }
     if (typeof fields.class === 'string' && fields.class.trim()) {
       char.class = fields.class.trim();
+      // Un nom inventé garde les effets de la classe d'origine ; celui d'une autre classe les remplace.
+      char.classId = HeroTraits.classNamed(char.class) || HeroTraits.classIdOf(char) || char.classId;
     }
 
     // PV max et ajustement des PV actuels
@@ -1167,7 +1170,7 @@ class RoomManager {
 
     const id = `zone_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
     const subType = zoneData.subType || 'swamp';
-    const type = (['fire', 'poison', 'acid'].includes(subType)) ? 'hazard' : 'difficult';
+    const type = subType === 'trigger' ? 'trigger' : (['fire', 'poison', 'acid'].includes(subType)) ? 'hazard' : 'difficult';
 
     // Propriétés par défaut selon le type
     const defaultLabels = {
@@ -1177,7 +1180,8 @@ class RoomManager {
       web: 'Toiles d\'Araignée',
       fire: 'Nappe de Flammes',
       poison: 'Nappe de Poison',
-      acid: 'Flaque d\'Acide'
+      acid: 'Flaque d\'Acide',
+      trigger: 'Déclencheur'
     };
 
     const defaultColors = {
@@ -1187,7 +1191,8 @@ class RoomManager {
       web: '#e2e8f0',
       fire: '#ea580c',
       poison: '#16a34a',
-      acid: '#84cc16'
+      acid: '#84cc16',
+      trigger: '#e3b021'
     };
 
     const defaultEffects = {
@@ -1197,7 +1202,8 @@ class RoomManager {
       web: { slowPct: 50 },
       fire: { damage: 4, condition: 'burning', dc: 12 },
       poison: { damage: 3, condition: 'poisoned', dc: 13 },
-      acid: { damage: 5, dc: 12 }
+      acid: { damage: 5, dc: 12 },
+      trigger: {}
     };
 
     const newZone = {
@@ -1213,7 +1219,8 @@ class RoomManager {
       h: Math.round(Number(zoneData.h || 100)),
       r: Math.round(Number(zoneData.r || 50)),
       color: zoneData.color || defaultColors[subType] || '#f59e0b',
-      effect: zoneData.effect || defaultEffects[subType] || { slowPct: 50 }
+      effect: zoneData.effect || defaultEffects[subType] || { slowPct: 50 },
+      ...(type === 'trigger' && { trigger: { enabled: true, once: true, who: 'heroes', actions: [] } })
     };
 
     room.map.zones.push(newZone);

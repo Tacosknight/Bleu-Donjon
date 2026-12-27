@@ -870,7 +870,7 @@ function releaseMap() {
         y: Math.round(minY),
         w: Math.round(w),
         h: Math.round(h),
-        label: zoneLabels[subType] || 'Zone d\'effet',
+        label: zoneLabels[subType],
         damage: damages[subType] || 0,
         condition: conditions[subType] || null,
         slowFactor: 0.5
@@ -883,6 +883,7 @@ function releaseMap() {
             tacticalMapState.zones.push(res.zone);
           }
           requestMapRender();
+          if (subType === 'trigger') { setMapTool('select'); window.openMapElementEditor(res.zone); }
         }
       });
     }

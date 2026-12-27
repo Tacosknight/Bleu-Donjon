@@ -4,6 +4,8 @@ const { parseFormula, rollFormula } = require('../rules/dice');
 const { DEFAULT_SETTINGS, normalizeSettings, settingsOf } = require('../rules/settings');
 const { CELL } = require('../../public/js/shared/grid');
 const { landing } = require('./sceneSetup');
+const { readTrigger, TARGETS } = require('../rules/triggers');
+const { pagesOf } = require('./journal');
 
 const VISIBILITIES = ['public', 'private', 'blind'];
 const MAX_SAVED_ROLLS = 40, MAX_CONDITIONS = 40, MAX_NOTES = 200, MAX_COPIES = 20;
@@ -136,6 +138,41 @@ const tableOptionMethods = {
     this._touch(room);
     return trap;
   },
+  /**
+   * Exécute le déclencheur d'une zone pour ce pion. Une cible supprimée depuis est ignorée.
+   * Rend les messages à envoyer, et `moved` si le pion a été téléporté.
+   */
+  runTrigger(roomId, zoneId, tokenId) {
+    const room = this.getRoom(roomId), { map } = room;
+    const { trigger } = map.zones.find(z => z.id === zoneId);
+    const token = map.tokens.find(t => t.id === tokenId);
+    const done = { messages: [], moved: false };
+    if (trigger.once) trigger.enabled = false;
+    for (const action of trigger.actions) {
+      if (action.type === 'message') done.messages.push({ text: action.text, to: action.to });
+      else if (action.type === 'door') {
+        const door = map.walls.find(w => w.id === action.doorId && w.wallType === 'door');
+        if (!door) continue;
+        door.isOpen = action.state === 'toggle' ? !door.isOpen : action.state === 'open';
+        if (door.isOpen) door.isLocked = false;
+        door.blocksMovement = door.blocksLight = !door.isOpen;
+      } else if (action.type === 'teleport') {
+        Object.assign(token, landing(map, action.x, action.y, token.size));
+        done.moved = true;
+      } else if (action.kind === 'page') {
+        const page = pagesOf(room).find(p => p.id === action.id);
+        if (page?.rights.default === 'none') Object.assign(page, { rights: { ...page.rights, default: 'read' }, rev: page.rev + 1 });
+      } else {
+        const target = (map[TARGETS[action.kind]] || []).find(item => item.id === action.id);
+        if (!target) continue;
+        if (action.kind === 'token') target.visibleTo = null;
+        else if (action.kind === 'trap') target.revealed = true;
+        else this.paintFog(roomId, target.shape === 'circle' ? { type: 'circle', x: target.x, y: target.y, r: target.r } : { type: 'rect', x: target.x, y: target.y, w: target.w, h: target.h });
+      }
+    }
+    this._touch(room);
+    return done;
+  },
   updateZone(roomId, zoneId, fields = {}) {
     const room = this.getRoom(roomId);
     const zone = (room.map.zones || []).find(z => z.id === zoneId);
@@ -145,6 +182,13 @@ const tableOptionMethods = {
     if (zone.type === 'hazard') {
       if (has(fields, 'damage')) effect.damage = damage(fields.damage);
       if (has(fields, 'condition')) effect.condition = this._checkCondition(room, fields.condition);
+    }
+    if (has(fields, 'trigger')) {
+      next.trigger = readTrigger(fields.trigger);
+      for (const action of next.trigger?.actions || []) {
+        if (action.type === 'door' && !room.map.walls.some(w => w.id === action.doorId && w.wallType === 'door')) throw new Error('Porte introuvable.');
+        if (action.type === 'reveal' && !(action.kind === 'page' ? pagesOf(room) : room.map[TARGETS[action.kind]] || []).some(item => item.id === action.id)) throw new Error('Élément à révéler introuvable.');
+      }
     }
     Object.assign(zone, next, { effect });
     this._touch(room);

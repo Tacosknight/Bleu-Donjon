@@ -1,5 +1,6 @@
 'use strict';
 const { distance: measured } = require('../../public/js/shared/grid');
+const HeroTraits = require('../../public/js/shared/hero-traits');
 
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 function distanceToSegment(p, a, b) {
@@ -15,13 +16,15 @@ function intersects(a,b,c,d) {
 }
 const ends = w => [{x:w.x1,y:w.y1},{x:w.x2,y:w.y2}];
 function lineOfSight(a,b,walls=[]) { return !walls.some(w => w.blocksLight !== false && intersects(a,b,...ends(w))); }
+// Une zone tracée porte toujours un rayon, même rectangulaire : seule sa forme fait foi.
+const isRound = z => z.shape ? z.shape === 'circle' : z.r != null;
 function pointInZone(p,z) {
-  if (z.shape === 'circle' || z.r != null) return distance(p,z) <= (Number(z.r)||0);
+  if (isRound(z)) return distance(p,z) <= (Number(z.r)||0);
   const x2=z.x+(Number(z.w)||0), y2=z.y+(Number(z.h)||0);
   return p.x>=Math.min(z.x,x2) && p.x<=Math.max(z.x,x2) && p.y>=Math.min(z.y,y2) && p.y<=Math.max(z.y,y2);
 }
 function segmentInZone(a,b,z) {
-  if (z.shape === 'circle' || z.r != null) return distanceToSegment(z,a,b) <= (Number(z.r)||0);
+  if (isRound(z)) return distanceToSegment(z,a,b) <= (Number(z.r)||0);
   if (pointInZone(a,z)||pointInZone(b,z)) return true;
   const c={x:z.x,y:z.y}, d={x:z.x+z.w,y:z.y}, e={x:z.x+z.w,y:z.y+z.h}, f={x:z.x,y:z.y+z.h};
   return [[c,d],[d,e],[e,f],[f,c]].some(([p,q])=>intersects(a,b,p,q));
@@ -31,18 +34,14 @@ function passivePerception(character,token) {
   if(hasCondition(token,'blinded')) return 0;
   const attributes=character?.attributes||{};
   let n=10+Math.floor((Math.max(Number(attributes.intelligence)||10,Number(attributes.dexterite)||10)-10)/2);
-  const cls=(character?.class||character?.vocation||'').toLowerCase();
-  const race=(character?.race||'').toLowerCase();
-  if(/rôdeur|rodeur/.test(cls)) n+=3; else if(/voleur|clerc/.test(cls)) n+=2;
-  if(race.includes('elfe')) n+=2; else if(race.includes('gnome')) n++;
+  n+=HeroTraits.of(character).perception;
   if(hasCondition(token,'confused')) n-=5;
   if(hasCondition(token,'blessed')) n+=2;
   return Math.max(0,n);
 }
 function speed(token, character, slowed=false) {
-  let n=300, race=(character?.race||'').toLowerCase(), cls=(character?.class||character?.vocation||'').toLowerCase();
-  if(token.type==='player' && /nain|halfelin|gnome/.test(race)) n=250;
-  else if(token.type==='player' && /voleur|rôdeur|rodeur/.test(cls)) n=350;
+  let n=300;
+  if(token.type==='player') n=HeroTraits.of(character).speed;
   else if(token.type==='monster' && (token.size||40)>60) n=400;
   if(hasCondition(token,'restrained')||hasCondition(token,'asleep')) n=0;
   else if(hasCondition(token,'prone')) n=Math.floor(n/2);
@@ -53,7 +52,7 @@ function visionRadius(token, character, map) {
   if(token.visionRadius>0) return token.visionRadius;
   if(map.lightingMode!=='night') return 1000;
   let n=token.hasTorch ? token.torchRadius||400 : 0;
-  if(token.type==='monster' || /elfe|nain|orc|tieffelin|gnome|gobelin/.test((character?.race||'').toLowerCase())) n=Math.max(n,400);
+  if(token.type==='monster' || HeroTraits.of(character).darkvision) n=Math.max(n,400);
   else if(token.type==='player' && character && !token.hasTorch) n=25;
   return n;
 }

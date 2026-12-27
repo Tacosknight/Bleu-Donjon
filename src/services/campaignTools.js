@@ -3,6 +3,8 @@
 const { randomUUID } = require('crypto');
 const { normalizeSettings, settingsOf } = require('../rules/settings');
 const { normalizeScene } = require('../rules/scene');
+const { remapTriggers } = require('../rules/triggers');
+const { stableIds } = require('../rules/party');
 const { repairSlots } = require('../rules/party');
 const { normalizeJournal } = require('../state/journal');
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -92,6 +94,7 @@ function duplicateScene(source, name) {
     }
   }
   for (const prop of scene.props) if (prop.linkedDoorId) prop.linkedDoorId = remaps.walls.get(prop.linkedDoorId) || null;
+  remapTriggers(scene, remaps);
   for (const portal of scene.teleporters) {
     if (portal.targetSceneId === oldSceneId) portal.targetSceneId = scene.id;
     else if (portal.targetSceneId) { portal.targetSceneId = null; portal.active = false; }
@@ -140,7 +143,7 @@ function createCampaignTools(roomManager) {
       if (extra.assets) r.assets = { ...r.assets, ...extra.assets };
       r.scenes = game.scenes; r.activeSceneId = game.activeSceneId;
       r.map = r.scenes.find(s => s.id === r.activeSceneId);
-      r.characters = repairSlots(game.characters); r.investigation = game.investigation;
+      r.characters = repairSlots(game.characters); r.characters.forEach(stableIds); r.investigation = game.investigation;
       if (game.settings) r.settings = game.settings;
       if (game.customConditions) r.customConditions = game.customConditions;
       if (game.journal) r.journal = normalizeJournal(game.journal, r);

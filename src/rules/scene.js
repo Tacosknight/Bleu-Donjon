@@ -3,6 +3,7 @@
 const { MEASURES, DEFAULT_GRID } = require('../../public/js/shared/grid');
 const { rescale } = require('../../public/js/shared/fog-mask');
 const { normalizeFog } = require('./fog');
+const { normalizeTriggers } = require('./triggers');
 
 const DEFAULT_BACKGROUND = Object.freeze({ x: 0, y: 0, scale: 1 }); // pixels du monde par pixel d'image
 const within = (value, min, max) => typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
@@ -39,6 +40,7 @@ const isStart = start => within(start?.x, 0, 16000) && within(start?.y, 0, 16000
 /** Garantit brouillard et cadre, quelle que soit la version qui a enregistré la scène. */
 function normalizeScene(scene) {
   normalizeFog(scene);
+  normalizeTriggers(scene);
   scene.grid = readFrame('grid', scene.grid);
   scene.background = readFrame('background', scene.background);
   scene.start = isStart(scene.start) ? { x: scene.start.x, y: scene.start.y, zoom: scene.start.zoom } : null;
@@ -59,6 +61,7 @@ function moveWithBackground(scene, from, to, portals = []) {
   for (const wall of scene.walls || []) Object.assign(wall, { x1: x(wall.x1), y1: y(wall.y1), x2: x(wall.x2), y2: y(wall.y2) });
   for (const zone of scene.zones || []) {
     move(zone);
+    (zone.trigger?.actions || []).forEach(move);
     for (const side of ['w', 'h', 'r']) if (Number.isFinite(zone[side])) zone[side] = Math.round(zone[side] * k);
   }
   for (const drawing of scene.drawings || []) (drawing.points || []).forEach(move);

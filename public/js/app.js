@@ -1916,6 +1916,7 @@ const TOOL_HINTS = {
   'zone-fire': 'Glissez pour tracer des flammes.',
   'zone-poison': 'Glissez pour tracer une nappe de poison.',
   'zone-acid': 'Glissez pour tracer une flaque d\'acide.',
+  'zone-trigger': 'Glissez pour tracer un déclencheur. Les joueurs ne le voient pas.',
   'zone-delete': 'Cliquez sur une zone pour la retirer.',
   'trap-pit': 'Cliquez pour poser une fosse.',
   'trap-snare': 'Cliquez pour poser des mâchoires.',
@@ -4761,6 +4762,7 @@ const TACTICAL_SHORTCUTS = {
         { key: '6', action: 'Poison', run: () => setMapTool('zone-poison') },
         { key: '7', action: 'Acide', run: () => setMapTool('zone-acid') },
         { key: '8', action: 'Retirer une zone', run: () => setMapTool('zone-delete') },
+        { key: '9', action: 'Déclencheur', run: () => setMapTool('zone-trigger') },
       ]
     },
     {

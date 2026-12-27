@@ -664,3 +664,8 @@ body:not(.is-joined) :is(.shown-image, .shown-again), body.is-screen .shown-imag
   .journal-back { display: inline-flex; }
 }
 .stage:has(> .shown-image:not(.hidden)) { overflow: hidden; }
+
+/* Déclencheurs --------------------------------------------------------------------- */
+.trigger-actions { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.trigger-actions > li { padding: 12px 0 14px; border-top: var(--line); }
+.map-pick { z-index: 30; pointer-events: auto; }

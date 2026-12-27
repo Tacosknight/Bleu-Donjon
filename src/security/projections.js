@@ -25,6 +25,8 @@ function visible(room,viewer,object) {
     return map.lightingMode==='night' && radius>0 && lineOfSight(t,object,map.walls||[]) && (lit??=isLit(object,map));
   });
 }
+/** Une zone se voit dès qu'on en voit un coin ou le centre. */
+const zonePoints=z=>z.shape==='circle' || !z.w ? [z] : [[0,0],[1,0],[0,1],[1,1],[.5,.5]].map(([i,j])=>({x:z.x+z.w*i,y:z.y+(z.h||0)*j}));
 function projectMap(room,viewer) {
   const map=room?.map||{};
   if(viewer?.role==='mj'||viewer?.role==='gm') return structuredClone(map);
@@ -44,7 +46,8 @@ function projectMap(room,viewer) {
   });
   out.walls=(map.walls||[]).map(w=>pick(w,wallKeys));
   out.traps=(map.traps||[]).filter(t=>t.revealed && visible(room,viewer,t)).map(t=>pick(t,trapKeys));
-  out.zones=(map.zones||[]).filter(z=>!z.hidden && visible(room,viewer,z)).map(z=>pick(z,zoneKeys));
+  // Un déclencheur ne se devine pas : ni sa zone s'il n'est que cela, ni ses effets (zoneKeys) sinon.
+  out.zones=(map.zones||[]).filter(z=>!z.hidden && z.type!=='trigger' && zonePoints(z).some(p=>visible(room,viewer,p))).map(z=>pick(z,zoneKeys));
   out.props=(map.props||[]).filter(p=>!p.hidden && visible(room,viewer,p)).map(p=>{
     const prop=pick(p,['id','x','y','name','type','imageUrl','description','icon','size','stateLabel','interactionRadius','isDocRevealed']);
     if(p.isDocRevealed) prop.revealedDoc=p.revealedDoc;
