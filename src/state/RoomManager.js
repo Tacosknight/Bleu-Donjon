@@ -6,20 +6,14 @@ const { tableOptionMethods, resolveDamage } = require('./tableOptions');
 const { turnMethods } = require('./turns');
 const { normalizeFog, paint } = require('../rules/fog');
 const { DEFAULT_BACKGROUND, DEFAULT_GRID, normalizeScene } = require('../rules/scene');
+const { MAX_HEROES, heroAt, heroOfToken, nextSlot, repairSlots } = require('../rules/party');
 const { sceneMethods, buildWall, buildLight, landing } = require('./sceneSetup');
 
 const ROOMS_FILE_PATH = path.join(__dirname, '../../data/rooms.json');
 const DEFAULT_DEBOUNCE_DELAY_MS = 1000;
 
-/**
- * 4 fiches de personnages par défaut
- */
-const DEFAULT_CHARACTERS = [
-  { slot: 0, name: 'Valeros', class: 'Guerrier', hp: 28, maxHp: 30, energy: 10, maxEnergy: 10 },
-  { slot: 1, name: 'Kyra', class: 'Prêtresse', hp: 22, maxHp: 24, energy: 15, maxEnergy: 15 },
-  { slot: 2, name: 'Merisiel', class: 'Voleuse', hp: 18, maxHp: 20, energy: 12, maxEnergy: 12 },
-  { slot: 3, name: 'Ezren', class: 'Magicien', hp: 14, maxHp: 16, energy: 20, maxEnergy: 20 }
-];
+// Nombre de couleurs proposées à la création (HERO_COLORS, côté navigateur).
+const SHARED_COLORS_FROM = 7;
 
 /**
  * Catalogue des 11 altérations d'état et bénédictions tactiques
@@ -158,6 +152,7 @@ class RoomManager {
     if (!room.characters || !Array.isArray(room.characters)) {
       room.characters = [];
     }
+    repairSlots(room.characters.filter(Boolean));
     if (!room.map || typeof room.map !== 'object') {
       room.map = this.createDefaultMap();
     } else {
@@ -292,19 +287,19 @@ class RoomManager {
       charColor = '#ef4444'; // Repli sur Cramoisi si tentative de choisir jaune
     }
 
+    // Une fiche confiée mais jamais remplie est complétée ; sinon c'est un héros de plus.
+    let existingChar = ownerId ? room.characters.find(c => c.ownerId === ownerId && !c.created) : room.characters.find(c => c.socketId === socketId);
+
     // Sécurité couleur unique : vérifier si un autre héros de la salle utilise déjà cette couleur
     const colorTakenByOther = room.characters.some(c => 
       c.color && 
       c.color.toLowerCase() === charColor.toLowerCase() && 
-      c.socketId !== socketId && 
-      (!c.name || c.name.toLowerCase() !== cleanName.toLowerCase())
+      c !== existingChar
     );
-    if (colorTakenByOther) {
+    // À grande table, la palette s'épuise : au-delà, deux héros peuvent partager une couleur.
+    if (colorTakenByOther && room.characters.length < SHARED_COLORS_FROM) {
       throw new Error(`Cette couleur est déjà portée par un autre compagnon de table. Veuillez en choisir une autre.`);
     }
-
-    // Identity is stable across tabs; socket IDs are retained only for legacy presence.
-    let existingChar = room.characters.find(c => ownerId ? c.ownerId === ownerId : c.socketId === socketId);
 
     if (existingChar) {
       // Mise à jour du personnage existant et association au socket actuel
@@ -327,10 +322,8 @@ class RoomManager {
       existingChar.passive = stats.passive;
       existingChar.created = true;
     } else {
-      if (room.characters.length >= 4) {
-        throw new Error('La table a déjà atteint le maximum de 4 personnages.');
-      }
-      const slot = room.characters.length;
+      if (room.characters.length >= MAX_HEROES) throw new Error(`La campagne compte déjà ${MAX_HEROES} héros.`);
+      const slot = nextSlot(room);
       existingChar = {
         slot,
         socketId,
@@ -362,94 +355,25 @@ class RoomManager {
     return existingChar;
   }
 
-  /**
-   * Ajoute ou assigne un personnage à un joueur rejoignant la salle (max 4)
-   * @param {string} roomId 
-   * @param {string} username 
-   * @param {string} socketId 
-   */
-  addPlayerCharacter(roomId, username, socketId) {
+  /** Retire un héros de la campagne, avec ses pions dans toutes les scènes. */
+  removeCharacter(roomId, slot) {
     const room = this.getRoom(roomId);
-    if (!room.characters) room.characters = [];
-
-    // Vérifier si ce joueur a déjà un slot associé
-    const existing = room.characters.find(c => c.socketId === socketId);
-    if (existing) return existing;
-
-    if (room.characters.length >= 4) {
-      throw new Error('La table a déjà atteint le maximum de 4 personnages joueurs.');
-    }
-
-    const slot = room.characters.length;
-    const defaultTemplate = DEFAULT_CHARACTERS[slot] || {
-      name: username,
-      class: 'Aventurier',
-      hp: 20,
-      maxHp: 20,
-      energy: 10,
-      maxEnergy: 10
-    };
-
-    const newChar = {
-      slot,
-      socketId,
-      name: username || defaultTemplate.name,
-      race: 'Humain',
-      raceId: 'humain',
-      raceIcon: '👤',
-      class: defaultTemplate.class,
-      classId: 'guerrier',
-      classIcon: '🛡️',
-      role: 'Aventurier',
-      hp: defaultTemplate.hp,
-      maxHp: defaultTemplate.maxHp,
-      energy: defaultTemplate.energy,
-      maxEnergy: defaultTemplate.maxEnergy,
-      passive: {
-        name: 'Volonté Indomptable',
-        description: 'Équilibré en toutes circonstances (+2 PV Max, +2 Énergie Max).'
-      },
-      created: false
-    };
-
-    room.characters.push(newChar);
-    room.updatedAt = new Date().toISOString();
-    this.triggerAutoSave(roomId);
-    return newChar;
-  }
-
-  /**
-   * Supprime le personnage du joueur lors de sa déconnexion,
-   * SAUF si la salle est sauvegardée (auquel cas les données du héros sont conservées).
-   */
-  removePlayerCharacter(roomId, socketId) {
-    const room = this.getRoom(roomId);
-    if (!room || !Array.isArray(room.characters)) return null;
-
-    if (room.isSaved) {
-      // Dans une salle sauvegardée, on détache simplement le socketId pour permettre au joueur de revenir plus tard
-      const char = room.characters.find(c => c.socketId === socketId);
-      if (char) {
-        char.socketId = null;
-        this.triggerAutoSave(roomId);
-        return char;
+    const hero = heroAt(room, slot);
+    if (!hero) throw new Error('Héros introuvable.');
+    this._dropFromInitiative(room, `player:${hero.slot}`);
+    room.characters = room.characters.filter(c => c !== hero);
+    for (const scene of room.scenes) {
+      scene.tokens = (scene.tokens || []).filter(t => !(t.type === 'player' && t.slot === hero.slot));
+      const system = scene !== room.map && scene.turnSystem;
+      if (system?.turnOrder?.some(e => e.slot === hero.slot)) {
+        // Combat resté ouvert ailleurs : le numéro sera peut-être repris par un autre héros.
+        system.turnOrder = system.turnOrder.filter(e => e.slot !== hero.slot);
+        if (scene.currentTurn?.slot === hero.slot || !system.turnOrder.length) { scene.currentTurn = null; Object.assign(system, { round: 1, turnOrder: [], currentIndex: 0, active: false }); }
+        else system.currentIndex = Math.max(0, system.turnOrder.findIndex(e => (e.id ?? e.slot) === (scene.currentTurn?.id ?? scene.currentTurn?.slot)));
       }
-      return null;
     }
-
-    const charIndex = room.characters.findIndex(c => c.socketId === socketId);
-    if (charIndex !== -1) {
-      const [removedChar] = room.characters.splice(charIndex, 1);
-      // Réindexer les slots restants
-      room.characters.forEach((c, idx) => {
-        c.slot = idx;
-      });
-      this.syncPlayerTokens(roomId);
-      room.updatedAt = new Date().toISOString();
-      this.triggerAutoSave(roomId);
-      return removedChar;
-    }
-    return null;
+    this._touch(room);
+    return hero;
   }
 
   /**
@@ -461,13 +385,8 @@ class RoomManager {
    */
   updateCharacterVitals(roomId, slot, { hpChange = 0, energyChange = 0 } = {}) {
     const room = this.getRoom(roomId);
-    const slotIndex = parseInt(slot, 10);
-
-    if (isNaN(slotIndex) || slotIndex < 0 || slotIndex >= room.characters.length) {
-      throw new Error(`Slot de personnage invalide : ${slot}. Doit être compris entre 0 et 3.`);
-    }
-
-    const char = room.characters[slotIndex];
+    const char = heroAt(room, slot);
+    if (!char) throw new Error('Héros introuvable.');
 
     // Variation des PV (borné entre 0 et maxHp)
     if (typeof hpChange === 'number' && !isNaN(hpChange)) {
@@ -495,13 +414,8 @@ class RoomManager {
    */
   updateCharacterFull(roomId, slot, fields = {}) {
     const room = this.getRoom(roomId);
-    const slotIndex = parseInt(slot, 10);
-
-    if (isNaN(slotIndex) || slotIndex < 0 || slotIndex >= room.characters.length) {
-      throw new Error(`Slot invalide : ${slot}`);
-    }
-
-    const char = room.characters[slotIndex];
+    const char = heroAt(room, slot);
+    if (!char) throw new Error('Héros introuvable.');
 
     if (typeof fields.name === 'string' && fields.name.trim()) {
       char.name = fields.name.trim();
@@ -545,13 +459,8 @@ class RoomManager {
    */
   addItemToInventory(roomId, slot, item = {}) {
     const room = this.getRoom(roomId);
-    const slotIndex = parseInt(slot, 10);
-
-    if (isNaN(slotIndex) || slotIndex < 0 || slotIndex >= room.characters.length) {
-      throw new Error(`Slot de personnage invalide : ${slot}`);
-    }
-
-    const char = room.characters[slotIndex];
+    const char = heroAt(room, slot);
+    if (!char) throw new Error('Héros introuvable.');
     if (!Array.isArray(char.inventory)) {
       char.inventory = [];
     }
@@ -583,13 +492,8 @@ class RoomManager {
    */
   removeItemFromInventory(roomId, slot, itemId) {
     const room = this.getRoom(roomId);
-    const slotIndex = parseInt(slot, 10);
-
-    if (isNaN(slotIndex) || slotIndex < 0 || slotIndex >= room.characters.length) {
-      throw new Error(`Slot de personnage invalide : ${slot}`);
-    }
-
-    const char = room.characters[slotIndex];
+    const char = heroAt(room, slot);
+    if (!char) throw new Error('Héros introuvable.');
     if (!Array.isArray(char.inventory)) {
       char.inventory = [];
     }
@@ -612,13 +516,8 @@ class RoomManager {
    */
   updateItemQuantity(roomId, slot, itemId, delta = 0) {
     const room = this.getRoom(roomId);
-    const slotIndex = parseInt(slot, 10);
-
-    if (isNaN(slotIndex) || slotIndex < 0 || slotIndex >= room.characters.length) {
-      throw new Error(`Slot de personnage invalide : ${slot}`);
-    }
-
-    const char = room.characters[slotIndex];
+    const char = heroAt(room, slot);
+    if (!char) throw new Error('Héros introuvable.');
     if (!Array.isArray(char.inventory)) {
       char.inventory = [];
     }
@@ -662,7 +561,7 @@ class RoomManager {
     const playerTokens = [];
 
     existingTokens.filter(t => t.type === 'player').forEach((token) => {
-      const char = currentChars.find(c => c.slot === token.slot || (c.name && token.name && c.name.toLowerCase() === token.name.toLowerCase()));
+      const char = heroOfToken({ characters: currentChars }, token);
       if (char) {
         token.name = char.name;
         token.color = char.color || token.color;
@@ -1453,9 +1352,7 @@ class RoomManager {
           const hp = affectedToken.hp != null && affectedToken.hp !== '' ? Number(affectedToken.hp) : NaN;
           affectedToken.hp = Math.max(0, (Number.isFinite(hp) ? hp : 10) - damage);
           if (affectedToken.type === 'player' && Array.isArray(room.characters)) {
-            const char = room.characters.find(
-              (c) => c && (c.slot === affectedToken.slot || (c.name && affectedToken.name && c.name.toLowerCase() === affectedToken.name.toLowerCase()))
-            );
+            const char = heroOfToken(room, affectedToken);
             if (char) char.hp = affectedToken.hp;
           }
         }
@@ -1550,9 +1447,7 @@ class RoomManager {
       const hp = token.hp != null && token.hp !== '' ? Number(token.hp) : NaN;
       token.hp = Math.max(0, (Number.isFinite(hp) ? hp : 10) - dmg);
       if (token.type === 'player' && Array.isArray(room.characters)) {
-        const char = room.characters.find(
-          (c) => c && (c.slot === token.slot || (c.name && token.name && c.name.toLowerCase() === token.name.toLowerCase()))
-        );
+        const char = heroOfToken(room, token);
         if (char) char.hp = token.hp;
       }
     }

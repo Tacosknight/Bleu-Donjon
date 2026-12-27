@@ -15,9 +15,9 @@ socket.on('connect', () => {
     socket.emit('room:join', {
       roomId: CURRENT_ROOM,
       username: CURRENT_USER_NAME || (CURRENT_ROLE === 'mj' ? 'Maître du Jeu' : 'Joueur'),
-      role: CURRENT_ROLE
+      ...(SCREEN_VIEW && { view: 'screen' })
     }, (res) => {
-      if (res?.success) { CURRENT_ROLE = res.user.role; CURRENT_EPOCH = res.epoch; assignMyCharacter(res.character); applyRolePermissions(); applyCampaignOptions(res); window.loadChatHistory?.(); }
+      if (res?.success) { CURRENT_ROLE = res.user.role; CURRENT_EPOCH = res.epoch; setMySlots(res.ownSlots); applyRolePermissions(); applyCampaignOptions(res); window.onJoined?.(res); window.loadChatHistory?.(); }
       if (res?.characters) {
         updateCharactersGrid(res.characters);
       }
@@ -191,10 +191,7 @@ socket.on('map:token_added', ({ token }) => {
   if (token && !tacticalMapState.tokens.some((t) => t.id === token.id)) {
     tacticalMapState.tokens.push(token);
     if (CURRENT_ROLE !== 'mj') {
-      const myToken = getMyPlayerToken();
-      if (myToken && myToken.id === token.id) {
-        exploreCurrentPosition();
-      }
+      if (isMyPlayerToken(token)) exploreCurrentPosition();
     }
     requestMapRender();
   }
@@ -224,7 +221,8 @@ socket.on('turn:changed', ({ currentTurn, round, turnOrder }) => {
   tacticalMapState.turnSystem = { ...tacticalMapState.turnSystem, round, turnOrder: turnOrder || [], active: Boolean(currentTurn) };
   updateTurnDisplay(tacticalMapState.currentTurn);
 
-  if (CURRENT_ROLE === 'player' && isTurnOfSlot(currentTurn, myAssignedSlot ?? -1)) {
+  if (CURRENT_ROLE === 'player' && mySlots.includes(currentTurn?.slot)) {
+    selectHero(currentTurn.slot);
     playTurnChime();
     showTurnNotificationAlert(currentTurn);
   } else {
@@ -609,7 +607,7 @@ socket.on('scene:switched', ({ scene, scenes, activeSceneId, transportedTokens }
 
   if (CURRENT_ROLE !== 'mj') {
     if (typeof exploreCurrentPosition === 'function') exploreCurrentPosition();
-    const myTok = (tacticalMapState.tokens || []).find((t) => t.slot === myAssignedSlot && t.type === 'player');
+    const myTok = getMyPlayerToken();
     if (myTok && typeof centerCameraOnToken === 'function') {
       centerCameraOnToken(myTok);
     } else frameNewScene();
@@ -766,18 +764,31 @@ socket.on('campaign:patch', ({ seq, patch }) => {
   replaceCampaignState({ ...changed, map: workingMap(campaignMirror.map) });
 });
 
+/** Le propriétaire vient de changer mon rôle : l'état complet reçu avec suit le nouveau. */
+function changeRole(role) {
+  CURRENT_ROLE = role;
+  document.querySelectorAll('dialog.dialog').forEach((box) => box.close());
+  setMapTool('select');
+  applyRolePermissions();
+  setConnectionStatus(socket.connected);
+  if (role !== 'player' && document.body.dataset.view === 'create-char') switchView('map');
+  if (role === 'screen') centerMapCamera();
+  else notify(`Votre rôle à cette table : ${ROLE_LABELS[role]}.`);
+  window.dispatchEvent(new Event('campaign-options'));
+}
+
 /** Remplace l'état affiché par celui du serveur, sans interrompre un glissement en cours. */
 function replaceCampaignState(state, { resetView = false } = {}) {
   CURRENT_EPOCH = state.epoch || CURRENT_EPOCH;
   if (state.settings || state.customConditions) applyCampaignOptions(state);
-  if (Object.hasOwn(state, 'ownCharacterId')) myCharacterId = state.ownCharacterId;
-  if (Object.hasOwn(state, 'ownSlot')) myAssignedSlot = state.ownSlot;
+  if (state.role && state.role !== CURRENT_ROLE) changeRole(state.role);
+  if (state.ownSlots) setMySlots(state.ownSlots);
   if (state.characters) updateCharactersGrid(state.characters);
   // Le MJ vient de confier un héros à ce joueur : inutile d'en créer un
-  if (state.ownCharacterId && CURRENT_ROLE === 'player') {
+  if (state.ownSlots?.length && CURRENT_ROLE === 'player') {
     updateForgeModeUI();
-    if (document.body.dataset.view === 'create-char' && getMyCharacter()?.created) switchView('map');
-  }
+    if (document.body.dataset.view === 'create-char' && getMyCharacter()?.created && !forgingAnother) switchView('map');
+  } else if (state.ownSlots) updateForgeModeUI();
   if (state.map) {
     const changedScene = tacticalMapState.id !== state.map.id;
     const dragged = draggedToken;

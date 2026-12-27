@@ -1,4 +1,4 @@
-const { getPlayerCharacter } = require('./context');
+const { heroesOfSocket } = require('./context');
 const { rollFormula } = require('../rules/dice');
 const { VISIBILITIES } = require('../state/tableOptions');
 
@@ -35,7 +35,7 @@ function registerChatHandlers(io, socket, { roomManager, roomService, chatLog })
 
       // Détermination du nom d'expéditeur et de sa couleur
       const roomObj = roomManager.getRoom(roomId);
-      const playerChar = roomObj?.characters?.find(c => c.socketId === socket.id);
+      const playerChar = roomObj?.characters?.find(c => c.ownerId === me());
       
       let cleanSender = (sender && typeof sender === 'string' && sender.trim())
         ? sender.trim()
@@ -63,7 +63,7 @@ function registerChatHandlers(io, socket, { roomManager, roomService, chatLog })
       if (data.whisperTo) {
         // Seuls l'émetteur et le destinataire reçoivent un chuchotement, pas même le MJ s'il n'est ni l'un ni l'autre.
         const toGM = data.whisperTo === 'mj';
-        const recipients = usersOf(roomId).filter(u => toGM ? u.role === 'mj' : u.memberId === data.whisperTo);
+        const recipients = usersOf(roomId).filter(u => u.role !== 'screen').filter(u => toGM ? u.role === 'mj' : u.memberId === data.whisperTo);
         if (!recipients.length) throw new Error('Destinataire absent de la table.');
         messagePayload.whisper = true;
         messagePayload.to = toGM ? 'Maître du Jeu' : recipients[0].username;
@@ -106,7 +106,7 @@ function registerChatHandlers(io, socket, { roomManager, roomService, chatLog })
       const label = typeof data?.label === 'string' ? data.label.trim().slice(0, 60) : '';
       // Seul le MJ désigne un destinataire ; un joueur lance pour lui-même.
       const target = isMJ ? data?.target : null;
-      const character = isMJ ? null : getPlayerCharacter(socket, roomId);
+      const character = isMJ ? null : heroesOfSocket(socket, roomId)[0];
 
       const rollResult = rollFormula(formula);
       const cleanSender = (sender && typeof sender === 'string' && sender.trim())

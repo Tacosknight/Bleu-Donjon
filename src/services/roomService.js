@@ -1,7 +1,9 @@
 'use strict';
 const { hash, secret } = require('./sessionService');
+const { MAX_PLAYERS, MAX_SPECTATORS, ROLES, heroesOf, isSpectator } = require('../rules/party');
 const fail = (status, message) => Object.assign(new Error(message), { status });
 
+const ROLE_NAMES = { mj: 'co-MJ', player: 'joueurs', spectator: 'spectateurs' };
 const memberIdOf = (roomId, identityId) => hash(`${roomId}:${identityId}`).slice(0, 16);
 
 class RoomService {
@@ -10,6 +12,21 @@ class RoomService {
   getRoom(id) { return this.rooms.get(id) || null; }
   hasActiveMJ(id) { return Boolean(this.rooms.get(id)?.users.some(u => u.role === 'mj')); }
   membership(roomId, identityId) { return this.manager.rooms.get(roomId)?.access?.members?.[identityId] || null; }
+  /**
+   * Rôle de cette connexion. Le MJ peut ouvrir l'écran de table dans son propre navigateur :
+   * cette fenêtre-là n'a alors que les droits et les secrets d'un écran, c'est-à-dire aucun.
+   */
+  roleOf(socket) {
+    const role = this.membership(socket.data.roomId, socket.data.identityId)?.role;
+    return role && socket.data.asScreen ? 'screen' : role || null;
+  }
+  isOwner(roomId, identityId) { return this.manager.rooms.get(roomId)?.access?.ownerId === identityId; }
+  _checkCapacity(room, role) {
+    const kind = isSpectator(role) ? 'spectator' : role;
+    const count = Object.values(room.access.members).filter(m => (isSpectator(m.role) ? 'spectator' : m.role) === kind).length;
+    const limit = kind === 'spectator' ? MAX_SPECTATORS : MAX_PLAYERS;
+    if (count >= limit) throw new Error(`La campagne compte déjà ${limit} ${ROLE_NAMES[kind]}.`);
+  }
   async create(roomId, identityId, { save = true } = {}) {
     if (!/^[\p{L}\p{N}_ -]{1,80}$/u.test(roomId)) throw fail(400, 'Nom de campagne invalide (80 caractères maximum).');
     if (this.manager.rooms.has(roomId) || await this.manager.repository.exists(roomId)) throw fail(409, 'Cette campagne existe déjà. Une invitation ou un rattachement local est nécessaire.');
@@ -20,12 +37,15 @@ class RoomService {
     catch (error) { this.manager.rooms.delete(roomId); throw error; }
     return room;
   }
-  async invite(roomId, identityId, characterId) {
+  async invite(roomId, identityId, characterId, role = 'player', replaces) {
     if (this.membership(roomId, identityId)?.role !== 'mj') throw new Error('Action réservée au MJ.');
+    if (!ROLES.includes(role)) throw new Error('Rôle inconnu.');
+    if (role === 'mj' && !this.isOwner(roomId, identityId)) throw new Error('Seul le propriétaire peut inviter un co-MJ.');
     const room = this.manager.rooms.get(roomId);
     if (characterId && !room.characters.some(c => c.id === characterId)) throw new Error('Personnage introuvable.');
+    if (typeof replaces === 'string') delete room.access.invitations[hash(replaces)]; // le MJ a changé d'avis avant de l'envoyer
     const code = secret();
-    room.access.invitations[hash(code)] = { expiresAt: Date.now() + 86400000, characterId: characterId || null };
+    room.access.invitations[hash(code)] = { expiresAt: Date.now() + 86400000, characterId: (role === 'player' && characterId) || null, role };
     await this.manager.persist(roomId);
     return code;
   }
@@ -33,23 +53,26 @@ class RoomService {
     const room = this.manager.rooms.get(roomId);
     const invite = typeof code === 'string' && room?.access?.invitations?.[hash(code)];
     if (!invite || invite.expiresAt <= Date.now()) throw new Error('Invitation invalide ou expirée.');
-    if (!room.access.members[identityId] && Object.values(room.access.members).filter(m => m.role === 'player').length >= 4) throw new Error('La campagne comporte déjà quatre joueurs.');
-    if (!room.access.members[identityId]) room.access.members[identityId] = { role: 'player' };
-    if (invite.characterId) {
+    if (!room.access.members[identityId]) {
+      const role = ROLES.includes(invite.role) ? invite.role : 'player';
+      this._checkCapacity(room, role);
+      room.access.members[identityId] = { role };
+    }
+    if (invite.characterId && room.access.members[identityId].role === 'player') {
       const char = room.characters.find(c => c.id === invite.characterId);
       if (char) char.ownerId = identityId;
     }
     delete room.access.invitations[hash(code)];
     await this.manager.persist(roomId);
   }
-  async joinRoom(roomId, { socketId, identityId, username }) {
+  async joinRoom(roomId, { socketId, identityId, username, role }) {
     const member = this.membership(roomId, identityId);
     if (!member) throw new Error('Une invitation est nécessaire pour rejoindre cette campagne.');
-    if (member.name !== username) { member.name = username; this.manager.triggerAutoSave(roomId); }
+    if (role !== 'screen' && member.name !== username) { member.name = username; this.manager.triggerAutoSave(roomId); }
     let room = this.rooms.get(roomId);
     if (!room) { room = { id: roomId, users: [] }; this.rooms.set(roomId, room); }
     // memberId désigne un participant sans révéler son identité privée.
-    const user = { socketId, identityId, memberId: memberIdOf(roomId, identityId), username, role: member.role, joinedAt: new Date().toISOString() };
+    const user = { socketId, identityId, memberId: memberIdOf(roomId, identityId), username, role: role || member.role, joinedAt: new Date().toISOString() };
     room.users = room.users.filter(u => u.socketId !== socketId);
     room.users.push(user);
     return { room, user };
@@ -84,9 +107,9 @@ class RoomService {
         memberId: memberIdOf(roomId, identityId), role: member.role, owner: identityId === room.access.ownerId,
         name: member.name || present.find(u => u.identityId === identityId)?.username || 'Sans pseudo',
         connected: present.some(u => u.identityId === identityId),
-        characterId: room.characters.find(c => c.ownerId === identityId)?.id || null
+        characterIds: heroesOf(room, identityId).map(c => c.id)
       })),
-      heroes: room.characters.map(c => ({ id: c.id, name: c.name })),
+      heroes: room.characters.map(c => ({ id: c.id, slot: c.slot, name: c.name })),
       pendingInvites: Object.values(room.access.invitations || {}).filter(i => i.expiresAt > Date.now()).length
     };
   }
@@ -97,30 +120,47 @@ class RoomService {
     return { room, identityId };
   }
   /** Son héros reste dans la campagne, prêt à être confié à quelqu'un d'autre. */
-  async revoke(roomId, memberId) {
+  async revoke(roomId, memberId, actorId) {
     const { room, identityId } = this._member(roomId, memberId);
     if (identityId === room.access.ownerId) throw new Error('Le propriétaire ne peut pas être retiré.');
+    if (room.access.members[identityId].role === 'mj' && !this.isOwner(roomId, actorId)) throw new Error('Seul le propriétaire peut retirer un co-MJ.');
     delete room.access.members[identityId];
     if (room.savedRolls) delete room.savedRolls[identityId];
-    for (const character of room.characters) if (character.ownerId === identityId) { character.ownerId = null; character.socketId = null; }
+    this._release(room, identityId);
     await this.manager.persist(roomId);
     return identityId;
+  }
+  /** Change le rôle d'un participant. Quitter le rôle de joueur libère ses héros. */
+  async setRole(roomId, actorId, memberId, role) {
+    const { room, identityId } = this._member(roomId, memberId);
+    if (!this.isOwner(roomId, actorId)) throw new Error('Seul le propriétaire change les rôles.');
+    if (identityId === room.access.ownerId) throw new Error('Le propriétaire reste MJ.');
+    if (!ROLES.includes(role)) throw new Error('Rôle inconnu.');
+    const member = room.access.members[identityId];
+    if (member.role === role) return;
+    if (!(isSpectator(member.role) && isSpectator(role))) this._checkCapacity(room, role);
+    const wasScreen = member.role === 'screen';
+    member.role = role;
+    if (role !== 'player') this._release(room, identityId);
+    for (const user of this.getRoom(roomId)?.users || []) if (user.identityId === identityId && (wasScreen || user.role !== 'screen')) user.role = role;
+    await this.manager.persist(roomId);
+  }
+  _release(room, identityId, keep = new Set()) {
+    for (const character of heroesOf(room, identityId)) if (!keep.has(character.id)) { character.ownerId = null; character.socketId = null; }
   }
   async cancelInvitations(roomId) {
     this.manager.rooms.get(roomId).access.invitations = {};
     await this.manager.persist(roomId);
   }
-  /** Confie un héros à un joueur, par exemple après la restauration d'une archive. */
-  async assign(roomId, memberId, characterId) {
+  /** Confie des héros à un joueur, par exemple après la restauration d'une archive. */
+  async assign(roomId, memberId, characterIds) {
     const { room, identityId } = this._member(roomId, memberId);
     if (room.access.members[identityId].role !== 'player') throw new Error('Seul un joueur peut recevoir un héros.');
-    const hero = characterId ? room.characters.find(c => c.id === characterId) : null;
-    if (characterId && !hero) throw new Error('Personnage introuvable.');
-    for (const character of room.characters) if (character.ownerId === identityId) { character.ownerId = null; character.socketId = null; }
-    if (hero) {
-      hero.ownerId = identityId;
-      hero.socketId = this.getRoom(roomId)?.users.find(u => u.identityId === identityId)?.socketId || null;
-    }
+    if (!Array.isArray(characterIds) || characterIds.some(id => !room.characters.some(c => c.id === id))) throw new Error('Personnage introuvable.');
+    const wanted = new Set(characterIds);
+    this._release(room, identityId, wanted);
+    const socketId = this.getRoom(roomId)?.users.find(u => u.identityId === identityId)?.socketId || null;
+    for (const hero of room.characters) if (wanted.has(hero.id)) Object.assign(hero, { ownerId: identityId, socketId });
     await this.manager.persist(roomId);
   }
 }

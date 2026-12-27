@@ -1,6 +1,7 @@
 'use strict';
 const express = require('express');
 const http = require('node:http');
+const { randomUUID } = require('node:crypto');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { RoomManager } = require('./state/RoomManager');
@@ -16,9 +17,11 @@ const { createUpdateCheck } = require('./services/updateCheck');
 const { createCampaignRouter } = require('./routes/campaignRoutes');
 const { drainCommands } = require('./security/authorization');
 const { createOriginCheck, shareableOrigins } = require('./security/origins');
+const { contentSecurityPolicy } = require('./security/contentPolicy');
+const { createLinkCheck } = require('./services/linkCheck');
 const initSocketServer = require('./sockets');
 
-async function createServer({ dataDirectory, allowedOrigins = ['http://localhost:3000'], allowLan = false, secureCookies = false, debounceDelay = 1000, latency, mediaQuota, updateCheck = false } = {}) {
+async function createServer({ dataDirectory, allowedOrigins = ['http://localhost:3000'], allowLan = false, announceLan = allowLan, secureCookies = false, debounceDelay = 1000, latency, mediaQuota, updateCheck = false } = {}) {
   if (!dataDirectory) throw new Error('An explicit dataDirectory is required');
   const directory = path.resolve(dataDirectory);
   const roomManager = new RoomManager(path.join(directory, 'rooms.json'), debounceDelay);
@@ -34,13 +37,15 @@ async function createServer({ dataDirectory, allowedOrigins = ['http://localhost
   const tools = createCampaignTools(roomManager);
   const chatLog = new ChatLog(roomManager.repository);
   const archives = new ArchiveService({ roomManager, roomService, assetService, tools });
-  const services = { roomManager, roomService, sessions, assetService, tools, archives, chatLog, undo: new UndoService(roomManager), openChats: new Map() };
+  const services = { roomManager, roomService, sessions, assetService, tools, archives, chatLog, undo: new UndoService(roomManager), openChats: new Map(), screenFrames: new Map() };
   const isAllowedOrigin = createOriginCheck({ allowedOrigins, allowLan });
+  const instanceId = randomUUID(); // reconnaître ce serveur derrière une adresse à partager
   const app = express();
   app.disable('x-powered-by');
   app.use((req, res, next) => {
     res.set('X-Content-Type-Options', 'nosniff');
     res.set('Referrer-Policy', 'no-referrer');
+    res.set('Content-Security-Policy', contentSecurityPolicy(req.headers.host));
     const origin = req.headers.origin;
     if (!isAllowedOrigin(origin, req.headers.host)) return res.status(403).json({ success: false, error: 'Origine refusée.' });
     if (!['GET','HEAD','OPTIONS'].includes(req.method) && req.headers['sec-fetch-site'] === 'cross-site') return res.status(403).json({ success: false, error: 'Requête intersite refusée.' });
@@ -83,7 +88,7 @@ async function createServer({ dataDirectory, allowedOrigins = ['http://localhost
   });
   app.use('/api', createCampaignRouter(services, { incoming, updateCheck: createUpdateCheck({ enabled: updateCheck }) }));
   app.use('/api', createUploadRouter(services));
-  app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
+  app.get('/api/health', (_req, res) => res.set('Cache-Control', 'no-store').json({ status: 'ok', instance: instanceId }));
   app.use('/uploads', (_req, res) => res.status(404).end());
   app.use(express.static(path.join(__dirname, '../public')));
   app.use((error, _req, res, _next) => {
@@ -91,7 +96,8 @@ async function createServer({ dataDirectory, allowedOrigins = ['http://localhost
     res.status(error.status || 500).json({ success: false, error: error.status ? error.message : 'Erreur interne du serveur.' });
   });
   const server = http.createServer(app);
-  services.shareableOrigins = () => shareableOrigins({ allowedOrigins, allowLan, port: server.address()?.port });
+  services.shareableOrigins = () => shareableOrigins({ allowedOrigins, allowLan: announceLan, port: server.address()?.port });
+  services.checkLink = createLinkCheck({ instanceId, isAllowedOrigin, ownOrigins: services.shareableOrigins, secureCookies, knowsLan: announceLan || !allowLan });
   const io = initSocketServer(server, services, { isAllowedOrigin, latency });
   let closing;
   function close() {

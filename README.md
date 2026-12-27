@@ -48,7 +48,7 @@
 ### Présentation
 Foundry Lite est une application web auto-hébergée de table virtuelle de jeu de rôle (Virtual Tabletop / VTT) axée sur l'immersion dark fantasy, l'exploration de donjons et le jeu sur table traditionnel (dans l'esprit des cRPG classiques tels que *Baldur's Gate*, *Diablo II* et des modules immersifs de *Foundry VTT*).
 
-L'application assure une synchronisation multijoueur en temps réel via WebSockets avec une séparation stricte des rôles : un Maître du Jeu (MJ) et jusqu'à quatre aventuriers.
+L'application assure une synchronisation multijoueur en temps réel via WebSockets avec une séparation stricte des rôles : un Maître du Jeu (MJ) et ses co-MJ, jusqu'à douze joueurs, des observateurs et un écran de table pour télévision ou projecteur.
 
 ---
 
@@ -297,9 +297,15 @@ Après avoir cloné ou téléchargé le projet :
 
 Accès à l'application : [http://localhost:3000](http://localhost:3000)
 
+#### Méthode 3 : Docker
+```bash
+docker compose up -d --build
+```
+La table est sur `http://localhost:3000` et les campagnes dans un volume. Détails dans `docs/OPERATIONS.md`.
+
 #### Inviter des joueurs
 1. Au démarrage, le serveur affiche les adresses à partager sur le réseau local (ex. `http://192.168.1.10:3000`). Autorisez Node.js dans le pare-feu si l'on vous le demande.
-2. Dans la table, le MJ clique sur **Inviter** et envoie le lien : il sert une seule fois et expire après 24 heures. Une table accueille un MJ et quatre joueurs.
+2. Dans la table, le MJ clique sur **Inviter** et envoie le lien : il sert une seule fois et expire après 24 heures. La même fenêtre crée les liens de co-MJ, d'observateur et d'écran de table, et teste l'adresse avant l'envoi. Une table accueille jusqu'à douze joueurs, qui peuvent mener plusieurs héros.
 3. Pour jouer à distance, suivez le [guide de tunnel](docs/OPERATIONS.md#jouer-à-distance-tunnel).
 
 Aucune ressource n'est chargée depuis Internet : une table locale fonctionne hors ligne.
@@ -369,7 +375,7 @@ Accès par défaut : `http://localhost:3000`
 ### Overview
 Foundry Lite is a self-hosted Virtual Tabletop (VTT) web application designed for dark fantasy immersion, dungeon exploration, and traditional tabletop roleplaying (in the spirit of classic cRPGs like *Baldur's Gate*, *Diablo II*, and immersive modules of *Foundry VTT*).
 
-The application delivers real-time multiplayer synchronization via WebSockets with strict role separation: one Game Master (GM) and up to four adventurers.
+The application delivers real-time multiplayer synchronization via WebSockets with strict role separation: one Game Master (GM) with optional co-GMs, up to twelve players, observers, and a read-only table screen for a TV or projector.
 
 ---
 
@@ -472,6 +478,7 @@ copy .env.example .env
 - Production: `npm start`
 - Development: `npm run dev`
 - Default URL: `http://localhost:3000`
+- Docker: `docker compose up -d --build` (campaigns live in a volume)
 - LAN play: share an address printed at startup, or use the **Inviter** button for a single-use link. Works without Internet. For remote play, see the tunnel guide in `docs/OPERATIONS.md`.
 
 ---

@@ -80,7 +80,7 @@ test('authoritative replacements, ownership, movement budget and revocation', as
   assert.equal(view.full, 1);
   assert.equal(view.patches.at(-1), undefined);
   const authoritative = view.state;
-  assert.equal(authoritative.ownCharacterId, forged.character.id);
+  assert.deepEqual(authoritative.ownSlots, [forged.character.slot]);
   assert.equal(authoritative.map.tokens.find(token => token.id === 'hero').x, 200);
   assert.ok(!JSON.stringify(authoritative).includes('PRIVATE_SENTINEL'));
   assert.equal((await call(player.socket, 'map:move_token', { tokenId: 'hero', x: 201, y: 0, epoch: 'old' })).success, false);

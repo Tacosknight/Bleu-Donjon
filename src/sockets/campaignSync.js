@@ -4,16 +4,16 @@
 const { diff } = require('../../public/js/shared/state-patch');
 const { settingsOf } = require('../rules/settings');
 const { project } = require('../security/outbound');
+const { heroesOf } = require('../rules/party');
 
 function createCampaignSync(io, services) {
   const { roomManager, roomService, sessions } = services;
   const sent = new WeakMap(); // socket → { key, seq, state }, dernier état transmis
 
   function stateFor(room, viewer, role) {
-    const own = room.characters.find(c => c.ownerId === viewer.data.identityId);
     return project({
-      epoch: room.epoch, ownCharacterId: own?.id ?? null, ownSlot: own?.slot ?? null,
-      characters: room.characters, map: roomManager.getMapState(room.id), investigation: room.investigation,
+      epoch: room.epoch, role, ownSlots: heroesOf(room, viewer.data.identityId).map(c => c.slot),
+      characters: room.characters, map: roomManager.getMapState(room.id), ...(role !== 'screen' && { investigation: room.investigation }),
       settings: settingsOf(room), ...(role === 'mj' && { customConditions: room.customConditions || [] })
     }, viewer, roomManager, 'campaign:authoritative');
   }
@@ -21,13 +21,13 @@ function createCampaignSync(io, services) {
   /** `always` : répondre même sans changement, pour annuler un déplacement affiché par avance. */
   function send(room, viewer, always) {
     if (!viewer.rooms.has(room.id) || sessions.fromRequest(viewer.request) !== viewer.data.identityId) return;
-    const member = roomService.membership(room.id, viewer.data.identityId);
-    if (!member) return;
-    viewer.data.user.role = member.role;
-    const state = stateFor(room, viewer, member.role);
+    const role = roomService.roleOf(viewer);
+    if (!role) return;
+    viewer.data.user.role = role;
+    const state = stateFor(room, viewer, role);
     const previous = sent.get(viewer);
     // Restauration, changement de scène ou de rôle : repartir d'un état complet.
-    const key = [room.id, room.epoch, room.activeSceneId, member.role].join('|');
+    const key = [room.id, room.epoch, room.activeSceneId, role].join('|');
     const seq = (previous?.seq || 0) + 1;
     if (previous?.key !== key) {
       sent.set(viewer, { key, seq, state });

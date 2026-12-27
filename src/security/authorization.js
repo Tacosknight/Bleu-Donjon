@@ -1,5 +1,7 @@
 'use strict';
 const { captureBefore } = require('./commandJournal');
+const { heroesOf } = require('../rules/party');
+const { settingsOf } = require('../rules/settings');
 const MEMBER_EVENTS = new Set([
   'char:create', 'char:rename', 'char:roll_stats', 'char:get_all', 'chat:message', 'chat:history',
   'inv:add_item', 'inv:remove_item', 'inv:update_qty', 'map:get_state', 'map:move_token', 'map:explore_fog', 'map:drag_token', 'campaign:sync',
@@ -8,9 +10,12 @@ const MEMBER_EVENTS = new Set([
   'investigation:add_clue', 'investigation:add_deduction', 'investigation:add_link',
   'draw:stroke', 'draw:erase', 'draw:clear', 'dice:roll', 'dice:saved_list', 'dice:save', 'dice:delete', 'map:ping', 'prop:trigger_door', 'prop:export_investigation', 'history:list'
 ]);
+// Un observateur lit et écrit dans le chat ; un écran de table ne fait que recevoir.
+const SCREEN_EVENTS = new Set(['campaign:sync', 'map:get_state', 'token:get_conditions_catalogue']);
+const OBSERVER_EVENTS = new Set([...SCREEN_EVENTS, 'char:get_all', 'chat:message', 'chat:history', 'scene:list', 'investigation:get', 'history:list', 'dice:saved_list']);
 const BOOTSTRAP = new Set(['room:create', 'room:join']);
 // One command queue per server instance: gameplay and its journal finish before
-// the next command can observe or mutate the campaigns (four-player tables).
+// the next command can observe or mutate the campaigns.
 const commandQueues = new WeakMap();
 function authorize(event, socket, data, services) {
   const { sessions, roomService, roomManager } = services;
@@ -20,19 +25,21 @@ function authorize(event, socket, data, services) {
   if (BOOTSTRAP.has(event)) return;
   const roomId = socket.data.roomId;
   if (!roomId || (data?.roomId && data.roomId !== roomId)) throw new Error('Accès à cette campagne refusé.');
-  const membership = roomService.membership(roomId, identityId);
-  if (!membership) throw new Error('Appartenance révoquée.');
-  socket.data.user.role = membership.role;
+  const role = roomService.roleOf(socket);
+  if (!role) throw new Error('Appartenance révoquée.');
+  socket.data.user.role = role;
   const room = roomManager.rooms.get(roomId);
   if (room?._restoring) throw new Error('Restauration en cours.');
   if (data?.epoch && data.epoch !== room.epoch) throw new Error('État périmé. Rechargez la campagne.');
   // La scène a pu changer pendant que la commande voyageait : elle visait l'ancienne.
   if (data?.onScene && room && data.onScene !== room.activeSceneId) throw new Error('La scène vient de changer : action annulée.');
-  if (membership.role === 'mj') return;
+  if (role === 'mj') return;
+  if (role === 'screen' && !SCREEN_EVENTS.has(event)) throw new Error('Cet écran ne fait qu’afficher la table.');
+  if (role === 'observer' && !OBSERVER_EVENTS.has(event)) throw new Error('Un observateur ne peut pas agir sur la table.');
   if (!MEMBER_EVENTS.has(event)) throw new Error('Action réservée au MJ.');
-  const character = room.characters.find(c => c.ownerId === identityId);
-  if (event.startsWith('inv:') && (!character || Number(data.slot) !== character.slot)) throw new Error('Cet inventaire ne vous appartient pas.');
-  if (event === 'char:create' && character?.created) throw new Error('Vous possédez déjà un personnage.');
+  const heroes = heroesOf(room, identityId);
+  if (event.startsWith('inv:') && !heroes.some(c => c.slot === Number(data.slot))) throw new Error('Cet inventaire ne vous appartient pas.');
+  if (event === 'char:create' && heroes.length && !heroes.some(c => !c.created) && !settingsOf(room).severalHeroes) throw new Error('Vous possédez déjà un personnage. Le MJ peut en autoriser plusieurs dans les réglages.');
   if (event === 'investigation:add_clue' && (data?.isSealed || data?.clue?.isSealed)) throw new Error('Action réservée au MJ.');
   const publicClue = id => room.investigation?.clues?.some(c => c.id === id && !c.hidden && !c.isSealed);
   if (event === 'investigation:add_deduction' && !publicClue(data.clueId)) throw new Error('Indice inaccessible.');

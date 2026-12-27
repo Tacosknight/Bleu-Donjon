@@ -3,6 +3,7 @@
 const { randomUUID } = require('crypto');
 const { normalizeSettings, settingsOf } = require('../rules/settings');
 const { normalizeScene } = require('../rules/scene');
+const { repairSlots } = require('../rules/party');
 const MAX_BYTES = 5 * 1024 * 1024;
 const MAX_GAME_BYTES = 20 * 1024 * 1024;
 const MAX_AUTO_SNAPSHOTS = 5;
@@ -138,7 +139,7 @@ function createCampaignTools(roomManager) {
       if (extra.library?.length) r.library = [...(r.library || []), ...extra.library];
       r.scenes = game.scenes; r.activeSceneId = game.activeSceneId;
       r.map = r.scenes.find(s => s.id === r.activeSceneId);
-      r.characters = game.characters; r.investigation = game.investigation;
+      r.characters = repairSlots(game.characters); r.investigation = game.investigation;
       if (game.settings) r.settings = game.settings;
       if (game.customConditions) r.customConditions = game.customConditions;
       r.generation = (Number.isSafeInteger(r.generation) ? r.generation : 0) + 1;

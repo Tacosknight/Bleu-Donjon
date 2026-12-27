@@ -6,13 +6,10 @@
 const playerId = slot => `player:${slot}`;
 const entryId = entry => entry.id || playerId(entry.slot);
 const { randomInt } = require('node:crypto');
+const { tokenOfHero: playerToken } = require('../rules/party');
 const d20 = () => randomInt(1, 21);
 const defeated = token => Number(token?.maxHp) > 0 && Number(token.hp) <= 0;
 
-const same = (a, b) => Boolean(a && b && a.toLowerCase() === b.toLowerCase());
-function playerToken(map, char) {
-  return (map.tokens || []).find(t => t.type === 'player' && (t.slot === char.slot || same(t.name, char.name)));
-}
 function initiativeModifier(char) {
   const dexterity = Number(char?.attributes?.dexterite);
   return Number.isFinite(dexterity) ? Math.floor((dexterity - 10) / 2) : 0;

@@ -121,9 +121,10 @@
   // --- Chuchotements --------------------------------------------------------
   const whisper = document.getElementById('chat-whisper');
   const recipients = () => {
-    const list = CURRENT_ROLE === 'mj' ? [] : [['mj', 'Maître du Jeu']];
+    const others = tableMembers.filter(user => user.role === 'mj' && user.memberId !== myMemberId);
+    const list = CURRENT_ROLE === 'mj' && !others.length ? [] : [['mj', CURRENT_ROLE === 'mj' || others.length > 1 ? 'MJ' : 'Maître du Jeu']];
     const seen = new Set([myMemberId]);
-    for (const user of tableMembers) if (user.role !== 'mj' && !seen.has(user.memberId)) { seen.add(user.memberId); list.push([user.memberId, user.username]); }
+    for (const user of tableMembers) if (['player', 'observer'].includes(user.role) && !seen.has(user.memberId)) { seen.add(user.memberId); list.push([user.memberId, user.username]); }
     return list;
   };
   /** Destinataire du menu, ou de la commande « /w nom message ». */
@@ -144,6 +145,7 @@
     ['vision', 'Limiter la vue des joueurs (murs, lumière, brouillard)'],
     ['hpBars', 'Afficher les barres de PV'],
     ['monsterHp', 'Montrer aux joueurs les PV des créatures'],
+    ['severalHeroes', 'Autoriser chaque joueur à créer plusieurs héros'],
     ['movementPaused', 'Suspendre les déplacements des joueurs']
   ];
   const settingsUI = () => {

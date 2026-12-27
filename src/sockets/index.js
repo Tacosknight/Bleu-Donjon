@@ -85,6 +85,7 @@ function initSocketServer(httpServer, services, { isAllowedOrigin = origin => !o
       sync.push(services.roomManager.rooms.get(roomId));
     },
     async close(roomId, message) {
+      services.screenFrames.delete(roomId);
       services.openChats.delete(roomId);
       await dismiss(roomId, message);
       await services.roomService.deleteRoom(roomId);
@@ -92,7 +93,7 @@ function initSocketServer(httpServer, services, { isAllowedOrigin = origin => !o
     dismiss: (roomId, identityId, message) => dismiss(roomId, message, socket => socket.data.identityId === identityId)
   };
   services.roomManager.onPersistenceError = (_error, roomId) => {
-    for (const socket of io.sockets.sockets.values()) if (socket.data.user?.role === 'mj' && (!roomId || socket.data.roomId === roomId)) socket.emit('room:save_error', { error: 'Échec de sauvegarde disque. Les dernières modifications ne sont pas garanties.' });
+    for (const socket of io.sockets.sockets.values()) if (services.roomService.roleOf(socket) === 'mj' && (!roomId || socket.data.roomId === roomId)) socket.emit('room:save_error', { error: 'Échec de sauvegarde disque. Les dernières modifications ne sont pas garanties.' });
   };
   io.stopLatency = startLatencyMonitor(io, latency);
   return io;

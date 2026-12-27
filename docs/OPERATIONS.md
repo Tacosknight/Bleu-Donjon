@@ -20,7 +20,41 @@ Ce document décrit les changements en cours. Les tests utilisent uniquement des
 - `SECURE_COOKIES=true` empêche la session de fonctionner en HTTP, donc par une adresse du réseau local.
 - Restreignez l'accès réseau aux personnes de confiance. La liste d'origines et les cookies ne remplacent pas une politique réseau, des mises à jour ou une revue de sécurité. Ne considérez pas les descriptions historiques du README comme des garanties de sécurité.
 
+## Docker
+
+```sh
+docker compose up -d --build
+```
+
+La table est sur `http://localhost:3000`, et sur `http://<adresse de la machine>:3000` depuis le réseau local. Les campagnes vivent dans le volume `campagnes`, monté dans `/data` ; reconstruire l'image n'y touche pas. Le processus tourne sans privilège, avec l'utilisateur 1000 : un dossier monté à la place du volume doit lui appartenir.
+
+- **Adresse à partager.** Dans un conteneur, le serveur ne connaît pas l'adresse de votre machine. Le MJ ouvre la table par cette adresse, puis invite : le lien la reprend.
+- **Réglages.** `ALLOWED_ORIGINS` et `SECURE_COOKIES` se lisent dans un fichier `.env` placé à côté de `compose.yaml`.
+- **Sauvegarde.** Conteneur arrêté : `docker run --rm -v foundrylite_campagnes:/data -v "$PWD":/copie node:24-slim tar czf /copie/campagnes.tgz -C /data .` Le nom exact du volume s'affiche avec `docker volume ls`.
+- **Données existantes.** Elles doivent être copiées dans le volume avant de créer une campagne.
+
+## Rôles (v1.7)
+
+| Rôle | Peut | Reçoit |
+|---|---|---|
+| Propriétaire | tout, dont les rôles et la suppression | tout |
+| Co-MJ | tout le jeu, inviter, importer, restaurer, exporter | tout |
+| Joueur | ses héros, dés, chat, enquête | ce que voient ses héros |
+| Observateur | chat | ce que voit le groupe |
+| Écran de table | rien | ce que voit le groupe, sans message, enquête ni inventaire |
+
+- Un co-MJ voit tous les secrets, passés compris. Lui retirer ce rôle n'efface pas ce qu'il a déjà lu ou exporté.
+- Un écran inscrit par lien le reste après un redémarrage : l'adresse `#ecran=<campagne>` suffit à le rouvrir dans le même navigateur.
+- **Revenir à la v1.6.** Aucune commande, mais les observateurs et écrans y deviennent des joueurs, et un seul héros par joueur est pris en compte. Si un héros a été supprimé, la v1.6 confond les fiches : restaurez plutôt une sauvegarde antérieure.
+
+## Politique de sécurité du navigateur
+
+Chaque page est servie avec une `Content-Security-Policy` stricte : scripts, polices et connexions limités à ce serveur, aucun affichage dans un cadre. Les images d'autres sites restent permises pour les fonds de carte désignés par une adresse web. Un relais qui injecte ses propres scripts (statistiques, optimisation) les verra bloqués, sans effet sur la table.
+
 ## Jouer à distance (tunnel)
+
+En cas de doute, « Tester ce lien » dans la fenêtre d'invitation part du serveur, et « Tester ma connexion » sur l'accueil part de l'invité. Le serveur ne contacte que ses propres adresses et celles de `ALLOWED_ORIGINS`.
+
 
 Ces commandes viennent de la documentation des outils et n'ont pas été testées avec cette version ; vérifiez-les auprès de leur éditeur.
 

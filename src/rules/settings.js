@@ -8,6 +8,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   vision: true,          // vue des joueurs limitée par murs, lumière et brouillard
   hpBars: true,          // barres de PV sur les pions
   monsterHp: true,       // PV des créatures transmis aux joueurs
+  severalHeroes: false,  // un joueur peut créer plusieurs héros
   movementPaused: false  // déplacements des joueurs suspendus
 });
 const isFlag = (input, key) => Boolean(input) && typeof input === 'object' && typeof input[key] === 'boolean';

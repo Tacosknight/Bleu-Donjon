@@ -38,25 +38,49 @@ let CURRENT_ROOM = null;
 let CURRENT_ROLE = 'player';
 let CURRENT_USER_NAME = '';
 let myAssignedSlot = null;
-let myCharacterId = null;
+let mySlots = [];              // tous mes héros ; myAssignedSlot est celui que je joue en ce moment
 let myMemberId = null;
+let amOwner = false;            // propriétaire de la campagne, et non co-MJ
 let tableMembers = [];
 // Réglages décidés par le MJ et appliqués par le serveur ; le client s'y aligne pour l'affichage.
-let campaignSettings = { speedLimit: true, traps: true, damage: true, vision: true, hpBars: true, monsterHp: true, movementPaused: false };
+let campaignSettings = { speedLimit: true, traps: true, damage: true, vision: true, hpBars: true, monsterHp: true, severalHeroes: false, movementPaused: false };
 let customConditions = [];
 
 function applyCampaignOptions(state) {
   if (state?.user?.memberId) myMemberId = state.user.memberId;
   if (Array.isArray(state?.room?.users)) tableMembers = state.room.users;
+  if (typeof state?.owner === 'boolean') amOwner = state.owner;
+  const { severalHeroes } = campaignSettings;
   if (state?.settings) campaignSettings = { ...campaignSettings, ...state.settings };
+  if (severalHeroes !== campaignSettings.severalHeroes) updateForgeModeUI();
   if (Array.isArray(state?.customConditions)) customConditions = state.customConditions;
   window.dispatchEvent(new Event('campaign-options'));
 }
 
-function assignMyCharacter(character) {
-  myCharacterId = character?.id ?? null;
-  myAssignedSlot = character?.slot ?? null;
+/** Héros confiés à ce participant. Celui qu'il jouait reste choisi s'il l'a toujours. */
+function setMySlots(slots) {
+  mySlots = Array.isArray(slots) ? slots : [];
+  if (!mySlots.includes(myAssignedSlot)) myAssignedSlot = mySlots[0] ?? null;
 }
+
+/** Choisit lequel de mes héros je joue : torche, renommage, centrage. */
+function selectHero(slot) {
+  if (!mySlots.includes(slot) || slot === myAssignedSlot) return;
+  myAssignedSlot = slot;
+  updateForgeModeUI();
+  updateMapSettingsUI();
+  updateTurnDisplay(tacticalMapState.currentTurn);
+  requestMapRender();
+}
+
+/** Observateur ou écran de table : regarde sans agir, à travers les yeux du groupe. */
+function isSpectator() {
+  return CURRENT_ROLE === 'observer' || CURRENT_ROLE === 'screen';
+}
+const ROLE_LABELS = { mj: 'MJ', player: 'Joueur', observer: 'Observateur', screen: 'Écran de table' };
+
+// Ouvert par le lien d'un écran de table : #ecran=campagne
+const SCREEN_VIEW = new URLSearchParams(location.hash.slice(1)).has('ecran');
 
 /** Le tour actif est-il celui de ce héros (par emplacement) ? */
 function isTurnOfSlot(turn, slot) {
@@ -69,7 +93,7 @@ function isTurnOfToken(turn, token) {
 }
 
 function isMyPlayerToken(token) {
-  return token?.type === 'player' && Number.isInteger(myAssignedSlot) && token.slot === myAssignedSlot;
+  return token?.type === 'player' && mySlots.includes(token.slot);
 }
 
 // Cache local des personnages (pour pré-remplir la modale MJ)
@@ -553,11 +577,11 @@ function renderColorPalette() {
   // Récupérer la liste des couleurs déjà prises par d'autres héros dans la salle
   const takenColors = new Set();
   charactersCache.forEach((char) => {
-    // Si ce n'est pas le personnage du joueur connecté
-    if (char && char.color && char.id !== myCharacterId) {
-      takenColors.add(char.color.toLowerCase());
-    }
+    // Une fiche qui m'est confiée mais reste à remplir garde sa couleur
+    if (char?.color && (char.created || !mySlots.includes(Number(char.slot)))) takenColors.add(char.color.toLowerCase());
   });
+  // Palette épuisée à grande table : le serveur accepte alors les couleurs partagées
+  if (charactersCache.size >= HERO_COLORS.length) takenColors.clear();
 
   // Si la couleur actuellement sélectionnée est déjà prise par un autre joueur, basculer sur la première disponible
   if (takenColors.has(currentSelectedColor.toLowerCase())) {
@@ -652,6 +676,7 @@ function switchView(tabId) {
     else tab.removeAttribute('aria-current');
   });
 
+  if (tabId !== 'create-char' && forgingAnother) { forgingAnother = false; updateForgeModeUI(); }
   if (tabId === 'map') initOrRefreshTacticalMap();
   if (tabId === 'investigation') refreshInvestigationBoardUI();
 }
@@ -663,7 +688,7 @@ function switchView(tabId) {
 function setConnectionStatus(connected) {
   statusIndicator.classList.toggle('is-online', connected);
   statusIndicator.classList.toggle('is-offline', !connected);
-  if (connected) statusText.textContent = CURRENT_ROLE === 'mj' ? 'MJ connecté' : 'Connecté';
+  if (connected) statusText.textContent = CURRENT_ROOM && CURRENT_ROLE !== 'player' ? ROLE_LABELS[CURRENT_ROLE] : 'Connecté';
   else statusText.textContent = 'Déconnecté';
 }
 
@@ -680,8 +705,10 @@ function applyRolePermissions() {
   // Les classes de <body> pilotent la visibilité de tous les éléments .gm-only et .player-only
   document.body.classList.toggle('is-joined', isJoined);
   document.body.classList.toggle('is-gm', isJoined && isMJ);
+  document.body.classList.toggle('is-spectator', isJoined && isSpectator());
+  document.body.classList.toggle('is-screen', isJoined && CURRENT_ROLE === 'screen');
 
-  if (chatInput) chatInput.placeholder = 'Message, ou /r 1d20+3';
+  if (chatInput) chatInput.placeholder = isSpectator() ? 'Message' : 'Message, ou /r 1d20+3';
 
   // Les outils de campagne (campaign-ui.js) suivent la visibilité de ce bouton
   document.getElementById('btn-save-room')?.classList.toggle('hidden', !(isJoined && isMJ));
@@ -696,14 +723,20 @@ function applyRolePermissions() {
  * - L'onglet de navigation passe de "Forger Héros" à "Renommer Héros".
  * - Si le personnage n'est pas encore forgé : toutes les étapes de création sont accessibles.
  */
+let forgingAnother = false;
 function updateForgeModeUI() {
   const navTabForge = document.getElementById('nav-tab-forge');
-  // Le MJ n'a pas de héros à créer
-  navTabForge?.classList.toggle('hidden', CURRENT_ROLE === 'mj');
-  if (CURRENT_ROLE === 'mj') return;
+  // Seuls les joueurs ont des héros à créer
+  navTabForge?.classList.toggle('hidden', CURRENT_ROLE !== 'player');
+  if (CURRENT_ROLE !== 'player') return;
 
   const myChar = getMyCharacter();
-  const hasForgedChar = Boolean(myChar && myChar.created);
+  const canForgeAnother = Boolean(myChar?.created) && campaignSettings.severalHeroes;
+  if (!canForgeAnother) forgingAnother = false;
+  const hasForgedChar = Boolean(myChar?.created) && !forgingAnother;
+  const another = document.getElementById('btn-forge-another');
+  another?.classList.toggle('hidden', !canForgeAnother);
+  if (another) another.textContent = forgingAnother ? `Revenir à ${myChar.name}` : 'Créer un autre héros';
 
   if (navTabForge) navTabForge.textContent = hasForgedChar ? 'Renommer' : 'Créer un héros';
   document.getElementById('full-forge-steps')?.classList.toggle('hidden', hasForgedChar);
@@ -719,8 +752,7 @@ function updateForgeModeUI() {
  * Récupère le personnage du joueur connecté
  */
 function getMyCharacter() {
-  const currentChars = Array.from(charactersCache.values());
-  return currentChars.find(c => c.id === myCharacterId) || null;
+  return charactersCache.get(myAssignedSlot) || null;
 }
 
 // ============================================================
@@ -1393,7 +1425,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       const myChar = getMyCharacter();
-      const hasForgedChar = Boolean(myChar && myChar.created);
+      const hasForgedChar = Boolean(myChar && myChar.created) && !forgingAnother;
 
       const submitBtn = document.getElementById('btn-forge-destiny');
       if (submitBtn) {
@@ -1404,6 +1436,7 @@ document.addEventListener('DOMContentLoaded', () => {
         // Mode Renommer uniquement : aucun re-calcul d'attributs requis
         socket.emit('char:rename', {
           roomId: CURRENT_ROOM,
+          slot: myAssignedSlot,
           name
         }, (response) => {
           if (submitBtn) {
@@ -1449,7 +1482,11 @@ document.addEventListener('DOMContentLoaded', () => {
           if (response?.success) {
             CURRENT_USER_NAME = name;
             if (response.character) {
-              assignMyCharacter(response.character);
+              const { slot } = response.character;
+              charactersCache.set(slot, response.character);
+              setMySlots([...new Set([...mySlots, slot])]);
+              forgingAnother = false;
+              selectHero(slot);
             }
             if (chatSenderInput) {
               chatSenderInput.value = name;
@@ -1512,13 +1549,14 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!created?.success) { logLobby(created?.error || 'Création impossible.', 'error'); return; }
       }
       const invitationCode = document.getElementById('campaign-invitation')?.value.trim();
-      socket.emit('room:join', { roomId, username, invitationCode }, (res) => {
+      socket.emit('room:join', { roomId, username, invitationCode, ...(SCREEN_VIEW && { view: 'screen' }) }, (res) => {
         if (res?.success) {
           CURRENT_ROOM = roomId;
           CURRENT_ROLE = res.user.role;
           CURRENT_EPOCH = res.epoch;
-          assignMyCharacter(res.character);
+          setMySlots(res.ownSlots);
           applyCampaignOptions(res);
+          window.onJoined?.(res);
           logLobby(`Table ${roomId} rejointe`);
           
           // Mise à jour de l'affichage de la salle dans la navbar
@@ -1548,7 +1586,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
           // Si c'est un joueur avec un personnage déjà forgé (partie sauvegardée), l'assigner
           const existingChar = res.character;
-          assignMyCharacter(existingChar);
           const hasForgedChar = existingChar && existingChar.created;
 
           if (hasForgedChar && charNameInput) {
@@ -1564,6 +1601,7 @@ document.addEventListener('DOMContentLoaded', () => {
           }
         } else {
           logLobby(res?.error || 'Connexion à la table impossible.', 'error');
+          document.body.classList.remove('is-screen-loading');
         }
       });
     });
@@ -2323,6 +2361,7 @@ function updateZoomDisplay() {
  */
 function centerMapCamera() {
   if (!mapCanvas) return;
+  if (CURRENT_ROLE === 'screen') return window.fitScreenView();
   const { w, h } = getMapWorldDimensions();
   const rect = mapCanvas.getBoundingClientRect();
   if (rect.width <= 0 || rect.height <= 0) return;
@@ -2342,6 +2381,7 @@ function centerMapCamera() {
 
 /** Vue à l'ouverture d'une scène : celle choisie par le MJ, sinon la carte entière. */
 function openSceneView() {
+  if (CURRENT_ROLE === 'screen') return window.fitScreenView();
   const { start } = tacticalMapState;
   const rect = mapCanvas?.getBoundingClientRect();
   if (!start || !rect?.width || !rect.height) return centerMapCamera();
@@ -2383,6 +2423,7 @@ function resizeMapCanvas() {
     mapCanvas.style.height = `${h}px`;
     mapCanvas.width = Math.round(w * ratio);
     mapCanvas.height = Math.round(h * ratio);
+    if (CURRENT_ROLE === 'screen' && cameraInitialized) window.fitScreenView();
     requestMapRender();
   }
 }
@@ -2409,9 +2450,7 @@ function canUserMoveToken(token) {
     if (!isOwner) return false;
 
     if (!tacticalMapState.currentTurn) return true;
-    const isMyTurn = Number.isInteger(myAssignedSlot) && tacticalMapState.currentTurn.slot === myAssignedSlot;
-
-    return Boolean(isMyTurn);
+    return tacticalMapState.currentTurn.slot === token.slot;
   }
 
   return false;
@@ -3065,9 +3104,10 @@ function initTacticalMapUI() {
         }
 
         if (clickedToken) {
-          if (!isTokenVisibleToCurrentClient(clickedToken)) {
+          if (!isTokenVisibleToCurrentClient(clickedToken) || isSpectator()) {
             return;
           }
+          if (isMyPlayerToken(clickedToken)) selectHero(clickedToken.slot);
           if (canUserMoveToken(clickedToken)) {
             draggedToken = clickedToken;
             dragIgnoresWalls = false;
@@ -3109,9 +3149,9 @@ function initTacticalMapUI() {
         const clickedDoor = findWallAtPoint(worldX, worldY, 18);
         if (clickedDoor && clickedDoor.wallType === 'door') {
           if (CURRENT_ROLE !== 'mj') {
-            const myToken = getMyPlayerToken();
-            if (myToken) {
-              const distToDoor = distToSegment(myToken.x, myToken.y, clickedDoor.x1, clickedDoor.y1, clickedDoor.x2, clickedDoor.y2);
+            if (isSpectator()) return;
+            if (getMyPlayerToken()) {
+              const distToDoor = Math.min(...getMyPlayerTokens().map((t) => distToSegment(t.x, t.y, clickedDoor.x1, clickedDoor.y1, clickedDoor.x2, clickedDoor.y2)));
               if (distToDoor > 120) {
                 notify(`Approchez-vous à moins de ${formatDistance(120)} de la porte.`);
                 return;
@@ -3141,10 +3181,9 @@ function initTacticalMapUI() {
             mapCanvas.style.cursor = 'grabbing';
             hideMapTooltip();
           } else {
-            const myToken = getMyPlayerToken();
             const maxDist = clickedProp.interactionRadius || 120;
-            if (myToken) {
-              const dist = Math.hypot(myToken.x - clickedProp.x, myToken.y - clickedProp.y);
+            if (getMyPlayerToken()) {
+              const dist = Math.min(...getMyPlayerTokens().map((t) => Math.hypot(t.x - clickedProp.x, t.y - clickedProp.y)));
               if (dist > maxDist) {
                 notify(`Trop loin de ${clickedProp.name || 'cet objet'} : ${formatDistance(dist)}. Approchez-vous à moins de ${formatDistance(maxDist)}.`);
                 return;
@@ -4510,10 +4549,13 @@ function renderPartyList() {
   list.innerHTML = [...charactersCache.values()].filter((char) => !engaged.includes(Number(char.slot))).sort((a, b) => a.slot - b.slot).map((char) => {
     const percent = Math.max(0, Math.min(100, Math.round((char.hp / char.maxHp) * 100))) || 0;
     const isTurn = Boolean(current && typeof current.slot === 'number' && Number(char.slot) === current.slot);
+    const mine = mySlots.length > 1 && mySlots.includes(Number(char.slot));
+    const played = mine && Number(char.slot) === myAssignedSlot;
+    const name = escapeHtml(char.name);
     return `
-      <div class="party-row${isTurn ? ' is-turn' : ''}" style="--hero: ${escapeHtml(char.color || '#14242e')}"${isTurn ? ' aria-current="true"' : ''}>
+      <div class="party-row${isTurn ? ' is-turn' : ''}${played ? ' is-played' : ''}" style="--hero: ${escapeHtml(char.color || '#14242e')}"${isTurn ? ' aria-current="true"' : ''}>
         ${Icons.html(char.classIcon || char.raceIcon || 'pawn')}
-        <strong>${escapeHtml(char.name)}</strong>
+        ${mine ? `<button type="button" class="party-pick" data-play-hero="${char.slot}" aria-pressed="${played}" title="${played ? 'Le héros que vous jouez' : 'Jouer ce héros'}">${name}</button>` : `<strong>${name}</strong>`}
         <span>${char.hp} / ${char.maxHp} PV</span>
         <div class="gauge"><div style="width: ${percent}%"></div></div>
       </div>`;
@@ -4530,13 +4572,14 @@ function updateTurnDisplay(currentTurn) {
   setText('turn-d20-badge', hasRoll ? `Initiative ${currentTurn.roll}` : '');
   document.getElementById('turn-d20-badge')?.classList.toggle('hidden', !hasRoll);
 
-  const isMyTurn = CURRENT_ROLE === 'player' && isTurnOfSlot(currentTurn, myAssignedSlot ?? -1);
+  const isMyTurn = CURRENT_ROLE === 'player' && mySlots.includes(currentTurn?.slot);
   document.getElementById('btn-finish-my-turn')?.classList.toggle('hidden', !isMyTurn);
 
   document.querySelectorAll('article[data-slot]').forEach((card) => {
     card.classList.toggle('is-turn', isTurnOfSlot(currentTurn, Number(card.dataset.slot)));
   });
   renderPartyList();
+  window.renderScreenTurn?.();
 }
 
 let turnAlertTimeout = null;
@@ -4598,7 +4641,7 @@ function initTurnControlsUI() {
       if (!CURRENT_ROOM) return;
       socket.emit('turn:finish', {
         roomId: CURRENT_ROOM,
-        slot: myAssignedSlot,
+        slot: tacticalMapState.currentTurn?.slot,
         reason: 'manual'
       }, (res) => {
         if (res?.success) {
@@ -5628,7 +5671,7 @@ function toggleNearestDoor() {
   const searchX = myToken ? myToken.x : ((rect ? rect.width / 2 : 600) - mapCamera.x) / mapCamera.zoom;
   const searchY = myToken ? myToken.y : ((rect ? rect.height / 2 : 600) - mapCamera.y) / mapCamera.zoom;
 
-  const doors = (tacticalMapState.walls || []).filter((w) => w.type === 'door');
+  const doors = (tacticalMapState.walls || []).filter((w) => w.wallType === 'door');
   if (doors.length === 0) {
     showShortcutTriggerFeedback('Aucune porte sur la carte');
     return;
@@ -5645,8 +5688,8 @@ function toggleNearestDoor() {
   }
 
   if (nearestDoor) {
-    if (CURRENT_ROLE !== 'mj' && minDist > 140) {
-      showShortcutTriggerFeedback('Porte trop loin, à plus de 2 m');
+    if (CURRENT_ROLE !== 'mj' && minDist > 120) {
+      showShortcutTriggerFeedback(`Porte trop loin, à plus de ${formatDistance(120)}`);
       return;
     }
 
@@ -5757,6 +5800,7 @@ const TACTICAL_SHORTCUTS = {
         { key: 'A', action: 'États des pions', run: () => document.getElementById('btn-open-conditions-modal')?.click() },
         { key: 'R', action: 'Tour suivant', run: () => document.getElementById('btn-next-turn')?.click() },
         { key: 'Shift + R', action: 'Lancer l’initiative', run: () => document.getElementById('btn-roll-initiative')?.click() },
+        { key: 'Shift + E', action: 'Montrer ma vue sur l’écran de table', run: () => window.frameScreen() },
       ]
     },
     {
@@ -5932,6 +5976,7 @@ function initTacticalShortcutsUI() {
     if ((e.key === 'Enter' || e.key === ' ') && document.activeElement?.closest('button, a, [role="button"]')) return;
     const item = shortcutItems.find((entry) => {
       const binding = shortcutBinding(entry);
+      if (isSpectator() && !entry.id.startsWith('player.0.')) return false; // la vue seulement
       return (entry.role === 'player' || CURRENT_ROLE === 'mj') && binding.code === e.code && binding.shift === e.shiftKey;
     });
     if (!item) return;

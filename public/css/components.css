@@ -169,6 +169,15 @@ input[type='color'].input { width: 5rem; padding: 3px; }
 .dialog-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .dialog-list > .dialog-row { padding: 8px 0; border-bottom: var(--line); }
 .dialog-row > span { flex: 1; }
+.hero-picks { flex: 1 0 100%; order: 1; font-size: var(--text-s); }
+.hero-picks summary { cursor: pointer; font-weight: 600; }
+.hero-picks .check { margin-top: 6px; }
+.verdict:empty { display: none; }
+.verdict { padding: 10px 14px; border-left: 6px solid var(--ok); background: var(--pale); }
+.verdict.is-error { border-left-color: var(--blood); }
+.checks > li { display: grid; grid-template-columns: 9ch 1fr; gap: 12px; padding-left: 10px; border-left: 6px solid var(--pale-deep); }
+.checks > .is-ok { border-left-color: var(--ok); }
+.checks > .is-error { border-left-color: var(--blood); }
 .member { align-items: end; }
 .member > span { align-self: center; }
 .member small { display: block; color: var(--ink-soft); font-size: var(--text-s); }
@@ -215,7 +224,8 @@ input[type='color'].input { width: 5rem; padding: 3px; }
 .input-s { width: auto; min-height: 30px; padding: 2px 8px; }
 input.input-s { width: 3.75rem; }
 .line-form { display: flex; gap: 8px; }
-.line-form .btn { flex: none; }
+.line-form .btn { flex: none; align-self: end; }
+.line-form > .field { flex: 1; }
 .file-line { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .radios { display: flex; flex-wrap: wrap; gap: 8px 20px; }
 .radios .check { align-items: center; }

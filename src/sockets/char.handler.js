@@ -1,4 +1,5 @@
 const { assertUnchanged } = require('../rules/conflicts');
+const { heroAt, heroesOf } = require('../rules/party');
 
 /**
  * Paquetages de départ stricts par Classe :
@@ -136,7 +137,8 @@ function registerCharHandlers(io, socket, { roomManager, roomService, tools }) {
       }
 
       const roomObj = roomManager.getRoom(roomId);
-      const character = roomObj?.characters?.find((c) => c.ownerId === socket.data.identityId);
+      const heroes = heroesOf(roomObj, socket.data.identityId);
+      const character = data?.slot === undefined ? heroes[0] : heroes.find((c) => c.slot === Number(data.slot));
 
       if (!character) {
         throw new Error('Aucun personnage associé à votre session.');
@@ -298,7 +300,7 @@ function registerCharHandlers(io, socket, { roomManager, roomService, tools }) {
         throw new Error('Action non autorisée : seul le Maître du Jeu peut modifier les fiches de personnages.');
       }
 
-      assertUnchanged(roomManager.getRoom(roomId).characters[Number(slot)], data.expect);
+      assertUnchanged(heroAt(roomManager.getRoom(roomId), slot), data.expect);
       const updatedCharacter = roomManager.updateCharacterFull(roomId, slot, fields);
 
       const payload = {
@@ -321,6 +323,18 @@ function registerCharHandlers(io, socket, { roomManager, roomService, tools }) {
         callback({ success: false, error: error.message, ...(error.current && { current: error.current }) });
       }
     }
+  });
+
+  /** Retrait définitif d'un héros par le MJ. L'état d'avant est gardé en point de sauvegarde. */
+  socket.on('char:delete', async (data, callback) => {
+    try {
+      const { roomId } = socket.data;
+      const hero = heroAt(roomManager.getRoom(roomId), data?.slot);
+      if (!hero) throw new Error('Héros introuvable.');
+      await tools.createSnapshot(roomId, `Avant le retrait de ${hero.name}`.slice(0, 200));
+      roomManager.removeCharacter(roomId, hero.slot);
+      callback?.({ success: true });
+    } catch (error) { callback?.({ success: false, error: error.message }); }
   });
 }
 
