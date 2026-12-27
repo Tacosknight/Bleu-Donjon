@@ -72,12 +72,6 @@
   };
   // Partagés avec les autres modules d'interface.
   window.VttUI = { el, button, field, selectField, dialog, ask, emit, run };
-  const activeScene = () => {
-    const { scenes: _sceneSummaries, ...scene } = tacticalMapState;
-    scene.id = tacticalMapState.activeSceneId;
-    scene.name = tacticalMapState.sceneName || 'Scène active';
-    return scene;
-  };
   const scenes = async () => {
     const response = await emit('scene:list');
     return Array.isArray(response.scenes) ? response.scenes : [];
@@ -115,72 +109,6 @@
     });
   }
 
-  function libraryUI() {
-    const d = dialog('Bibliothèque de campagne');
-    const name = field('Nom du modèle');
-    name.control.maxLength = 200;
-    const type = selectField('Type', [['map', 'Carte active'], ['token', 'Pion non joueur'], ['encounter', 'Rencontre']]);
-    const tokenArea = el('fieldset', null, 'dialog-set');
-    tokenArea.append(el('legend', 'Pions de la scène active'));
-    const tokens = (tacticalMapState.tokens || []).filter(t => t.type !== 'player');
-    tokens.forEach((token) => {
-      const label = el('label', null, 'check');
-      const checkbox = document.createElement('input');
-      checkbox.type = 'checkbox'; checkbox.value = token.id;
-      label.append(checkbox, document.createTextNode(token.name || token.id));
-      tokenArea.append(label);
-    });
-    if (!tokens.length) tokenArea.append(el('p', 'Aucun pion non joueur sur la scène active.', 'hint'));
-    const search = field('Rechercher dans la bibliothèque', 'search');
-    const list = el('div', null, 'dialog-list');
-    let entries = [];
-    const draw = () => {
-      list.replaceChildren();
-      const filtered = entries.filter(item => item.name.toLocaleLowerCase().includes(search.control.value.toLocaleLowerCase()));
-      if (!filtered.length) list.append(el('p', 'Aucun modèle.', 'hint'));
-      filtered.forEach(item => {
-        const row = el('div', null, 'dialog-row');
-        row.append(el('span', `${item.name} (${item.type})`));
-        row.append(button('Instancier', run(d.status, async () => {
-          await emit('library:instantiate', { id: item.id, sceneId: tacticalMapState.activeSceneId });
-          d.status.textContent = 'Modèle instancié côté serveur. Rechargez la scène pour voir le résultat.';
-        })), button('Renommer', run(d.status, async () => {
-          const next = prompt('Nouveau nom', item.name);
-          if (next === null) return;
-          if (!next.trim()) throw new Error('Indiquez un nom.');
-          await emit('library:update', { id: item.id, fields: { name: next.trim() } });
-          await refresh();
-        })), button('Supprimer', run(d.status, async () => {
-          if (!confirm(`Supprimer « ${item.name} » ?`)) return;
-          await emit('library:delete', { id: item.id });
-          await refresh();
-        })));
-        list.append(row);
-      });
-    };
-    const refresh = async () => { const response = await emit('library:list'); entries = response.result || []; draw(); };
-    search.control.addEventListener('input', draw);
-    d.body.append(name.wrapper, type.wrapper, tokenArea, button('Créer le modèle', run(d.status, async () => {
-      const value = name.control.value.trim();
-      if (!value) throw new Error('Indiquez un nom.');
-      const selected = [...tokenArea.querySelectorAll('input:checked')].map(input => input.value);
-      const data = { type: type.control.value, name: value };
-      if (data.type === 'map') data.data = activeScene();
-      else if (data.type === 'token') {
-        if (selected.length !== 1) throw new Error('Sélectionnez exactement un pion non joueur.');
-        data.data = tokens.find(token => token.id === selected[0]);
-      } else {
-        if (!selected.length) throw new Error('Sélectionnez au moins un pion non joueur.');
-        data.sceneId = tacticalMapState.activeSceneId;
-        data.tokenIds = selected;
-      }
-      await emit('library:create', data);
-      name.control.value = '';
-      await refresh();
-    })), search.wrapper, list);
-    run(d.status, refresh)();
-  }
-
   function sceneUI() {
     const d = dialog('Dupliquer une scène');
     const name = field('Nom de la copie (facultatif)');
@@ -190,7 +118,7 @@
       const choice = selectField('Scène', all.map(scene => [scene.id, scene.name || scene.id]));
       d.body.append(choice.wrapper, name.wrapper, button('Dupliquer', run(d.status, async () => {
         await emit('scene:duplicate', { sceneId: choice.control.value, name: name.control.value.trim() || undefined });
-        d.status.textContent = 'Scène dupliquée. Actualisez le gestionnaire de scènes.';
+        d.status.textContent = 'Scène dupliquée.';
       })));
     })();
   }
@@ -218,7 +146,7 @@
     if (!save) return;
     const tools = document.getElementById('campaign-menu-items');
     const entry = (text, action) => { const node = button(text, action); node.className = 'menu-item'; return node; };
-    tools.append(entry('Inviter', () => window.inviteUI()), entry('Bibliothèque', libraryUI), entry('Dupliquer une scène', sceneUI), entry('Journal', historyUI));
+    tools.append(entry('Inviter', () => window.inviteUI()), entry('Bibliothèque', () => window.libraryUI()), entry('Dupliquer une scène', sceneUI), entry('Journal', historyUI));
   }
   initLogin();
   initTools();

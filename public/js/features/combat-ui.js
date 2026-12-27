@@ -4,7 +4,7 @@
 // et sur l'état global de la carte (app.js).
 (() => {
   const { el, button, field, selectField, dialog, emit, run } = window.VttUI;
-  const SIZES = [[25, 'Petite'], [40, 'Moyenne'], [90, 'Grande (2 cases)'], [140, 'Énorme (3 cases)'], [190, 'Gigantesque (4 cases)']];
+  const SIZES = window.VttUI.TOKEN_SIZES = [[25, 'Petite'], [40, 'Moyenne'], [90, 'Grande (2 cases)'], [140, 'Énorme (3 cases)'], [190, 'Gigantesque (4 cases)']];
 
   const panel = document.getElementById('initiative-panel');
   const send = (event, data) => emit(event, data).catch(error => notify(error.message));
@@ -149,7 +149,7 @@
     sizeField.control.value = size;
     const image = field('Nouvelle illustration', 'file');
     image.control.accept = 'image/png,image/jpeg,image/webp';
-    d.body.append(sizeField.wrapper, image.wrapper);
+    d.body.append(sizeField.wrapper, image.wrapper, button('Recadrer une image pour ce pion', () => { d.box.close(); window.tokenMakerUI({ tokenId }); }));
     let clearImage;
     if (token.imageUrl) {
       const label = el('label', null, 'check');
@@ -171,7 +171,7 @@
         fields.name = inputs.name.control.value;
         for (const key of ['hp', 'maxHp', 'initiativeMod']) fields[key] = inputs[key].control.value === '' ? null : Number(inputs[key].control.value);
       }
-      if (image.control.files[0]) fields.imageUrl = await compressAndUploadImage(image.control.files[0]);
+      if (image.control.files[0]) fields.imageUrl = await uploadImage(image.control.files[0]);
       else if (clearImage?.checked) fields.imageUrl = null;
       try { await emit('map:update_token', { tokenId, fields, expect }); }
       catch (error) { Object.assign(expect, error.response?.current); throw error; }

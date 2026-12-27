@@ -236,7 +236,7 @@
 
   function exportUI() {
     const d = dialog('Exporter la campagne');
-    d.body.append(el('p', 'L’archive contient les scènes, héros, indices, réglages, la bibliothèque et les images. Le chat, les participants et les sauvegardes n’y sont pas.'));
+    d.body.append(el('p', 'L’archive contient les scènes, héros, indices, réglages et images. Le chat, les participants et les sauvegardes n’y sont pas. Votre bibliothèque, commune à toutes vos campagnes, s’exporte depuis sa propre fenêtre.'));
     const link = el('a', 'Télécharger l’archive', 'btn');
     link.href = `/api/campaigns/archive?${new URLSearchParams({ roomId: CURRENT_ROOM })}`;
     link.download = '';

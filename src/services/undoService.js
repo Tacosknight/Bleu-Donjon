@@ -62,6 +62,9 @@ class UndoService {
     this.stacks.set(key, stack);
   }
 
+  /** Oublie toutes les actions d'une campagne. */
+  forget(roomId) { for (const key of this.stacks.keys()) if (key.startsWith(`${roomId}|`)) this.stacks.delete(key); }
+
   undo(roomId, identityId) {
     const room = this.roomManager.getRoom(roomId);
     const stack = this.stacks.get(this.key(roomId, identityId)) || [];

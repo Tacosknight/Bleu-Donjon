@@ -765,76 +765,6 @@ function getMyCharacter() {
 // ============================================================
 
 /**
- * Compresse une image côté client via HTML5 Canvas (max 400x400px, WebP 0.8)
- * et l'envoie via POST /api/upload
- * @param {File|Blob} file 
- * @returns {Promise<string>} URL publique de l'image
- */
-async function compressAndUploadImage(file) {
-  if (!file) throw new Error('Aucun fichier image sélectionné.');
-
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error('Erreur lors de la lecture du fichier image.'));
-    reader.onload = (e) => {
-      const img = new Image();
-      img.onerror = () => reject(new Error('Le fichier sélectionné n\'est pas une image valide.'));
-      img.onload = () => {
-        // Redimensionnement proportionnel max 400x400px
-        const maxDim = 400;
-        let width = img.width;
-        let height = img.height;
-
-        if (width > maxDim || height > maxDim) {
-          if (width > height) {
-            height = Math.round((height * maxDim) / width);
-            width = maxDim;
-          } else {
-            width = Math.round((width * maxDim) / height);
-            height = maxDim;
-          }
-        }
-
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, width, height);
-
-        // Conversion en Blob WebP (qualité 0.8)
-        canvas.toBlob(async (blob) => {
-          if (!blob) {
-            return reject(new Error('Échec de la conversion Canvas en WebP.'));
-          }
-
-          try {
-            const formData = new FormData();
-            formData.append('file', blob, 'item.webp');
-
-            const res = await fetch(`/api/upload?roomId=${encodeURIComponent(CURRENT_ROOM || '')}`, {
-              method: 'POST',
-              body: formData
-            });
-
-            const data = await res.json();
-            if (!res.ok || !data.success) {
-              throw new Error(data.error || 'Erreur lors de l\'upload de l\'image.');
-            }
-
-            const url = data.url || data.data?.url;
-            resolve(url);
-          } catch (uploadErr) {
-            reject(uploadErr);
-          }
-        }, 'image/webp', 0.8);
-      };
-      img.src = e.target.result;
-    };
-    reader.readAsDataURL(file);
-  });
-}
-
-/**
  * Génère le HTML de la grille des objets de l'inventaire
  */
 function renderInventoryItemsHTML(slot, inventory = []) {
@@ -1790,7 +1720,7 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
           if (selectedItemFile) {
             if (btnSubmitItemText) btnSubmitItemText.textContent = 'Compression WebP...';
-            imgUrl = await compressAndUploadImage(selectedItemFile);
+            imgUrl = await uploadImage(selectedItemFile);
           }
 
           if (btnSubmitItemText) btnSubmitItemText.textContent = 'Forgé !';
@@ -3373,7 +3303,7 @@ function initMonsterModalUI() {
     let imageUrl = null;
     const imageFile = document.getElementById('monster-image-input')?.files[0];
     if (imageFile) {
-      try { imageUrl = await compressAndUploadImage(imageFile); }
+      try { imageUrl = await uploadImage(imageFile); }
       catch (err) { notify(`Image refusée : ${err.message}`); return; }
     }
 

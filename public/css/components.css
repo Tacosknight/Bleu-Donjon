@@ -315,3 +315,27 @@ input.input-s { width: 3.75rem; }
 .steps li + li { margin-top: 4px; }
 .dialog-row > span > small { display: block; color: var(--ink-soft); }
 .notice { padding: 10px 12px; border: 2px solid var(--ink); background: var(--paper); font-weight: 600; }
+
+/* Bibliothèque et images --------------------------------------------------- */
+.dialog-wide { width: min(94vw, 46rem); }
+.library-add { padding: 10px 14px; border: var(--line); }
+.library-add summary { cursor: pointer; font-weight: 600; }
+.library-add[open] summary { margin-bottom: 12px; }
+.library-entry { display: grid; grid-template-columns: 56px 1fr auto; align-items: center; gap: 8px 12px; }
+.library-entry small { display: block; color: var(--ink-soft); }
+.library-entry .stack { grid-column: 1 / -1; padding: 12px 0; }
+.library-picture { display: grid; place-items: center; width: 56px; height: 56px; border: var(--line); background: var(--paper); object-fit: cover; }
+.library-picture .icon { width: 32px; height: 32px; }
+.image-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.image-grid li { display: grid; align-content: start; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.image-grid img { width: 100%; aspect-ratio: 1; border: var(--line); background: var(--paper); object-fit: contain; }
+.image-grid small { color: var(--ink-soft); }
+.image-grid .actions { gap: 4px 10px; }
+.token-preview { width: 200px; height: 200px; justify-self: center; border-radius: 50%; touch-action: none; cursor: grab; }
+
+@media (max-width: 600px) {
+  .library-entry { grid-template-columns: 56px 1fr; }
+  .library-entry .actions { grid-column: 1 / -1; }
+}
+.link.is-danger { color: var(--blood); }
+a.btn { text-decoration: none; }

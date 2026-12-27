@@ -60,6 +60,12 @@ function validateGame(input) {
   }
   return clean(game);
 }
+function requireEntry(entries, entryId) {
+  if (!validId(entryId)) throw new Error('Identifiant invalide');
+  const item = entries.find(entry => entry.id === entryId);
+  if (!item) throw new Error('Élément introuvable');
+  return item;
+}
 function resetToken(token) {
   const result = clean(token);
   result.id = id();
@@ -99,13 +105,6 @@ function createCampaignTools(roomManager) {
   const room = roomId => roomManager.getRoom(roomId);
   const save = async r => { await roomManager.persist(r.id); };
   const snapshots = r => (r.snapshots ||= []);
-  const library = r => (r.library ||= []);
-  function requireEntry(entries, entryId) {
-    if (!validId(entryId)) throw new Error('Identifiant invalide');
-    const item = entries.find(entry => entry.id === entryId);
-    if (!item) throw new Error('Élément introuvable');
-    return item;
-  }
   function makeSnapshot(r, name) {
     if (typeof name !== 'string' || !name.trim() || name.length > 200) throw new Error('Nom invalide');
     for (const character of r.characters || []) if (!validId(character.id)) character.id = id();
@@ -113,14 +112,14 @@ function createCampaignTools(roomManager) {
     snapshots(r).push(item);
     return item;
   }
-  /** `extra` : images et bibliothèque d'une archive, annulées avec le reste en cas d'échec. */
+  /** `extra` : images d'une archive, annulées avec le reste en cas d'échec. */
   async function applyGame(r, input, extra = {}) {
     const game = validateGame(input);
     if (r._restoring) throw new Error('Restauration en cours');
     r._restoring = true;
     const before = { scenes: r.scenes, activeSceneId: r.activeSceneId, map: r.map,
       characters: r.characters, investigation: r.investigation, generation: r.generation,
-      revision: r.revision, epoch: r.epoch, snapshots: r.snapshots, settings: r.settings, customConditions: r.customConditions, assets: r.assets, library: r.library };
+      revision: r.revision, epoch: r.epoch, snapshots: r.snapshots, settings: r.settings, customConditions: r.customConditions, assets: r.assets };
     try {
       // Drain previously queued writes before changing the room; block incoming mutations.
       if (roomManager.repository?.queue) await roomManager.repository.queue;
@@ -136,7 +135,6 @@ function createCampaignTools(roomManager) {
         r.snapshots = [...(r.snapshots || []).filter(s => !automatic.includes(s)), backup];
       }
       if (extra.assets) r.assets = { ...r.assets, ...extra.assets };
-      if (extra.library?.length) r.library = [...(r.library || []), ...extra.library];
       r.scenes = game.scenes; r.activeSceneId = game.activeSceneId;
       r.map = r.scenes.find(s => s.id === r.activeSceneId);
       r.characters = repairSlots(game.characters); r.investigation = game.investigation;
@@ -178,47 +176,9 @@ function createCampaignTools(roomManager) {
       return { entries: copy(entries.slice(offset, offset + limit)), total: entries.length, offset, limit };
     },
     async duplicateScene(roomId, sceneId, name) { const r = room(roomId); const scene = duplicateScene(requireEntry(r.scenes, sceneId), name); r.scenes.push(scene); await save(r); return copy(scene); },
-    async listLibrary(roomId) { return copy(library(room(roomId))); },
-    async createLibrary(roomId, { type, name, data, sceneId, tokenIds } = {}) {
-      const r = room(roomId);
-      if (!['map', 'token', 'encounter'].includes(type) || typeof name !== 'string' || !name.trim() || name.length > 200) throw new Error('Modèle invalide');
-      if (type === 'encounter') {
-        const scene = requireEntry(r.scenes, sceneId || r.activeSceneId);
-        if (!Array.isArray(tokenIds) || !tokenIds.length || new Set(tokenIds).size !== tokenIds.length) throw new Error('Pions invalides');
-        data = tokenIds.map(tokenId => { const token = requireEntry(scene.tokens, tokenId); if (token.type === 'player') throw new Error('Pion joueur interdit'); return resetToken(token); });
-      }
-      if (!data || typeof data !== 'object' || (type === 'encounter' ? !Array.isArray(data) : Array.isArray(data))) throw new Error('Données de modèle invalides');
-      if (type === 'token' && data.type === 'player') throw new Error('Pion joueur interdit');
-      const entry = bounded({ id: id(), type, name: name.trim(), data: clean(data) });
-      library(r).push(entry); await save(r); return copy(entry);
-    },
-    async updateLibrary(roomId, entryId, fields = {}) {
-      const r = room(roomId); const entry = requireEntry(library(r), entryId);
-      if (typeof fields.name !== 'string' || !fields.name.trim() || fields.name.length > 200) throw new Error('Nom invalide');
-      if (fields.data !== undefined) {
-        const data = bounded(fields.data);
-        if (!data || typeof data !== 'object' || (entry.type === 'encounter' ? !Array.isArray(data) || data.some(t => !t || typeof t !== 'object' || t.type === 'player') : Array.isArray(data)) || (entry.type === 'token' && data.type === 'player')) throw new Error('Données de modèle invalides');
-        entry.data = clean(data);
-      }
-      entry.name = fields.name.trim(); await save(r); return copy(entry);
-    },
-    async deleteLibrary(roomId, entryId) { const r = room(roomId); const list = library(r); const entry = requireEntry(list, entryId); list.splice(list.indexOf(entry), 1); await save(r); },
-    async instantiateLibrary(roomId, entryId, { sceneId, x = 0, y = 0 } = {}) {
-      if (!Number.isFinite(x) || !Number.isFinite(y)) throw new Error('Position invalide');
-      const r = room(roomId); const entry = requireEntry(library(r), entryId);
-      let result;
-      if (entry.type === 'map') { result = duplicateScene(entry.data, entry.name); r.scenes.push(result); }
-      else {
-        const scene = requireEntry(r.scenes, sceneId || r.activeSceneId);
-        const templates = entry.type === 'encounter' ? entry.data : [entry.data];
-        result = templates.map(t => { const token = resetToken(t); token.x = (Number(t.x) || 0) + x; token.y = (Number(t.y) || 0) + y; return token; });
-        scene.tokens ||= []; scene.tokens.push(...result);
-      }
-      await save(r); return copy(result);
-    },
     async exportGame(roomId) { return { schemaVersion: 1, game: gameOf(room(roomId)) }; },
     async importGame(roomId, archive) { const data = bounded(archive); if (!data || data.schemaVersion !== 1) throw new Error('Version invalide'); return applyGame(room(roomId), data.game); },
     applyGame, gameOf
   };
 }
-module.exports = { createCampaignTools, clean, bounded, validId, MAX_GAME_BYTES, MAX_BYTES, MAX_HISTORY };
+module.exports = { createCampaignTools, clean, bounded, validId, requireEntry, resetToken, duplicateScene, MAX_GAME_BYTES, MAX_BYTES, MAX_HISTORY };
