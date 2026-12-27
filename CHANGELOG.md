@@ -4,6 +4,37 @@ Toutes les modifications notables apportées à la plateforme Foundry Lite sont 
 
 ---
 
+## [v1.5.0] - 2026-12-27
+
+Données en sécurité.
+
+### Ajouté
+- Archive ZIP complète : scènes, héros, indices, réglages, bibliothèque et images. Elle se restaure depuis l'accueil, même sur une installation vierge, ou remplace la partie en cours.
+- « Vos tables » à l'accueil : ouvrir, supprimer, reprendre. Une campagne supprimée reste 30 jours dans la corbeille.
+- Participants : retirer un joueur, annuler les invitations, confier un héros à un joueur.
+- Copies automatiques toutes les dix minutes de jeu, puis espacées jusqu'à six mois, restaurables depuis la table.
+- Chat et jets conservés entre les séances, chargés par pages. Chacun ne relit que ce qu'il avait reçu.
+- Avis de nouvelle version dans le menu Campagne, sans installation. `UPDATE_CHECK=false` le désactive.
+- Espace d'images réglable par `MEDIA_QUOTA_MB`.
+- `npm run campaign:rollback` pour revenir à la v1.4 ou antérieure avec la progression.
+
+### Modifié
+- Un dossier par campagne dans `data/campaigns/`, au lieu d'un seul `rooms.json`. Seule la campagne modifiée est réécrite, et une campagne illisible n'empêche plus d'ouvrir les autres.
+- Migration automatique au premier démarrage : tout est préparé et relu à part, puis mis en place d'un coup. `rooms.json` n'est jamais modifié.
+- L'export JSON laisse place au ZIP ; les anciens exports restent importables.
+
+### Corrigé
+- L'import d'une campagne de plus de 256 Ko était refusé.
+- Sous Windows, un dossier impossible à synchroniser ou un fichier brièvement tenu par un antivirus ne fait plus échouer l'enregistrement.
+- `start.bat` met à jour les dépendances après une nouvelle version.
+- Un MJ reconnecté garde son pseudo.
+
+### À savoir
+- Le chat, chuchotements compris, est enregistré en clair sur la machine du serveur. Le MJ peut l'effacer.
+- L'archive ne contient ni le chat, ni les participants, ni les points de sauvegarde.
+
+---
+
 ## [v1.4.0] - 2026-12-27
 
 Table fluide. Mesuré avec un MJ, 4 joueurs, 60 murs et 100 explorations : un déplacement passe d'environ 280 ms et 800 Ko par joueur à environ 15 ms et 4 Ko au plus.

@@ -25,15 +25,17 @@ if not exist .env (
     )
 )
 
-:: 3. Installer les dependances si le dossier node_modules n'existe pas
-if not exist node_modules (
-    echo [INFO] Premier lancement detecte : installation des dependances npm...
-    call npm install
-    if %errorlevel% neq 0 (
+:: 3. Installer les dependances, ou les mettre a jour apres une nouvelle version
+fc /b package-lock.json node_modules\.foundry-lite-lock >nul 2>nul
+if errorlevel 1 (
+    echo [INFO] Installation des dependances npm...
+    call npm install --no-audit --no-fund
+    if errorlevel 1 (
         echo [ERREUR] L'installation npm a echoue.
         pause
         exit /b 1
     )
+    copy /y package-lock.json node_modules\.foundry-lite-lock >nul
 )
 
 :: 4. Ouvrir l'application dans le navigateur et lancer le serveur

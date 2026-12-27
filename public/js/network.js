@@ -14,10 +14,10 @@ socket.on('connect', () => {
   if (CURRENT_ROOM && CURRENT_ROLE) {
     socket.emit('room:join', {
       roomId: CURRENT_ROOM,
-      username: CURRENT_ROLE === 'mj' ? 'Maître du Jeu' : (CURRENT_USER_NAME || 'Joueur'),
+      username: CURRENT_USER_NAME || (CURRENT_ROLE === 'mj' ? 'Maître du Jeu' : 'Joueur'),
       role: CURRENT_ROLE
     }, (res) => {
-      if (res?.success) { CURRENT_ROLE = res.user.role; CURRENT_EPOCH = res.epoch; assignMyCharacter(res.character); applyRolePermissions(); applyCampaignOptions(res); }
+      if (res?.success) { CURRENT_ROLE = res.user.role; CURRENT_EPOCH = res.epoch; assignMyCharacter(res.character); applyRolePermissions(); applyCampaignOptions(res); window.loadChatHistory?.(); }
       if (res?.characters) {
         updateCharactersGrid(res.characters);
       }
@@ -87,8 +87,10 @@ socket.on('room:closed_by_mj', ({ message }) => {
   const currentRoomEl = document.getElementById('current-room');
   if (currentRoomEl) currentRoomEl.textContent = 'Aucune';
   applyRolePermissions();
-  setConnectionStatus(false);
+  document.querySelectorAll('dialog.dialog').forEach((box) => box.close());
+  setConnectionStatus(socket.connected);
   switchView('home');
+  window.refreshHomeCampaigns?.();
 });
 
 // Événement de confirmation de sauvegarde de la partie
@@ -773,6 +775,11 @@ function replaceCampaignState(state, { resetView = false } = {}) {
   if (Object.hasOwn(state, 'ownCharacterId')) myCharacterId = state.ownCharacterId;
   if (Object.hasOwn(state, 'ownSlot')) myAssignedSlot = state.ownSlot;
   if (state.characters) updateCharactersGrid(state.characters);
+  // Le MJ vient de confier un héros à ce joueur : inutile d'en créer un
+  if (state.ownCharacterId && CURRENT_ROLE === 'player') {
+    updateForgeModeUI();
+    if (document.body.dataset.view === 'create-char' && getMyCharacter()?.created) switchView('map');
+  }
   if (state.map) {
     const changedScene = tacticalMapState.id !== state.map.id;
     const dragged = draggedToken;

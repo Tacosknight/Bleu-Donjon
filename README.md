@@ -185,7 +185,9 @@ L'application assure une synchronisation multijoueur en temps réel via WebSocke
 
 ```text
 ├── data/
-│   └── rooms.json              # Persistance des salles, scènes, fiches, objets et enquêtes
+│   ├── campaigns/              # Un dossier par campagne : état, chat, copies automatiques
+│   ├── trash/                  # Campagnes supprimées depuis moins de 30 jours
+│   └── assets/                 # Images
 ├── public/
 │   ├── css/
 │   │   ├── tokens.css          # Couleurs, typographies, mesures
@@ -352,7 +354,7 @@ Accès par défaut : `http://localhost:3000`
 ### Sécurité et Anti-Triche
 - **Autorité serveur stricte :** Statistiques vitales, déplacements, brouillard de guerre, résolution des dés et inventaires validés côté backend. Limite connue : la géométrie des murs est transmise au navigateur des joueurs pour calculer la vue.
 - **Contrôle des rôles :** Toutes les commandes d'arbitrage vérifient le rôle `mj` en mémoire.
-- **Sauvegarde à écriture différée :** Temporisation des écritures sur `data/rooms.json` pour garantir une fluidité totale même en combat intense.
+- **Sauvegarde à écriture différée :** Écritures groupées et limitées à la campagne modifiée. Copies automatiques, corbeille et archive ZIP avec images : voir [Exploitation](docs/OPERATIONS.md).
 
 ---
 
@@ -390,7 +392,9 @@ The application delivers real-time multiplayer synchronization via WebSockets wi
 
 ```text
 ├── data/
-│   └── rooms.json              # State persistence (rooms, scenes, heroes, props, clues)
+│   ├── campaigns/              # One directory per campaign: state, chat, automatic backups
+│   ├── trash/                  # Campaigns deleted less than 30 days ago
+│   └── assets/                 # Images
 ├── public/
 │   ├── css/
 │   │   ├── tokens.css          # Colours, type, sizes
@@ -469,7 +473,7 @@ copy .env.example .env
 ### Security and Anti-Tamper
 - **Server Authority:** All vitals, inventory items, dice math, and fog exploration are verified on Node.js.
 - **Role Verification:** GM-exclusive actions check session memory on every socket event.
-- **Debounced Persistence:** Disk writes to `data/rooms.json` are debounced to prevent I/O stutters.
+- **Debounced Persistence:** Disk writes are debounced and limited to the campaign that changed, with automatic backups, a trash folder and ZIP archives including images.
 
 ---
 

@@ -115,40 +115,6 @@
     });
   }
 
-  function snapshotUI() {
-    const d = dialog('Points de sauvegarde');
-    const name = field('Nom du point');
-    name.control.maxLength = 200;
-    const list = el('div', null, 'dialog-list');
-    const refresh = async () => {
-      const { result } = await emit('room:snapshot:list');
-      list.replaceChildren();
-      if (!result?.length) list.append(el('p', 'Aucun point de sauvegarde.', 'hint'));
-      (result || []).forEach((item) => {
-        const row = el('div', null, 'dialog-row');
-        row.append(el('span', `${item.name}, ${new Date(item.createdAt).toLocaleString('fr-FR')}`));
-        row.append(button('Restaurer', run(d.status, async () => {
-          if (!confirm(`Restaurer « ${item.name} » ? Une sauvegarde préalable sera créée.`)) return;
-          await emit('room:snapshot:restore', { snapshotId: item.id });
-          d.status.textContent = 'Restauration effectuée.';
-          await refresh();
-        })), button('Supprimer', run(d.status, async () => {
-          if (!confirm(`Supprimer « ${item.name} » ?`)) return;
-          await emit('room:snapshot:delete', { snapshotId: item.id });
-          await refresh();
-        })));
-        list.append(row);
-      });
-    };
-    d.body.append(name.wrapper, button('Créer un point', run(d.status, async () => {
-      if (!name.control.value.trim()) throw new Error('Indiquez un nom.');
-      await emit('room:snapshot:create', { name: name.control.value.trim() });
-      name.control.value = '';
-      await refresh();
-    })), list);
-    run(d.status, refresh)();
-  }
-
   function libraryUI() {
     const d = dialog('Bibliothèque de campagne');
     const name = field('Nom du modèle');
@@ -280,34 +246,8 @@
         }), code.wrapper);
       })();
     };
-    const exportGame = () => {
-      const d = dialog('Exporter la campagne');
-      d.body.append(el('p', 'L’export JSON contient des références aux médias, pas les fichiers images. Conservez-les séparément.'));
-      d.body.append(button('Télécharger le JSON', run(d.status, async () => {
-        const { result } = await emit('room:export');
-        const url = URL.createObjectURL(new Blob([JSON.stringify(result, null, 2)], { type: 'application/json' }));
-        const link = document.createElement('a'); link.href = url; link.download = 'campagne.json'; link.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-      })));
-    };
-    const importGame = () => {
-      const d = dialog('Importer une campagne');
-      const file = field('Fichier JSON', 'file');
-      file.control.accept = '.json,application/json';
-      d.body.append(el('p', 'L’import remplace la partie actuelle et crée un point de sauvegarde préalable. Les fichiers médias ne sont pas inclus dans le JSON.'), file.wrapper);
-      d.body.append(button('Importer et remplacer', run(d.status, async () => {
-        const selected = file.control.files[0];
-        if (!selected) throw new Error('Sélectionnez un fichier JSON.');
-        if (selected.size > 5 * 1024 * 1024) throw new Error('Fichier trop volumineux (5 Mo maximum).');
-        let archive;
-        try { archive = JSON.parse(await selected.text()); } catch { throw new Error('Fichier JSON invalide.'); }
-        if (!confirm('Remplacer la partie actuelle par cette sauvegarde ?')) return;
-        await emit('room:import', { archive });
-        d.status.textContent = 'Campagne importée.';
-      })));
-    };
     const entry = (text, action) => { const node = button(text, action); node.className = 'menu-item'; return node; };
-    tools.append(entry('Inviter', invite), entry('Points de sauvegarde', snapshotUI), entry('Bibliothèque', libraryUI), entry('Dupliquer une scène', sceneUI), entry('Journal', historyUI), document.createElement('hr'), entry('Exporter', exportGame), entry('Importer', importGame));
+    tools.append(entry('Inviter', invite), entry('Bibliothèque', libraryUI), entry('Dupliquer une scène', sceneUI), entry('Journal', historyUI));
   }
   initLogin();
   initTools();

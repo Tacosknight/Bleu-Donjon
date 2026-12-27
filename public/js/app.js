@@ -1025,7 +1025,9 @@ function scrollChatToBottom() {
 
 function formatTime(isoString) {
   const date = isoString ? new Date(isoString) : new Date();
-  return date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  const time = date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  // Les messages d'une séance passée portent aussi leur date
+  return date.toDateString() === new Date().toDateString() ? time : `${date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}, ${time}`;
 }
 
 /** Message bref en bas de l'écran, à la place des alertes du navigateur */
@@ -1050,6 +1052,7 @@ function appendLogEntry(entry) {
   tableLog.querySelector('.log-empty')?.remove();
   tableLog.appendChild(entry);
   scrollChatToBottom();
+  window.trimChatLog?.();
 }
 
 function logEntryHead({ sender, color, isMJ, timestamp }, suffix = '') {
@@ -1061,14 +1064,15 @@ function logEntryHead({ sender, color, isMJ, timestamp }, suffix = '') {
     </div>`;
 }
 
-function appendChatMessage({ sender, text, timestamp, color, isMJ, whisper, to }) {
-  if (!tableLog) return;
+function chatEntry({ sender, text, timestamp, color, isMJ, whisper, to, seq }) {
   const msgEl = document.createElement('div');
   msgEl.className = 'message';
   msgEl.setAttribute('data-sender', sender);
   msgEl.innerHTML = `${logEntryHead({ sender, color, isMJ, timestamp }, whisper ? `<span class="whisper-to">à ${escapeHtml(to)} seulement</span>` : '')}<p>${escapeHtml(text)}</p>`;
-  appendLogEntry(msgEl);
+  if (seq) msgEl.dataset.seq = seq;
+  return msgEl;
 }
+function appendChatMessage(message) { if (tableLog) appendLogEntry(chatEntry(message)); }
 
 const ROLL_VISIBILITY_LABELS = { private: 'Lanceur et MJ seulement', blind: 'Caché au lanceur' };
 
@@ -1081,8 +1085,7 @@ function diceDetailHTML(terms) {
   }).join(' ');
 }
 
-function appendDiceResult(result) {
-  if (!tableLog) return;
+function diceEntry(result) {
   const { sender, terms = [], total, target, isCriticalSuccess, isCriticalFailure, timestamp, color, isMJ } = result;
   const formula = escapeHtml(result.formula);
   const rollEl = document.createElement('div');
@@ -1095,8 +1098,10 @@ function appendDiceResult(result) {
     ${logEntryHead({ sender, color, isMJ, timestamp }, target ? `<span>pour ${escapeHtml(target.name)}</span>` : '')}
     <div class="roll-detail">${result.label ? `<b class="roll-label">${escapeHtml(result.label)}</b>` : ''}<b>${verdict}</b>${result.blind ? 'Seul le MJ connaît le résultat.' : detail}${secrecy ? `<small class="roll-secret">${secrecy}</small>` : ''}</div>
     ${result.blind ? '' : `<div class="roll-total">${total}</div>`}`;
-  appendLogEntry(rollEl);
+  if (result.seq) rollEl.dataset.seq = result.seq;
+  return rollEl;
 }
+function appendDiceResult(result) { if (tableLog) appendLogEntry(diceEntry(result)); }
 
 /**
  * Déclenche l'animation de suspense au centre de l'écran lors du tirage de dé
@@ -1539,6 +1544,7 @@ document.addEventListener('DOMContentLoaded', () => {
           // Mise à jour des permissions UI selon le rôle (MJ vs Joueur)
           applyRolePermissions();
           setConnectionStatus(true);
+          window.loadChatHistory?.();
 
           // Si c'est un joueur avec un personnage déjà forgé (partie sauvegardée), l'assigner
           const existingChar = res.character;

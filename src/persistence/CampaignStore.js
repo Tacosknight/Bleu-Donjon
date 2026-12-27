@@ -19,7 +19,7 @@ const absent = error => { if (error.code !== 'ENOENT') throw error; };
 
 /** Nom de dossier lisible, valable sous Windows, et unique même si seuls les accents ou la casse changent. */
 function directoryName(id) {
-  const slug = id.normalize('NFD').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase().slice(0, 40);
+  const slug = id.normalize('NFD').replace(/\p{M}/gu, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase().slice(0, 40);
   return `${slug ? `${slug}-` : 'c-'}${sha256(id).slice(0, 12)}`;
 }
 

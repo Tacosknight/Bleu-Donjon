@@ -75,6 +75,14 @@ body:not(.is-joined) .topbar { display: none; }
 .home-panel h1 + p { max-width: 38ch; margin-top: 10px; color: var(--ink-soft); }
 .home-form { display: grid; gap: 16px; }
 .home-form .btn { min-height: 46px; font-size: var(--text-l); }
+.campaigns { max-height: 236px; margin: 8px 0 0; padding: 0; overflow: auto; border-top: var(--line); list-style: none; }
+.campaigns li { display: flex; align-items: center; gap: 14px; border-bottom: var(--line); }
+.campaign-open { display: grid; flex: 1; min-width: 0; padding: 9px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.campaign-open b { overflow: hidden; text-overflow: ellipsis; }
+.campaign-open span { color: var(--ink-soft); font-size: var(--text-s); }
+button.campaign-open { cursor: pointer; }
+button.campaign-open:hover b { text-decoration: underline; }
+.campaigns .is-deleted b { color: var(--ink-soft); font-weight: 400; }
 .home-foot { display: grid; gap: 10px; justify-items: start; }
 .home-status { min-height: 1.45em; font-weight: 600; }
 .home-status.is-error { color: var(--blood); }
@@ -286,6 +294,7 @@ button.initiative-name:hover { text-decoration: underline; text-underline-offset
 .log-filter { padding: 8px 14px; border-bottom: var(--line); }
 #table-log { flex: 1; min-height: 0; padding: 4px 14px 12px; overflow: auto; }
 #table-log.only-chat .roll, #table-log.only-rolls .message { display: none; }
+.log-older { display: block; margin: 10px auto; }
 .log-empty { padding: 14px 0; color: var(--ink-soft); }
 .message, .roll { padding: 9px 0; border-bottom: var(--line); overflow-wrap: anywhere; }
 .entry-head { display: flex; align-items: center; gap: 7px; font-size: var(--text-s); }

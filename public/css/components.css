@@ -169,6 +169,10 @@ input[type='color'].input { width: 5rem; padding: 3px; }
 .dialog-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .dialog-list > .dialog-row { padding: 8px 0; border-bottom: var(--line); }
 .dialog-row > span { flex: 1; }
+.member { align-items: end; }
+.member > span { align-self: center; }
+.member small { display: block; color: var(--ink-soft); font-size: var(--text-s); }
+.member .field { width: 11rem; }
 .dialog-set { display: grid; gap: 6px; margin: 0; padding: 10px 14px 14px; border: var(--line); }
 
 /* Fenêtres ---------------------------------------------------------------- */

@@ -61,6 +61,7 @@
           <p>Une table de jeu de rôle en ligne : un MJ, jusqu’à quatre joueurs, une carte partagée.</p>
         </div>
         <div id="recovery-slot"></div>
+        <div id="my-campaigns"></div>
         <form id="join-form" class="home-form">
           <div class="field">
             <label for="roomId">Nom de la table</label>
@@ -80,6 +81,7 @@
         </form>
         <div class="home-foot">
           <p id="lobby-status" class="home-status" role="status"></p>
+          <button type="button" id="btn-restore-archive" class="link">Restaurer une archive de campagne</button>
           <button type="button" id="btn-recover" class="link">Récupérer mon identité</button>
           <details>
             <summary>Journal de connexion</summary>
@@ -593,6 +595,7 @@
   <script src="/js/map-vision.js"></script>
   <script src="/js/map-render.js"></script>
   <script src="/js/features/campaign-ui.js"></script>
+  <script src="/js/features/campaigns-ui.js"></script>
   <script src="/js/features/combat-ui.js"></script>
   <script src="/js/features/table-ui.js"></script>
 </body>

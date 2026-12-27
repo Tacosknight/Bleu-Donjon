@@ -85,6 +85,7 @@ test('chaque campagne a son dossier ; seule celle qui change est réécrite', as
   const names = ['Donjon', 'donjon', 'Été', 'Ete', '__proto__', 'CON', '東京'];
   for (const name of names) await store.save(name, room({ name }));
   assert.equal(new Set(names.map(name => directoryName(name).toLowerCase())).size, names.length);
+  assert.match(directoryName('Été à Brême'), /^ete-a-breme-[0-9a-f]{12}$/);
   const before = await fs.stat(store.file('Été'));
   await store.save('Donjon', room({ changed: true }));
   await store.save('Été', room({ name: 'Été' }));

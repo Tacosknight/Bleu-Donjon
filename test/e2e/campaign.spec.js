@@ -129,7 +129,7 @@ test('MJ invites a player who forges a stable character, reconnects and survives
     await gm.getByRole('button', { name: 'Campagne', exact: true }).click();
     await gm.getByRole('button', { name: 'Exporter', exact: true }).click();
     const downloadPromise = gm.waitForEvent('download');
-    await gm.getByRole('dialog').getByRole('button', { name: 'Télécharger le JSON' }).click();
+    await gm.getByRole('dialog').getByRole('link', { name: 'Télécharger l’archive' }).click();
     const download = await downloadPromise;
     const exported = await fs.readFile(await download.path());
     await gm.getByRole('dialog').getByRole('button', { name: 'Fermer' }).click();
@@ -137,7 +137,7 @@ test('MJ invites a player who forges a stable character, reconnects and survives
     expect(renamedAgain.success).toBe(true);
     await gm.getByRole('button', { name: 'Campagne', exact: true }).click();
     await gm.getByRole('button', { name: 'Importer', exact: true }).click();
-    await gm.getByLabel('Fichier JSON').setInputFiles({ name: 'campagne.json', mimeType: 'application/json', buffer: exported });
+    await gm.getByLabel(/^Archive/).setInputFiles({ name: 'campagne.zip', mimeType: 'application/zip', buffer: exported });
     gm.once('dialog', dialog => dialog.accept());
     await gm.getByRole('button', { name: 'Importer et remplacer' }).click();
     await expect(gm.getByRole('dialog').getByRole('status')).toHaveText('Campagne importée.');
