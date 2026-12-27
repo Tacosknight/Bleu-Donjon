@@ -1,6 +1,7 @@
 'use strict';
 
 const { randomUUID } = require('crypto');
+const { normalizeSettings, settingsOf } = require('../rules/settings');
 const MAX_BYTES = 5 * 1024 * 1024;
 const MAX_HISTORY = 1000;
 const id = () => randomUUID();
@@ -25,7 +26,8 @@ function bounded(value) {
 }
 function gameOf(room) {
   return bounded(clean({ scenes: room.scenes, activeSceneId: room.activeSceneId,
-    characters: room.characters, investigation: room.investigation }));
+    characters: room.characters, investigation: room.investigation,
+    settings: settingsOf(room), customConditions: room.customConditions || [] }));
 }
 function validateGame(input) {
   const game = bounded(input);
@@ -35,7 +37,7 @@ function validateGame(input) {
   for (const scene of game.scenes) {
     if (!scene || !validId(scene.id) || ids.has(scene.id)) throw new Error('Identifiant de scène invalide ou dupliqué');
     ids.add(scene.id);
-    for (const key of ['tokens', 'walls', 'lights', 'zones', 'traps', 'teleporters', 'drawings', 'props', 'revealedAreas']) {
+    for (const key of ['tokens', 'walls', 'lights', 'zones', 'traps', 'teleporters', 'drawings', 'props', 'notes', 'revealedAreas']) {
       if (scene[key] !== undefined && !Array.isArray(scene[key])) throw new Error('Contenu de scène invalide');
       const seen = new Set();
       for (const item of scene[key] || []) {
@@ -46,6 +48,11 @@ function validateGame(input) {
     }
   }
   if (!ids.has(game.activeSceneId)) throw new Error('Scène active invalide');
+  // Absents des archives antérieures à la v1.3.
+  if (game.settings !== undefined) game.settings = normalizeSettings(game.settings);
+  if (game.customConditions !== undefined) {
+    if (!Array.isArray(game.customConditions) || game.customConditions.some(c => !validId(c?.id) || typeof c.name !== 'string' || typeof c.icon !== 'string' || !/^#[0-9a-f]{6}$/i.test(c.color))) throw new Error('États personnalisés invalides');
+  }
   return clean(game);
 }
 function resetToken(token) {
@@ -61,7 +68,7 @@ function duplicateScene(source, name) {
   scene.id = id();
   scene.name = name || `${scene.name || 'Scène'} (copie)`;
   const remaps = {};
-  for (const key of ['tokens', 'walls', 'lights', 'zones', 'traps', 'teleporters', 'drawings', 'props']) {
+  for (const key of ['tokens', 'walls', 'lights', 'zones', 'traps', 'teleporters', 'drawings', 'props', 'notes']) {
     scene[key] = (scene[key] || []).filter(item => key !== 'tokens' || item.type !== 'player');
     remaps[key] = new Map();
     for (const item of scene[key]) {
@@ -106,7 +113,7 @@ function createCampaignTools(roomManager) {
     r._restoring = true;
     const before = { scenes: r.scenes, activeSceneId: r.activeSceneId, map: r.map,
       characters: r.characters, investigation: r.investigation, generation: r.generation,
-      revision: r.revision, epoch: r.epoch, snapshots: r.snapshots };
+      revision: r.revision, epoch: r.epoch, snapshots: r.snapshots, settings: r.settings, customConditions: r.customConditions };
     try {
       // Drain previously queued writes before changing the room; block incoming mutations.
       if (roomManager.repository?.queue) await roomManager.repository.queue;
@@ -120,11 +127,13 @@ function createCampaignTools(roomManager) {
       r.scenes = game.scenes; r.activeSceneId = game.activeSceneId;
       r.map = r.scenes.find(s => s.id === r.activeSceneId);
       r.characters = game.characters; r.investigation = game.investigation;
+      if (game.settings) r.settings = game.settings;
+      if (game.customConditions) r.customConditions = game.customConditions;
       r.generation = (Number.isSafeInteger(r.generation) ? r.generation : 0) + 1;
       r.revision = (Number.isSafeInteger(r.revision) ? r.revision : 0) + 1;
       r.epoch = id();
       await save();
-      return { map: copy(r.map), scenes: copy(r.scenes), activeSceneId: r.activeSceneId, characters: copy(r.characters), investigation: copy(r.investigation), generation: r.generation, revision: r.revision, epoch: r.epoch };
+      return { map: copy(r.map), scenes: copy(r.scenes), activeSceneId: r.activeSceneId, characters: copy(r.characters), investigation: copy(r.investigation), settings: settingsOf(r), generation: r.generation, revision: r.revision, epoch: r.epoch };
     } catch (error) {
       for (const [key, value] of Object.entries(before)) {
         if (value === undefined) delete r[key]; else r[key] = value;

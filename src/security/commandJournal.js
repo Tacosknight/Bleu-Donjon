@@ -9,6 +9,7 @@ const vitals = character => character ? {
   hp: number(character.hp), maxHp: number(character.maxHp),
   energy: number(character.energy), maxEnergy: number(character.maxEnergy)
 } : null;
+const tokenState = token => token ? { name: text(token.name), hp: number(token.hp), maxHp: number(token.maxHp), size: number(token.size) } : null;
 const position = token => token ? { x: number(token.x), y: number(token.y) } : null;
 const doorState = door => door ? { isOpen: Boolean(door.isOpen), isLocked: Boolean(door.isLocked) } : null;
 const conditions = token => Array.isArray(token?.conditions) ? token.conditions.slice(0, 64).map(c => ({
@@ -27,6 +28,10 @@ function captureBefore(event, data = {}, room) {
   if (event === 'map:move_token' || event.startsWith('token:')) {
     const token = map?.tokens?.find(item => item.id === data.tokenId);
     return { sceneId: text(room.activeSceneId), tokenId: text(token?.id), position: position(token), conditions: conditions(token) };
+  }
+  if (event === 'map:update_token') {
+    const token = map?.tokens?.find(item => item.id === data.tokenId);
+    return { sceneId: text(room.activeSceneId), tokenId: text(token?.id), token: tokenState(token) };
   }
   if (event === 'map:toggle_door' || event === 'map:lock_door' || event === 'prop:trigger_door') {
     const doorId = event === 'prop:trigger_door' ? map?.props?.find(p => p.id === data.propId)?.linkedDoorId : data.doorId;
@@ -57,6 +62,10 @@ async function recordCommand({ event, data = {}, result, before, socket, service
       if (!before?.position || !result.token || recordedMoves.has(result)) return;
       recordedMoves.add(result);
       details = { sceneId: before.sceneId, tokenId: before.tokenId, before: before.position, after: position(result.token) };
+      break;
+    case 'map:update_token':
+      if (!before?.token || !result.token) return;
+      details = { sceneId: before.sceneId, tokenId: before.tokenId, before: before.token, after: tokenState(result.token) };
       break;
     case 'map:toggle_door':
     case 'map:lock_door':

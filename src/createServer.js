@@ -9,9 +9,10 @@ const { AssetService } = require('./services/assetService');
 const { createUploadRouter } = require('./routes/uploadRoutes');
 const { createCampaignTools } = require('./services/campaignTools');
 const { drainCommands } = require('./security/authorization');
+const { createOriginCheck, shareableOrigins } = require('./security/origins');
 const initSocketServer = require('./sockets');
 
-async function createServer({ dataDirectory, allowedOrigins = ['http://localhost:3000'], secureCookies = false, debounceDelay = 1000 } = {}) {
+async function createServer({ dataDirectory, allowedOrigins = ['http://localhost:3000'], allowLan = false, secureCookies = false, debounceDelay = 1000 } = {}) {
   if (!dataDirectory) throw new Error('An explicit dataDirectory is required');
   const directory = path.resolve(dataDirectory);
   const roomManager = new RoomManager(path.join(directory, 'rooms.json'), debounceDelay);
@@ -22,13 +23,14 @@ async function createServer({ dataDirectory, allowedOrigins = ['http://localhost
   await assetService.init();
   const tools = createCampaignTools(roomManager);
   const services = { roomManager, roomService, sessions, assetService, tools };
+  const isAllowedOrigin = createOriginCheck({ allowedOrigins, allowLan });
   const app = express();
   app.disable('x-powered-by');
   app.use((req, res, next) => {
     res.set('X-Content-Type-Options', 'nosniff');
     res.set('Referrer-Policy', 'no-referrer');
     const origin = req.headers.origin;
-    if (origin && !allowedOrigins.includes(origin)) return res.status(403).json({ success: false, error: 'Origine refusée.' });
+    if (!isAllowedOrigin(origin, req.headers.host)) return res.status(403).json({ success: false, error: 'Origine refusée.' });
     if (!['GET','HEAD','OPTIONS'].includes(req.method) && req.headers['sec-fetch-site'] === 'cross-site') return res.status(403).json({ success: false, error: 'Requête intersite refusée.' });
     next();
   });
@@ -76,7 +78,8 @@ async function createServer({ dataDirectory, allowedOrigins = ['http://localhost
     res.status(error.status || 500).json({ success: false, error: error.status ? error.message : 'Erreur interne du serveur.' });
   });
   const server = http.createServer(app);
-  const io = initSocketServer(server, services, { allowedOrigins });
+  services.shareableOrigins = () => shareableOrigins({ allowedOrigins, allowLan, port: server.address()?.port });
+  const io = initSocketServer(server, services, { isAllowedOrigin });
   let closing;
   function close() {
     if (!closing) closing = (async () => {

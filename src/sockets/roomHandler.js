@@ -1,5 +1,5 @@
 'use strict';
-function registerRoomHandlers(io, socket, { roomManager, roomService }) {
+function registerRoomHandlers(io, socket, { roomManager, roomService, shareableOrigins = () => [] }) {
   socket.on('room:create', async (data, callback) => {
     try {
       const roomId = String(data?.roomId || '').trim();
@@ -26,7 +26,8 @@ function registerRoomHandlers(io, socket, { roomManager, roomService }) {
       const characters = roomManager.getCharacters(roomId);
       io.to(roomId).emit('room:user_joined', { room, user, characters, isSaved: game.isSaved });
       io.to(roomId).emit('char:sync_all', { roomId, characters });
-      callback?.({ success: true, room, user, character, characters, map: roomManager.getMapState(roomId), isSaved: game.isSaved, epoch: game.epoch });
+      callback?.({ success: true, room, user, character, characters, map: roomManager.getMapState(roomId), isSaved: game.isSaved, epoch: game.epoch,
+        settings: roomManager.getSettings(roomId), ...(user.role === 'mj' && { customConditions: game.customConditions || [] }) });
     } catch (error) { callback?.({ success: false, error: error.message }); }
   });
   socket.on('room:save', async (data, callback) => {
@@ -37,7 +38,7 @@ function registerRoomHandlers(io, socket, { roomManager, roomService }) {
     } catch (error) { callback?.({ success: false, error: error.message }); }
   });
   socket.on('room:invite', async (data, callback) => {
-    try { callback?.({ success: true, code: await roomService.invite(socket.data.roomId, socket.data.identityId, data?.characterId) }); }
+    try { callback?.({ success: true, code: await roomService.invite(socket.data.roomId, socket.data.identityId, data?.characterId), origins: shareableOrigins() }); }
     catch (error) { callback?.({ success: false, error: error.message }); }
   });
   socket.on('room:revoke', async (data, callback) => {

@@ -15,11 +15,27 @@ Ce document décrit les changements en cours. Les tests utilisent uniquement des
 - Utilisez Node.js 24 pour reproduire la CI, installez avec `npm ci`, puis démarrez avec `npm start`. Copiez `.env.example` vers `.env` et adaptez ses valeurs.
 - `DATA_DIRECTORY` désigne le répertoire privé contenant les campagnes, identités, sauvegardes et médias. Il vaut `./data` par défaut avec `server.js`. Limitez les droits d'accès, maintenez des sauvegardes chiffrées hors machine et testez leur restauration. Ne publiez ni ce répertoire ni `.env`.
 - `ALLOWED_ORIGINS` contient les origines exactes autorisées, séparées par des virgules (par exemple `https://vtt.example.org`, sans slash final). Pour un accès distant, utilisez HTTPS et `SECURE_COOKIES=true` derrière une terminaison TLS correctement configurée. Les cookies Secure ne fonctionnent pas sur une connexion HTTP ordinaire.
+- `ALLOW_LAN=true` (par défaut) accepte en plus une page servie par ce même serveur via une adresse privée : `localhost`, IP privées (10/8, 172.16/12, 192.168/16, 169.254/16, 100.64/10, équivalents IPv6), noms `.local` ou sans domaine. Un site externe et un nom de domaine public restent refusés. Le trafic HTTP local n'est pas chiffré : réservez-le à un réseau de confiance, ou mettez `ALLOW_LAN=false`.
+- `SECURE_COOKIES=true` empêche la session de fonctionner en HTTP, donc par une adresse du réseau local.
 - Restreignez l'accès réseau aux personnes de confiance. La liste d'origines et les cookies ne remplacent pas une politique réseau, des mises à jour ou une revue de sécurité. Ne considérez pas les descriptions historiques du README comme des garanties de sécurité.
+
+## Jouer à distance (tunnel)
+
+Ces commandes viennent de la documentation des outils et n'ont pas été testées avec cette version ; vérifiez-les auprès de leur éditeur.
+
+**Réseau privé (Tailscale)** — chaque joueur installe Tailscale et rejoint le même réseau, ou reçoit un partage de votre machine. Aucun réglage : l'adresse `http://100.x.y.z:3000` affichée au démarrage est acceptée par `ALLOW_LAN` et proposée dans le lien d'invitation. La liaison est chiffrée par Tailscale.
+
+**Adresse publique (Cloudflare Tunnel)** — les joueurs n'installent rien.
+
+1. Lancez `cloudflared tunnel --url http://localhost:3000` et notez l'adresse `https://….trycloudflare.com`.
+2. Dans `.env`, mettez `ALLOWED_ORIGINS=https://….trycloudflare.com` et `SECURE_COOKIES=true`, puis redémarrez Foundry Lite.
+3. Le MJ ouvre lui aussi cette adresse, puis invite ses joueurs.
+
+L'adresse gratuite change à chaque lancement du tunnel, et l'identité de chacun est liée à l'adresse : conservez les codes de récupération, ou utilisez un tunnel nommé avec votre domaine. L'adresse étant publique, arrêtez le tunnel après la partie.
 
 ## Identité et invitations
 
-L'application utilise une identité sans compte traditionnel : une session est créée automatiquement et associée à un cookie. Le code de récupération est sensible : conservez-le dans un gestionnaire de secrets, ne le partagez pas et ne le publiez pas. Une récupération renouvelle le code et les sessions ; l'effacement des données du navigateur sans code de récupération peut empêcher de retrouver l'identité. Les invitations de salle passent par l'événement Socket.IO `room:invite` ; une invitation est un secret à transmettre de manière privée, pas une preuve d'identité indépendante. Vérifiez le flux utilisateur avant tout déploiement.
+L'application utilise une identité sans compte traditionnel : une session est créée automatiquement et associée à un cookie. Le code de récupération est sensible : conservez-le dans un gestionnaire de secrets, ne le partagez pas et ne le publiez pas. Une récupération renouvelle le code et les sessions ; l'effacement des données du navigateur sans code de récupération peut empêcher de retrouver l'identité. Les invitations de salle passent par l'événement Socket.IO `room:invite` ; une invitation est un secret à transmettre de manière privée, pas une preuve d'identité indépendante. Le lien d'invitation place le code dans le fragment de l'adresse (`#…`), que le navigateur n'envoie pas au serveur et que la page retire aussitôt.
 
 ## Sauvegarde, export et migration
 

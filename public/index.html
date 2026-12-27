@@ -234,6 +234,7 @@
               <button type="button" id="map-tool-trap-snare" data-map-tool="trap-snare" class="menu-item map-tool-btn"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-trap"></use></svg><span>Mâchoires<small>DD 13, 6 dégâts, entravé</small></span><kbd data-shortcut="mj.3.1"></kbd></button>
               <button type="button" id="map-tool-trap-poison-dart" data-map-tool="trap-poison-dart" class="menu-item map-tool-btn"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-dart"></use></svg><span>Fléchettes<small>DD 14, 4 dégâts, empoisonné</small></span><kbd data-shortcut="mj.3.2"></kbd></button>
               <button type="button" id="map-tool-trap-secret-passage" data-map-tool="trap-secret-passage" class="menu-item map-tool-btn"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-secret"></use></svg><span>Passage secret<small>DD 13</small></span><kbd data-shortcut="mj.3.3"></kbd></button>
+              <button type="button" id="map-tool-note" data-map-tool="note" class="menu-item map-tool-btn"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-note"></use></svg><span>Note du MJ<small>Jamais transmise aux joueurs</small></span></button>
               <hr>
               <button type="button" id="btn-open-traps-modal" class="menu-item"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-menu"></use></svg><span>Gérer les pièges<small>Difficulté, révélation, réarmement</small></span><kbd data-shortcut="mj.3.5"></kbd></button>
               <button type="button" id="map-tool-trap-delete" data-map-tool="trap-delete" class="menu-item map-tool-btn"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-eraser"></use></svg><span>Retirer un piège</span><kbd data-shortcut="mj.3.4"></kbd></button>
@@ -361,13 +362,17 @@
   <!-- Panneau de table : tour, héros, journal -->
   <aside class="dock" id="dock" aria-label="Table">
     <section class="turn" id="map-turn-banner">
-      <div class="turn-head"><small id="turn-round-badge">Manche 1</small><span id="turn-active-name">Combat non lancé</span><small id="turn-d20-badge" class="hidden"></small></div>
+      <div class="turn-head"><small id="turn-round-badge">Manche 1</small><span id="turn-active-name">Exploration libre</span><small id="turn-d20-badge" class="hidden"></small></div>
       <div class="turn-actions">
         <button type="button" id="btn-finish-my-turn" class="btn btn-primary btn-s hidden">Finir mon tour</button>
-        <button type="button" id="btn-next-turn" class="btn btn-gm btn-s gm-only">Tour suivant</button>
-        <button type="button" id="btn-roll-initiative" class="btn btn-s gm-only">Lancer l’initiative</button>
+        <button type="button" id="btn-previous-turn" class="btn btn-s btn-square gm-only in-combat" aria-label="Revenir au combattant précédent" title="Tour précédent"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-left"></use></svg></button>
+        <button type="button" id="btn-next-turn" class="btn btn-gm btn-s gm-only in-combat">Tour suivant</button>
+        <button type="button" id="btn-roll-initiative" class="btn btn-s gm-only out-of-combat">Lancer l’initiative</button>
+        <button type="button" id="btn-pause-movement" class="btn btn-s btn-square gm-only" aria-pressed="false"></button>
       </div>
+      <p id="movement-paused" class="turn-paused hidden" role="status">Déplacements des joueurs suspendus.</p>
     </section>
+    <section class="initiative hidden" id="initiative-panel" aria-label="Ordre d’initiative"></section>
     <div class="party" id="party-list"></div>
     <section class="log" aria-label="Journal de table">
       <div class="log-filter"><div class="segments" role="group" aria-label="Filtrer le journal"><button type="button" data-log-filter="" class="is-active">Tout</button><button type="button" data-log-filter="only-chat">Messages</button><button type="button" data-log-filter="only-rolls">Jets</button></div></div>
@@ -377,10 +382,16 @@
           <label for="dice-target-select">Jet pour</label>
           <select id="dice-target-select" class="input"><option value="all">Toute la table</option></select>
         </div>
-        <div class="dice gm-only" id="mj-quick-dice-bar"><button type="button" class="die" data-quick-dice="1d4" aria-label="Lancer un d4"><svg viewBox="0 0 42 42" aria-hidden="true"><path d="M21 3L40 37H2z"/></svg><span>4</span></button><button type="button" class="die" data-quick-dice="1d6" aria-label="Lancer un d6"><svg viewBox="0 0 42 42" aria-hidden="true"><path d="M5 5h32v32H5z"/></svg><span>6</span></button><button type="button" class="die" data-quick-dice="1d8" aria-label="Lancer un d8"><svg viewBox="0 0 42 42" aria-hidden="true"><path d="M21 1l18 20-18 20L3 21z"/></svg><span>8</span></button><button type="button" class="die" data-quick-dice="1d10" aria-label="Lancer un d10"><svg viewBox="0 0 42 42" aria-hidden="true"><path d="M21 1l19 15v9L21 41 2 25v-9z"/></svg><span>10</span></button><button type="button" class="die" data-quick-dice="1d12" aria-label="Lancer un d12"><svg viewBox="0 0 42 42" aria-hidden="true"><path d="M21 1l12 4 8 11v10l-8 11-12 4-12-4L1 26V16L9 5z"/></svg><span>12</span></button><button type="button" class="die" data-quick-dice="1d20" aria-label="Lancer un d20"><svg viewBox="0 0 42 42" aria-hidden="true"><path d="M21 1l18 10v20L21 41 3 31V11z"/></svg><span>20</span></button><button type="button" class="die" data-quick-dice="1d100" aria-label="Lancer un d100"><svg viewBox="0 0 42 42" aria-hidden="true"><path d="M21 2a19 19 0 1 0 .1 0z"/></svg><span>%</span></button></div>
+        <div class="dice" id="quick-dice-bar"><button type="button" class="die" data-quick-dice="1d4" aria-label="Lancer un d4"><svg viewBox="0 0 42 42" aria-hidden="true"><path d="M21 3L40 37H2z"/></svg><span>4</span></button><button type="button" class="die" data-quick-dice="1d6" aria-label="Lancer un d6"><svg viewBox="0 0 42 42" aria-hidden="true"><path d="M5 5h32v32H5z"/></svg><span>6</span></button><button type="button" class="die" data-quick-dice="1d8" aria-label="Lancer un d8"><svg viewBox="0 0 42 42" aria-hidden="true"><path d="M21 1l18 20-18 20L3 21z"/></svg><span>8</span></button><button type="button" class="die" data-quick-dice="1d10" aria-label="Lancer un d10"><svg viewBox="0 0 42 42" aria-hidden="true"><path d="M21 1l19 15v9L21 41 2 25v-9z"/></svg><span>10</span></button><button type="button" class="die" data-quick-dice="1d12" aria-label="Lancer un d12"><svg viewBox="0 0 42 42" aria-hidden="true"><path d="M21 1l12 4 8 11v10l-8 11-12 4-12-4L1 26V16L9 5z"/></svg><span>12</span></button><button type="button" class="die" data-quick-dice="1d20" aria-label="Lancer un d20"><svg viewBox="0 0 42 42" aria-hidden="true"><path d="M21 1l18 10v20L21 41 3 31V11z"/></svg><span>20</span></button><button type="button" class="die" data-quick-dice="1d100" aria-label="Lancer un d100"><svg viewBox="0 0 42 42" aria-hidden="true"><path d="M21 2a19 19 0 1 0 .1 0z"/></svg><span>%</span></button></div>
         <input type="hidden" id="chat-sender" value="Maître du Jeu">
+        <div class="compose-line">
+          <button type="button" id="btn-dice-tray" class="link" aria-expanded="false" aria-controls="dice-tray">Composer un jet</button>
+          <label for="chat-whisper">Écrire à</label>
+          <select id="chat-whisper" class="input" title="Un message privé n’est lu que par son destinataire. Le MJ ne voit pas ceux échangés entre joueurs."></select>
+        </div>
+        <section id="dice-tray" class="tray hidden" aria-label="Composer un jet"></section>
         <form id="chat-form">
-          <input type="text" id="chat-input" class="input" autocomplete="off" aria-label="Message" placeholder="Écrire à la table">
+          <input type="text" id="chat-input" class="input" autocomplete="off" aria-label="Message" placeholder="Message, ou /r 1d20+3">
           <button type="submit" id="btn-chat-send" class="btn btn-primary">Envoyer</button>
         </form>
       </div>
@@ -421,6 +432,8 @@
         <div class="field"><span class="label">Symbole</span><div class="icon-choices" id="monster-icon-presets"><button type="button" data-icon="👹" class="btn-preset-icon is-active" aria-label="Démon" title="Démon"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-imp"></use></svg></button><button type="button" data-icon="💀" class="btn-preset-icon" aria-label="Mort-vivant" title="Mort-vivant"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-skull"></use></svg></button><button type="button" data-icon="🐺" class="btn-preset-icon" aria-label="Loup" title="Loup"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-wolf"></use></svg></button><button type="button" data-icon="🕷️" class="btn-preset-icon" aria-label="Araignée" title="Araignée"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-spider"></use></svg></button><button type="button" data-icon="🐉" class="btn-preset-icon" aria-label="Dragon" title="Dragon"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-dragon"></use></svg></button><button type="button" data-icon="🧟" class="btn-preset-icon" aria-label="Squelette" title="Squelette"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-skeleton"></use></svg></button><button type="button" data-icon="🦇" class="btn-preset-icon" aria-label="Chauve-souris" title="Chauve-souris"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-bat"></use></svg></button><button type="button" data-icon="🧌" class="btn-preset-icon" aria-label="Troll" title="Troll"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-troll"></use></svg></button><button type="button" data-icon="👻" class="btn-preset-icon" aria-label="Spectre" title="Spectre"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-ghost"></use></svg></button></div></div>
         <div class="field"><label for="monster-icon-input">Ou un autre symbole</label><input type="text" id="monster-icon-input" class="input" maxlength="4"><p class="hint">Une lettre, un chiffre ou un émoji.</p></div>
         <div class="cols"><div class="field"><label for="monster-hp-input">Points de vie</label><input type="number" id="monster-hp-input" class="input" min="1" value="15" required></div><div class="field"><label for="monster-max-hp-input">Maximum</label><input type="number" id="monster-max-hp-input" class="input" min="1" value="15" required></div></div>
+        <div class="cols"><div class="field"><label for="monster-size-input">Taille</label><select id="monster-size-input" class="input"><option value="25">Petite</option><option value="40" selected>Moyenne</option><option value="90">Grande (2 cases)</option><option value="140">Énorme (3 cases)</option><option value="190">Gigantesque (4 cases)</option></select></div><div class="field"><label for="monster-init-input">Modificateur d’initiative</label><input type="number" id="monster-init-input" class="input" min="-20" max="20" value="0"></div></div>
+        <div class="field"><label for="monster-image-input">Illustration (facultatif)</label><input type="file" id="monster-image-input" class="input" accept="image/png,image/jpeg,image/webp"></div>
         <div class="field"><span class="label">Couleur du pion</span><div class="swatches" id="monster-color-presets"><button type="button" data-color="#dc2626" class="swatch-button is-active" style="--hero:#dc2626" aria-label="Rouge" title="Rouge"></button><button type="button" data-color="#9333ea" class="swatch-button" style="--hero:#9333ea" aria-label="Violet" title="Violet"></button><button type="button" data-color="#16a34a" class="swatch-button" style="--hero:#16a34a" aria-label="Vert" title="Vert"></button><button type="button" data-color="#ea580c" class="swatch-button" style="--hero:#ea580c" aria-label="Orange" title="Orange"></button><button type="button" data-color="#475569" class="swatch-button" style="--hero:#475569" aria-label="Gris" title="Gris"></button></div><input type="hidden" id="monster-color-input" value="#dc2626"></div></div>
       <footer class="modal-foot"><button type="button" id="btn-cancel-monster" class="btn">Annuler</button><button type="submit" class="btn btn-primary">Placer sur la carte</button></footer></form>
     </div>
@@ -448,7 +461,7 @@
       <header class="modal-head"><div><h2>États</h2></div><button type="button" id="btn-close-modal-conditions" class="btn-icon" aria-label="Fermer" data-close><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-close"></use></svg></button></header>
       <div class="modal-body"><div class="field"><label for="modal-conditions-token-select">Pion</label><select id="modal-conditions-token-select" class="input"></select></div>
         <div><div class="sub-head"><h3>En cours</h3><button type="button" id="btn-modal-clear-conditions" class="link">Tout retirer</button></div><div id="modal-conditions-active-list" class="rows"></div></div>
-        <div><div class="sub-head"><h3>Ajouter</h3><label class="inline">Durée <select id="modal-condition-duration-select" class="input input-s"><option value="1">1 tour</option><option value="2">2 tours</option><option value="3" selected>3 tours</option><option value="5">5 tours</option></select></label></div><div id="modal-conditions-catalogue-grid" class="rows"></div></div></div>
+        <div><div class="sub-head"><h3>Ajouter</h3><label class="inline">Durée <select id="modal-condition-duration-select" class="input input-s"><option value="1">1 tour</option><option value="2">2 tours</option><option value="3" selected>3 tours</option><option value="5">5 tours</option><option value="10">10 tours</option><option value="0">Sans limite</option></select></label></div><div id="modal-conditions-catalogue-grid" class="rows"></div></div></div>
       
     </div>
   </div>
@@ -572,5 +585,7 @@
 
   <script src="/js/app.js"></script>
   <script src="/js/features/campaign-ui.js"></script>
+  <script src="/js/features/combat-ui.js"></script>
+  <script src="/js/features/table-ui.js"></script>
 </body>
 </html>

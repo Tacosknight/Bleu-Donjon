@@ -43,7 +43,8 @@ class RoomService {
     if (!member) throw new Error('Une invitation est nécessaire pour rejoindre cette campagne.');
     let room = this.rooms.get(roomId);
     if (!room) { room = { id: roomId, users: [] }; this.rooms.set(roomId, room); }
-    const user = { socketId, identityId, username, role: member.role, joinedAt: new Date().toISOString() };
+    // memberId désigne un participant sans révéler son identité privée.
+    const user = { socketId, identityId, memberId: hash(`${roomId}:${identityId}`).slice(0, 16), username, role: member.role, joinedAt: new Date().toISOString() };
     room.users = room.users.filter(u => u.socketId !== socketId);
     room.users.push(user);
     return { room, user };

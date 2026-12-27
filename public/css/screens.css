@@ -241,6 +241,25 @@ body:not(.is-joined) .dock, body.dock-closed .dock, body[data-view='create-char'
 .turn-actions { display: flex; gap: 8px; margin-top: 10px; }
 .turn-actions .btn { flex: 1; }
 
+.turn-actions .btn-square { flex: none; width: 34px; padding: 0; }
+.turn-actions [aria-pressed='true'] { background: var(--gm); color: var(--ink); }
+.turn-paused { margin-top: 10px; padding: 6px 10px; border: 1px solid var(--ink); background: var(--gm); font-size: var(--text-s); font-weight: 600; }
+
+/* Ordre d'initiative */
+.initiative { display: flex; flex: 0 1 auto; flex-direction: column; min-height: 124px; max-height: 42%; border-bottom: var(--line-strong); }
+.initiative-list { overflow: auto; }
+.initiative-entry { display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 2px 10px; padding: 6px 14px 6px 8px; border-left: 6px solid var(--hero); }
+.initiative-entry + .initiative-entry { border-top: var(--line); }
+.initiative-entry.is-turn { background: var(--gm); }
+.initiative-entry > .icon { width: 24px; height: 24px; grid-row: span 2; }
+.initiative-name { overflow: hidden; padding: 0; border: 0; background: none; color: inherit; font-weight: 700; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+button.initiative-name:hover { text-decoration: underline; text-underline-offset: 3px; }
+.initiative-roll { font: 400 var(--title-s) / 1 var(--font-title); }
+.initiative-line { display: flex; grid-column: 2 / -1; align-items: center; gap: 2px; min-height: 20px; font-size: var(--text-s); white-space: nowrap; }
+.initiative-line .gauge { flex: 1; height: 6px; }
+.initiative-line > span:not(.push) { margin: 0 6px; }
+.initiative-foot { display: flex; flex: none; justify-content: space-between; padding: 7px 14px; border-top: var(--line); }
+
 .party { border-bottom: var(--line-strong); }
 .party:empty { display: none; }
 .party-row {
@@ -288,6 +307,24 @@ body:not(.is-joined) .dock, body.dock-closed .dock, body[data-view='create-char'
 .dice-target { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: var(--text-s); }
 .dice-target label { font-weight: 600; white-space: nowrap; }
 .dice-target .input { min-height: 32px; padding: 3px 8px; }
+
+.compose-line { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: var(--text-s); }
+.compose-line .link { margin-right: auto; white-space: nowrap; }
+.compose-line label { font-weight: 600; white-space: nowrap; }
+.compose-line .input { flex: 0 1 128px; width: auto; min-width: 0; min-height: 32px; padding: 3px 6px; }
+.whisper-to { font-style: italic; }
+.roll-detail .roll-label { font-size: var(--text-m); }
+.roll-secret { display: block; font-size: inherit; font-style: italic; }
+
+/* Composeur de jets : s'ouvre au-dessus de la saisie, par-dessus le journal */
+.compose { position: relative; }
+.tray { position: absolute; z-index: 30; right: 0; bottom: 100%; left: 0; display: grid; gap: 12px; max-height: 58dvh; padding: 14px; border-top: var(--line-strong); background: var(--pale); box-shadow: var(--float); overflow: auto; }
+.tray .segments .btn { min-height: 32px; padding: 3px 2px; border-radius: 0; border-width: 0; }
+.tray .segments .btn + .btn { border-left: var(--line-strong); }
+.tray .input { min-height: 34px; padding: 4px 8px; }
+.tray-status { font-weight: 600; }
+.tray-status:empty { display: none; }
+.tray .dialog-row small { display: block; color: var(--ink-soft); font-size: var(--text-s); }
 
 /* Créer un héros ---------------------------------------------------------- */
 .create { display: grid; grid-template-columns: minmax(0, 46rem) minmax(320px, 26rem); justify-content: center; gap: 0 56px; padding: 32px 32px 64px; }

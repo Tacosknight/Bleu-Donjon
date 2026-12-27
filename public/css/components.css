@@ -156,6 +156,13 @@ kbd {
 .dialog-status { min-height: 1.45em; font-weight: 600; }
 .dialog-body { display: grid; gap: 14px; margin: 4px 0 20px; }
 .dialog-body > .btn { justify-self: start; }
+.dialog-body .segments .btn { min-height: 34px; padding: 3px 6px; border-width: 0; border-radius: 0; }
+.dialog-body .segments .btn + .btn { border-left: var(--line-strong); }
+.dialog-copies { display: flex; align-items: end; gap: 8px; }
+.dialog-copies .field { width: 6rem; }
+textarea.input { resize: vertical; }
+input[type='color'].input { width: 5rem; padding: 3px; }
+#modal-conditions-catalogue-grid + .btn { margin-top: 12px; }
 .dialog-list { display: grid; margin: 0; padding: 0; list-style: none; }
 .dialog-list > li { padding: 7px 0; border-bottom: var(--line); font-size: var(--text-s); }
 .dialog-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

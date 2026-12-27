@@ -37,8 +37,8 @@
     wrapper.append(control);
     return { wrapper, control };
   };
-  const emit = (event, data = {}) => new Promise((resolve, reject) => {
-    if (!CURRENT_ROOM || CURRENT_ROLE !== 'mj' || !socket.connected) return reject(new Error('Connexion MJ requise.'));
+  const ask = (event, data = {}) => new Promise((resolve, reject) => {
+    if (!CURRENT_ROOM || !socket.connected) return reject(new Error('Connexion requise.'));
     const timer = setTimeout(() => reject(new Error('Le serveur ne répond pas.')), 10000);
     socket.emit(event, { roomId: CURRENT_ROOM, ...data }, (response) => {
       clearTimeout(timer);
@@ -46,6 +46,10 @@
       else resolve(response);
     });
   });
+  const emit = async (event, data) => {
+    if (CURRENT_ROLE !== 'mj') throw new Error('Connexion MJ requise.');
+    return ask(event, data);
+  };
   const run = (status, action) => async () => {
     status.textContent = '';
     try { await action(); } catch (error) { status.textContent = error.message || 'Une erreur est survenue.'; }
@@ -66,6 +70,8 @@
     box.showModal();
     return { box, body, status };
   };
+  // Partagés avec les autres modules d'interface.
+  window.VttUI = { el, button, field, selectField, dialog, ask, emit, run };
   const activeScene = () => {
     const { scenes: _sceneSummaries, ...scene } = tacticalMapState;
     scene.id = tacticalMapState.activeSceneId;
@@ -78,6 +84,15 @@
   };
 
   function initLogin() {
+    // Lien d'invitation : le secret reste dans le fragment, jamais envoyé au serveur par l'URL.
+    const link = new URLSearchParams(location.hash.slice(1));
+    if (link.get('invitation')) {
+      document.getElementById('roomId').value = link.get('campagne') || '';
+      document.getElementById('campaign-invitation').value = link.get('invitation');
+      history.replaceState(null, '', location.pathname);
+      document.getElementById('invitation-hint').textContent = 'Invitation reçue : choisissez votre pseudo puis rejoignez la table.';
+      document.getElementById('username')?.focus();
+    }
     document.getElementById('btn-recover')?.addEventListener('click', () => {
       const d = dialog('Récupérer mon identité');
       const code = field('Code de récupération');
@@ -243,7 +258,26 @@
         const code = field('Code d’invitation');
         code.control.value = response.code;
         code.control.readOnly = true;
-        d.body.append(el('p', 'Transmettez ce code au joueur par un canal privé.'), code.wrapper);
+        const link = field('Lien d’invitation');
+        link.control.readOnly = true;
+        const onLocalhost = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+        const origins = onLocalhost && response.origins?.length ? response.origins : [location.origin];
+        const setLink = origin => { link.control.value = `${origin}/#${new URLSearchParams({ campagne: CURRENT_ROOM, invitation: response.code })}`; };
+        setLink(origins[0]);
+        d.body.append(el('p', 'Transmettez ce lien au joueur par un canal privé. Il sert une seule fois et expire dans 24 heures.'));
+        if (origins.length > 1) {
+          const address = selectField('Adresse du serveur', origins.map(origin => [origin, origin]));
+          address.control.addEventListener('change', () => setLink(address.control.value));
+          d.body.append(address.wrapper);
+        }
+        if (onLocalhost && !response.origins?.length) d.body.append(el('p', 'Aucune adresse réseau détectée : ce lien ne fonctionne que sur cet ordinateur.', 'hint'));
+        d.body.append(link.wrapper, button('Copier le lien', async () => {
+          link.control.select();
+          // navigator.clipboard est absent en HTTP hors localhost.
+          let copied = false;
+          try { await navigator.clipboard.writeText(link.control.value); copied = true; } catch { copied = document.execCommand('copy'); }
+          d.status.textContent = copied ? 'Lien copié.' : 'Copie impossible : sélectionnez le lien et copiez-le.';
+        }), code.wrapper);
       })();
     };
     const exportGame = () => {

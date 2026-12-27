@@ -64,7 +64,7 @@ L'application assure une synchronisation multijoueur en temps réel via WebSocke
 #### 2. Création de Héros & Suivi d'Équipe
 - **Dix lignées et races jouables :** Humain, Elfe, Nain, Demi-Orc, Halfelin, Drakéide, Tieffelin, Gnome, Gobelin, Demi-Elfe (modificateurs de points de vie, d'énergie, vision dans le noir et passifs d'ascendance).
 - **Six classes équilibrées :** Guerrier, Mage, Voleur, Clerc, Rôdeur, Paladin.
-- **Attribution des caractéristiques (FOR, DEX, INT, CHA) :** Point Buy (20 points) ou tirage aléatoire 3d6 certifié par le serveur.
+- **Attribution des caractéristiques (FOR, DEX, INT, CHA) :** Point Buy (20 points) ou tirage aléatoire d'une répartition valide des 20 points, fait par le serveur.
 - **Titres d'origine dynamiques :** 23 statuts sociaux combinés à 27 concepts abstraits (ex. *« Fossoyeur des cendres »*, *« Héraut de la flamme noire »*).
 - **Tableau de bord d'équipe en direct :** Suivi en temps réel des jauges, inventaires et altérations avec commandes rapides pour le MJ (`-5`, `-1`, `+1`, `+5`).
 - **Gestion d'inventaire avec compression :** Téléversement d'illustrations d'objets avec conversion Canvas WebP locale.
@@ -72,12 +72,21 @@ L'application assure une synchronisation multijoueur en temps réel via WebSocke
 #### 3. La Taverne & Moteur de Dés Runiques
 - **Journal commun :** Messages et jets de dés triés par heure, filtrables, visibles à côté de la carte, de l'équipe et de l'enquête.
 - **Dés polyédriques runiques :** d4, d6, d8, d10, d12, d20, d100.
-- **Interpréteur de commandes textuelles :** Support complet `/r` et `/roll` (ex. `/roll 2d6+3`).
+- **Composeur de jets (« Composer un jet », dans le panneau de table) :** formule composée au clic, avantage et désavantage, jets nommés et enregistrés pour chaque participant.
+- **Formules composées :** `/r 1d20+1d4+2`, `/r 2d20kh1+5` (avantage), `/r 2d20kl1` (désavantage), `/r 4d6dl1`. `kh`/`kl` gardent les meilleurs/pires dés, `dh`/`dl` les retirent. 100 dés au plus.
+- **Visibilité d'un jet :** toute la table, lanceur et MJ, ou MJ seulement (le lanceur ne connaît pas le résultat). Le serveur choisit les destinataires. Le mode choisi vaut aussi pour `/r` et les dés du panneau, qui l'affiche.
+- **Chuchotements :** menu « Écrire à » ou `/w Nom message` (`/w mj message`). Le MJ ne voit pas ceux échangés entre joueurs.
+- **Tirage cryptographique :** générateur `crypto` de Node.js, côté serveur.
 - **Effets cinématographiques d20 :** Le dé roule au centre de l'écran des joueurs ; il devient blanc avec des confettis sur un 20 naturel, rouge sur un 1 naturel.
 
 #### 4. Carte Tactique & Moteur Canvas Avancé
 * **Déplacement fluide sans grille bloquante :** Glisser-déposer naturel des pions avec échelle métrique continue (1 case = 1.5 m = 50 px).
-* **Contrôle d'autorité et tours de combat :** Les joueurs déplacent uniquement leur héros et pendant leur tour actif ; le MJ conserve le contrôle absolu sur tous les pions.
+* **Contrôle d'autorité et tours de combat :** Hors combat, les joueurs explorent librement avec leur héros ; en combat, ils le déplacent pendant leur tour. Le MJ déplace tous les pions sans limite de vitesse (`Maj` maintenue : à travers les murs).
+* **Initiative commune :** Héros (DEX) et créatures (modificateur propre) partagent un ordre conservé d'une manche à l'autre. Le MJ corrige les valeurs, réordonne, retire, revient au tour précédent ou termine le combat.
+* **Pions modifiables :** Clic droit du MJ sur un pion pour changer PV, nom, taille, illustration, verrouiller sa position, le dupliquer (créatures, 20 copies numérotées au plus) ou le retirer.
+* **Barres de PV** sur les pions et dans l'ordre d'initiative ; bouton cible pour centrer la vue sur un combattant.
+* **Notes du MJ :** menu « Objets & PNJ » → « Note du MJ ». Elles ne sont jamais transmises aux joueurs.
+* **Réglages de campagne :** le MJ active ou coupe séparément vitesse, pièges, dégâts et vision, masque les PV des créatures ou suspend les déplacements (« Pause »).
 * **Moteur Ghost Pathing & Périmètre de mouvement délimité :**
   * Ligne de visée directe avec encoches métriques tous les 1.5 m.
   * Périmètre de mouvement calculé dynamiquement (vitesse de base, traits raciaux, terrains difficiles, état au sol).
@@ -92,14 +101,14 @@ L'application assure une synchronisation multijoueur en temps réel via WebSocke
 - **Torches héroïques portatives :** Rayon lumineux de 12 m activable par chaque héros (`T` ou bouton d'interface).
 - **Foyers lumineux & Braseros fixes (MJ) :** Dépôt libre de braseros de 12 m sur la carte (`L`) avec suppression au clic droit.
 - **Exploration persistante du brouillard :** Les zones explorées restent visibles en mémoire pour les aventuriers.
-- **Pinceaux de brouillard pour le MJ :** Révélation au rectangle (`F`), masquage au cercle (`H`), ou réinitialisation globale (`Shift + F`).
+- **Pinceaux de brouillard pour le MJ :** Révélation au rectangle (`F`), masquage au rectangle (`H`), ou réinitialisation globale (`Shift + F`).
 
 #### 6. Murs, Gouffres & Portes Interactives
 - **Murs de pierre (`W`) :** Segments opaques bloquant à la fois le regard et le passage physique.
 - **Gouffres & Failles (`G`) :** Précipices infranchissables pour les pions, mais transparents à la ligne de vue et à la lumière.
 - **Portes interactives (`D`) :**
   * Passages ouvrables et fermables au clic par le MJ ou par les joueurs à portée (< 2m / 120 px, touche `E`).
-  * Verrouillage à double tour par le MJ (clic droit) empêchant l'ouverture sans crochetage ou clé.
+  * Verrouillage à double tour par le MJ (clic droit) empêchant l'ouverture par les joueurs.
 - **Aimantation intelligente (Snapping) :** Jonction automatique des sommets des murs pour clore facilement des salles.
 - **Outil de démolition (`X`) :** Destruction rapide de n'importe quel segment.
 
@@ -109,16 +118,17 @@ L'application assure une synchronisation multijoueur en temps réel via WebSocke
   * Flammes (`5`) : 4 dégâts continus + statut Brûlé.
   * Poison (`6`) : 3 dégâts continus + statut Empoisonné.
   * Acide (`7`) : 5 dégâts corrosifs immédiats.
+- **Zones réglables :** clic droit du MJ pour changer nom, dégâts (nombre ou formule comme `2d6+1`) et état infligé.
 - **Dissipation de zone (`8`) :** Retrait d'un clic d'une surface d'effet.
 
 #### 8. Pièges & Secrets Détectables
 - **Mécanismes dissimulés :** Fosse secrète (`Shift + 1`, DD 12), Mâchoires d'acier (`Shift + 2`, DD 13), Fléchettes empoisonnées (`Shift + 3`, DD 14), Passage secret (`Shift + 4`, DD 13).
 - **Perception Passive automatique :** Si la perception passive d'un aventurier atteint le Degré de Difficulté (DD) du piège alors qu'il se trouve dans son champ de vision, le mécanisme est automatiquement révélé.
 - **Déclenchement physique :** Si un pion franchit la case d'un piège dissimulé, son mouvement est immédiatement interrompu et l'alerte retentit.
-- **Panneau d'administration des pièges (`K`) :** Inspection, révélation manuelle, désamorçage ou réarmement par le MJ.
+- **Panneau d'administration des pièges (`K`, ou clic droit sur un piège) :** Nom, difficulté, dégâts, état infligé, révélation manuelle, désamorçage ou réarmement par le MJ.
 
 #### 9. Conditions & Altérations d'État
-- **Règles 5e intégrées :**
+- **États inspirés de la 5e édition :**
   * *Aveuglé (Blinded) :* Champ de vision réduit à 0 case, écran plongé dans les ténèbres.
   * *Entravé (Restrained) :* Vitesse de déplacement bloquée à 0 m.
   * *Endormi (Asleep) :* Vitesse bloquée à 0 m, impossible d'agir.
@@ -126,6 +136,7 @@ L'application assure une synchronisation multijoueur en temps réel via WebSocke
   * *Brûlé (Burning) :* Dégâts réguliers de feu.
   * *Empoisonné (Poisoned) :* Affaiblissement toxique continu.
   * *Invisible :* Pion masqué pour les autres joueurs, rendu en semi-transparence (`alpha 0.45`) pour le MJ et le propriétaire.
+- **États personnalisés :** nom, icône, couleur et description au choix du MJ ; durée en tours ou sans limite.
 - **Panneau d'administration (`A`) :** Application, retrait et décompte automatique de durée en rounds.
 
 #### 10. Gestionnaire de Scènes & Téléporteurs (Donjons Multi-Niveaux)
@@ -133,7 +144,7 @@ L'application assure une synchronisation multijoueur en temps réel via WebSocke
 - **Préchargement complet (Preload) :** Possibilité de précharger toutes les scènes et étages du donjon en arrière-plan pour éliminer tout temps de chargement lors des transitions.
 - **Téléporteurs & Escaliers interactifs (`Shift + T`) :**
   * Pose de bornes de transition au sol (escaliers descendants, portails arcaniques, trappes).
-  * Déclenchement automatique lorsque le pion d'un joueur franchit le seuil du téléporteur : transition immédiate de toute la table vers la scène cible aux coordonnées définies.
+  * Déclenchement par le serveur lorsque le pion d'un joueur entre dans la zone du téléporteur, même si celui-ci reste invisible aux joueurs : transition immédiate de toute la table vers la scène cible aux coordonnées définies.
   * Démantèlement d'escalier via l'outil dédié (`Shift + X`).
 
 #### 11. Volet Ancré des Raccourcis Clavier Tactiques
@@ -154,7 +165,7 @@ L'application assure une synchronisation multijoueur en temps réel via WebSocke
 - **Mode Éphémère vs Permanent :**
   * *Éphémère (~5 secondes) :* Le trait disparaît tout seul avec fondu arcanique progressif.
   * *Permanent :* Le croquis reste ancré sur la carte jusqu'à son effacement.
-- **Gomme à craie (`Shift + Q`) :** Suppression au clic des traits permanents.
+- **Gomme à craie (`Shift + Q`) :** Chacun efface ses propres traits permanents ; le MJ efface tous les traits.
 - **Signaux d'attention lumineux (Pings, `Alt + Clic` ou `I`) :** Halo lumineux animé avec ondes sonores et badge de l'émetteur pour désigner un élément en une seconde.
 
 #### 14. Fiches de PNJ & Objets Personnalisables "Bac à Sable"
@@ -186,6 +197,8 @@ L'application assure une synchronisation multijoueur en temps réel via WebSocke
 │   │   ├── app.js              # Moteur Canvas, Ghost Pathing, Web Audio, Socket.io, raccourcis
 │   │   ├── features/
 │   │   │   ├── campaign-ui.js  # Menu Campagne et ses fenêtres
+│   │   │   ├── combat-ui.js    # Initiative et éditeur de pion
+│   │   │   ├── table-ui.js     # Jets, messages privés, réglages, éditeurs du MJ
 │   │   │   └── icons.js        # Pictogrammes SVG
 │   │   └── vendor/
 │   │       └── confetti.js     # canvas-confetti
@@ -193,7 +206,7 @@ L'application assure une synchronisation multijoueur en temps réel via WebSocke
 │   └── index.html              # Vue unique SPA (écrans et fenêtres)
 ├── src/
 │   ├── config/
-│   │   └── multer.js           # Configuration Multer (WebP, PNG, JPEG, SVG)
+│   │   └── multer.js           # Configuration Multer (WebP, PNG, JPEG)
 │   ├── data/
 │   │   └── rpgRules.js         # Règles, équilibrages et tables de statistiques
 │   ├── routes/
@@ -209,7 +222,6 @@ L'application assure une synchronisation multijoueur en temps réel via WebSocke
 │   │   └── index.js            # Routeur principal Socket.io
 │   └── state/
 │       └── RoomManager.js      # Gestionnaire d'état temps réel avec écriture différée
-├── nodemon.json                # Exclusion de data/ et uploads/
 ├── package.json
 └── server.js                   # Point d'entrée HTTP Express et Socket.io
 ```
@@ -219,7 +231,7 @@ L'application assure une synchronisation multijoueur en temps réel via WebSocke
 ### Prérequis et Installation
 
 #### Prérequis
-- **Node.js** (version 18.x ou supérieure / v18.x or higher) — *npm est automatiquement inclus avec l'installateur officiel.*
+- **Node.js** (version 20.9 ou supérieure / v20.9 or higher) — *npm est automatiquement inclus avec l'installateur officiel.*
 - Navigateur moderne prenant en charge WebSockets, Canvas 2D et Web Audio API.
 
 ---
@@ -276,6 +288,13 @@ Après avoir cloné ou téléchargé le projet :
 
 Accès à l'application : [http://localhost:3000](http://localhost:3000)
 
+#### Inviter des joueurs
+1. Au démarrage, le serveur affiche les adresses à partager sur le réseau local (ex. `http://192.168.1.10:3000`). Autorisez Node.js dans le pare-feu si l'on vous le demande.
+2. Dans la table, le MJ clique sur **Inviter** et envoie le lien : il sert une seule fois et expire après 24 heures. Une table accueille un MJ et quatre joueurs.
+3. Pour jouer à distance, suivez le [guide de tunnel](docs/OPERATIONS.md#jouer-à-distance-tunnel).
+
+Aucune ressource n'est chargée depuis Internet : une table locale fonctionne hors ligne.
+
 ### Guide d'Utilisation
 
 #### Démarrage du serveur
@@ -301,7 +320,9 @@ Accès par défaut : `http://localhost:3000`
 | `P` | Joueur | Confirmer et terminer son tour de jeu |
 | `M` | Tous | Réglette tactique de mesure de distance |
 | `Q` | Tous | Craie tactique (dessin libre éphémère ou permanent) |
-| `Shift + Q` | Tous | Gomme à craie permanente |
+| `Shift + Q` | Tous | Gomme à craie (ses propres traits ; tous pour le MJ) |
+| Clic droit sur un pion, un piège, une zone ou une note | MJ | Modifier l'élément |
+| `Maj` pendant un glisser | MJ | Faire traverser les murs au pion |
 | `Alt + Clic` ou `I` | Tous | Émettre un signal d'attention lumineux (Ping) |
 | `W` | MJ | Tracer un segment de mur de pierre |
 | `D` | MJ | Poser une porte interactive |
@@ -324,7 +345,7 @@ Accès par défaut : `http://localhost:3000`
 ---
 
 ### Sécurité et Anti-Triche
-- **Autorité serveur stricte :** Statistiques vitales, déplacements, brouillard de guerre, résolution des dés et inventaires validés côté backend.
+- **Autorité serveur stricte :** Statistiques vitales, déplacements, brouillard de guerre, résolution des dés et inventaires validés côté backend. Limite connue : la géométrie des murs est transmise au navigateur des joueurs pour calculer la vue.
 - **Contrôle des rôles :** Toutes les commandes d'arbitrage vérifient le rôle `mj` en mémoire.
 - **Sauvegarde à écriture différée :** Temporisation des écritures sur `data/rooms.json` pour garantir une fluidité totale même en combat intense.
 
@@ -342,9 +363,11 @@ The application delivers real-time multiplayer synchronization via WebSockets wi
 ### Core Features
 
 * **Old-School Module Look:** The interface borrows from the blue dungeon plans printed inside 1980s adventure modules: plan blue, white and ink, flat colours, Federo and Hanken Grotesk. Mustard marks the GM and the active turn, nothing else. Styles, fonts and icons are served locally, with no build step.
-* **Hero Forge & Party Ledger:** 10 ancestries, 6 classes, Point Buy / 3d6 certified stat generation, origin titles, custom color signatures, and real-time vital tracking.
-* **Tavern Chat & Polyhedral Dice:** Real-time roleplay ledger, polyhedral runic dice (d4 to d100), cinematic critical animations, and text syntax support (`/roll 2d6+3`).
-* **Tactical Battlemap Canvas:** Freeform token motion (1 grid = 1.5 m = 50 px), direct trajectory ghost pathing, bounded movement radius, manual turn confirmation, and cursor-centered zoom.
+* **Hero Forge & Party Ledger:** 10 ancestries, 6 classes, 20-point buy or server-rolled valid spread, origin titles, custom color signatures, and real-time vital tracking.
+* **Tavern Chat & Polyhedral Dice:** Real-time roleplay ledger, polyhedral runic dice (d4 to d100), rolls for players and GM alike, cinematic critical animations, compound formulas (`/roll 2d20kh1+5`, `1d20+1d4+2`), saved rolls, public, private or blind rolls, and whispers (`/w name message`).
+* **Shared Initiative:** Heroes and creatures (own modifier) share one persistent order; the GM can edit, reorder, step back, or end combat. Right-click a token to edit HP, name, size, or art, lock it, or duplicate it.
+* **Campaign Settings & GM Notes:** The GM can switch off speed limits, traps, damage, and vision separately, pause player movement, hide creature HP, and pin notes that never reach players.
+* **Tactical Battlemap Canvas:** Free exploration outside combat, unrestricted GM moves (hold `Shift` to cross walls), freeform token motion (1 grid = 1.5 m = 50 px), direct trajectory ghost pathing, bounded movement radius, manual turn confirmation, and cursor-centered zoom.
 * **Dynamic Lighting & Fog of War:** Day/Night cycle, hero torches (12 m), static braziers, raycasted obstacle shadows, and persistent fog exploration.
 * **Walls, Chasms & Doors:** Stone walls (blocking line of sight and movement), chasms (blocking movement, open sight), and interactable doors with key locking.
 * **Difficult Terrains & Hazards:** Mud, deep water, webs (-50% speed), fire, poison, and corrosive acid surfaces with one-click clearing.
@@ -374,6 +397,8 @@ The application delivers real-time multiplayer synchronization via WebSockets wi
 │   │   ├── app.js              # Canvas engine, ghost pathing, Web Audio, Socket.io, shortcuts
 │   │   ├── features/
 │   │   │   ├── campaign-ui.js  # Campaign menu and dialogs
+│   │   │   ├── combat-ui.js    # Initiative and token editor
+│   │   │   ├── table-ui.js     # Rolls, whispers, settings, GM editors
 │   │   │   └── icons.js        # SVG icons
 │   │   └── vendor/
 │   │       └── confetti.js     # canvas-confetti
@@ -397,7 +422,6 @@ The application delivers real-time multiplayer synchronization via WebSockets wi
 │   │   └── index.js            # Main socket router
 │   └── state/
 │       └── RoomManager.js      # Real-time state manager with debounced disk persistence
-├── nodemon.json
 ├── package.json
 └── server.js                   # Express and Socket.io entry point
 ```
@@ -407,7 +431,7 @@ The application delivers real-time multiplayer synchronization via WebSockets wi
 ### Prerequisites and Setup
 
 1. **Prerequisites:**
-   * Node.js (v18.x or higher)
+   * Node.js (v20.9 or higher)
    * Modern browser with Canvas 2D, WebSockets, and Web Audio API support
 
 2. **Setup:**
@@ -429,6 +453,7 @@ copy .env.example .env
 - Production: `npm start`
 - Development: `npm run dev`
 - Default URL: `http://localhost:3000`
+- LAN play: share an address printed at startup, or use the **Inviter** button for a single-use link. Works without Internet. For remote play, see the tunnel guide in `docs/OPERATIONS.md`.
 
 ---
 
@@ -440,7 +465,7 @@ copy .env.example .env
 ---
 
 ### Licence / License
-Ce projet est sous licence [ISC](https://opensource.org/licenses/ISC). Développé pour les passionnés de jeux de rôle sur table.
-Distributed under the [ISC License](https://opensource.org/licenses/ISC). Crafted for dark fantasy tabletop enthusiasts.
+Ce projet est sous licence [ISC](LICENSE). Développé pour les passionnés de jeux de rôle sur table.
+Distributed under the [ISC License](LICENSE). Crafted for dark fantasy tabletop enthusiasts.
 
 Pictogrammes / Icons: [Game-icons.net](https://game-icons.net), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Polices / Fonts: Federo, Hanken Grotesk, [SIL OFL 1.1](public/fonts/LICENSES.txt).

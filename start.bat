@@ -39,6 +39,6 @@ if not exist node_modules (
 :: 4. Ouvrir l'application dans le navigateur et lancer le serveur
 echo [INFO] Lancement du serveur sur http://localhost:3000 ...
 start http://localhost:3000
-call npm run dev
+call npm start
 
 pause

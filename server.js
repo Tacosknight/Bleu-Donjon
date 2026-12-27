@@ -8,9 +8,13 @@ async function main() {
   const instance = await createServer({
     dataDirectory: process.env.DATA_DIRECTORY || path.join(__dirname, 'data'),
     allowedOrigins,
+    allowLan: process.env.ALLOW_LAN !== 'false',
     secureCookies: process.env.SECURE_COOKIES === 'true'
   });
-  instance.server.listen(port, () => console.log(`Foundry Lite : http://localhost:${port}`));
+  instance.server.listen(port, () => {
+    console.log(`Foundry Lite : http://localhost:${port}`);
+    for (const origin of instance.services.shareableOrigins()) console.log(`  Adresse à partager : ${origin}`);
+  });
   let stopping = false;
   const shutdown = async () => {
     if (stopping) return;

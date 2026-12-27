@@ -1,36 +1,8 @@
 const tactical = require('../rules/tactical');
 const { projectMap } = require('../security/projections');
+const { isUserMJ, getPlayerCharacter } = require('./context');
 const movements = new WeakMap();
 const operations = new WeakMap();
-
-/**
- * Vérifie si le socket appelant est le Maître du Jeu (MJ/GM)
- * @param {import('socket.io').Socket} socket 
- * @param {string} roomId 
- * @param {string} [roleHint] 
- * @returns {boolean}
- */
-function isUserMJ(socket, roomId, roleHint) {
-  if (!roomId || socket.data?.roomId !== roomId) return false;
-  const service = socket.data?.services?.roomService;
-  const identity = socket.data?.identityId;
-  const role = identity && typeof service?.membership === 'function'
-    ? service.membership(roomId, identity)?.role
-    : socket.data?.user?.role;
-  return role === 'mj' || role === 'gm';
-}
-
-/**
- * Récupère le personnage associé au joueur appelant
- * @param {import('socket.io').Socket} socket 
- * @param {string} roomId 
- */
-function getPlayerCharacter(socket, roomId) {
-  const room = socket.data.services.roomManager.getRoom(roomId);
-  if (!room || !Array.isArray(room.characters)) return null;
-  const identity = socket.data?.identityId;
-  return room.characters.find((c) => identity ? c.ownerId === identity : c.socketId === socket.id) || null;
-}
 
 /**
  * Enregistre les gestionnaires d'événements de la carte tactique
@@ -43,6 +15,54 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
   roomService ||= socket.data.services?.roomService;
   if (!roomManager || !roomService) throw new Error('Map services are required');
   socket.data.services = { ...socket.data.services, roomManager, roomService };
+  /**
+   * Bascule la table vers la scène liée au téléporteur et prévient les joueurs.
+   */
+  function useTeleporter(roomId, teleporterId, tokenId) {
+    const res = roomManager.triggerTeleporter(roomId, teleporterId, tokenId);
+    if (res?.triggered) {
+      const room = roomManager.getRoom(roomId);
+      io.to(roomId).emit('scene:switched', {
+        activeSceneId: res.activeSceneId,
+        scene: res.scene,
+        transportedTokens: res.transportedTokens,
+        viaTeleporter: res.teleporter,
+        scenes: room.scenes.map((s) => ({
+          id: s.id,
+          name: s.name,
+          backgroundUrl: s.backgroundUrl,
+          lightingMode: s.lightingMode,
+          fogEnabled: s.fogEnabled,
+          tokenCount: (s.tokens || []).length,
+          wallCount: (s.walls || []).length,
+          teleporterCount: (s.teleporters || []).length
+        }))
+      });
+
+      io.to(roomId).emit('chat:broadcast', {
+        sender: 'Téléportation',
+        text: `[Transition de Groupe] Le groupe franchit [${res.teleporter.name}] -> Arrivée dans [${res.scene.name}] !`,
+        timestamp: new Date().toISOString(),
+        color: '#818cf8',
+        isMJ: true
+      });
+    }
+    return res;
+  }
+
+  /**
+   * Un héros qui entre dans la zone d'un téléporteur l'emprunte. Les joueurs ne
+   * reçoivent pas la position des téléporteurs : seul le serveur peut décider.
+   * Un pion déjà dans la zone doit en sortir avant de pouvoir la réemprunter.
+   */
+  function enterTeleporter(roomId, map, tokenId, from, to) {
+    const inside = (point, portal) => tactical.distance(point, portal) <= (Number(portal.r) || 35);
+    const portal = (map.teleporters || []).find((p) => p.active !== false && p.targetSceneId && inside(to, p) && !inside(from, p));
+    if (!portal) return;
+    try { useTeleporter(roomId, portal.id, tokenId); }
+    catch (err) { console.error('[MapHandler Error] téléporteur :', err.message); }
+  }
+
   /**
    * Récupération de l'état de la carte (map:get_state)
    */
@@ -120,6 +140,10 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
         throw new Error(`Pion introuvable : ${tokenId}`);
       }
 
+      if (token.locked) throw new Error('Pion verrouillé.');
+      const settings = roomManager.getSettings(roomId);
+      if (!isMJ && settings.movementPaused) throw new Error('Le MJ a suspendu les déplacements.');
+
       // Si le client n'est pas MJ, il ne peut déplacer que son propre pion et uniquement pendant son tour
       if (!isMJ) {
         const myChar = getPlayerCharacter(socket, roomId);
@@ -133,8 +157,8 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
 
         // Vérification de tour actif
         const currentTurn = mapState.currentTurn;
-        if (currentTurn && typeof currentTurn.slot === 'number' && currentTurn.slot !== myChar.slot) {
-          throw new Error(`Ce n'est pas votre tour d'agir ! (Tour actif : ${currentTurn.name || 'autre joueur'})`);
+        if (currentTurn && currentTurn.slot !== myChar.slot) {
+          throw new Error(`Ce n'est pas votre tour d'agir ! (Tour actif : ${projectMap(room, { role: 'player', identityId: socket.data.identityId }).currentTurn?.name || 'autre combattant'})`);
         }
       }
 
@@ -150,30 +174,32 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
         return;
       }
       const turn = mapState.currentTurn;
-      const turnKey = turn ? `${room.epoch}:${room.activeSceneId}:${turn.slot}:${turn.round}:${turn.timestamp}` : null;
+      const turnKey = turn ? `${room.epoch}:${room.activeSceneId}:${turn.id || turn.slot}:${turn.round}:${turn.timestamp}` : null;
       const movementKey = `${roomId}:${tokenId}`;
       const previous = byRoom.get(movementKey);
       const spent = turnKey && previous?.turnKey === turnKey ? previous.spent : 0;
       const character = getPlayerCharacter(socket, roomId);
-      const move = tactical.validateMove({ map: mapState, token, character, x, y, spent: isMJ ? 0 : spent, previouslySlowed: !isMJ && previous?.turnKey === turnKey && previous?.slowed });
+      const move = tactical.validateMove({ map: mapState, token, character, x, y, free: isMJ, ignoreWalls: isMJ && data?.ignoreWalls === true, speedLimit: settings.speedLimit, traps: settings.traps, spent, previouslySlowed: previous?.turnKey === turnKey && previous?.slowed });
       if (data?.preview) { if (typeof callback === 'function') callback({ success: true, preview: true, x: move.x, y: move.y, length: move.length }); return; }
+      const origin = { x: token.x, y: token.y };
       const updatedToken = roomManager.moveToken(roomId, tokenId, move.x, move.y);
       if (!isMJ && turnKey) byRoom.set(movementKey, { turnKey, spent: spent + move.length, slowed: move.slowed });
       if (move.trap && !isMJ) {
-        const result = roomManager.triggerTrap(roomId, move.trap.id, tokenId);
+        const result = roomManager.triggerTrap(roomId, move.trap.id, tokenId, { effects: settings.damage });
         io.to(roomId).emit('map:trap_triggered', { roomId, trapId: move.trap.id, ...result });
       }
-      for (const zone of mapState.zones || []) if (!isMJ && zone.type === 'hazard' && tactical.pointInZone(updatedToken, zone)) {
+      for (const zone of mapState.zones || []) if (!isMJ && settings.damage && zone.type === 'hazard' && tactical.pointInZone(updatedToken, zone)) {
         const result = roomManager.applyHazardZone(roomId, zone.id, tokenId);
         io.to(roomId).emit('map:hazard_triggered', { roomId, zoneId: zone.id, tokenId, ...result });
       }
       const passive = tactical.passivePerception(character, updatedToken);
-      for (const trap of mapState.traps || []) if (!trap.revealed && !trap.triggered && !trap.disarmed && passive >= (trap.dc || 12) && tactical.distance(updatedToken, trap) <= Math.min(200, tactical.visionRadius(updatedToken, character, mapState)) && tactical.lineOfSight(updatedToken, trap, mapState.walls || [])) {
+      if (settings.traps) for (const trap of mapState.traps || []) if (!trap.revealed && !trap.triggered && !trap.disarmed && passive >= (trap.dc || 12) && tactical.distance(updatedToken, trap) <= Math.min(200, tactical.visionRadius(updatedToken, character, mapState)) && tactical.lineOfSight(updatedToken, trap, mapState.walls || [])) {
         const result = roomManager.revealTrap(roomId, trap.id, character?.name, passive, trap.dc);
         io.to(roomId).emit('map:trap_revealed', { roomId, trapId: trap.id, ...result });
       }
       socket.to(roomId).emit('map:token_moved', { roomId, tokenId, x: updatedToken.x, y: updatedToken.y });
       const response = { success: true, token: { ...updatedToken } };
+      if (token.type === 'player') enterTeleporter(roomId, mapState, tokenId, origin, updatedToken);
       if (opKey) { cache.set(opKey, { tokenId, x, y, response }); if (cache.size > 5000) cache.delete(cache.keys().next().value); }
       if (typeof callback === 'function') callback(response);
     } catch (err) {
@@ -217,6 +243,21 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
       if (typeof callback === 'function') {
         callback({ success: false, error: err.message });
       }
+    }
+  });
+
+  /**
+   * Modification d'un pion par le MJ : PV, nom, taille, image, etc. (map:update_token)
+   */
+  socket.on('map:update_token', (data, callback) => {
+    try {
+      const roomId = socket.data.roomId;
+      if (!isUserMJ(socket, roomId)) throw new Error('Seul le Maître du Jeu peut modifier un pion.');
+      const token = roomManager.updateToken(roomId, data?.tokenId, data?.fields);
+      io.to(roomId).emit('map:token_updated', { roomId, tokenId: token.id, token });
+      callback?.({ success: true, token });
+    } catch (err) {
+      callback?.({ success: false, error: err.message });
     }
   });
 
@@ -439,293 +480,6 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
       }
     } catch (err) {
       console.error('[MapHandler Error] map:spawn_all_players :', err.message);
-      if (typeof callback === 'function') {
-        callback({ success: false, error: err.message });
-      }
-    }
-  });
-
-  /**
-   * Passage au tour de jeu suivant (turn:next) - Réservé au MJ
-   */
-  socket.on('turn:next', (data, callback) => {
-    try {
-      const roomId = data?.roomId || socket.data?.roomId || 'table-ronde';
-      const { role } = data || {};
-
-      if (!isUserMJ(socket, roomId, role)) {
-        throw new Error('Seul le Maître du Jeu peut faire avancer les tours de jeu.');
-      }
-
-      const result = roomManager.nextTurn(roomId);
-
-      if (result && result.currentTurn) {
-        io.to(roomId).emit('turn:changed', {
-          roomId,
-          currentTurn: result.currentTurn,
-          round: result.round,
-          turnOrder: result.turnOrder,
-          isNewRound: result.isNewRound
-        });
-
-        if (result.isNewRound) {
-          const recapLines = (result.turnOrder || []).map((p) => `• ${p.name} : ${p.roll} (d20)`).join('\n');
-          io.to(roomId).emit('chat:broadcast', {
-            sender: 'Arbitre d\'Initiative',
-            text: `[Manche ${result.round} - Initiative d20]\n${recapLines}\nOrdre établi ! C'est au tour de ${result.currentTurn.name} d'agir.`,
-            timestamp: new Date().toISOString(),
-            color: '#f59e0b',
-            isMJ: true
-          });
-        } else {
-          io.to(roomId).emit('chat:broadcast', {
-            sender: 'Maître du Jeu',
-            text: `C'est au tour de ${result.currentTurn.name} d'agir !`,
-            timestamp: new Date().toISOString(),
-            color: '#f59e0b',
-            isMJ: true
-          });
-        }
-
-        if (Array.isArray(result.expiredConditions) && result.expiredConditions.length > 0) {
-          result.expiredConditions.forEach((c) => {
-            io.to(roomId).emit('chat:broadcast', {
-              sender: 'Guérison Naturelle',
-              text: `${c.tokenName || 'Un combattant'} s'est libéré de l'effet [${c.name}].`,
-              timestamp: new Date().toISOString(),
-              color: '#10b981',
-              isMJ: false
-            });
-          });
-        }
-
-        if (Array.isArray(result.updatedTokens) && result.updatedTokens.length > 0) {
-          result.updatedTokens.forEach((tok) => {
-            io.to(roomId).emit('token:conditions_updated', {
-              roomId,
-              tokenId: tok.id,
-              token: tok,
-              action: 'tick'
-            });
-          });
-        }
-      }
-
-      if (typeof callback === 'function') {
-        callback({ success: true, result });
-      }
-    } catch (err) {
-      console.error('[MapHandler Error] turn:next :', err.message);
-      if (typeof callback === 'function') {
-        callback({ success: false, error: err.message });
-      }
-    }
-  });
-
-  /**
-   * Lancement / Relance manuelle de la manche d'initiative d20 autonome (turn:roll_initiative)
-   */
-  socket.on('turn:roll_initiative', (data, callback) => {
-    try {
-      const roomId = data?.roomId || socket.data?.roomId || 'table-ronde';
-      const { role } = data || {};
-
-      if (!isUserMJ(socket, roomId, role)) {
-        throw new Error('Seul le Maître du Jeu peut ordonner le tirage d\'initiative.');
-      }
-
-      const result = roomManager.startNewRound(roomId);
-
-      if (result && result.currentTurn) {
-        io.to(roomId).emit('turn:changed', {
-          roomId,
-          currentTurn: result.currentTurn,
-          round: result.round,
-          turnOrder: result.turnOrder,
-          isNewRound: true
-        });
-
-        const recapLines = (result.turnOrder || []).map((p) => `• ${p.name} : ${p.roll} (d20)`).join('\n');
-        io.to(roomId).emit('chat:broadcast', {
-          sender: 'Arbitre d\'Initiative',
-          text: `[Manche ${result.round} - Initiative d20]\n${recapLines}\nOrdre établi ! C'est au tour de ${result.currentTurn.name} d'agir.`,
-          timestamp: new Date().toISOString(),
-          color: '#f59e0b',
-          isMJ: true
-        });
-
-        if (Array.isArray(result.expiredConditions) && result.expiredConditions.length > 0) {
-          result.expiredConditions.forEach((c) => {
-            io.to(roomId).emit('chat:broadcast', {
-              sender: 'Guérison Naturelle',
-              text: `${c.tokenName || 'Un combattant'} s'est libéré de l'effet [${c.name}].`,
-              timestamp: new Date().toISOString(),
-              color: '#10b981',
-              isMJ: false
-            });
-          });
-        }
-
-        if (Array.isArray(result.updatedTokens) && result.updatedTokens.length > 0) {
-          result.updatedTokens.forEach((tok) => {
-            io.to(roomId).emit('token:conditions_updated', {
-              roomId,
-              tokenId: tok.id,
-              token: tok,
-              action: 'tick'
-            });
-          });
-        }
-      }
-
-      if (typeof callback === 'function') {
-        callback({ success: true, result });
-      }
-    } catch (err) {
-      console.error('[MapHandler Error] turn:roll_initiative :', err.message);
-      if (typeof callback === 'function') {
-        callback({ success: false, error: err.message });
-      }
-    }
-  });
-
-  /**
-   * Fin de tour volontaire (bouton Fin de Tour) ou automatique (Course / Dash au-delà de la zone bleue)
-   */
-  socket.on('turn:finish', (data, callback) => {
-    try {
-      const roomId = data?.roomId || socket.data?.roomId || 'table-ronde';
-      const { reason, dist, role } = data || {};
-      const isMJ = isUserMJ(socket, roomId, role);
-
-      const room = roomManager.getRoom(roomId);
-      const myChar = getPlayerCharacter(socket, roomId);
-
-      // Si c'est un joueur, vérifier que c'est bien son tour
-      if (!isMJ) {
-        if (!myChar) {
-          throw new Error('Vous devez avoir un personnage actif.');
-        }
-        if (room.map?.currentTurn?.slot !== myChar.slot) {
-          throw new Error('Ce n\'est pas votre tour de jeu.');
-        }
-      }
-
-      const activeName = (myChar && myChar.name) || room.map?.currentTurn?.name || 'Aventurier';
-
-      // Message d'ambiance si c'est une action de course / dash
-      if (reason === 'dash') {
-        const distStr = typeof dist === 'number' ? ` (${dist.toFixed(1)} m)` : '';
-        io.to(roomId).emit('chat:broadcast', {
-          sender: 'Arbitre de Tour',
-          text: `Course (Dash) effectuée par ${activeName}${distStr} ! Son tour prend fin automatiquement.`,
-          timestamp: new Date().toISOString(),
-          color: '#eab308',
-          isMJ: true
-        });
-      }
-
-      // Passage automatique au tour suivant
-      const result = roomManager.nextTurn(roomId);
-
-      if (result && result.currentTurn) {
-        io.to(roomId).emit('turn:changed', {
-          roomId,
-          currentTurn: result.currentTurn,
-          round: result.round,
-          turnOrder: result.turnOrder,
-          isNewRound: result.isNewRound
-        });
-
-        if (result.isNewRound) {
-          const recapLines = (result.turnOrder || []).map((p) => `• ${p.name} : ${p.roll} (d20)`).join('\n');
-          io.to(roomId).emit('chat:broadcast', {
-            sender: 'Arbitre d\'Initiative',
-            text: `[Manche ${result.round} - Initiative d20]\n${recapLines}\nOrdre établi ! C'est au tour de ${result.currentTurn.name} d'agir.`,
-            timestamp: new Date().toISOString(),
-            color: '#f59e0b',
-            isMJ: true
-          });
-        } else if (reason !== 'dash') {
-          io.to(roomId).emit('chat:broadcast', {
-            sender: 'Arbitre de Tour',
-            text: `${activeName} a conclu son tour. C'est au tour de ${result.currentTurn.name} d'agir !`,
-            timestamp: new Date().toISOString(),
-            color: '#f59e0b',
-            isMJ: true
-          });
-        }
-
-        if (Array.isArray(result.expiredConditions) && result.expiredConditions.length > 0) {
-          result.expiredConditions.forEach((c) => {
-            io.to(roomId).emit('chat:broadcast', {
-              sender: 'Guérison Naturelle',
-              text: `${c.tokenName || 'Un combattant'} s'est libéré de l'effet [${c.name}].`,
-              timestamp: new Date().toISOString(),
-              color: '#10b981',
-              isMJ: false
-            });
-          });
-        }
-
-        if (Array.isArray(result.updatedTokens) && result.updatedTokens.length > 0) {
-          result.updatedTokens.forEach((tok) => {
-            io.to(roomId).emit('token:conditions_updated', {
-              roomId,
-              tokenId: tok.id,
-              token: tok,
-              action: 'tick'
-            });
-          });
-        }
-      }
-
-      if (typeof callback === 'function') {
-        callback({ success: true, result });
-      }
-    } catch (err) {
-      console.error('[MapHandler Error] turn:finish :', err.message);
-      if (typeof callback === 'function') {
-        callback({ success: false, error: err.message });
-      }
-    }
-  });
-
-  /**
-   * Définition directe du tour sur un joueur précis (turn:set) - Réservé au MJ
-   */
-  socket.on('turn:set', (data, callback) => {
-    try {
-      const roomId = data?.roomId || socket.data?.roomId || 'table-ronde';
-      const { slot, role } = data || {};
-
-      if (!isUserMJ(socket, roomId, role)) {
-        throw new Error('Seul le Maître du Jeu peut désigner le tour d\'un joueur.');
-      }
-
-      const result = roomManager.setTurn(roomId, slot);
-
-      io.to(roomId).emit('turn:changed', {
-        roomId,
-        currentTurn: result.currentTurn,
-        round: result.round,
-        turnOrder: result.turnOrder,
-        isNewRound: false
-      });
-
-      io.to(roomId).emit('chat:broadcast', {
-        sender: 'Maître du Jeu',
-        text: `C'est au tour de ${result.currentTurn.name} d'agir !`,
-        timestamp: new Date().toISOString(),
-        color: '#f59e0b',
-        isMJ: true
-      });
-
-      if (typeof callback === 'function') {
-        callback({ success: true, result });
-      }
-    } catch (err) {
-      console.error('[MapHandler Error] turn:set :', err.message);
       if (typeof callback === 'function') {
         callback({ success: false, error: err.message });
       }
@@ -1159,7 +913,7 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
         }
       }
 
-      const result = roomManager.setTokenCondition(roomId, tokenId, conditionId, duration || 3);
+      const result = roomManager.setTokenCondition(roomId, tokenId, conditionId, duration);
 
       io.to(roomId).emit('token:conditions_updated', {
         roomId,
@@ -1171,7 +925,7 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
 
       io.to(roomId).emit('chat:broadcast', {
         sender: 'Altération d\'État',
-        text: `${result.token.name || 'Un combattant'} est désormais sous l'effet [${result.condition.name}] (${result.condition.duration} tours).`,
+        text: `${result.token.name || 'Un combattant'} est désormais sous l'effet [${result.condition.name}]${result.condition.duration ? ` (${result.condition.duration} tours)` : ''}.`,
         timestamp: new Date().toISOString(),
         color: result.condition.color || '#f59e0b',
         isMJ: isMJ
@@ -1292,7 +1046,7 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
   socket.on('token:get_conditions_catalogue', (data, callback) => {
     try {
       const cb = typeof data === 'function' ? data : callback;
-      const list = roomManager.getConditionsList();
+      const list = roomManager.getConditionsList(isUserMJ(socket, socket.data?.roomId) ? socket.data.roomId : null);
       if (typeof cb === 'function') {
         cb({ success: true, conditions: list });
       }
@@ -1987,42 +1741,16 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
       const roomId = data?.roomId || socket.data?.roomId || 'table-ronde';
       const { teleporterId, tokenId } = data || {};
       if (!isUserMJ(socket, roomId)) {
+        if (roomManager.getSettings(roomId).movementPaused) throw new Error('Le MJ a suspendu les déplacements.');
         const character = getPlayerCharacter(socket, roomId);
         const map = roomManager.getMapState(roomId);
         const token = (map.tokens || []).find(t => t.id === tokenId);
         const portal = (map.teleporters || []).find(t => t.id === teleporterId);
+        if (map.currentTurn && map.currentTurn.slot !== character?.slot) throw new Error('Ce n\'est pas votre tour d\'agir !');
         if (!character || character.slot == null || token?.type !== 'player' || token.slot !== character.slot || !portal || tactical.distance(token, portal) > (portal.r || 25) + (token.size || 40) / 2) throw new Error('Téléporteur inaccessible.');
       }
 
-      const res = roomManager.triggerTeleporter(roomId, teleporterId, tokenId);
-
-      if (res?.triggered) {
-        const room = roomManager.getRoom(roomId);
-        io.to(roomId).emit('scene:switched', {
-          activeSceneId: res.activeSceneId,
-          scene: res.scene,
-          transportedTokens: res.transportedTokens,
-          viaTeleporter: res.teleporter,
-          scenes: room.scenes.map((s) => ({
-            id: s.id,
-            name: s.name,
-            backgroundUrl: s.backgroundUrl,
-            lightingMode: s.lightingMode,
-            fogEnabled: s.fogEnabled,
-            tokenCount: (s.tokens || []).length,
-            wallCount: (s.walls || []).length,
-            teleporterCount: (s.teleporters || []).length
-          }))
-        });
-
-        io.to(roomId).emit('chat:broadcast', {
-          sender: 'Téléportation',
-          text: `[Transition de Groupe] Le groupe franchit [${res.teleporter.name}] -> Arrivée dans [${res.scene.name}] !`,
-          timestamp: new Date().toISOString(),
-          color: '#818cf8',
-          isMJ: true
-        });
-      }
+      const res = useTeleporter(roomId, teleporterId, tokenId);
 
       if (typeof callback === 'function') {
         callback({ success: true, ...res });
@@ -2308,7 +2036,7 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
         if (typeof callback === 'function') callback({ success: true, stroke });
       } else {
         // Trace permanent : sauvegarde dans la scene active et diffusion aux autres clients
-        const savedStroke = roomManager.addDrawing(roomId, stroke);
+        const savedStroke = roomManager.addDrawing(roomId, { ...stroke, author: socket.data.user?.username }, socket.data.identityId);
         if (savedStroke) {
           socket.to(roomId).emit('draw:stroke', { stroke: savedStroke });
           if (typeof callback === 'function') callback({ success: true, stroke: savedStroke });
@@ -2335,12 +2063,13 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
         return;
       }
 
-      const success = roomManager.deleteDrawing(roomId, drawingId);
+      // Un joueur n'efface que ses propres tracés.
+      const success = roomManager.deleteDrawing(roomId, drawingId, isUserMJ(socket, roomId) ? null : socket.data.identityId);
       if (success) {
         io.to(roomId).emit('draw:erased', { drawingId });
       }
 
-      if (typeof callback === 'function') callback({ success });
+      if (typeof callback === 'function') callback(success ? { success } : { success, error: 'Ce tracé ne vous appartient pas.' });
     } catch (err) {
       console.error('[MapHandler Error] draw:erase :', err.message);
       if (typeof callback === 'function') callback({ success: false, error: err.message });
@@ -2353,7 +2082,7 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
   socket.on('draw:clear', (data, callback) => {
     try {
       const roomId = data?.roomId || socket.data?.roomId || 'table-ronde';
-      const { author, all, role } = data || {};
+      const { all, role } = data || {};
 
       if (all && !isUserMJ(socket, roomId, role)) {
         if (typeof callback === 'function') {
@@ -2362,9 +2091,9 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
         return;
       }
 
-      const success = roomManager.clearDrawings(roomId, { author, all });
+      const success = roomManager.clearDrawings(roomId, { ownerId: socket.data.identityId, all: Boolean(all) });
       if (success) {
-        io.to(roomId).emit('draw:cleared', { author, all });
+        io.to(roomId).emit('draw:cleared', { all: Boolean(all) });
       }
 
       if (typeof callback === 'function') callback({ success });

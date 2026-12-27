@@ -4,15 +4,59 @@ Toutes les modifications notables apportées à la plateforme Foundry Lite sont 
 
 ---
 
-## [Non publié]
+## [v1.3.0] - 2026-12-27
 
+### Refonte de l'interface
 - Refonte complète de l'interface, inspirée des plans de donjon des modules des années 1980. Les règles et les campagnes enregistrées ne changent pas.
 - Carte plein cadre, outils dans un rail vertical, tour et journal toujours visibles à droite ; l'onglet Taverne devient ce journal commun.
 - Équipe en lignes comparables, création de héros avec fiche en direct, commandes de campagne réunies dans un menu.
 - Textes simplifiés. Les alertes du navigateur deviennent des messages brefs en bas de l'écran ; Échap ferme les fenêtres.
 - Tailwind et les polices en ligne sont retirés : styles, polices et pictogrammes sont servis localement.
-- Correction : « Retirer tous les pièges » envoyait un mauvais identifiant de salle depuis un des deux boutons.
-- Correction : les titres, textes et noms saisis par les joueurs sont échappés dans l'enquête et la liste des héros.
+
+### Ajouté
+- Formules composées, avantage, dés gardés ou retirés (`2d20kh1+5`, `1d20+1d4+2`, `4d6dl1`).
+- Composeur de jets dans le panneau de table et jets enregistrés par participant.
+- Jets publics, privés ou cachés au lanceur ; chuchotements (`/w`). Destinataires choisis par le serveur.
+- Réglages de campagne : vitesse, pièges, dégâts, vision, barres de PV, PV des créatures, pause des déplacements.
+- Barres de PV, manche et centrage dans l'ordre d'initiative.
+- Pions verrouillés, créatures dupliquées, états personnalisés, états sans limite de durée.
+- Pièges et zones réglables au clic droit, dégâts par formule.
+- Notes de carte réservées au MJ ; son du signal d'attention, désactivable.
+
+### Modifié
+- Tirages par le générateur cryptographique de Node.js.
+- L'export de campagne contient les réglages et les états personnalisés, pas les jets enregistrés.
+
+### Corrigé
+- Panneau des pièges : changer la difficulté ou masquer un piège créait un doublon ; « Réarmer » ne fonctionnait pas.
+- Un glisser de caméra au bouton droit n'ouvre plus de menu sous Windows.
+- Textes des états et pièges échappés dans l'interface.
+- Les joueurs voient le symbole des créatures au lieu de leur initiale.
+- « Retirer tous les pièges » envoyait un mauvais identifiant de salle depuis un des deux boutons.
+- Les titres, textes et noms saisis par les joueurs sont échappés dans l'enquête et la liste des héros.
+
+---
+
+## [v1.2.0] - 2026-12-27
+
+### Ajouté
+- Dés pour les joueurs (boutons et `/r`), lancés en leur nom.
+- Créatures dans l'initiative avec modificateur ; ordre conservé entre les manches et modifiable, tour précédent, fin de combat. Les créatures cachées ne sont pas révélées aux joueurs.
+- Édition d'un pion au clic droit : PV, nom, taille, illustration, modificateur.
+- Accès par le réseau local (`ALLOW_LAN`), adresses affichées au démarrage, lien d'invitation, guide de tunnel.
+- Fichier LICENSE (ISC).
+
+### Modifié
+- Exploration libre hors combat ; déplacements du MJ sans limite de vitesse, à travers les murs avec `Maj`.
+- Téléporteurs déclenchés par le serveur : ils fonctionnent enfin pour les joueurs, qui n'en reçoivent pas la position.
+- Chacun peut effacer ses propres traits de craie.
+- Styles, polices et confettis servis localement : aucune requête vers Internet.
+- `start.sh` et `start.bat` lancent `npm start` ; `npm run dev` utilise `node --watch` (nodemon retiré). Node.js 20.9 minimum.
+
+### Corrigé
+- Erreur `cumulativeDistPx` qui interrompait le dessin de la carte pendant un glisser.
+- Onglet actif illisible ; retour forcé à l'onglet Équipe 500 ms après la connexion.
+- Dépendances de production mises à jour (`npm audit --omit=dev` : aucune alerte).
 
 ---
 
