@@ -191,6 +191,29 @@
   }
   fieldView.count = 0;
 
+  /** Un sort ajouté a besoin du DD des sorts : tant qu'il manque, on propose de le calculer. */
+  function castingNotice(ctx) {
+    const node = el('div', null, 'sheet-notice hidden'), row = el('div', null, 'actions');
+    const number = key => { const actor = actorOf(ctx.target); try { return SheetRules.numberOf(templateOf(actor), actor, key); } catch { return null; } };
+    const abilities = [['int', tr('Intelligence')], ['sag', tr('Sagesse')], ['cha', tr('Charisme')]];
+    const choice = selectField(tr('Caractéristique d’incantation'), abilities);
+    let chosen = false;
+    choice.control.addEventListener('change', () => { chosen = true; });
+    const fill = button(tr('Remplir le DD des sorts'), async () => {
+      const value = 8 + number('maitrise') + number(`mod_${choice.control.value}`);
+      if (await ctx.save({ dd_sorts: value })) ctx.status.textContent = tr`DD des sorts réglé sur ${value}.`;
+    });
+    row.append(choice.wrapper, fill);
+    node.append(el('p', tr('Les jets de vos sorts utilisent le DD des sorts, encore à 0. Choisissez votre caractéristique d’incantation pour le remplir.')), row);
+    return { node, sync() {
+      const actor = actorOf(ctx.target), template = templateOf(actor), known = abilities.every(([key]) => number(`mod_${key}`) !== null) && number('maitrise') !== null;
+      const list = SheetRules.fieldAt(template, 'sorts'), waiting = list?.type === 'list' && SheetRules.stored(list, actor).some(spell => spell.roll?.includes('@dd_sorts'));
+      const need = ctx.editable && known && waiting && number('dd_sorts') === 0;
+      if (need && !chosen) choice.control.value = abilities.map(([key]) => key).sort((a, b) => number(`mod_${b}`) - number(`mod_${a}`))[0];
+      node.classList.toggle('hidden', !need);
+    } };
+  }
+
   // --- Fenêtre -------------------------------------------------------------------------------
   const open = new Set();
   let awaited = null;
@@ -252,7 +275,20 @@
     d.status.classList.add('sheet-status');
     d.body.append(tools, actions);
     if (gm && target.npcId) d.body.append(npcSettings(target, d));
-    d.body.append(content);
+    const split = el('div', null, 'sheet-split'), notice = castingNotice(ctx);
+    split.append(content);
+    d.body.append(split);
+    // Volet des sorts et objets 5E : pour un héros dont la fiche a les listes qui les reçoivent.
+    let panel = null, fresh = null;
+    const book = button(tr('Sorts et objets 5E'), () => {
+      if (panel) { panel.remove(); panel = null; }
+      else split.prepend(panel = window.srdPanel({ slot: target.slot, kinds: accepted(), box: d.box, zone: content, status: d.status, added: name => { fresh = name; refresh(); } }));
+      d.box.classList.toggle('has-panel', Boolean(panel));
+      book.setAttribute('aria-expanded', String(Boolean(panel)));
+    });
+    const accepted = () => [['spells', 'sorts'], ['items', 'attaques']].filter(([, key]) => { const list = SheetRules.fieldAt(templateOf(actorOf(target)), key); return list?.type === 'list' && list.rolls; }).map(([kind]) => kind);
+    book.setAttribute('aria-expanded', 'false');
+    if (editable && target.npcId === undefined) actions.append(book);
     const spells = editable && window.spellList(target, d.status);
     if (spells) d.body.append(spells.node);
 
@@ -275,6 +311,8 @@
           const made = section.fields.filter(item => !item.secret || !window.secretsAway?.()).map(item => fieldView(item, ctx));
           views.push(...made);
           grid.append(...made.map(view => view.node));
+          const spellsAt = section.fields.filter(item => !item.secret || !window.secretsAway?.()).findIndex(item => item.key === 'sorts');
+          if (spellsAt >= 0) made[spellsAt].node.before(notice.node);
           if (section.name) part.append(el('h3', section.name));
           part.append(grid);
           return part;
@@ -282,6 +320,12 @@
         mode.wrapper.classList.toggle('hidden', !JSON.stringify(template).includes('d20') && !JSON.stringify(actor.values || {}).includes('d20'));
       }
       for (const view of views) view.sync();
+      notice.sync();
+      book.classList.toggle('hidden', !accepted().length);
+      if (panel && !accepted().length) book.click();
+      // La ligne tout juste ajoutée se montre, dès que la fiche la reçoit.
+      const row = fresh && [...content.querySelectorAll('.sheet-row')].find(node => node.querySelector('input').value === fresh);
+      if (row) { fresh = null; row.classList.add('is-new'); if (matchMedia('(min-width: 900px)').matches) row.scrollIntoView({ block: 'center' }); }
       if (spells) spells.sync();
     };
     open.add(refresh);

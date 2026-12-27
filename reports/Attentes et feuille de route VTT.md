@@ -22,6 +22,7 @@ Les utilisateurs attendent d'un VTT gratuit et léger six choses : **rejoindre p
 | **v2.5** | Interface anglaise | Français ou anglais au choix de chaque appareil, y compris à une même table | 1-2 | 66-115 |
 | **v2.6** | Contenu 5E | Créatures, sorts et objets du SRD 5.2.1 en français et en anglais, prêts à poser ou à donner | 2-3 | 68-118 |
 | **v2.7** | Démarrage facile | Lanceur à double-cliquer sans installer Node.js, partie d'exemple et guide du MJ | 1-2 | 69-120 |
+| **v2.8** | Fiches 5E reliées au SRD | Sorts et objets glissés sur la fiche, jets d'attaque, de dégâts et de soins prêts à lancer | 1-2 | 70-122 |
 
 *Portée des preuves.* La plupart des forums et sites officiels étaient bloqués : ils n'ont été lus qu'à travers des extraits de moteur de recherche, donc leurs chiffres sont à revérifier (signalés **†**). Les pages GitHub ont été ouvertes. Aucun fil Reddit n'a été lu pour les attentes générales ou les concurrents. Les votes sont petits, non représentatifs et non comparables entre plateformes. Aucune source ne mesure l'usage réel de chaque fonction. La répartition par version est mon jugement, pas un résultat de sondage.
 
@@ -214,6 +215,13 @@ Chaque version contient au plus un gros chantier (L). Échelle d'effort, tests c
 **Prérequis.** Contenu 5E (v2.6), tables aléatoires (v2.4).
 **Terminé quand.** Une personne qui n'a jamais ouvert un terminal dirige un combat dans le donjon d'exemple.
 **État.** Livré en v2.7.0 ; reste à vérifier avec une vraie personne débutante.
+
+### v2.8 : fiches 5E reliées au SRD (1-2 semaines)
+**Contenu.** Volet « Sorts et objets 5E » dans la fiche ; glisser à la souris, bouton + au doigt et au clavier ; jets d'attaque, de dégâts et de soins qui suivent le héros.
+**Contraintes.** Aucune règle appliquée d'office : chaque ligne reste modifiable. Mêmes jets dans les deux langues.
+**Prérequis.** Contenu 5E (v2.6), fiches (v2.0).
+**Terminé quand.** Un joueur glisse une épée et un sort sur sa fiche, puis lance attaque et dégâts sans écrire de formule.
+**État.** Développée ; à essayer avec un vrai groupe.
 
 ### Pourquoi deux estimations différentes circulaient
 **9-15 mois** supposait une version toutes les 4 à 8 semaines, sans interruption, avec un découpage plus court. **12-24 mois** s'inspirait de projets comparables à deux à quatre versions par an ; [PlanarAlly](https://github.com/Kruptein/PlanarAlly/releases) en a livré trois principales par an de 2023 à 2025. La somme présente donne 12-21 mois de travail ; avec 25 % d'interruptions, **15-26 mois, soit environ avril 2028 à mars 2029 en partant de janvier 2027**. La v1.10, ajoutée après coup, compte pour 3-6 semaines, la v1.11 pour 1-2, et l'appairage avancé en v1.9 pour une. L'historique du dépôt (v1.0 en deux jours, v1.1 après 25 jours, puis 46 jours sans commit) ne permet pas de mieux calibrer. Mesurez le temps réel de la v1.2, puis corrigez toutes les durées par ce rapport. En cas de retard, reportez dans l'ordre : Docker, annulation, déclencheurs, écran TV. Ne coupez ni la v1.4 ni la v1.5.

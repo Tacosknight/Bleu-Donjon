@@ -214,7 +214,10 @@ Sur l'accueil, « Essayer une partie d'exemple » crée « Le Donjon bleu », do
 - **Chercher :** par nom français ou anglais, puis avec les deux filtres.
 - **Poser une créature :** choisissez un nombre, puis « Poser sur la carte ». Les pions arrivent au centre de la vue, chacun avec ses points de vie. « Ajouter aux PNJ » la garde pour plus tard.
 - **Jouer la créature :** « Ouvrir la fiche ». Chaque attaque a deux lignes à lancer, le toucher et les dégâts. Tout se modifie ; la créature d'origine reste intacte dans « Contenu 5E ».
-- **Donner un sort ou un objet :** le MJ choisit le héros, un joueur l'ajoute au sien. Le jet du sort est son premier jet chiffré : ajustez-le pour un niveau supérieur.
+- **Donner un sort ou un objet :** le MJ choisit le héros, un joueur l'ajoute au sien. Tout peut aussi se faire depuis la fiche.
+- **Depuis la fiche d'un héros (modèle 5E) :** « Sorts et objets 5E » ouvre un volet. Glissez une ligne sur la fiche, ou touchez son bouton +. Cliquez sur un nom pour lire le texte.
+- **Jets d'une arme :** « toucher », dégâts, et une ligne à deux mains si elle est polyvalente. Ils suivent le niveau, la Force ou la Dextérité. L'arme va aussi dans le sac.
+- **Jets d'un sort :** l'attaque s'il en demande une, puis son premier jet de dégâts ou de soins. Ajustez-le pour un niveau supérieur. Si le DD des sorts est à 0, la fiche propose de le remplir.
 
 ## Raccourcis clavier
 | Raccourci | Rôle | Action |
