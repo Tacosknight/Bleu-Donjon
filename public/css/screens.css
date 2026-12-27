@@ -612,6 +612,60 @@ body.is-screen .screen-strip:not(:has(strong:not(:empty), .screen-lost:not(.hidd
   .turn { padding-block: 6px; }
 }
 
+/* Second écran du MJ : l'onglet « Diriger » du téléphone ----------------------- */
+.lead { display: none; }
+body.is-leading .dock > :not(.lead) { display: none !important; }
+body.is-leading .lead { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.lead-head { display: flex; flex-direction: column; padding: 10px 14px; border-bottom: var(--line-strong); }
+.lead-head h2 { overflow: hidden; font: 400 var(--title-m) / 1.2 var(--font-title); text-overflow: ellipsis; white-space: nowrap; }
+.lead-secret { padding: 10px 14px 12px; border-bottom: var(--line-strong); background: var(--pale); overflow-wrap: anywhere; }
+.lead-secret p { margin-bottom: 8px; font-weight: 600; }
+.lead-scroll { flex: 1; min-height: 0; overflow: auto; }
+.lead-list h3 { padding: 12px 14px 6px; font-size: var(--text-s); }
+.lead-list > .hint { padding: 14px; }
+.lead-row {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 10px;
+  width: 100%;
+  min-height: 60px;
+  padding: 9px 14px 9px 8px;
+  border: 0;
+  border-bottom: var(--line);
+  border-left: 6px solid var(--hero);
+  background: none;
+  color: var(--ink);
+  text-align: left;
+}
+.lead-row.is-turn { background: var(--gm); }
+.lead-row .icon { width: 28px; height: 28px; grid-row: span 2; }
+.lead-row strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lead-row .gauge, .lead-row small { grid-column: 2 / -1; }
+.lead-row small { font-weight: 600; }
+.lead-scroll > .check { padding: 12px 14px; font-size: var(--text-s); }
+.lead-foot { flex: none; padding: 8px 14px 12px; border-top: var(--line-strong); }
+.lead-more, .lead-thumb { display: flex; gap: 8px; }
+.lead-more { margin-bottom: 8px; }
+.lead-more .btn { flex: 1; }
+.lead-thumb .btn { min-height: 56px; padding-inline: 10px; }
+.lead-thumb .lead-next { flex: 1; }
+.lead-thumb [aria-pressed='true'] { background: var(--gm); color: var(--ink); }
+.lead-notes span { overflow-wrap: anywhere; white-space: pre-wrap; }
+
+/* Fiche rapide d'un combattant */
+.sheet-vitals { display: grid; gap: 6px; }
+.sheet-vitals b { font: 400 var(--title-m) / 1.2 var(--font-title); }
+.sheet-steps .btn { flex: 1; }
+.sheet-amount { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.sheet-amount .field { flex: 1 1 7rem; min-width: 0; }
+.is-sheet .dialog-body h3 { margin-top: 4px; }
+
+/* Ordinateur dont les secrets sont restés sur le téléphone */
+.secrets-away { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-bottom: var(--line-strong); background: var(--pale); font-size: var(--text-s); }
+.secrets-away span { flex: 1; }
+.secrets-away.hidden, body:not(.is-gm) .secrets-away, .has-secrets-away :is(#map-tool-note, .field:has(#prop-edit-secret)) { display: none; }
+
 /* Doigt : cibles assez grandes, et une saisie que Safari n'agrandit pas de force */
 @media (pointer: coarse) {
   .btn, .btn-s, .menu-button, .menu-item, .map-bar, .segments button, .segments .btn, .topbar .btn-icon { min-height: 44px; }

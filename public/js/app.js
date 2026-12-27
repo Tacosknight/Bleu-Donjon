@@ -1150,6 +1150,7 @@ function emitDiceRoll(formula, { visibility = window.diceVisibility?.() || 'publ
     formula: formula.trim()
   }, (res) => {
     if (res && !res.success) notify(res.error);
+    else if (visibility !== 'public' && window.secretsAway?.()) notify('Jet lancé : le résultat est sur votre téléphone.');
   });
 }
 

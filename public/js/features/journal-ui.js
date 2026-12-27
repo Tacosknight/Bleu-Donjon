@@ -111,6 +111,7 @@
     sheet.replaceChildren(...parts);
   }
   const close = () => { open = null; status.textContent = ''; draw(); };
+  window.closeJournalPage = close;
   const leaving = () => !open?.editing || !open.dirty || confirm('Abandonner vos modifications sur cette page ?');
   const load = async id => {
     const { page } = await ask('journal:read', { pageId: id });
@@ -170,8 +171,9 @@
       const notes = el('label', null, 'field'), secret = el('textarea', null, 'input');
       secret.rows = 4;
       secret.maxLength = 40000;
-      secret.value = page.gmNotes;
+      secret.value = page.gmNotes || '';
       notes.append(el('span', 'Notes pour vous seul', 'label'), secret);
+      notes.classList.toggle('hidden', window.secretsAway()); // sur le téléphone seulement
       const tokens = el('fieldset', null, 'dialog-set'), sceneId = tacticalMapState.activeSceneId || tacticalMapState.id;
       tokens.append(el('legend', 'Pions liés, sur la scène ouverte'));
       for (const token of tacticalMapState.tokens || []) {

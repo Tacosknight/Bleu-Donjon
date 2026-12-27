@@ -55,6 +55,13 @@ La table est sur `http://localhost:3000`, et sur `http://<adresse de la machine>
 - **Adresse.** Le téléphone doit pouvoir joindre l'adresse du code. En HTTP, elle ne vaut que sur le réseau local.
 - **Téléphone perdu.** Retirez-le dans la même fenêtre : il est déconnecté aussitôt.
 
+## Secrets sur le téléphone (v1.10)
+
+- **Activer.** Sur le téléphone lié, onglet Diriger, cochez « Garder messages privés, jets cachés et notes sur ce téléphone ». Un téléphone lié doit être ouvert à la table.
+- **Effet.** Le serveur n'envoie plus ces éléments aux navigateurs du MJ qui ne sont pas liés par QR code. Le choix vaut pour cette campagne et ce MJ, pas pour les co-MJ. Les pions cachés et les pièges restent visibles sur l'ordinateur.
+- **Téléphone éteint ou perdu.** Sur l'ordinateur, « Réafficher ici » rend tout, historique compris.
+- **Revenir à la v1.9.** Aucune commande, mais les secrets réapparaissent sur l'ordinateur.
+
 ## Bibliothèque et journal (v1.9)
 
 - **Bibliothèque.** Elle appartient à l'identité du MJ, pas à la campagne : perdre cette identité sans code de récupération la rend inaccessible. Son export est séparé de celui des campagnes.

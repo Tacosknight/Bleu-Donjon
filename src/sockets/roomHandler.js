@@ -1,5 +1,6 @@
 'use strict';
 const { heroesOf } = require('../rules/party');
+const { projectMap } = require('../security/projections');
 function registerRoomHandlers(io, socket, services) {
   const { roomManager, roomService, chatLog, assetService, shareableOrigins = () => [] } = services;
   socket.on('room:create', async (data, callback) => {
@@ -54,6 +55,7 @@ function registerRoomHandlers(io, socket, services) {
     try { callback?.({ success: true, ...await action(data || {}, socket.data.roomId) }); }
     catch (error) { callback?.({ success: false, error: error.message }); }
   };
+  const screensOf = roomId => roomService.getRoom(roomId).users.filter(u => u.role === 'screen').length;
   const announceUsers = roomId => io.to(roomId).emit('room:user_left', { room: { id: roomId, users: roomService.getRoom(roomId).users }, characters: roomManager.getCharacters(roomId) });
   socket.on('room:members:list', answer((_data, roomId) => ({
     ...roomService.members(roomId),
@@ -71,11 +73,35 @@ function registerRoomHandlers(io, socket, services) {
   });
   // Cadrage de l'écran de table, en coordonnées du plateau : chaque écran l'adapte à ses dimensions.
   socket.on('screen:frame', answer((data, roomId) => {
+    // Le téléphone demande à l'ordinateur du MJ de montrer ce qu'il a sous les yeux.
+    if (data.fromComputer) {
+      const [computer] = services.live.devicesOf(roomId, socket.data.identityId, false).filter(s => s.id !== socket.id).slice(-1);
+      if (!computer) throw new Error('Votre ordinateur n’est pas ouvert à cette table.');
+      computer.emit('screen:view_request', {});
+      return { screens: screensOf(roomId) };
+    }
+    if (data.follow !== undefined) {
+      const room = roomManager.getRoom(roomId);
+      // « turn » suit le combattant dont c'est le tour ; sinon un pion que la table voit déjà.
+      if (data.follow !== 'turn' && !projectMap(room, { role: 'screen' }).tokens.some(t => t.id === data.follow)) throw new Error('La table ne voit pas ce pion.');
+      const followed = { follow: data.follow, sceneId: room.activeSceneId };
+      services.screenFrames.set(roomId, followed);
+      io.to(roomId).emit('screen:framed', { frame: followed });
+      return { screens: screensOf(roomId) };
+    }
     const frame = data.whole ? null : { sceneId: roomManager.getRoom(roomId).activeSceneId, x: data.x, y: data.y, w: data.w, h: data.h };
     if (frame && !['x', 'y', 'w', 'h'].every(key => Number.isFinite(frame[key]) && Math.abs(frame[key]) < 1e6) || frame?.w <= 0 || frame?.h <= 0) throw new Error('Cadrage invalide.');
     if (frame) services.screenFrames.set(roomId, frame); else services.screenFrames.delete(roomId);
     io.to(roomId).emit('screen:framed', { frame });
-    return { screens: roomService.getRoom(roomId).users.filter(u => u.role === 'screen').length };
+    return { screens: screensOf(roomId) };
+  }));
+  /** Garder messages privés, jets cachés et notes sur le téléphone lié, ou les réafficher partout. */
+  socket.on('device:secrets', answer(({ onPhone }, roomId) => {
+    const member = roomService.membership(roomId, socket.data.identityId);
+    if (typeof onPhone !== 'boolean') throw new Error('Réglage invalide.');
+    if (onPhone && !services.live.devicesOf(roomId, socket.data.identityId, true).length) throw new Error('Ouvrez d’abord la table sur un téléphone lié par QR code.');
+    if (onPhone) member.secretsOnPhone = true; else delete member.secretsOnPhone;
+    roomManager.triggerAutoSave(roomId);
   }));
   socket.on('room:assign', answer(async ({ memberId, characterIds }, roomId) => {
     await roomService.assign(roomId, memberId, characterIds);

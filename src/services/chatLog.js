@@ -52,7 +52,7 @@ class ChatLog {
   }
 
   /** Page la plus récente avant `before`, telle que ce participant peut la relire. */
-  async page(roomId, identityId, { before, limit = 50 } = {}) {
+  async page(roomId, identityId, { before, limit = 50, skip = () => false } = {}) {
     if (before !== undefined && !Number.isSafeInteger(before)) throw new Error('Pagination invalide.');
     const size = Math.min(MAX_PAGE, Math.max(1, Math.floor(Number(limit)) || 50));
     const { entries } = await this.open(roomId);
@@ -60,7 +60,7 @@ class ChatLog {
     let more = false;
     for (let i = entries.length - 1; i >= 0; i--) {
       const { seq, event, to, payload } = entries[i];
-      if ((before !== undefined && seq >= before) || (to && !to.includes(identityId))) continue;
+      if ((before !== undefined && seq >= before) || (to && !to.includes(identityId)) || skip(payload)) continue;
       if (page.length === size) { more = true; break; }
       page.push({ event, message: { ...payload, seq } });
     }

@@ -38,10 +38,11 @@
     row.innerHTML = Icons.html(hero?.classIcon || entry.icon || token?.icon || 'pawn');
 
     if (isGM) {
+      // Ouvre sa fiche rapide : un appui par mégarde ne change plus le tour.
       const give = el('button', entry.name, 'initiative-name');
       give.type = 'button';
-      give.title = `Donner le tour à ${entry.name}`;
-      give.addEventListener('click', () => send('turn:set', { id }));
+      give.title = `PV, états et tour de ${entry.name}`;
+      give.addEventListener('click', () => window.openCombatant(id));
       const roll = document.createElement('input');
       roll.type = 'number';
       roll.value = entry.roll;
@@ -80,6 +81,7 @@
 
   let drawn = '';
   window.renderInitiativePanel = () => {
+    window.renderLead?.();
     const turn = tacticalMapState.currentTurn;
     const order = tacticalMapState.turnSystem?.turnOrder || [];
     const isGM = CURRENT_ROLE === 'mj';

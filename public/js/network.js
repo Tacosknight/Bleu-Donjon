@@ -784,6 +784,7 @@ function changeRole(role) {
 /** Remplace l'état affiché par celui du serveur, sans interrompre un glissement en cours. */
 function replaceCampaignState(state, { resetView = false } = {}) {
   CURRENT_EPOCH = state.epoch || CURRENT_EPOCH;
+  if (state.secrets) window.onSecrets(state.secrets);
   if (state.settings || state.customConditions) applyCampaignOptions(state);
   if (state.role && state.role !== CURRENT_ROLE) changeRole(state.role);
   if (state.ownSlots) setMySlots(state.ownSlots);

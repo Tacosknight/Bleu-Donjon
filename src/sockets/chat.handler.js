@@ -1,6 +1,7 @@
 const { heroesOfSocket } = require('./context');
 const { rollFormula } = require('../rules/dice');
 const { VISIBILITIES } = require('../state/tableOptions');
+const { isDiscreet, isPrivateEntry } = require('../security/discreet');
 
 /**
  * Module Socket.io pour la gestion du Chat et du Lancer de Dés
@@ -83,7 +84,8 @@ function registerChatHandlers(io, socket, { roomManager, roomService, chatLog })
 
   /** Relecture page par page : chacun ne retrouve que ce qu'il avait reçu. */
   socket.on('chat:history', async (data, callback) => {
-    try { callback?.({ success: true, ...await chatLog.page(socket.data.roomId, me(), { before: data?.before, limit: data?.limit }) }); }
+    try { callback?.({ success: true, ...await chatLog.page(socket.data.roomId, me(), { before: data?.before, limit: data?.limit,
+      ...(isDiscreet(socket, roomManager.getRoom(socket.data.roomId)) && { skip: isPrivateEntry }) }) }); }
     catch (error) { callback?.({ success: false, error: error.message }); }
   });
   socket.on('chat:clear', async (_data, callback) => {

@@ -30,7 +30,7 @@ function captureBefore(event, data = {}, room) {
     const token = map?.tokens?.find(item => item.id === data.tokenId);
     return { sceneId: text(room.activeSceneId), tokenId: text(token?.id), position: position(token), conditions: conditions(token) };
   }
-  if (event === 'map:update_token') {
+  if (event === 'map:update_token' || event === 'map:adjust_hp') {
     const token = map?.tokens?.find(item => item.id === data.tokenId);
     return { sceneId: text(room.activeSceneId), tokenId: text(token?.id), token: tokenState(token) };
   }
@@ -65,6 +65,7 @@ async function recordCommand({ event, data = {}, result, before, socket, service
       details = { sceneId: before.sceneId, tokenId: before.tokenId, before: before.position, after: position(result.token) };
       break;
     case 'map:update_token':
+    case 'map:adjust_hp':
       if (!before?.token || !result.token) return;
       details = { sceneId: before.sceneId, tokenId: before.tokenId, before: before.token, after: tokenState(result.token) };
       break;

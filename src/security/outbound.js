@@ -1,6 +1,7 @@
 'use strict';
 const { projectMap, visible } = require('./projections');
 const { heroesOf } = require('../rules/party');
+const { isDiscreet, isPrivate, isPrivateEntry, maskSecrets } = require('./discreet');
 const pick = (o, keys) => Object.fromEntries(keys.filter(k => o && Object.hasOwn(o, k)).map(k => [k, structuredClone(o[k])]));
 const CHARACTER = ['id','slot','name','title','created','raceId','race','raceIcon','classId','class','classIcon','hp','maxHp','energy','maxEnergy','attributes','stats','color','inventory','portraitUrl','imageUrl','movementSpeed','speed','perception'];
 const CLUE = ['id','type','title','content','author','authorRole','color','x','y','image','status','isSealed','sealedBy','unsealedBy','unsealedAt','deductions','createdAt','updatedAt'];
@@ -28,7 +29,12 @@ function project(value, socket, roomManager, event = '') {
   // L'écran de table est vu de tous : il ne reçoit que ce qu'il affiche, jamais les messages.
   if (viewer.role === 'screen' && event && !SCREEN_EVENTS.has(event)) return null;
   if (!room) return stripPrivate(value);
-  if (viewer.role === 'mj') return stripPrivate(value, true);
+  if (viewer.role === 'mj') {
+    const all = stripPrivate(value, true);
+    if (!isDiscreet(socket, room)) return all;
+    return (event === 'chat:broadcast' ? isPrivateEntry(value) : event && isPrivate(value)) ? null : maskSecrets(all);
+  }
+  if (event === 'screen:framed' && viewer.role !== 'screen') return null;
   // La projection de la carte est coûteuse : calculée une seule fois, et seulement si besoin.
   let projected;
   const mapView = () => (projected ||= projectMap(room, viewer));

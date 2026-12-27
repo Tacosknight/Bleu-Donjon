@@ -5,7 +5,7 @@ const { isDeepStrictEqual } = require('node:util');
 
 const MAX_ACTIONS = 30;
 const TRACKED = {
-  tokens: { 'map:move_token': 'déplacement', 'map:update_token': 'modification du pion', 'map:remove_token': 'pion retiré', 'map:add_token': 'pion ajouté',
+  tokens: { 'map:move_token': 'déplacement', 'map:update_token': 'modification du pion', 'map:adjust_hp': 'PV de la créature', 'map:remove_token': 'pion retiré', 'map:add_token': 'pion ajouté',
     'map:duplicate_token': 'copies de pion', 'map:spawn_player_token': 'héros placé', 'map:spawn_all_players': 'héros placés', 'map:toggle_torch': 'torche',
     'token:set_condition': 'état ajouté', 'token:remove_condition': 'état retiré', 'token:clear_conditions': 'états retirés' },
   walls: { 'map:add_wall': 'mur tracé', 'map:remove_wall': 'mur retiré', 'map:clear_walls': 'murs retirés' },

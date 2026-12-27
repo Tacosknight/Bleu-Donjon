@@ -1,6 +1,7 @@
 const crypto = require('node:crypto');
 const tactical = require('../rules/tactical');
 const { projectMap } = require('../security/projections');
+const { isDiscreet } = require('../security/discreet');
 const { assertUnchanged } = require('../rules/conflicts');
 const { isUserMJ, ownHero } = require('./context');
 const { heroAt, heroOfToken } = require('../rules/party');
@@ -2124,7 +2125,7 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
   socket.on('prop:add', (data, callback) => {
     try {
       const roomId = data?.roomId || socket.data?.roomId || 'table-ronde';
-      const { prop: propData, role } = data || {};
+      const { propData, role } = data || {};
 
       if (!isUserMJ(socket, roomId, role)) {
         if (typeof callback === 'function') {
@@ -2161,6 +2162,8 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
         return;
       }
 
+      // Les notes ne sont pas montrées à l'ordinateur discret : un champ vide ne doit pas les effacer.
+      if (updates && isDiscreet(socket, roomManager.getRoom(roomId))) delete updates.secretNotes;
       const prop = roomManager.updateProp(roomId, propId, updates);
       if (prop) {
         io.to(roomId).emit('prop:updated', { prop });
