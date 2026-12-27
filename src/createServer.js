@@ -105,7 +105,11 @@ async function createServer({ dataDirectory, allowedOrigins = ['http://localhost
       services.closing = true;
       io.stopLatency();
       for (const socket of io.sockets.sockets.values()) socket.disconnect(true);
+      // Les requêtes en cours ont deux secondes pour finir. Une connexion ouverte sans requête,
+      // comme en gardent les navigateurs, retiendrait sinon l'arrêt et la sauvegarde qui suit.
+      const cutoff = setTimeout(() => server.closeAllConnections(), 2000);
       await new Promise(resolve => io.close(resolve));
+      clearTimeout(cutoff);
       await drainCommands(services);
       clearTimeout(roomManager.debounceTimer);
       await assetService.queue.catch(() => {});

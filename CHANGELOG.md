@@ -25,6 +25,7 @@ Téléphone et tablette.
 ### Corrigé
 - La carte s'ouvre toujours sur son héros, même si le MJ le place à cet instant.
 - Une grande carte tient en entier sur un petit écran.
+- Le serveur s'arrête en quelques secondes, même si un navigateur garde une connexion ouverte. La sauvegarde finale n'est plus retardée.
 - Un geste interrompu par le système ne laisse plus un indice d'enquête collé au doigt.
 
 ### Limites
