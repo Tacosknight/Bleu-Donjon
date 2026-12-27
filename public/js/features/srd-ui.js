@@ -11,6 +11,12 @@
     ? ['Cette œuvre inclut du matériel issu du System Reference Document 5.2.1 (« SRD 5.2.1 ») de Wizards of the Coast LLC, disponible à l’adresse ', SOURCE, '. Le SRD 5.2.1 est régi par la Licence Creative Commons Attribution 4.0 International, disponible à l’adresse ', LICENCE, '.']
     : ['This work includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at ', SOURCE, '. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at ', LICENCE, '.'];
 
+  const creditLine = () => {
+    const credit = el('p', null, 'srd-credit');
+    credit.append(...CREDIT.map(part => { if (!part.startsWith('http')) return part; const link = el('a', part); Object.assign(link, { href: part, target: '_blank', rel: 'noopener' }); return link; }));
+    return credit;
+  };
+
   const KINDS = { beast: tr('Bête'), monstrosity: tr('Monstruosité'), humanoid: tr('Humanoïde'), dragon: tr('Dragon'), elemental: tr('Élémentaire'), fiend: tr('Fiélon'), celestial: tr('Céleste'), giant: tr('Géant'), construct: tr('Artificiel'), aberration: tr('Aberration'), fey: tr('Fée'), swarm: tr('Nuée'), plant: tr('Plante'), ooze: tr('Vase'), undead: tr('Mort-vivant') };
   const CLASSES = { bard: tr('Barde'), cleric: tr('Clerc'), druid: tr('Druide'), sorcerer: tr('Ensorceleur'), wizard: tr('Magicien'), warlock: tr('Occultiste'), paladin: tr('Paladin'), ranger: tr('Rôdeur') };
   const CATEGORIES = { weapon: tr('Armes'), armor: tr('Armures'), gear: tr('Matériel'), tool: tr('Outils'), magic: tr('Objets magiques') };
@@ -111,61 +117,69 @@
   };
 
   let last = null; // rayon, recherche et filtres de la dernière ouverture
-  window.srdUI = () => {
-    const gm = CURRENT_ROLE === 'mj', d = dialog(tr('Contenu 5E'));
-    d.box.classList.add('dialog-wide', 'srd');
-    const shelves = Object.entries(SHELVES).filter(([, shelf]) => gm || !shelf.gm);
-    const state = last && shelves.some(([key]) => key === last.shelf) ? last : { shelf: shelves[0][0], text: '', picks: ['', ''] };
-    last = state;
-    const panel = el('div', null, 'stack'), credit = el('p', null, 'srd-credit');
-    credit.append(...CREDIT.map(part => { if (!part.startsWith('http')) return part; const link = el('a', part); Object.assign(link, { href: part, target: '_blank', rel: 'noopener' }); return link; }));
-    panel.append(el('p', tr('Chargement…'), 'hint'));
-    d.body.append(panel, credit);
-    let data = null, shown = PAGE, at = 0;
-
+  const freshState = shelf => ({ shelf, text: '', picks: ['', ''] });
+  /** Recherche, filtres et liste d'un ou plusieurs rayons. `row(entry)` rend les nœuds d'une ligne. */
+  function catalogue(data, shelves, state, page, row) {
+    let shown = page, tests = [];
     const tabs = el('div', null, 'segments'), search = field(tr('Rechercher'), 'search'), filters = el('div', null, 'cols'), count = el('p', null, 'hint'), rows = el('ul', null, 'dialog-list srd-list');
     tabs.setAttribute('role', 'group');
     tabs.setAttribute('aria-label', tr('Contenu à afficher'));
     count.setAttribute('role', 'status');
     search.control.value = state.text;
-    const next = button(tr('Afficher la suite'), () => { const from = shown; shown += PAGE; fill(); rows.children[from]?.querySelector('button').focus(); });
-    search.control.addEventListener('input', () => { state.text = search.control.value; shown = PAGE; fill(); });
-
-    let tests = [];
+    const next = button(tr('Afficher la suite'), () => { const from = shown; shown += page; fill(); rows.children[from]?.querySelector('button').focus(); });
+    search.control.addEventListener('input', () => { state.text = search.control.value; shown = page; fill(); });
     function shelf() {
       const { filters: make } = SHELVES[state.shelf];
       for (const tab of tabs.children) { const on = tab.dataset.shelf === state.shelf; tab.classList.toggle('is-active', on); tab.setAttribute('aria-pressed', String(on)); }
       tests = make().map(([label, choices, test], index) => {
         const { wrapper, control } = selectField(label, [['', tr('Tous')], ...choices.filter(([value]) => data[state.shelf].some(entry => test(entry, value)))]);
         control.value = state.picks[index];
-        control.addEventListener('change', () => { state.picks[index] = control.value; shown = PAGE; fill(); });
+        control.addEventListener('change', () => { state.picks[index] = control.value; shown = page; fill(); });
         return { wrapper, test };
       });
       filters.replaceChildren(...tests.map(({ wrapper }) => wrapper));
       fill();
     }
-    tabs.append(...shelves.map(([key, { name }]) => { const tab = button(name, () => { Object.assign(state, { shelf: key, picks: ['', ''] }); shown = PAGE; shelf(); }); tab.dataset.shelf = key; return tab; }));
-
+    tabs.append(...shelves.map(([key, { name }]) => { const tab = button(name, () => { Object.assign(state, { shelf: key, picks: ['', ''] }); shown = page; shelf(); }); tab.dataset.shelf = key; return tab; }));
     function fill() {
       const words = simple(state.text).split(/\s+/).filter(Boolean);
       const found = data[state.shelf].filter(entry => words.every(word => entry.words.includes(word)) && tests.every(({ test }, index) => !state.picks[index] || test(entry, state.picks[index])));
       count.textContent = found.length ? SHELVES[state.shelf].total(found.length) : tr('Rien ne correspond à cette recherche.');
-      rows.replaceChildren(...found.slice(0, shown).map(entry => {
-        const item = el('li'), open = button('', () => { at = d.box.scrollTop; detail(entry); });
-        open.className = 'srd-entry';
-        open.dataset.id = entry.id;
-        open.append(el('b', entry.name), el('small', SHELVES[state.shelf].line(entry)));
-        item.append(open);
-        return item;
-      }));
+      rows.replaceChildren(...found.slice(0, shown).map(entry => { const item = el('li'); item.append(...row(entry, item)); return item; }));
       next.classList.toggle('hidden', found.length <= shown);
     }
+    shelf();
+    return { nodes: [...(shelves.length > 1 ? [tabs] : []), search.wrapper, filters, count, rows, next], rows, search: search.control };
+  }
+  const entryButton = (entry, shelf, action) => {
+    const open = button('', action);
+    open.className = 'srd-entry';
+    open.dataset.id = entry.id;
+    open.append(el('b', entry.name), el('small', SHELVES[shelf].line(entry)));
+    return open;
+  };
+  /** Range un sort ou un objet chez un héros ; rend la phrase à afficher. */
+  async function giveTo(slot, kind, entry) {
+    const { hero, where } = await ask('srd:give', { slot: Number(slot), kind, id: entry.id, language: LANGUAGE });
+    return where === 'sheet' ? tr`${entry.name} est sur la fiche de ${hero}.` : where === 'both' ? tr`${entry.name} est sur la fiche et dans le sac de ${hero}.` : tr`${entry.name} est dans le sac de ${hero}.`;
+  }
+
+  window.srdUI = () => {
+    const gm = CURRENT_ROLE === 'mj', d = dialog(tr('Contenu 5E'));
+    d.box.classList.add('dialog-wide', 'srd');
+    const shelves = Object.entries(SHELVES).filter(([, shelf]) => gm || !shelf.gm);
+    const state = last && shelves.some(([key]) => key === last.shelf) ? last : freshState(shelves[0][0]);
+    last = state;
+    const panel = el('div', null, 'stack'), credit = creditLine();
+    panel.append(el('p', tr('Chargement…'), 'hint'));
+    d.body.append(panel, credit);
+    let data = null, shown = null, at = 0;
     function list(back) {
       d.status.textContent = '';
-      panel.replaceChildren(...(shelves.length > 1 ? [tabs] : []), search.wrapper, filters, count, rows, next);
+      panel.replaceChildren(...shown.nodes);
       if (!back) return;
       d.box.scrollTop = at;
-      rows.querySelector(`[data-id="${back.id}"]`)?.focus({ preventScroll: true });
+      shown.rows.querySelector(`[data-id="${back.id}"]`)?.focus({ preventScroll: true });
     }
 
     /** Poser la créature, ou la garder dans les PNJ de la campagne. */
@@ -199,8 +213,7 @@
       const give = button(gm ? tr('Donner') : tr('Ajouter à mon héros'), run(d.status, async () => {
         give.disabled = true;
         try {
-          const { hero, where } = await ask('srd:give', { slot: Number(who.control.value), kind: state.shelf, id: entry.id, language: LANGUAGE });
-          d.status.textContent = where === 'sheet' ? tr`${entry.name} est sur la fiche de ${hero}.` : tr`${entry.name} est dans le sac de ${hero}.`;
+          d.status.textContent = await giveTo(who.control.value, state.shelf, entry);
         } finally { give.disabled = false; }
       }));
       give.classList.add('btn-primary');
@@ -221,11 +234,84 @@
     run(d.status, async () => {
       try { data = await content(); } catch (error) { panel.replaceChildren(); throw error; }
       if (!d.box.open) return;
-      shelf();
+      shown = catalogue(data, shelves, state, PAGE, entry => [entryButton(entry, state.shelf, () => { at = d.box.scrollTop; detail(entry); })]);
       list();
       // Au doigt, le clavier cacherait la liste.
-      if (matchMedia('(pointer: fine)').matches) search.control.focus();
+      if (matchMedia('(pointer: fine)').matches) shown.search.focus();
     })();
+  };
+
+  /** Suit la souris depuis une ligne. Le doigt fait défiler la liste : il a le bouton « Ajouter ». */
+  function draggable(item, name, box, zone, drop) {
+    item.addEventListener('pointerdown', start => {
+      if (start.button || start.pointerType === 'touch' || start.target.closest('.srd-more, .srd-add')) return;
+      let ghost = null;
+      const over = event => { const { left, right, top, bottom } = zone.getBoundingClientRect(), frame = box.getBoundingClientRect(); return event.clientX >= left && event.clientX <= right && event.clientY >= Math.max(top, frame.top) && event.clientY <= Math.min(bottom, frame.bottom); };
+      const move = event => {
+        if (!ghost) {
+          if (Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) < 6) return;
+          ghost = el('div', name, 'srd-ghost');
+          ghost.setAttribute('aria-hidden', 'true');
+          box.append(ghost);
+          box.classList.add('is-dragging');
+        }
+        ghost.style.translate = `${event.clientX + 12}px ${event.clientY + 8}px`;
+        zone.classList.toggle('is-target', over(event));
+      };
+      const stop = event => {
+        if (event?.type === 'blur' && event.target !== window) return; // un champ quitté, pas la fenêtre
+        for (const [type, action] of watched) window.removeEventListener(type, action, true);
+        if (!ghost) return;
+        ghost.remove();
+        box.classList.remove('is-dragging');
+        zone.classList.remove('is-target');
+        if (event?.type !== 'pointerup') return;
+        // Le relâchement sur la ligne même ne doit pas l'ouvrir.
+        const mute = click => { click.stopPropagation(); click.preventDefault(); };
+        window.addEventListener('click', mute, { capture: true, once: true });
+        setTimeout(() => window.removeEventListener('click', mute, true));
+        if (over(event)) drop();
+      };
+      const cancel = event => { if (event.key === 'Escape' && ghost) { event.preventDefault(); event.stopPropagation(); stop(); } };
+      const watched = [['pointermove', move], ['pointerup', stop], ['pointercancel', stop], ['blur', stop], ['keydown', cancel]];
+      for (const [type, action] of watched) window.addEventListener(type, action, true);
+    });
+  }
+  /** Volet d'une fiche : `zone` reçoit ce qu'on y glisse, `added(nom)` est appelé après chaque ajout. */
+  window.srdPanel = ({ slot, kinds, box, zone, status, added }) => {
+    const node = el('aside', null, 'srd srd-panel'), state = freshState(kinds[0]);
+    node.setAttribute('aria-label', tr('Sorts et objets 5E'));
+    node.append(el('p', tr('Chargement…'), 'hint'));
+    const row = (entry, item) => {
+      const kind = state.shelf, more = el('div', null, 'srd-more hidden');
+      let busy = false;
+      const send = run(status, async () => {
+        if (busy) return;
+        busy = true;
+        try { const text = await giveTo(slot, kind, entry); status.textContent = text; added(entry.name); } finally { busy = false; }
+      });
+      const open = entryButton(entry, kind, () => {
+        const shut = more.classList.toggle('hidden');
+        open.setAttribute('aria-expanded', String(!shut));
+        if (!shut && !more.children.length) more.append(...BLOCKS[kind](entry));
+      });
+      open.setAttribute('aria-expanded', 'false');
+      const add = button('', send);
+      add.innerHTML = Icons.html('plus');
+      add.className = 'btn btn-icon srd-add';
+      add.title = tr('Ajouter à la fiche');
+      add.setAttribute('aria-label', tr`Ajouter ${entry.name}`);
+      draggable(item, entry.name, box, zone, send);
+      return [open, add, more];
+    };
+    run(status, async () => {
+      let data;
+      try { data = await content(); } catch (error) { node.replaceChildren(); throw error; }
+      const shown = catalogue(data, Object.entries(SHELVES).filter(([key]) => kinds.includes(key)), state, 20, row);
+      node.replaceChildren(el('h3', tr('Sorts et objets 5E')), el('p', matchMedia('(pointer: fine)').matches ? tr('Glissez une ligne sur la fiche, ou utilisez son bouton +. Une arme et un sort arrivent avec leurs jets.') : tr('Touchez + pour ajouter une ligne à la fiche. Une arme et un sort arrivent avec leurs jets.'), 'hint'), ...shown.nodes, creditLine());
+      if (matchMedia('(pointer: fine)').matches && node.isConnected) shown.search.focus({ preventScroll: true });
+    })();
+    return node;
   };
 
   const library = [...document.querySelectorAll('#campaign-menu-items .menu-item')].find(node => node.textContent === tr('Bibliothèque'));

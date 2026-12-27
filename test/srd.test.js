@@ -87,6 +87,65 @@ test('le MJ pose une créature : une seule fiche, autant de pions que voulu, ann
   assert.equal(JSON.stringify(ada.received).includes('Traits'), false);
 });
 
+const sheet = values => ({ values, attributes: { force: 16, dexterite: 14 } });
+const five = Rules.templateOf([], Rules.FIVE);
+
+test('les 38 armes et tous les sorts donnent des jets à lancer, identiques dans les deux langues', async () => {
+  const [fr, en] = await both(), hero = sheet({ dd_sorts: 13, niveau: 5 });
+  // L'ordre des paragraphes diffère entre les deux PDF : le premier effet décrit n'est pas le même.
+  const reordered = ['conjure-celestial'], different = [];
+  const rows = { spells: srd.spellRows, items: srd.itemRows };
+  for (const kind of ['spells', 'items']) for (const [id, entry] of fr[kind]) {
+    const pair = [rows[kind](entry, 'fr'), rows[kind](en[kind].get(id), 'en')];
+    if (JSON.stringify(pair[0].map(row => row.roll)) !== JSON.stringify(pair[1].map(row => row.roll))) different.push(id);
+    for (const row of pair.flat()) {
+      assert.ok(row.name.length <= 120 && row.note.length <= 600 && row.roll.length <= 200, row.name);
+      if (row.roll) assert.doesNotThrow(() => parseFormula(Rules.expand(five, hero, row.roll)), `${row.name} : ${row.roll}`);
+    }
+    if (entry.category === 'weapon') assert.ok(pair[0].length >= 2, entry.name);
+  }
+  assert.deepEqual(different, reordered);
+});
+
+test('jets attendus de quelques armes, sorts et objets', async () => {
+  const [fr] = await both(), hero = sheet({ dd_sorts: 14, niveau: 5 }); // maîtrise +3, incantation +3
+  const ready = (kind, id, better) => (kind === 'spells' ? srd.spellRows(fr.spells.get(id), 'fr') : srd.itemRows(fr.items.get(id), 'fr', better)).map(row => [row.name, Rules.expand(five, hero, row.roll)]);
+  assert.deepEqual(ready('items', 'longsword'), [['Épée longue', '1d20+6'], ['Épée longue, dégâts', '1d8+3'], ['Épée longue à deux mains, dégâts', '1d10+3']]);
+  assert.deepEqual(ready('items', 'rapier', 'dex'), [['Rapière', '1d20+5'], ['Rapière, dégâts', '1d8+2']]);
+  assert.deepEqual(ready('items', 'shortbow'), [['Arc court', '1d20+5'], ['Arc court, dégâts', '1d6+2']]);
+  assert.deepEqual(ready('items', 'blowgun')[1], ['Sarbacane, dégâts', '1+2']);
+  assert.deepEqual(ready('items', 'potion-of-healing'), [['Potion de guérison', '2d4+2']]);
+  assert.deepEqual(ready('items', 'leather-armor'), []);
+  assert.deepEqual(ready('spells', 'fire-bolt'), [['Trait de feu', '1d20+6'], ['Trait de feu, dégâts', '1d10']]);
+  assert.deepEqual(ready('spells', 'fireball'), [['Boule de feu', '8d6']]);
+  assert.deepEqual(ready('spells', 'healing-word'), [['Mot de guérison', '2d4+3']]);
+  assert.deepEqual(ready('spells', 'disintegrate'), [['Désintégration', '10d6+40']]);
+  assert.match(srd.spellRows(fr.spells.get('fireball'), 'fr')[0].note, /Sauvegarde de Dextérité/);
+});
+
+test('une arme va sur la fiche et dans le sac ; ses jets suivent le héros', async t => {
+  const { gm, ada, room } = await table(t);
+  const hero = room.characters.find(c => c.name === 'Ada'), { slot } = hero, give = id => ok(ada, 'srd:give', { slot, kind: 'items', id, language: 'fr' });
+  assert.equal((await give('longsword')).where, 'bag', 'le modèle d’origine n’a pas de liste d’attaques');
+  await ok(gm, 'sheet:assign', { target: { slot }, templateId: Rules.FIVE });
+  await ok(gm, 'sheet:set', { target: { slot }, changes: { dexterite: 18, force: 10 } });
+  assert.equal((await give('longsword')).where, 'both');
+  assert.equal((await give('rapier')).where, 'both');
+  assert.equal(hero.values.attaques.find(row => row.name === 'Rapière').roll, '1d20+@mod_dex+@maitrise');
+  assert.equal(hero.values.attaques.length, 5);
+  assert.equal((await give('rapier')).where, 'bag');
+  assert.equal(hero.values.attaques.length, 5, 'un second exemplaire ne répète pas les jets');
+  const bag = hero.inventory.length;
+  await ok(gm, 'sheet:set', { target: { slot }, changes: { attaques: Array.from({ length: 79 }, (_, at) => ({ name: `Ligne ${at}`, note: '', roll: '' })) } });
+  await refused(ada, 'srd:give', { slot, kind: 'items', id: 'longsword', language: 'fr' });
+  assert.deepEqual([hero.values.attaques.length, hero.inventory.length], [79, bag], 'une fiche pleine ne reçoit rien à moitié');
+  await ok(gm, 'sheet:set', { target: { slot }, changes: { attaques: [] } });
+  await ok(gm, 'srd:give', { slot, kind: 'items', id: 'dagger', language: 'fr' });
+  await ok(gm, 'map:undo');
+  const after = room.characters.find(c => c.slot === slot);
+  assert.deepEqual([after.values.attaques.length, after.inventory.length], [0, bag], 'les jets et l’objet s’annulent ensemble');
+});
+
 test('un sort va sur la fiche 5E, sinon dans le sac ; un objet dans le sac', async t => {
   const { gm, ada, bob, room } = await table(t);
   const hero = room.characters.find(c => c.name === 'Ada'), { slot } = hero;
@@ -100,12 +159,4 @@ test('un sort va sur la fiche 5E, sinon dans le sac ; un objet dans le sac', asy
   assert.equal(hero.inventory.at(-1).name, 'Épée longue');
   await refused(bob, 'srd:give', { slot, kind: 'items', id: 'longsword' });
   await refused(ada, 'srd:give', { slot, kind: 'creatures', id: 'aboleth' });
-});
-
-test('tout sort tient sur une ligne de fiche', async () => {
-  for (const data of await both()) for (const spell of data.spells.values()) {
-    const row = srd.spellRow(spell);
-    assert.ok(row.name.length <= 120 && row.note.length <= 600, spell.name);
-    if (row.roll) assert.doesNotThrow(() => parseFormula(row.roll), `${spell.name} : ${row.roll}`);
-  }
 });

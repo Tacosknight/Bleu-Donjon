@@ -35,8 +35,14 @@ async function find(kind, id, language) {
 
 // --- Créature -> fiche de PNJ ---------------------------------------------------------------
 const WORDS = {
-  fr: { damage: name => `${name}, dégâts`, sections: { Traits: 'traits', Actions: 'actions', 'Actions Bonus': 'bonus', 'Réactions': 'reactions', 'Actions Légendaires': 'legendaires' } },
-  en: { damage: name => `${name}, damage`, sections: { Traits: 'traits', Actions: 'actions', 'Bonus Actions': 'bonus', Reactions: 'reactions', 'Legendary Actions': 'legendaires' } }
+  fr: {
+    damage: name => `${name}, dégâts`, healing: name => `${name}, soins`, twoHands: name => `${name} à deux mains`, save: ability => `Sauvegarde de ${ability}`,
+    sections: { Traits: 'traits', Actions: 'actions', 'Actions Bonus': 'bonus', 'Réactions': 'reactions', 'Actions Légendaires': 'legendaires' }
+  },
+  en: {
+    damage: name => `${name}, damage`, healing: name => `${name}, healing`, twoHands: name => `${name}, two-handed`, save: ability => `${ability} save`,
+    sections: { Traits: 'traits', Actions: 'actions', 'Bonus Actions': 'bonus', Reactions: 'reactions', 'Legendary Actions': 'legendaires' }
+  }
 };
 const HIT = /^[^:.]{4,40}: ?\+(\d+)/; // « Corps à corps : +9 », « Melee Attack Roll: +9 »
 const DICE = /\d+ \((\d+d\d+(?: ?[+−-] ?\d+)?)\)/g;
@@ -97,11 +103,56 @@ function creatureNpc(creature, language) {
 }
 
 // --- Sort ou objet -> héros --------------------------------------------------------------------
-/** Ligne de la liste « Sorts » d'une fiche. Le jet est le premier jet de dégâts ou de soins du texte. */
-function spellRow(spell) {
-  const text = spell.text.join(' '), head = [spell.type.replace(/ \(.*/, ''), spell.time, spell.range, spell.components.replace(/ \(.*/, ''), spell.duration].join(', ');
-  const roll = /(?<![\dd])(\d+d(?:4|6|8|10|12)(?: ?\+ ?\d+)?)(?![\dd])/.exec(text)?.[1] || '';
-  return { name: spell.name, note: `${head}. ${short(text, 598 - head.length)}`, roll: tidy(roll) };
+// Les jets citent les champs de la fiche 5E : ils suivent le niveau et les caractéristiques du héros.
+const SPELL_ATTACK = '1d20+[@dd_sorts-8]', SPELL_MOD = '[@dd_sorts-8-@maitrise]';
+const HIGHER = /^\*\*(?:Emplacement de niveau|Amélioration de sort|Using a Higher|Cantrip Upgrade)/;
+const plain = text => text.filter(part => !HIGHER.test(part) && !part.startsWith('|')).join(' ').replace(/\*\*/g, '');
+const ROLL = /(?<![\dd])\d+d(?:4|6|8|10|12)(?: ?\+ ?\d+(?!\d*d\d))?(?![\dd])/g;
+const OF_CASTER = /^ ?(?:\+|plus) (?:votre modificateur de caractéristique d’incantation|your spellcasting ability modifier)/;
+const OF_LEVEL = /^ ?(?:\+|plus) (?:le niveau du sort|niveau du sort|the spell’s level)/;
+/** Premier jet du texte, avec ce qui s'y ajoute : modificateur, niveau du sort, second type de dégâts. */
+function firstRoll(text, level) {
+  const [first, second] = text.matchAll(ROLL);
+  if (!first) return null;
+  const after = text.slice(first.index + first[0].length), before = text.slice(Math.max(0, first.index - 90), first.index).split(/\. /).at(-1);
+  let roll = tidy(first[0]);
+  if (OF_CASTER.test(after)) roll += `+${SPELL_MOD}`;
+  else if (OF_LEVEL.test(after)) roll += `+${level}`;
+  else if (second && /^ (?:dégâts [^.,;(]{2,25} et|[A-Z][a-z]+ damage and) $/.test(text.slice(first.index + first[0].length, second.index)) && !/^[^.,;]*(?:à la fin|at the end)/.test(text.slice(second.index))) roll += `+${tidy(second[0])}`;
+  const harm = /^[^.]{0,20}(?:dégâts|damage)/.test(after) || /(?:dégâts|damage)[^.]*$/i.test(before);
+  return { roll, healing: !harm && /(?:points de vie|Hit Points)/.test(`${before} ${after.slice(0, 20)}`) };
+}
+const SPELL_HIT = /attaques? de sort|spell attack(?! modifier)/i;
+const SAVE = /jets? de sauvegarde (?:de |d’)(Force|Dextérité|Constitution|Intelligence|Sagesse|Charisme)|(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) saving throw/;
+/** Lignes de la liste « Sorts » : l'attaque si le sort en demande une, puis le premier jet de dégâts ou de soins. */
+function spellRows(spell, language) {
+  const text = spell.text.join(' '), body = plain(spell.text), words = WORDS[language], save = SAVE.exec(body);
+  const head = [spell.type.replace(/ \(.*/, ''), spell.time, spell.range, spell.components.replace(/ \(.*/, ''), spell.duration, save && words.save(save[1] || save[2])].filter(Boolean).join(', ');
+  const note = `${head}. ${short(text, 598 - head.length)}`, hit = SPELL_HIT.exec(body);
+  // Les dégâts d'une attaque sont annoncés après elle.
+  const found = (hit && firstRoll(body.slice(hit.index), spell.level)) || firstRoll(body, spell.level);
+  if (!hit) return [{ name: spell.name, note, roll: found?.roll || '' }];
+  return [{ name: spell.name, note, roll: SPELL_ATTACK }, ...(found ? [{ name: words[found.healing ? 'healing' : 'damage'](spell.name), note: '', roll: found.roll }] : [])];
+}
+
+const RANGED = /à distance|Ranged/, FINESSE = /Finesse/, VERSATILE = /(?:Polyvalente|Versatile) \((\d+d\d+)\)/, WEAPON = /^\*\*(?:Dégâts :|Damage:)\*\* (\d+(?:d\d+)?) /;
+/** Lignes « Attaques et dégâts » d'une arme. `better` : la meilleure caractéristique du héros, pour une arme de finesse. */
+function weaponRows(item, language, better = 'for') {
+  const words = WORDS[language], text = item.text.join(' '), dice = WEAPON.exec(item.text[0] || '')?.[1];
+  if (!dice) return [];
+  const mod = `@mod_${FINESSE.test(text) ? better : RANGED.test(item.type) ? 'dex' : 'for'}`, both = VERSATILE.exec(text)?.[1];
+  return [
+    { name: item.name, note: short(item.text.join('. '), 600), roll: `1d20+${mod}+@maitrise` },
+    { name: words.damage(item.name), note: '', roll: `${dice}+${mod}` },
+    ...(both ? [{ name: words.damage(words.twoHands(item.name)), note: '', roll: `${both}+${mod}` }] : [])
+  ];
+}
+/** Autre objet : une ligne seulement si son texte annonce un jet de dégâts ou de soins (acide, potion de guérison). */
+const USED = /(?<![\dd])(\d+d\d+(?: ?\+ ?\d+)?) (?:points de vie|Hit Points|dégâts|(?:[A-Z][a-z]+ )?damage)/;
+function itemRows(item, language, better) {
+  if (item.category === 'weapon') return weaponRows(item, language, better);
+  const roll = (item.category === 'gear' || item.form === 'potion') && USED.exec(plain(item.text))?.[1];
+  return roll ? [{ name: item.name, note: short(plain(item.text), 600), roll: tidy(roll) }] : [];
 }
 const ITEM_ICONS = { weapon: '⚔', armor: '🛡', gear: '🎒', tool: '🔨', magic: '✨' };
 const FORM_ICONS = { ring: '💍', potion: '🧪', scroll: '📜', staff: '🪄', wand: '🪄', rod: '🪄', weapon: '⚔', armor: '🛡' };
@@ -109,4 +160,4 @@ function inventoryItem(item) {
   const text = item.text.filter(part => !part.startsWith('|')).join(' ');
   return { name: item.name, desc: `${item.type}. ${short(text, 500)}`.trim(), qty: 1, icon: FORM_ICONS[item.form] || ITEM_ICONS[item.category] };
 }
-module.exports = { LANGUAGES, languageOf, file, index, find, creatureNpc, attackRows, spellRow, inventoryItem, short };
+module.exports = { LANGUAGES, languageOf, file, index, find, creatureNpc, attackRows, spellRows, itemRows, inventoryItem, short };

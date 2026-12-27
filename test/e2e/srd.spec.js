@@ -89,3 +89,98 @@ test('contenu 5E : le MJ pose une créature, un joueur prend un sort sur son té
     await fs.rm(directory, { recursive: true, force: true });
   }
 });
+
+test('fiche 5E : une arme et un sort glissés ou touchés arrivent avec leurs jets', async ({ browser }) => {
+  test.setTimeout(60000);
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'foundry-fiche-')), origins = [], errors = [], contexts = [];
+  const app = await createServer({ dataDirectory: directory, allowedOrigins: origins });
+  await new Promise(resolve => app.server.listen(0, '127.0.0.1', resolve));
+  const url = `http://127.0.0.1:${app.server.address().port}`;
+  origins.push(url);
+  const open = async (name, options) => {
+    const context = await browser.newContext(options);
+    contexts.push(context);
+    const page = await context.newPage();
+    page.on('pageerror', error => errors.push(error.message));
+    await page.goto(url);
+    await page.fill('#roomId', 'Table 5E');
+    await page.fill('#username', name);
+    return page;
+  };
+  try {
+    const gm = await open('Meneur', { viewport: { width: 1280, height: 860 } });
+    await gm.check('#campaign-create');
+    await gm.click('#btn-join');
+    await expect(gm.locator('#view-map')).toBeVisible();
+    const hero = async (name, color, options) => {
+      const { code } = await ask(gm, 'room:invite'), page = await open(name, options);
+      await page.fill('#campaign-invitation', code);
+      await page.click('#btn-join');
+      await expect.poll(async () => (await ask(page, 'char:create', { name, raceId: 'humain', classId: 'guerrier', color, attributes: { force: 16, dexterite: 18, intelligence: 10, charisme: 8 } })).success).toBe(true);
+      const slot = await page.evaluate(() => myAssignedSlot);
+      expect((await ask(gm, 'sheet:assign', { target: { slot }, templateId: 'bd-5e' })).success).toBe(true);
+      await expect.poll(() => page.evaluate(at => charactersCache.get(at)?.templateId, slot)).toBe('bd-5e');
+      await page.evaluate(at => window.openSheet({ slot: at }), slot);
+      return page;
+    };
+    const ada = await hero('Ada', '#3b82f6', { viewport: { width: 1280, height: 860 } });
+    const sheet = ada.locator('dialog.sheet'), panel = sheet.locator('.srd-panel'), note = sheet.locator('.sheet-status');
+    await sheet.getByRole('button', { name: 'Sorts et objets 5E' }).click();
+    await panel.getByRole('button', { name: 'Équipement' }).click();
+    await panel.getByLabel('Rechercher').fill('longsword');
+    const row = panel.locator('[data-id="longsword"]'), drag = async drop => {
+      await row.hover();
+      await ada.mouse.down();
+      const { x, y } = await sheet.locator('.sheet-body').boundingBox();
+      await ada.mouse.move(x + 200, Math.max(y, 100) + 100, { steps: 6 });
+      await expect(sheet.locator('.srd-ghost')).toBeVisible();
+      await drop();
+      await expect(sheet.locator('.srd-ghost')).toHaveCount(0);
+    };
+    // Échap abandonne le geste sans fermer la fiche ni rien ajouter.
+    await drag(async () => { await ada.keyboard.press('Escape'); await ada.mouse.up(); });
+    await expect(sheet).toBeVisible();
+    await drag(() => ada.mouse.up());
+    await expect(note).toHaveText('Épée longue est sur la fiche et dans le sac de Ada.');
+    const attack = sheet.getByRole('button', { name: 'Lancer Épée longue', exact: true });
+    await attack.click();
+    await expect(note).toContainText('(1d20+5)');
+    await sheet.getByLabel('Force', { exact: true }).first().fill('20');
+    await sheet.getByLabel('Force', { exact: true }).first().press('Tab');
+    await expect.poll(() => ada.evaluate(() => charactersCache.get(myAssignedSlot).attributes.force)).toBe(20);
+    await attack.click();
+    await expect(note).toContainText('(1d20+7)');
+
+    // Au clavier : le détail s'ouvre, le bouton + ajoute.
+    await panel.getByRole('button', { name: 'Sorts', exact: true }).click();
+    await panel.getByLabel('Rechercher').fill('trait de feu');
+    await panel.locator('[data-id="fire-bolt"]').press('Enter');
+    await expect(panel.getByText(/attaque de sort à distance/)).toBeVisible();
+    await panel.getByRole('button', { name: 'Ajouter Trait de feu' }).press('Enter');
+    await expect(note).toHaveText('Trait de feu est sur la fiche de Ada.');
+    await expect(sheet.getByText(/encore à 0/)).toBeInViewport();
+    expect(await flaws(ada)).toEqual([]);
+    await sheet.getByLabel('Caractéristique d’incantation').selectOption({ label: 'Charisme' });
+    await sheet.getByRole('button', { name: 'Remplir le DD des sorts' }).click();
+    await expect(sheet.getByLabel('DD des sorts', { exact: true })).toHaveValue('9');
+    await expect(sheet.getByText(/encore à 0/)).toBeHidden();
+    await sheet.getByRole('button', { name: 'Lancer Trait de feu', exact: true }).click();
+    await expect(note).toContainText('(1d20+1)');
+
+    const bob = await hero('Bob', '#ef4444', { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
+    const pocket = bob.locator('dialog.sheet');
+    await pocket.getByRole('button', { name: 'Sorts et objets 5E' }).tap();
+    await pocket.getByRole('button', { name: 'Équipement' }).tap();
+    await pocket.getByLabel('Rechercher').fill('arc court');
+    await pocket.getByRole('button', { name: 'Ajouter Arc court', exact: true }).tap();
+    await expect(pocket.locator('.sheet-status')).toHaveText('Arc court est sur la fiche et dans le sac de Bob.');
+    await expect(pocket.getByRole('button', { name: 'Lancer Arc court, dégâts' })).toBeVisible();
+    expect(await pocket.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+    expect(await flaws(bob)).toEqual([]);
+    expect(errors).toEqual([]);
+  } finally {
+    await Promise.all(contexts.map(context => context.close()));
+    await app.close();
+    await fs.rm(directory, { recursive: true, force: true });
+  }
+});

@@ -100,7 +100,7 @@ kbd {
   font-size: var(--text-s);
 }
 .segments button + button { border-left: var(--line-strong); }
-.segments .is-active { background: var(--plan); color: var(--paper); }
+.segments .is-active, .segments .btn.is-active:hover:not(:disabled) { background: var(--plan); color: var(--paper); }
 
 /* Menus flottants --------------------------------------------------------- */
 .menu {

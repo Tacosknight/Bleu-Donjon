@@ -4,7 +4,17 @@ Toutes les modifications notables apportées à Bleu Donjon sont consignées dan
 
 ---
 
-## [Non publié]
+## [v2.8.0] - 2026-12-27
+
+Fiches 5E reliées au SRD : un sort ou une arme arrive sur la fiche avec ses jets prêts à lancer.
+
+### Ajouté
+- Volet « Sorts et objets 5E » dans la fiche d'un héros. On glisse une ligne sur la fiche à la souris ; au doigt et au clavier, le bouton + fait la même chose.
+- Une arme ajoute ses lignes « toucher » et « dégâts », avec une ligne à deux mains si elle est polyvalente. Elle va aussi dans le sac.
+- Un sort qui demande une attaque ajoute sa ligne « toucher » ; ses dégâts ou ses soins comptent le modificateur d'incantation quand le texte le dit.
+- Potions de guérison, acide et objets semblables ajoutent leur jet.
+- Ces jets citent les champs de la fiche : ils suivent le niveau et les caractéristiques du héros.
+- Si le DD des sorts est encore à 0, la fiche propose de le remplir à partir de la caractéristique d'incantation.
 
 ### Modifié
 - `app.js` (5 955 lignes) est découpé en quinze fichiers, un par sujet. Rien ne change à l'écran.
@@ -12,6 +22,15 @@ Toutes les modifications notables apportées à Bleu Donjon sont consignées dan
 
 ### Corrigé
 - La règle et les gabarits de sort s'affichent enfin en direct chez les autres participants et sur l'écran de table. Chacun ne les voit que s'il en voit les deux bouts : une mesure du MJ ne révèle pas une zone cachée.
+- Un onglet actif reste lisible sous la souris.
+
+### Compatibilité
+- Rien à migrer. Les sorts déjà sur une fiche gardent leur ligne : retirez-la et ajoutez-la de nouveau pour avoir ses nouveaux jets.
+
+### Limites
+- Réservé aux fiches « 5E minimal » et aux modèles qui en sont copiés. Avec un autre modèle, tout va dans le sac, sans jet.
+- Finesse : la Force ou la Dextérité est choisie à l'ajout, selon la meilleure des deux.
+- La classe d'armure, les emplacements de sorts, les dégâts aux niveaux supérieurs et le bonus des armes magiques « +1, +2 ou +3 » restent à saisir.
 
 ---
 

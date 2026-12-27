@@ -1018,6 +1018,30 @@ body:not(.is-joined) :is(.shown-image, .shown-again), body.is-screen .shown-imag
 .srd-credit { margin: 0; padding-top: 10px; border-top: var(--line); color: var(--ink-soft); font-size: var(--text-s); overflow-wrap: anywhere; }
 @media (max-width: 600px) { .srd-facts > div { grid-template-columns: 1fr; gap: 0; } }
 
+/* Volet 5E d'une fiche : à côté sur grand écran, au-dessus sinon ------------------ */
+.sheet-split { display: grid; gap: 22px; }
+.sheet-split > * { min-width: 0; }
+.srd-panel { display: grid; gap: 10px; align-content: start; padding: 14px; border: var(--line-strong); }
+.srd.srd-panel h3:first-child { margin: 0; }
+.srd-panel .srd-list > li { display: grid; grid-template-columns: 1fr auto; align-items: center; }
+.srd-panel .srd-more { grid-column: 1 / -1; display: grid; gap: 8px; padding: 4px 8px 12px; }
+.srd-panel .srd-more.hidden { display: none; }
+.srd-add { margin-right: 4px; border: var(--line-strong); background: var(--paper); }
+.srd-ghost { position: fixed; top: 0; left: 0; z-index: 5; padding: 6px 10px; border: var(--line-strong); background: var(--paper); font-weight: 600; pointer-events: none; }
+.is-dragging, .is-dragging * { cursor: grabbing !important; user-select: none; }
+.is-dragging .sheet-body { outline: 2px dashed currentColor; outline-offset: 6px; }
+.is-dragging .sheet-body.is-target { background: var(--pale-deep); outline-style: solid; }
+.sheet-row.is-new .input { background: var(--pale-deep); }
+.sheet-notice { grid-column: 1 / -1; display: grid; gap: 8px; padding: 12px 14px; border: var(--line-strong); }
+.sheet-notice.hidden { display: none; }
+.sheet-notice p { margin: 0; }
+@media (min-width: 900px) {
+  .sheet.has-panel { width: min(96vw, 76rem); }
+  .has-panel .sheet-split { grid-template-columns: minmax(0, 1fr) 22rem; }
+  .has-panel .srd-panel { order: 1; position: sticky; top: 16px; align-self: start; max-height: calc(100dvh - 160px); overflow-y: auto; }
+}
+@media (min-width: 900px) and (pointer: fine) { .srd-panel .srd-list > li { cursor: grab; } .srd-panel .srd-entry { cursor: inherit; } }
+
 /* Partie d'exemple : le guide du MJ, posé sur la carte -------------------------- */
 .guide {
   position: absolute;

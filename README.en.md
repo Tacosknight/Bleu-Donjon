@@ -3,8 +3,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Tacosknight/FoundryLite/actions/workflows/ci.yml"><img src="https://github.com/Tacosknight/FoundryLite/actions/workflows/ci.yml/badge.svg?branch=main" alt="Test status"></a>
-  <img src="https://img.shields.io/badge/version-2.7.0-1f5f8b" alt="Version 2.7.0">
+  <a href="https://github.com/Tacosknight/Bleu-Donjon/actions/workflows/ci.yml"><img src="https://github.com/Tacosknight/Bleu-Donjon/actions/workflows/ci.yml/badge.svg?branch=main" alt="Test status"></a>
+  <img src="https://img.shields.io/badge/version-2.8.0-1f5f8b" alt="Version 2.8.0">
   <img src="https://img.shields.io/badge/Node.js-20.9%2B-1f5f8b" alt="Node.js 20.9 or later">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-ISC-1f5f8b" alt="ISC license"></a>
 </p>
@@ -90,7 +90,7 @@ Carved stone dice that roll, bounce and knock together. Everyone picks a materia
 | **Play a role** | Built-in sheets or your own without code, rolls linked to the sheet, brick-built spells |
 | **Set the scene** | Music, sound effects, animated weather, transitions, a slot machine for table draws, a table screen for the TV |
 | **Investigate** | Shared journal, clue board, images to show, chests and locks to pick |
-| **Prepare** | 330 creatures, 339 spells and 414 items for 5E, ready to place, one library for all campaigns, random tables, NPC roster, triggers, multi-token actions, undo, automatic backups |
+| **Prepare** | 330 creatures, 339 spells and 414 items for 5E, ready to place or to drag onto a sheet with their rolls, one library for all campaigns, random tables, NPC roster, triggers, multi-token actions, undo, automatic backups |
 
 Every feature is described in the [full guide](docs/GUIDE.en.md).
 
@@ -100,7 +100,7 @@ Nothing to install first: on its first start, Bleu Donjon downloads what it need
 
 **1. Download the project**
 
-[Download the ZIP](https://github.com/Tacosknight/FoundryLite/archive/refs/heads/main.zip), then unzip it.
+[Download the ZIP](https://github.com/Tacosknight/Bleu-Donjon/archive/refs/heads/main.zip), then unzip it.
 
 **2. Start it**
 
@@ -178,7 +178,7 @@ Settings (port, data folder, allowed addresses) are in [`.env.example`](.env.exa
 | [Operations and security](docs/OPERATIONS.md#english) | Hosting, backups, migration |
 | [Sheet templates (French)](docs/MODELES-DE-FICHE.md) | Build your game's sheet |
 
-A bug, an idea? [Open an issue](https://github.com/Tacosknight/FoundryLite/issues).
+A bug, an idea? [Open an issue](https://github.com/Tacosknight/Bleu-Donjon/issues).
 
 ## Licences
 

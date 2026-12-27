@@ -3,7 +3,8 @@ const srd = require('../rules/srd');
 const { heroesOf, heroAt } = require('../rules/party');
 const Rules = require('../../public/js/shared/sheet-rules');
 
-const SPELLS = 'sorts'; // liste des sorts, dans la fiche 5E et dans les modèles qui en sont copiés
+// Listes de la fiche 5E, présentes aussi dans les modèles qui en sont copiés.
+const SPELLS = 'sorts', ATTACKS = 'attaques';
 
 /** Contenu 5E : le MJ pose une créature, chacun range un sort ou un objet chez son héros. */
 function registerSrdHandlers(_io, socket, { roomManager }) {
@@ -28,12 +29,25 @@ function registerSrdHandlers(_io, socket, { roomManager }) {
     const entry = await srd.find(kind, id, language), room = roomManager.getRoom(roomId), hero = heroAt(room, slot);
     if (!hero) throw new Error('Héros introuvable.');
     if (socket.data.user?.role !== 'mj' && !heroesOf(room, socket.data.identityId).includes(hero)) throw new Error('Ce héros n’est pas le vôtre.');
-    if (kind === 'items') { roomManager.addItemToInventory(roomId, slot, srd.inventoryItem(entry)); return { hero: hero.name, where: 'bag' }; }
-    const row = srd.spellRow(entry), list = Rules.fieldAt(Rules.templateFor(room.sheets?.templates, hero), SPELLS);
-    if (list?.type !== 'list') { roomManager.addItemToInventory(roomId, slot, { name: row.name, desc: row.note, type: 'spell', icon: '📜' }); return { hero: hero.name, where: 'bag' }; }
-    const rows = Rules.stored(list, hero);
-    if (rows.some(known => known.name === row.name)) throw new Error(`« ${row.name} » est déjà sur cette fiche.`);
-    roomManager.setSheetValues(roomId, { slot }, { changes: { [SPELLS]: [...rows, row] } }, { gm: true });
+    const template = Rules.templateFor(room.sheets?.templates, hero), lang = srd.languageOf(language);
+    const number = key => { try { return Rules.numberOf(template, hero, key); } catch { return null; } };
+    const list = Rules.fieldAt(template, kind === 'items' ? ATTACKS : SPELLS), fits = list?.type === 'list' && list.rolls;
+    const better = number('mod_dex') > number('mod_for') ? 'dex' : 'for';
+    // Un modèle copié peut avoir perdu des champs : une ligne qui les cite ne se lancerait pas.
+    const usable = row => Rules.refsIn(row.roll).every(key => number(key) !== null);
+    const made = kind === 'items' ? srd.itemRows(entry, lang, better) : srd.spellRows(entry, lang);
+    const before = list?.type === 'list' ? Rules.stored(list, hero) : [], known = before.some(row => row.name === entry.name);
+    const add = rows => roomManager.setSheetValues(roomId, { slot }, { changes: { [list.key]: [...before, ...rows] } }, { gm: true });
+    if (kind === 'items') {
+      // Un second exemplaire va dans le sac ; ses jets sont déjà sur la fiche.
+      const rows = fits && !known ? made.filter(usable) : [];
+      if (rows.length) add(rows);
+      roomManager.addItemToInventory(roomId, slot, srd.inventoryItem(entry));
+      return { hero: hero.name, where: rows.length ? 'both' : 'bag' };
+    }
+    if (list?.type !== 'list') { roomManager.addItemToInventory(roomId, slot, { name: made[0].name, desc: made[0].note, type: 'spell', icon: '📜' }); return { hero: hero.name, where: 'bag' }; }
+    if (known) throw new Error(`« ${entry.name} » est déjà sur cette fiche.`);
+    add(fits ? made.filter((row, at) => !at || usable(row)).map(row => (usable(row) ? row : { ...row, roll: '' })) : made.slice(0, 1).map(({ name, note }) => ({ name, note })));
     return { hero: hero.name, where: 'sheet' };
   });
 }
