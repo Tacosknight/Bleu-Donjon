@@ -62,6 +62,13 @@ async function tableOf(browser, { player = devices['Pixel 7'], screen = false } 
   await ada.evaluate(() => { switchView('map'); showTable(false); mapCamera.zoom = 0.7; mapCamera.x = 0; mapCamera.y = 60; requestMapRender(); });
   return { pc, ada, tv, problems, hero };
 }
+/** Rien ne dépasse : ni la page, ni les onglets, ni le texte de chaque onglet. */
+const fits = page => page.evaluate(() => [...document.querySelectorAll('.tabs .tab')].filter(tab => tab.offsetWidth).filter(tab => {
+  const range = document.createRange();
+  range.selectNodeContents(tab);
+  const text = range.getBoundingClientRect(), box = tab.getBoundingClientRect();
+  return text.left < box.left || text.right > box.right || box.right > innerWidth;
+}).map(tab => tab.textContent));
 const closed = async page => { await expect(page.locator('dialog[open]')).toHaveCount(0); };
 
 test('au téléphone, un sort se compose, se vise au doigt et se voit sur l’écran de table', async ({ browser }) => {
@@ -85,6 +92,22 @@ test('au téléphone, un sort se compose, se vise au doigt et se voit sur l’é
   await shot(ada, 'composer');
   await composer.getByRole('button', { name: 'Ajouter à la fiche' }).tap();
   await expect(composer).toHaveCount(0);
+
+  // Du plus petit téléphone au plus courant, texte normal ou très grand : onglets entiers, nom du sort au large.
+  const list = ada.getByRole('dialog', { name: 'Sorts de Ada' }), usual = ada.viewportSize();
+  for (const text of ['normal', 'huge']) for (const width of [320, 390, usual.width]) {
+    await ada.setViewportSize({ width, height: usual.height });
+    await ada.evaluate(text => window.vttDisplay.set({ text }), text);
+    await settled(ada);
+    expect(await fits(ada), `onglets, ${width} px, texte ${text}`).toEqual([]);
+    const [name, cast] = await Promise.all([list.locator('.spell-list li > div').first().boundingBox(), list.getByRole('button', { name: 'Lancer Boule de feu' }).boundingBox()]);
+    expect(name.width).toBeGreaterThan(width * 0.5);
+    expect(cast.y).toBeGreaterThanOrEqual(name.y + name.height);
+    expect(cast.height).toBeGreaterThanOrEqual(44);
+    if (width !== 320) await shot(ada, `sorts-${text}`);
+  }
+  await ada.evaluate(() => window.vttDisplay.set({ text: 'normal' }));
+  await accessible(ada);
 
   const before = JSON.stringify(room().map);
   await ada.getByRole('button', { name: 'Lancer Boule de feu' }).tap();

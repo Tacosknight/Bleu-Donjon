@@ -744,7 +744,15 @@ function updateForgeModeUI() {
   another?.classList.toggle('hidden', !canForgeAnother);
   if (another) another.textContent = forgingAnother ? `Revenir à ${myChar.name}` : 'Créer un autre héros';
 
-  if (navTabForge) navTabForge.textContent = hasForgedChar ? 'Renommer' : 'Créer un héros';
+  if (navTabForge) {
+    // Au téléphone, la barre du bas n'a la place que d'un mot court.
+    const wide = document.createElement('span'), narrow = document.createElement('span');
+    wide.className = 'tab-wide';
+    wide.textContent = hasForgedChar ? 'Renommer' : 'Créer un héros';
+    narrow.className = 'tab-narrow';
+    narrow.textContent = 'Héros';
+    navTabForge.replaceChildren(wide, narrow);
+  }
   document.getElementById('full-forge-steps')?.classList.toggle('hidden', hasForgedChar);
   document.querySelector('.create')?.classList.toggle('is-rename', hasForgedChar);
   document.getElementById('rename-notice-box')?.classList.toggle('hidden', !hasForgedChar);
