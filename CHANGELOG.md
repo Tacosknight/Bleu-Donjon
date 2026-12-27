@@ -19,6 +19,9 @@ Sorts composables et crochetage.
 ### Modifié
 - Le clic droit du MJ sur une porte ouvre ses réglages (ouvrir, verrouiller, difficulté, essais) au lieu de la verrouiller aussitôt.
 
+### Corrigé
+- Au téléphone, l'onglet du héros n'est plus coupé au bord de l'écran, et la liste des sorts laisse toute la largeur au nom.
+
 ### Compatibilité
 - Rien à migrer. Une porte verrouillée avant cette version ne se crochète pas tant que le MJ n'a pas choisi une difficulté.
 
