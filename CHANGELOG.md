@@ -4,6 +4,33 @@ Toutes les modifications notables apportées à Bleu Donjon sont consignées dan
 
 ---
 
+## [v2.0.0] - 2026-12-27
+
+N'importe quel jeu simple.
+
+### Ajouté
+- Modèles de fiche (Campagne, Modèles de fiche) : texte, nombre, compteur, case, choix, lignes à remplir, valeur calculée, jet et portrait. Le MJ en compose sans écrire de code, et plusieurs modèles servent dans la même campagne.
+- Trois modèles fournis : « Bleu Donjon » (les héros d'avant), « Générique » et « 5E minimal ». Un modèle fourni se copie pour le modifier.
+- Jets depuis la fiche, calculés avec ses valeurs, avec avantage ou désavantage sur le dé de 20.
+- Champs reliés au jeu : points de vie du pion, énergie, initiative et perception passive.
+- Fiche remplie par son joueur, sur ordinateur ou téléphone. Le MJ peut se réserver un champ, ou le cacher aux joueurs.
+- Fiche montrée à la table sur demande, et imprimable.
+- Recueil de PNJ (Campagne, PNJ) : dossiers, recherche, portrait, un à vingt pions posés d'un coup, copie vers la bibliothèque commune. Les PNJ montrés apparaissent chez les joueurs dans l'onglet Équipe.
+- Modèle exporté et importé en JSON. Le format est décrit dans `docs/MODELES-DE-FICHE.md`.
+
+### Modifié
+- Créer un héros avec un autre modèle que « Bleu Donjon » demande seulement un nom et une couleur ; la fiche s'ouvre ensuite.
+- L'archive ZIP contient les modèles, les valeurs des fiches et les PNJ.
+
+### Compatibilité
+- Les héros des versions 1.x gardent tout et utilisent le modèle « Bleu Donjon ». Rien ne change pour une table qui ne touche pas aux modèles.
+
+### Limites
+- « 5E minimal » calcule modificateurs, maîtrise et jets. Il ne contient ni sorts, ni classes, ni monstres, et n'applique pas les dégâts.
+- Un pion de PNJ garde ses propres points de vie : modifier la fiche ne change pas les pions déjà posés.
+
+---
+
 ## [v1.11.0] - 2026-12-27
 
 Sons et musiques.

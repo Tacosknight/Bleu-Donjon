@@ -15,6 +15,7 @@ class ImageCleaner {
     for (const hero of room.characters || []) note(hero, hero?.name || 'Héros');
     note(room.investigation, 'Enquête');
     note(room.journal, 'Journal');
+    for (const npc of room.sheets?.npcs || []) note(npc, npc.name);
     note(this.shown.get(room.id)?.url, 'Montrée à la table');
     const saved = new Set();
     for (const snapshot of room.snapshots || []) assetIds(snapshot.game, saved);

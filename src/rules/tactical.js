@@ -30,11 +30,12 @@ function segmentInZone(a,b,z) {
   return [[c,d],[d,e],[e,f],[f,c]].some(([p,q])=>intersects(a,b,p,q));
 }
 function hasCondition(token,id) { return (token.conditions||[]).some(c => c === id || c.id === id || c.type === id); }
-function passivePerception(character,token) {
+/** `base` : valeur lue sur la fiche ; sinon, celle des attributs, de la race et de la classe. */
+function passivePerception(character,token,base=null) {
   if(hasCondition(token,'blinded')) return 0;
   const attributes=character?.attributes||{};
-  let n=10+Math.floor((Math.max(Number(attributes.intelligence)||10,Number(attributes.dexterite)||10)-10)/2);
-  n+=HeroTraits.of(character).perception;
+  let n=base ?? 10+Math.floor((Math.max(Number(attributes.intelligence)||10,Number(attributes.dexterite)||10)-10)/2);
+  if(base===null) n+=HeroTraits.of(character).perception;
   if(hasCondition(token,'confused')) n-=5;
   if(hasCondition(token,'blessed')) n+=2;
   return Math.max(0,n);

@@ -201,7 +201,12 @@ L'application assure une synchronisation multijoueur en temps réel via WebSocke
 - **Onglet Diriger (téléphone du MJ) :** tours, ordre, pause, PV, états, notes et cadrage de l'écran de table.
 - **Secrets sur le téléphone :** messages privés, jets cachés et notes ne sont plus envoyés à l'ordinateur.
 
-#### 17. Sons et musiques
+#### 17. Fiches pour n'importe quel jeu
+- **Modèles (Campagne, Modèles de fiche) :** « Bleu Donjon », « Générique », « 5E minimal », ou le vôtre, composé sans code. Export et import en JSON ([format](docs/MODELES-DE-FICHE.md)).
+- **Fiche vivante :** remplie par son joueur, jets calculés avec ses valeurs, privée tant qu'elle n'est pas montrée, imprimable.
+- **PNJ (Campagne, PNJ) :** une fiche par PNJ, autant de pions que voulu, réutilisable dans toutes les campagnes.
+
+#### 18. Sons et musiques
 - **Préparer (Campagne, Sons) :** musiques et bruitages du MJ, en MP3, OGG, WAV ou M4A.
 - **Lancer (Diriger, Sons) :** bruitages en un appui, une musique en boucle, pour toute la table ou l'écran de table seul.
 - **Chez soi :** chaque participant règle ou coupe le son de son appareil.
@@ -239,6 +244,9 @@ L'application assure une synchronisation multijoueur en temps réel via WebSocke
 │   │   │   ├── library-ui.js   # Bibliothèque commune
 │   │   │   ├── journal-ui.js   # Journal partagé
 │   │   │   ├── lead-ui.js      # Second écran du MJ : onglet « Diriger », secrets
+│   │   │   ├── sheet-ui.js     # Fiche : champs, jets, impression
+│   │   │   ├── templates-ui.js # Éditeur de modèles de fiche
+│   │   │   ├── npc-ui.js       # Recueil de PNJ
 │   │   │   ├── phone-ui.js     # Vue téléphone
 │   │   │   ├── accessibility-ui.js # Annonces, liste des pions, affichage, carte X
 │   │   │   └── icons.js        # Pictogrammes SVG
@@ -450,6 +458,7 @@ The application delivers real-time multiplayer synchronization via WebSockets wi
 * **Shared Library & Journal:** One GM library across campaigns (creatures, props, notes, maps, images) with folders, tags and search; journal pages with per-player rights, links between pages and tokens, and private GM notes; show an image to all or some; tokens visible to chosen players only.
 * **Simple Triggers:** Entering a zone sends a message, moves a door, teleports the token, or reveals something. No code, invisible to players.
 * **GM's Second Device:** Pair a phone by QR code under the same identity; one-time code, removable device.
+* **Sheets for Any Simple Game:** Built-in classic, generic and minimal 5E templates, or build your own without code: text, numbers, counters, checkboxes, lists, computed values, portrait, and rolls that read the sheet. Players edit their own sheet, share it or print it. NPC roster with tokens. Templates export as documented JSON.
 * **Sounds & Music:** The GM uploads music and sound effects, then plays them from a phone, to the whole table or the table screen only. Everyone sets their own volume or mutes.
 * **Investigation Board (Detective Wall):** Shared conspiracy pinboard with clue cards, evidence linking red strings, and PC image uploads.
 * **Chalk Drawing & Animated Pings:** Freehand drawing with 7 colors, 3 stroke widths, ephemeral (5s fade) or permanent mode, eraser tool, and animated pings (`Alt + Click` or `I`).

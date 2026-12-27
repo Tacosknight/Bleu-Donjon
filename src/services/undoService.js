@@ -6,7 +6,7 @@ const { isDeepStrictEqual } = require('node:util');
 const MAX_ACTIONS = 30;
 const TRACKED = {
   tokens: { 'map:move_token': 'déplacement', 'map:update_token': 'modification du pion', 'map:adjust_hp': 'PV de la créature', 'map:remove_token': 'pion retiré', 'map:add_token': 'pion ajouté',
-    'map:duplicate_token': 'copies de pion', 'map:spawn_player_token': 'héros placé', 'map:spawn_all_players': 'héros placés', 'map:toggle_torch': 'torche',
+    'map:duplicate_token': 'copies de pion', 'map:spawn_player_token': 'héros placé', 'map:spawn_all_players': 'héros placés', 'map:toggle_torch': 'torche', 'npc:place': 'PNJ placé',
     'token:set_condition': 'état ajouté', 'token:remove_condition': 'état retiré', 'token:clear_conditions': 'états retirés' },
   walls: { 'map:add_wall': 'mur tracé', 'map:remove_wall': 'mur retiré', 'map:clear_walls': 'murs retirés' },
   lights: { 'map:add_light': 'lumière posée', 'map:remove_light': 'lumière retirée', 'map:clear_lights': 'lumières retirées', 'map:update_light': 'réglage de la lumière' },
@@ -15,10 +15,11 @@ const TRACKED = {
   props: { 'prop:add': 'objet posé', 'prop:remove': 'objet retiré' },
   notes: { 'note:add': 'note ajoutée', 'note:update': 'note modifiée', 'note:remove': 'note retirée' },
   teleporters: { 'scene:add_teleporter': 'passage posé', 'scene:remove_teleporter': 'passage retiré' },
-  characters: { 'char:update_vitals': 'PV ou énergie', 'char:update_full': 'fiche du héros' }
+  characters: { 'char:update_vitals': 'PV ou énergie', 'char:update_full': 'fiche du héros', 'sheet:set': 'fiche', 'sheet:assign': 'modèle de fiche' },
+  npcs: { 'npc:save': 'PNJ', 'npc:delete': 'PNJ supprimé', 'npc:duplicate': 'copie de PNJ' }
 };
 const COMMANDS = new Map(Object.entries(TRACKED).flatMap(([list, events]) => Object.entries(events).map(([event, label]) => [event, { list, label }])));
-const listOf = (room, sceneId, list) => list === 'characters' ? room.characters : room.scenes.find(s => s.id === sceneId)?.[list];
+const listOf = (room, sceneId, list) => list === 'characters' ? room.characters : list === 'npcs' ? room.sheets?.npcs : room.scenes.find(s => s.id === sceneId)?.[list];
 
 function changesBetween(before, after) {
   const old = new Map(before.map((item, index) => [item.id, { item, index }]));
@@ -42,7 +43,7 @@ class UndoService {
   capture(event, data, room, identityId) {
     const command = COMMANDS.get(event);
     if (!command || !room || data.preview || room.access?.members[identityId]?.role !== 'mj') return null;
-    const { list, label } = command;
+    const { label } = command, list = data.target?.npcId !== undefined ? 'npcs' : command.list;
     return { list, label, sceneId: room.activeSceneId, epoch: room.epoch, items: structuredClone(listOf(room, room.activeSceneId, list) || []),
       order: event === 'map:remove_token' ? structuredClone(room.map.turnSystem?.turnOrder || []) : null };
   }
@@ -99,7 +100,7 @@ class UndoService {
     if (turnOrder && scene.currentTurn) for (const { entry, index } of action.initiative || []) turnOrder.splice(Math.min(index, turnOrder.length), 0, structuredClone(entry));
     if (scene === room.map) this.roomManager._syncTurn(room);
     else this.roomManager._touch(room);
-    return { label: action.label, scene: action.list !== 'characters' && scene !== room.map ? scene.name : null, remaining: stack.length };
+    return { label: action.label, scene: !['characters', 'npcs'].includes(action.list) && scene !== room.map ? scene.name : null, remaining: stack.length };
   }
 }
 module.exports = { UndoService };

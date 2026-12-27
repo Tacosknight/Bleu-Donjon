@@ -122,6 +122,8 @@
       actions.append(button('Suivre sur l’écran de table', run(d.status, async () => { d.status.textContent = await window.frameTable({ follow: token.id }); })),
         button('Voir sur la carte', () => { d.box.close(); switchView('map'); window.showTable(false); centerCameraOnToken(find(key)?.token || token); }));
       if (window.hasPages(token.id)) actions.append(button('Pages du journal', () => { d.box.close(); window.showTable(false); window.openTokenPages(token.id); }));
+      const sheet = first.hero ? { slot: first.hero.slot } : window.sheetState().npcs.some(npc => npc.id === token.npcId) && { npcId: token.npcId };
+      if (sheet) actions.append(button('Fiche', () => { d.box.close(); window.openSheet(sheet); }));
       if (!first.hero) actions.append(button('Modifier le pion', () => { d.box.close(); window.openTokenEditor(token.id); }));
     }
     d.body.append(vitals, steps, custom);

@@ -6,6 +6,7 @@ const { settingsOf } = require('../rules/settings');
 const { project } = require('../security/outbound');
 const { heroesOf } = require('../rules/party');
 const { journalSummary } = require('../state/journal');
+const { sheetsFor } = require('../state/sheets');
 const { isDiscreet, maskSecrets } = require('../security/discreet');
 
 function createCampaignSync(io, services) {
@@ -27,7 +28,7 @@ function createCampaignSync(io, services) {
     const sound = sounds.for(room, role);
     // L'écran de table ouvert dans ce même navigateur joue déjà le son : deux fois ferait un écho.
     if (role !== 'screen' && screenBeside(room, viewer)) sound.elsewhere = true;
-    const rest = { sound, shown: shown.for(room, who), ...(role !== 'screen' && { journal: journalSummary(room, who, id => tokens.has(id)) }) };
+    const rest = { sound, sheets: sheetsFor(room, who, role === 'mj' && isDiscreet(viewer, room)), shown: shown.for(room, who), ...(role !== 'screen' && { journal: journalSummary(room, who, id => tokens.has(id)) }) };
     if (role !== 'mj') return { ...state, ...rest };
     const secrets = { onPhone: Boolean(room.access.members[viewer.data.identityId]?.secretsOnPhone), linked: Boolean(viewer.data.linked) };
     if (!isDiscreet(viewer, room)) return { ...state, ...rest, secrets };

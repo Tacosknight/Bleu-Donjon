@@ -1,3 +1,5 @@
+const SheetRules = require('../../public/js/shared/sheet-rules');
+const { templateFor } = require('../state/sheets');
 const crypto = require('node:crypto');
 const tactical = require('../rules/tactical');
 const { projectMap } = require('../security/projections');
@@ -221,7 +223,7 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
         const result = roomManager.applyHazardZone(roomId, zone.id, tokenId);
         io.to(roomId).emit('map:hazard_triggered', { roomId, zoneId: zone.id, tokenId, ...result });
       }
-      const passive = tactical.passivePerception(character, updatedToken);
+      const passive = tactical.passivePerception(character, updatedToken, character && SheetRules.amount(templateFor(room, character), character, 'perception'));
       if (settings.traps) for (const trap of mapState.traps || []) if (!trap.revealed && !trap.triggered && !trap.disarmed && passive >= (trap.dc || 12) && tactical.distance(updatedToken, trap) <= Math.min(200, tactical.visionRadius(updatedToken, character, mapState)) && tactical.lineOfSight(updatedToken, trap, mapState.walls || [])) {
         const result = roomManager.revealTrap(roomId, trap.id, character?.name, passive, trap.dc);
         io.to(roomId).emit('map:trap_revealed', { roomId, trapId: trap.id, ...result });

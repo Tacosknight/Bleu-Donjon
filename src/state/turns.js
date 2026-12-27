@@ -7,10 +7,14 @@ const playerId = slot => `player:${slot}`;
 const entryId = entry => entry.id || playerId(entry.slot);
 const { randomInt } = require('node:crypto');
 const { tokenOfHero: playerToken } = require('../rules/party');
+const Rules = require('../../public/js/shared/sheet-rules');
+const { templateFor } = require('./sheets');
 const d20 = () => randomInt(1, 21);
 const defeated = token => Number(token?.maxHp) > 0 && Number(token.hp) <= 0;
 
-function initiativeModifier(char) {
+function initiativeModifier(char, room) {
+  const sheet = char && Rules.amount(templateFor(room, char), char, 'initiative');
+  if (Number.isFinite(sheet)) return Math.max(-99, Math.min(99, sheet));
   const dexterity = Number(char?.attributes?.dexterite);
   return Number.isFinite(dexterity) ? Math.floor((dexterity - 10) / 2) : 0;
 }
@@ -20,7 +24,7 @@ function combatants(room) {
   const list = (room.characters || []).filter(c => c && c.created).map(char => {
     const token = playerToken(room.map, char);
     return { id: playerId(char.slot), type: 'player', slot: char.slot, tokenId: token?.id || null, name: char.name,
-      icon: char.classIcon || char.raceIcon || '', color: char.color || '#ef4444', modifier: initiativeModifier(char), token };
+      icon: char.classIcon || char.raceIcon || '', color: char.color || '#ef4444', modifier: initiativeModifier(char, room), token };
   });
   for (const token of room.map.tokens || []) {
     if (token.type !== 'monster') continue;

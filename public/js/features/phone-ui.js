@@ -66,11 +66,13 @@
       row.append(el('span', label), bar, el('b', `${value} / ${max}`));
       return row;
     };
-    const stats = el('p', [['For', 'force'], ['Dex', 'dexterite'], ['Int', 'intelligence'], ['Cha', 'charisme']]
-      .map(([label, key]) => `${label} ${hero.attributes?.[key] ?? 8}`).join('  '), 'my-stats');
+    const stats = el('p', window.heroStats(hero).map(({ label, value }) => `${label} ${value}`).join('  '), 'my-stats');
+    const sheet = window.VttUI.button('Ma fiche', () => window.openSheet({ slot: hero.slot }));
+    sheet.classList.add('btn-s');
     const token = getMyPlayerToken();
     const conditions = token ? getTokenConditions(token).map(condition => condition.name).join(', ') : '';
-    card.replaceChildren(name, stats, gauge('PV', hero.hp, hero.maxHp), gauge('Énergie', hero.energy, hero.maxEnergy, 'is-energy'));
+    const short = { 'Points de vie': 'PV' };
+    card.replaceChildren(name, sheet, stats, ...window.heroVitals(hero).map(({ type, label, value, max }) => gauge(short[label] || label, value, max, type === 'energy' ? 'is-energy' : undefined)));
     if (conditions) card.append(el('p', conditions, 'my-conditions'));
   };
 })();

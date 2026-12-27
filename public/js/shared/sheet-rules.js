@@ -1,0 +1,178 @@
+'use strict';
+
+// Modèles de fiche : champs, calculs et jets. Partagé par le serveur et le navigateur.
+// Un modèle décrit des champs ; une fiche (héros ou PNJ) n'en garde que les valeurs, par clé.
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.SheetRules = factory();
+})(typeof self !== 'undefined' ? self : this, () => {
+  const CLASSIC = 'bd-classique', GENERIC = 'bd-generique', FIVE = 'bd-5e';
+  const TYPES = { text: 'Texte', number: 'Nombre', counter: 'Compteur', check: 'Case à cocher', choice: 'Choix dans une liste', list: 'Lignes à remplir', calc: 'Valeur calculée', roll: 'Jet', portrait: 'Portrait' };
+  // Champs reliés au reste de l'application : pion, initiative, pièges, anciennes fiches.
+  const BINDS = {
+    hp: { name: 'Points de vie du pion', types: ['counter'], keys: ['hp', 'maxHp'] },
+    energy: { name: 'Énergie', types: ['counter'], keys: ['energy', 'maxEnergy'] },
+    initiative: { name: 'Modificateur d’initiative', types: ['number', 'calc'] },
+    perception: { name: 'Perception passive', types: ['number', 'calc'] },
+    force: { name: 'Attribut Force', types: ['number'], attribute: true },
+    dexterite: { name: 'Attribut Dextérité', types: ['number'], attribute: true },
+    intelligence: { name: 'Attribut Intelligence', types: ['number'], attribute: true },
+    charisme: { name: 'Attribut Charisme', types: ['number'], attribute: true }
+  };
+  // Noms qu'un filtre de sécurité ou une sauvegarde retirerait.
+  const RESERVED = /^(?:password|access|auth|session|sessions|socketid|owner|ownerid|owners|snapshots|history|library|revision|generation|epoch|constructor|prototype|recoveryhash|invitations|savedrolls|identityid|secretnotes|gmnotes|notes|shown|action|total|whisper|visibility)$/;
+  const KEY = /^[a-z][a-z0-9_]{0,39}$/;
+  const validKey = key => typeof key === 'string' && KEY.test(key) && !RESERVED.test(key);
+  function keyFor(label, taken = []) {
+    let base = String(label || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^[^a-z]+|_+$/g, '').slice(0, 32) || 'champ';
+    if (RESERVED.test(base)) base += '_fiche';
+    let key = base;
+    for (let n = 2; taken.includes(key); n++) key = `${base}_${n}`;
+    return key;
+  }
+
+  const fieldsOf = template => (template?.sections || []).flatMap(section => section.fields);
+  const fieldAt = (template, key) => fieldsOf(template).find(field => field.key === key);
+  const boundTo = (template, bind) => fieldsOf(template).find(field => field.bind === bind);
+  const defaultOf = field => {
+    if (field.type === 'number') return field.default ?? 0;
+    if (field.type === 'counter') return { value: field.default ?? 0, max: field.defaultMax ?? field.default ?? 0 };
+    if (field.type === 'check') return false;
+    if (field.type === 'choice') return field.options[0] ?? '';
+    return field.type === 'list' ? [] : field.type === 'portrait' ? null : '';
+  };
+  /** Valeur enregistrée, sinon celle du modèle. Un ancien héros garde ses PV et attributs à leur place d'origine. */
+  function stored(field, actor) {
+    const bind = BINDS[field.bind];
+    if (field.type === 'portrait') return actor.portraitUrl || null;
+    if (bind?.keys) return { value: Number(actor[bind.keys[0]]) || 0, max: Number(actor[bind.keys[1]]) || 0 };
+    if (bind?.attribute) return Number(actor.attributes?.[field.bind] ?? field.default ?? 8);
+    const value = actor.values?.[field.key];
+    return value === undefined || value === null ? defaultOf(field) : value;
+  }
+
+  /** Range une valeur là où `stored` la lit. */
+  function keep(field, actor, value) {
+    const bind = BINDS[field.bind];
+    if (field.type === 'portrait') actor.portraitUrl = value;
+    else if (bind?.keys) { actor[bind.keys[0]] = value.value; actor[bind.keys[1]] = value.max; }
+    else if (bind?.attribute) actor.attributes = { ...actor.attributes, [field.bind]: value };
+    else actor.values = { ...actor.values, [field.key]: value };
+  }
+
+  /** Calcul entier : nombres, @champs, + − × ÷ et parenthèses. La division arrondit à l'inférieur. */
+  function calculate(text, lookup) {
+    const source = String(text).replace(/\s+/g, '').replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-');
+    let at = 0, depth = 0;
+    const wrong = () => new Error(`Calcul incorrect : « ${text} ».`);
+    const atom = () => {
+      if (++depth > 60) throw wrong();
+      let result;
+      const sign = source[at];
+      if (sign === '-' || sign === '+') { at++; result = (sign === '-' ? -1 : 1) * atom(); }
+      else if (sign === '(') { at++; result = sum(); if (source[at++] !== ')') throw wrong(); }
+      else {
+        const match = /^(?:(\d{1,7})|@([a-z][a-z0-9_]*(?:\.max)?))/.exec(source.slice(at));
+        if (!match) throw wrong();
+        at += match[0].length;
+        result = match[1] !== undefined ? Number(match[1]) : lookup(match[2]);
+      }
+      depth--;
+      return result;
+    };
+    const product = () => {
+      let result = atom();
+      while (source[at] === '*' || source[at] === '/') {
+        const divide = source[at++] === '/', other = atom();
+        if (divide && other === 0) throw new Error('Division par zéro.');
+        result = divide ? Math.floor(result / other) : result * other;
+      }
+      return result;
+    };
+    const sum = () => {
+      let result = product();
+      while (source[at] === '+' || source[at] === '-') result = source[at++] === '+' ? result + product() : result - product();
+      return result;
+    };
+    const result = sum();
+    if (at !== source.length || !Number.isFinite(result) || Math.abs(result) > 1e6) throw wrong();
+    return result;
+  }
+  const refsIn = text => [...String(text || '').matchAll(/@([a-z][a-z0-9_]*)/g)].map(match => match[1]);
+
+  /** Nombre que vaut un champ dans un calcul ou un jet. */
+  function numberOf(template, actor, ref, trail = []) {
+    const [key, part] = ref.split('.'), field = fieldAt(template, key);
+    if (!field) throw new Error(`Champ inconnu : @${key}.`);
+    if (trail.includes(key)) throw new Error(`Le calcul de « ${field.label} » tourne en rond.`);
+    if (part && field.type !== 'counter') throw new Error(`@${ref} : seul un compteur a un maximum.`);
+    if (field.type === 'calc') return calculate(field.formula, next => numberOf(template, actor, next, [...trail, key]));
+    const value = stored(field, actor);
+    if (field.type === 'counter') return part ? value.max : value.value;
+    if (field.type === 'check') return value ? 1 : 0;
+    if (field.type === 'number') return value;
+    if (field.type === 'choice' && /^-?\d{1,6}$/.test(value)) return Number(value);
+    throw new Error(`« ${field.label} » n’est pas un nombre.`);
+  }
+  /** Formule prête à lancer : `[calcul]` et `@champ` deviennent des nombres. */
+  function expand(template, actor, formula) {
+    const number = ref => numberOf(template, actor, ref);
+    let ready = String(formula).replace(/\[([^\]]*)\]/g, (_all, text) => calculate(text, number))
+      .replace(/@([a-z][a-z0-9_]*(?:\.max)?)/g, (_all, ref) => number(ref))
+      .replace(/\s+/g, '').replace(/−/g, '-').replace(/[+-]{2,}/g, signs => (signs.split('-').length % 2 ? '+' : '-')).replace(/^\+/, '').replace(/(?<=.)[+-]0+(?=$|[+-])/g, '');
+    // Les bonus qui se suivent n'en font plus qu'un : 1d20+3+2 s'écrit 1d20+5.
+    for (let match; (match = /([+-]\d+)([+-]\d+)(?![\dd])/.exec(ready));) {
+      const total = Number(match[1]) + Number(match[2]);
+      ready = ready.slice(0, match.index) + (total ? `${total > 0 ? '+' : ''}${total}` : '') + ready.slice(match.index + match[0].length);
+    }
+    return ready;
+  }
+  const amount = (template, actor, bind) => {
+    const field = boundTo(template, bind);
+    if (!field) return null;
+    try { return numberOf(template, actor, field.key); } catch { return null; }
+  };
+
+  // --- Modèles livrés ------------------------------------------------------------------
+  const f = (key, label, type, more = {}) => ({ key, label, type, ...more });
+  const mod = key => `[(@${key}-10)/2]`;
+  const ABILITIES = [['force', 'Force', 'for'], ['dexterite', 'Dextérité', 'dex'], ['constitution', 'Constitution', 'con'], ['intelligence', 'Intelligence', 'int'], ['sagesse', 'Sagesse', 'sag'], ['charisme', 'Charisme', 'cha']];
+  const SKILLS = [['Acrobaties', 'dex'], ['Arcanes', 'int'], ['Athlétisme', 'for'], ['Discrétion', 'dex'], ['Dressage', 'sag'], ['Escamotage', 'dex'], ['Histoire', 'int'], ['Intimidation', 'cha'], ['Intuition', 'sag'],
+    ['Investigation', 'int'], ['Médecine', 'sag'], ['Nature', 'int'], ['Perception', 'sag'], ['Persuasion', 'cha'], ['Religion', 'int'], ['Représentation', 'cha'], ['Survie', 'sag'], ['Tromperie', 'cha']];
+  const BUILTIN = [
+    { id: CLASSIC, name: 'Bleu Donjon', builtin: true, sections: [
+      { name: 'Attributs', fields: ['force', 'dexterite', 'intelligence', 'charisme'].map(key => f(key, BINDS[key].name.slice(9), 'number', { bind: key, gm: true, min: 1, max: 30, default: 8, roll: `1d20+${mod(key)}` })) },
+      { name: 'État', fields: [f('pv', 'Points de vie', 'counter', { bind: 'hp', gm: true, default: 10 }), f('energie', 'Énergie', 'counter', { bind: 'energy', gm: true, default: 4 })] },
+      { name: 'À propos', fields: [f('portrait', 'Portrait', 'portrait'), f('histoire', 'Histoire et notes', 'text', { multiline: true })] }
+    ] },
+    { id: GENERIC, name: 'Générique', builtin: true, sections: [
+      { name: 'Identité', fields: [f('portrait', 'Portrait', 'portrait'), f('concept', 'Concept', 'text'), f('description', 'Description', 'text', { multiline: true })] },
+      { name: 'État', fields: [f('sante', 'Santé', 'counter', { bind: 'hp', default: 10 }), f('reserve', 'Réserve', 'counter', { bind: 'energy', default: 3 }), f('initiative', 'Initiative', 'number', { bind: 'initiative', min: -20, max: 20 })] },
+      { name: 'Traits', fields: [['corps', 'Corps'], ['esprit', 'Esprit'], ['social', 'Social']].map(([key, label]) => f(key, label, 'number', { min: -20, max: 100, roll: `1d20+@${key}` })) },
+      { name: 'Compétences et actions', fields: [f('competences', 'Compétences', 'list', { rolls: true }), f('actions', 'Actions', 'list', { rolls: true })] },
+      { name: 'Notes', fields: [f('carnet', 'Notes', 'text', { multiline: true })] }
+    ] },
+    { id: FIVE, name: '5E minimal', builtin: true, sections: [
+      { name: 'Identité', fields: [f('portrait', 'Portrait', 'portrait'), f('classe', 'Classe', 'text'), f('niveau', 'Niveau', 'number', { min: 1, max: 20, default: 1 }), f('espece', 'Espèce', 'text'), f('historique', 'Historique', 'text')] },
+      { name: 'Caractéristiques', fields: [
+        ...ABILITIES.map(([key, label]) => f(key, label, 'number', { min: 1, max: 30, default: 10, roll: `1d20+${mod(key)}`, ...(BINDS[key] && { bind: key }) })),
+        ...ABILITIES.map(([key, label, short]) => f(`mod_${short}`, `Mod. ${label}`, 'calc', { formula: `(@${key}-10)/2` }))
+      ] },
+      { name: 'Combat', fields: [
+        f('pv', 'Points de vie', 'counter', { bind: 'hp', default: 10 }), f('ca', 'Classe d’armure', 'number', { min: 0, max: 99, default: 10 }), f('vitesse', 'Vitesse (m)', 'number', { min: 0, max: 99, default: 9 }),
+        f('initiative', 'Initiative', 'calc', { bind: 'initiative', formula: '@mod_dex' }), f('maitrise', 'Bonus de maîtrise', 'calc', { formula: '2+(@niveau-1)/4' }),
+        f('perception_passive', 'Perception passive', 'calc', { bind: 'perception', formula: '10+@mod_sag+@perception*@maitrise' }),
+        f('des_de_vie', 'Dés de vie', 'counter', { default: 1 }), f('mort_reussites', 'Mort : réussites', 'counter', { default: 0, defaultMax: 3 }), f('mort_echecs', 'Mort : échecs', 'counter', { default: 0, defaultMax: 3 }), f('mort', 'Jet contre la mort', 'roll', { formula: '1d20' }),
+        f('attaques', 'Attaques et dégâts', 'list', { rolls: true })
+      ] },
+      { name: 'Jets de sauvegarde', fields: ABILITIES.map(([, label, short]) => f(`sauv_${short}`, label, 'check', { roll: `1d20+@mod_${short}+[@sauv_${short}*@maitrise]` })) },
+      { name: 'Compétences', fields: SKILLS.map(([label, short]) => { const key = keyFor(label); return f(key, label, 'check', { roll: `1d20+@mod_${short}+[@${key}*@maitrise]` }); }) },
+      { name: 'Magie et capacités', fields: [f('dd_sorts', 'DD des sorts', 'number', { min: 0, max: 99 }), f('sorts', 'Sorts', 'list', { rolls: true }), f('capacites', 'Capacités', 'text', { multiline: true })] },
+      { name: 'Notes', fields: [f('carnet', 'Notes', 'text', { multiline: true })] }
+    ] }
+  ];
+  const templateOf = (custom, id) => BUILTIN.find(t => t.id === id) || (custom || []).find(t => t.id === id) || null;
+  /** Modèle d'une fiche. Sans modèle : un héros d'avant la v2.0. */
+  const templateFor = (custom, actor) => templateOf(custom, actor?.templateId || CLASSIC) || templateOf(null, GENERIC);
+  return { CLASSIC, GENERIC, FIVE, TYPES, BINDS, BUILTIN, validKey, keyFor, fieldsOf, fieldAt, boundTo, defaultOf, stored, keep, calculate, refsIn, numberOf, expand, amount, templateOf, templateFor };
+});

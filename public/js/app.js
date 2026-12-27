@@ -804,8 +804,9 @@ function createCharacterCardHTML(char) {
         ${deltas.map((delta) => `<button type="button" data-action="vital-change" data-slot="${char.slot}" data-type="${type}" data-delta="${delta}">${signed(delta)}</button>`).join('')}
       </div>
     </div>`;
-  const attributes = char.attributes || {};
-  const stat = (label, key) => `<div><dt>${label}</dt><dd>${attributes[key] ?? 8}</dd></div>`;
+  const stats = window.heroStats(char).map(({ label, name, value }) => `<div><dt title="${escapeHtml(name)}">${escapeHtml(label)}</dt><dd>${value}</dd></div>`).join('');
+  const vitals = window.heroVitals(char).map(({ type, label, value, max }) => vital(type, escapeHtml(label), value, max, type === 'hp' ? [-5, -1, 1, 5] : [-1, 1])).join('');
+  const classic = (char.templateId || SheetRules.CLASSIC) === SheetRules.CLASSIC;
 
   return `
     <article data-slot="${char.slot}" class="hero${isTurn ? ' is-turn' : ''}" style="--hero: ${escapeHtml(char.color || '#14242e')}">
@@ -814,15 +815,15 @@ function createCharacterCardHTML(char) {
           <span class="char-icon">${Icons.html(char.classIcon || char.raceIcon || 'pawn')}</span>
           <div>
             <h2 class="char-name">${escapeHtml(char.name)}</h2>
-            <p>${char.title ? `${escapeHtml(char.title)}<br>` : ''}<span class="char-class">${escapeHtml([char.race, char.class].filter(Boolean).join(', '))}</span></p>
+            <p>${char.title ? `${escapeHtml(char.title)}<br>` : ''}<span class="char-class">${escapeHtml(window.heroSubtitle(char))}</span></p>
           </div>
-          <button type="button" class="btn-icon gm-only" data-action="open-edit-modal" data-slot="${char.slot}" title="Modifier la fiche" aria-label="Modifier la fiche de ${escapeHtml(char.name)}">${Icons.html('pencil')}</button>
+          ${window.canOpenSheet(char) ? `<button type="button" class="btn btn-s" data-action="open-sheet" data-slot="${char.slot}" aria-label="Fiche de ${escapeHtml(char.name)}">Fiche</button>` : ''}
+          <button type="button" class="btn-icon gm-only${classic ? '' : ' hidden'}" data-action="open-edit-modal" data-slot="${char.slot}" title="Modifier la fiche" aria-label="Modifier la fiche de ${escapeHtml(char.name)}">${Icons.html('pencil')}</button>
         </header>
-        <dl class="stat-line">${stat('For', 'force')}${stat('Dex', 'dexterite')}${stat('Int', 'intelligence')}${stat('Cha', 'charisme')}</dl>
+        ${stats ? `<dl class="stat-line">${stats}</dl>` : ''}
       </div>
       <div class="hero-vitals">
-        ${vital('hp', 'Points de vie', char.hp, char.maxHp, [-5, -1, 1, 5])}
-        ${vital('energy', 'Énergie', char.energy, char.maxEnergy, [-1, 1])}
+        ${vitals}
         <p class="character-conditions"></p>
       </div>
       <div class="hero-bag">
@@ -871,6 +872,7 @@ function updateCharactersGrid(characters = []) {
 
   // Mettre à jour le mode de la Forge de Personnage (Création complète vs Renommer uniquement)
   updateForgeModeUI();
+  window.refreshSheets();
 }
 
 // Les conditions proviennent uniquement des pions effectivement synchronisés.
@@ -914,13 +916,14 @@ function renderCharacter(slot, char) {
 
   refreshCharacterConditions();
   renderPartyList();
+  window.refreshSheets();
 
   const setText = (selector, text) => { const el = card.querySelector(selector); if (el) el.textContent = text; };
   const setWidth = (selector, percent) => { const el = card.querySelector(selector); if (el) el.style.width = `${percent}%`; };
 
   card.style.setProperty('--hero', char.color || '#14242e');
   setText('.char-name', char.name);
-  setText('.char-class', [char.race, char.class].filter(Boolean).join(', '));
+  setText('.char-class', window.heroSubtitle(char));
   setText('.hp-text', `${char.hp} / ${char.maxHp}`);
   setWidth('.hp-bar', percentOf(char.hp, char.maxHp));
   setText('.energy-text', `${char.energy} / ${char.maxEnergy}`);
@@ -1385,8 +1388,9 @@ document.addEventListener('DOMContentLoaded', () => {
         });
       } else {
         // Mode Création complète : vérification des 20 points
+        const templateId = window.syncForgeTemplate(), classic = templateId === SheetRules.CLASSIC;
         const pointsRemaining = calculatePointsRemaining();
-        if (pointsRemaining > 0) {
+        if (classic && pointsRemaining > 0) {
           if (submitBtn) {
             submitBtn.disabled = false;
           }
@@ -1397,10 +1401,8 @@ document.addEventListener('DOMContentLoaded', () => {
         socket.emit('char:create', {
           roomId: CURRENT_ROOM,
           name,
-          raceId: currentSelectedRace,
-          classId: currentSelectedClass,
-          title: getForgedTitle(),
-          attributes: { ...currentAttributes },
+          templateId,
+          ...(classic && { raceId: currentSelectedRace, classId: currentSelectedClass, title: getForgedTitle(), attributes: { ...currentAttributes } }),
           color: currentSelectedColor
         }, (response) => {
           if (submitBtn) {
@@ -1421,6 +1423,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             updateForgeModeUI();
             switchView('map');
+            if (!classic) window.openNewSheet({ slot: response.character.slot });
           } else {
             notify(`Erreur : ${response?.error || 'le héros n’a pas été créé'}`);
           }
@@ -3543,8 +3546,8 @@ function renderPartyList() {
       <div class="party-row${mySlots.length === 1 && Number(char.slot) === myAssignedSlot ? ' is-only-hero' : ''}${isTurn ? ' is-turn' : ''}${played ? ' is-played' : ''}" style="--hero: ${escapeHtml(char.color || '#14242e')}"${isTurn ? ' aria-current="true"' : ''}>
         ${Icons.html(char.classIcon || char.raceIcon || 'pawn')}
         ${mine ? `<button type="button" class="party-pick" data-play-hero="${char.slot}" aria-pressed="${played}" title="${played ? 'Le héros que vous jouez' : 'Jouer ce héros'}">${name}</button>` : `<strong>${name}</strong>`}
-        <span>${char.hp} / ${char.maxHp} PV</span>
-        <div class="gauge"><div style="width: ${percent}%"></div></div>
+        ${char.maxHp > 0 ? `<span>${char.hp} / ${char.maxHp} PV</span>
+        <div class="gauge"><div style="width: ${percent}%"></div></div>` : ''}
       </div>`;
   }).join('');
 }

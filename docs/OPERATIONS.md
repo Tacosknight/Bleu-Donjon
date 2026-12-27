@@ -62,6 +62,15 @@ La table est sur `http://localhost:3000`, et sur `http://<adresse de la machine>
 - **Téléphone éteint ou perdu.** Sur l'ordinateur, « Réafficher ici » rend tout, historique compris.
 - **Revenir à la v1.9.** Aucune commande, mais les secrets réapparaissent sur l'ordinateur.
 
+## Fiches et PNJ (v2.0)
+
+- **Qui voit quoi.** La fiche d'un héros n'est envoyée qu'à son joueur et au MJ, jusqu'à ce que l'un d'eux coche « Montrer cette fiche à la table ». Nom, points de vie, énergie, portrait et attributs restent visibles de tous, comme avant. Un champ « Caché aux joueurs » n'est jamais envoyé, même au joueur de la fiche.
+- **PNJ.** Invisibles tant que leur fiche n'est pas montrée. Si le MJ garde ses secrets sur son téléphone, l'ordinateur ne reçoit que les PNJ montrés.
+- **Changer de modèle.** Les valeurs sans champ correspondant restent enregistrées et reviennent si l'on reprend l'ancien modèle. Changer le type d'un champ efface les valeurs illisibles.
+- **Nouvelle table.** Seul « Bleu Donjon » est proposé aux joueurs au départ. Cochez les autres dans Campagne, Modèles de fiche, avant qu'ils créent leur héros.
+- **Limites.** 40 modèles, 150 champs par modèle et 500 PNJ par campagne.
+- **Revenir à la v1.11.** Aucune commande. Elle ignore modèles, valeurs et PNJ ; un héros créé avec un autre modèle y apparaît sans race ni classe. Une archive exportée depuis la v1.11 perd modèles et PNJ. Sauvegardez avant.
+
 ## Sons et musiques (v1.11)
 
 - **Formats.** MP3 de préférence : tous les navigateurs le lisent. OGG n'est pas lu par tous les iPhone. 30 Mo et 200 sons au plus ; ils comptent dans `MEDIA_QUOTA_MB`, comme les images.

@@ -4,6 +4,8 @@ const crypto = require('node:crypto');
 const { CampaignStore } = require('../persistence/CampaignStore');
 const { tableOptionMethods, resolveDamage } = require('./tableOptions');
 const { journalMethods } = require('./journal');
+const { sheetMethods, startingCore, sheetsOf } = require('./sheets');
+const SheetRules = require('../../public/js/shared/sheet-rules');
 const { isMemberId } = require('../rules/members');
 const { turnMethods } = require('./turns');
 const { normalizeFog, paint } = require('../rules/fog');
@@ -261,12 +263,16 @@ class RoomManager {
    * @param {string} socketId 
    * @param {Object} characterData { name, raceId, classId, title, attributes, color }
    */
-  createOrUpdatePlayerCharacter(roomId, socketId, { name, raceId, classId, title, attributes, color, ownerId }) {
+  createOrUpdatePlayerCharacter(roomId, socketId, { name, raceId, classId, title, attributes, color, ownerId, templateId }) {
     const { calculateCharacterStats } = require('../data/rpgRules');
     const room = this.getRoom(roomId);
     if (!room.characters) room.characters = [];
 
-    const stats = calculateCharacterStats(raceId, classId);
+    const custom = templateId && templateId !== SheetRules.CLASSIC;
+    const template = custom && SheetRules.templateOf(sheetsOf(room).templates, templateId);
+    if (custom && !template) throw new Error('Modèle de fiche introuvable.');
+    // Hors du modèle d'origine, ni race ni classe imposées : la fiche dit tout.
+    const stats = custom ? { race: '', raceId: null, raceIcon: null, class: '', classId: null, classIcon: null, role: '', passive: null, ...startingCore(template) } : calculateCharacterStats(raceId, classId);
     const cleanName = (name || '').trim();
     if (!cleanName) {
       throw new Error('Le nom du héros ne peut pas être vide.');
@@ -304,51 +310,16 @@ class RoomManager {
       throw new Error(`Cette couleur est déjà portée par un autre compagnon de table. Veuillez en choisir une autre.`);
     }
 
-    if (existingChar) {
-      // Mise à jour du personnage existant et association au socket actuel
-      existingChar.socketId = socketId;
-      existingChar.name = cleanName;
-      existingChar.title = charTitle;
-      existingChar.color = charColor;
-      existingChar.attributes = charAttributes;
-      existingChar.race = stats.race;
-      existingChar.raceId = stats.raceId;
-      existingChar.raceIcon = stats.raceIcon;
-      existingChar.class = stats.class;
-      existingChar.classId = stats.classId;
-      existingChar.classIcon = stats.classIcon;
-      existingChar.role = stats.role;
-      existingChar.hp = stats.maxHp;
-      existingChar.maxHp = stats.maxHp;
-      existingChar.energy = stats.maxEnergy;
-      existingChar.maxEnergy = stats.maxEnergy;
-      existingChar.passive = stats.passive;
-      existingChar.created = true;
-    } else {
+    const sheet = {
+      socketId, name: cleanName, title: charTitle, color: charColor, attributes: custom ? stats.attributes : charAttributes,
+      race: stats.race, raceId: stats.raceId, raceIcon: stats.raceIcon, class: stats.class, classId: stats.classId, classIcon: stats.classIcon, role: stats.role,
+      hp: custom ? stats.hp : stats.maxHp, maxHp: stats.maxHp, energy: custom ? stats.energy : stats.maxEnergy, maxEnergy: stats.maxEnergy, passive: stats.passive,
+      ...(custom && { templateId, values: {} }), created: true
+    };
+    if (existingChar) Object.assign(existingChar, sheet);
+    else {
       if (room.characters.length >= MAX_HEROES) throw new Error(`La campagne compte déjà ${MAX_HEROES} héros.`);
-      const slot = nextSlot(room);
-      existingChar = {
-        slot,
-        socketId,
-        name: cleanName,
-        title: charTitle,
-        color: charColor,
-        attributes: charAttributes,
-        race: stats.race,
-        raceId: stats.raceId,
-        raceIcon: stats.raceIcon,
-        class: stats.class,
-        classId: stats.classId,
-        classIcon: stats.classIcon,
-        role: stats.role,
-        hp: stats.maxHp,
-        maxHp: stats.maxHp,
-        energy: stats.maxEnergy,
-        maxEnergy: stats.maxEnergy,
-        passive: stats.passive,
-        inventory: [],
-        created: true
-      };
+      existingChar = { slot: nextSlot(room), ...sheet, inventory: [] };
       room.characters.push(existingChar);
     }
 
@@ -2275,7 +2246,7 @@ class RoomManager {
   }
 }
 
-Object.assign(RoomManager.prototype, turnMethods, tableOptionMethods, sceneMethods, journalMethods);
+Object.assign(RoomManager.prototype, turnMethods, tableOptionMethods, sceneMethods, journalMethods, sheetMethods);
 
 const instance = new RoomManager();
 module.exports = instance;
