@@ -248,20 +248,11 @@ socket.on('map:token_updated', ({ token }) => {
   requestMapRender();
 });
 
-// Réception d'une réglette ou d'un gabarit de sort émis par un autre joueur ou le MJ
-socket.on('map:measured', (data) => {
-  if (data && data.socketId) {
-    remoteMeasurements.set(data.socketId, data);
-    if (typeof requestMapRender === 'function') requestMapRender();
-  }
-});
-
-// Effacement de la réglette ou du gabarit de sort distant
-socket.on('map:measure_cleared', ({ socketId }) => {
-  if (socketId && remoteMeasurements.has(socketId)) {
-    remoteMeasurements.delete(socketId);
-    if (typeof requestMapRender === 'function') requestMapRender();
-  }
+// Règle ou gabarit de sort que trace un autre participant ; `end` l'efface
+socket.on('map:measured', (measure) => {
+  if (measure.end) remoteMeasurements.delete(measure.id);
+  else remoteMeasurements.set(measure.id, measure);
+  requestMapRender();
 });
 
 // Événements de synchronisation des Murs (rectilignes)

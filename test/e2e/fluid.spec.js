@@ -62,6 +62,15 @@ test('table fluide : glissement en direct, brouillard manuel, conflits et latenc
     await gm.mouse.up();
     await expect.poll(() => ada.evaluate(id => { const t = tacticalMapState.tokens.find(x => x.id === id); return [t.x, t.y, liveDrags.size]; }, orc.id)).toEqual([560, 420, 0]);
 
+    // Ada voit la règle du MJ jusqu'à sa dernière position, puis plus rien.
+    const measured = () => ada.evaluate(() => [...remoteMeasurements.values()].map(m => [m.sender, Math.round(m.startX), Math.round(m.currentX)]));
+    await gm.evaluate(() => setMapTool('measure'));
+    await gm.mouse.move(...await at(350, 300)); await gm.mouse.down(); await gm.mouse.move(...await at(450, 300), { steps: 6 });
+    await expect.poll(measured).toEqual([['MJ', 350, 450]]);
+    await gm.mouse.up();
+    await expect.poll(measured).toEqual([]);
+    await gm.evaluate(() => setMapTool('select'));
+
     // Brouillard : masquer un rectangle puis révéler un polygone, avec les outils du menu.
     await expect.poll(() => known(ada, 200, 200)).toBe(true);
     await gm.click('#mj-fog-tools .tool-trigger');

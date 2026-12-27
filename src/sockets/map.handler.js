@@ -14,6 +14,7 @@ const { landing } = require('../state/sceneSetup');
 const { changeMood, sceneSummary } = require('../rules/scene');
 const movements = new WeakMap();
 const operations = new WeakMap();
+const MEASURES = new Set(['measure', 'aoe-circle', 'aoe-cone', 'aoe-line']);
 
 /**
  * Enregistre les gestionnaires d'événements de la carte tactique
@@ -514,33 +515,22 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
   });
 
   /**
-   * Synchronisation en direct de la réglette ou du gabarit AoE (map:measure)
+   * Règle ou gabarit de sort en cours de tracé (map:measure). Rien n'est enregistré :
+   * seuls les participants qui en voient les deux bouts le reçoivent (voir project()).
    */
+  let measuring = null; // identifiant du tracé en cours, propre à cet appareil
+  const stopMeasure = () => {
+    if (measuring && socket.data.roomId) socket.to(socket.data.roomId).emit('map:measured', { id: measuring, end: true });
+    measuring = null;
+  };
   socket.on('map:measure', (data) => {
-    try {
-      const roomId = data?.roomId || socket.data?.roomId || 'table-ronde';
-      socket.to(roomId).emit('map:measured', {
-        ...data,
-        socketId: socket.id
-      });
-    } catch (err) {
-      console.error('[MapHandler Error] map:measure :', err.message);
-    }
+    const { type, startX, startY, currentX, currentY } = data || {};
+    if (!MEASURES.has(type) || ![startX, startY, currentX, currentY].every(value => Number.isFinite(value) && Math.abs(value) <= 1e5)) return;
+    measuring ??= crypto.randomUUID();
+    socket.to(socket.data.roomId).emit('map:measured', { id: measuring, type, startX, startY, currentX, currentY, sender: socket.data.user?.username });
   });
-
-  /**
-   * Effacement de la réglette / du gabarit AoE (map:clear_measure)
-   */
-  socket.on('map:clear_measure', (data) => {
-    try {
-      const roomId = data?.roomId || socket.data?.roomId || 'table-ronde';
-      socket.to(roomId).emit('map:measure_cleared', {
-        socketId: socket.id
-      });
-    } catch (err) {
-      console.error('[MapHandler Error] map:clear_measure :', err.message);
-    }
-  });
+  socket.on('map:clear_measure', stopMeasure);
+  socket.on('disconnecting', stopMeasure);
 
   /**
    * Ajout d'un segment de mur manuel (map:add_wall) - Réservé au MJ
