@@ -32,6 +32,21 @@
 
 <p align="center"><i>Un sort composé par une joueuse, vu par toute la table.</i></p>
 
+Une forme, une matière, une fin : chacun compose les siens, sans code.
+
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="docs/images/sort-givre.webp" alt="Un cône de glace part d'Ysolde et enferme deux squelettes dans un cercle de givre." width="100%"><br><b>Souffle de givre</b><br><sub>Cône + glace + entrave</sub></td>
+    <td width="50%" align="center"><img src="docs/images/sort-foudre.webp" alt="Un éclair traverse la salle et frappe un squelette, qui tombe." width="100%"><br><b>Lance de foudre</b><br><sub>Rayon + foudre + explosion</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src="docs/images/sort-invocation.webp" alt="Un cercle de runes violettes s'ouvre, puis un loup spectral apparaît en son centre." width="100%"><br><b>Appel du loup</b><br><sub>Cercle + arcane + invocation</sub></td>
+    <td width="50%" align="center"><img src="docs/images/sort-ombre.webp" alt="Ysolde disparaît dans une fumée noire et reparaît derrière un squelette." width="100%"><br><b>Pas de l'ombre</b><br><sub>Téléportation + ombre + disparition</sub></td>
+  </tr>
+</table>
+
+Le sort est une animation : dégâts, créatures et déplacements restent décidés à la table.
+
 ## Chacun voit ce qu'il doit voir
 
 Le serveur n'envoie à chaque joueur que ce que son héros peut découvrir. Ici, une araignée géante attend derrière le mur : elle n'apparaît que chez le MJ.

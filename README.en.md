@@ -33,6 +33,21 @@
 
 <p align="center"><i>A spell built by a player, seen by the whole table.</i></p>
 
+A shape, a matter, an ending: everyone builds their own, with no code.
+
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="docs/images/sort-givre.webp" alt="A cone of ice bursts from Ysolde and traps two skeletons in a ring of frost." width="100%"><br><b>Frost breath</b><br><sub>Cone + ice + snare</sub></td>
+    <td width="50%" align="center"><img src="docs/images/sort-foudre.webp" alt="A bolt crosses the room and strikes a skeleton, which falls." width="100%"><br><b>Lightning lance</b><br><sub>Ray + lightning + explosion</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src="docs/images/sort-invocation.webp" alt="A circle of purple runes opens, then a spectral wolf appears at its centre." width="100%"><br><b>Call of the wolf</b><br><sub>Circle + arcane + summoning</sub></td>
+    <td width="50%" align="center"><img src="docs/images/sort-ombre.webp" alt="Ysolde vanishes in black smoke and reappears behind a skeleton." width="100%"><br><b>Shadow step</b><br><sub>Teleport + shadow + vanishing</sub></td>
+  </tr>
+</table>
+
+The spell is an animation: damage, creatures and movement are still decided at the table.
+
 ## Everyone sees only what they should
 
 The server sends each player only what their hero can discover. Here, a giant spider waits behind the wall: it appears on the GM's screen alone.
