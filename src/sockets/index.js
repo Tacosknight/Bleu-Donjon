@@ -44,7 +44,7 @@ function initSocketServer(httpServer, services, { isAllowedOrigin = origin => !o
     if (!room) return;
     if (event === 'campaign:sync') return sync.reset(room, socket);
     const readOnly = /(:get|:get_all|:get_state|:get_conditions_catalogue|:list|:export)$/.test(event);
-    if (readOnly || /^(chat:|dice:|map:(measure|clear_measure|ping|drag_token)$)/.test(event)) return;
+    if (readOnly || /^(chat:|dice:|safety:|map:(measure|clear_measure|ping|drag_token)$)/.test(event)) return;
     // Un déplacement refusé est aussi confirmé, pour annuler la position affichée par avance.
     if (result?.success === false && event !== 'map:move_token') return;
     sync.push(room, socket);

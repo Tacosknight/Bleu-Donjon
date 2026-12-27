@@ -49,7 +49,23 @@
   --radius: 3px;
   --float: 0 6px 20px rgb(20 36 46 / 0.28);
 
-  --bar: 52px;
+  --bar: 3.25rem;
   --rail: 56px;
-  --dock: 344px;
+  --dock: 21.5rem;
+  --nav: 0px;
+}
+
+/* Contraste renforcé : choisi dans Affichage, ou demandé par l'appareil (display.js). */
+.more-contrast {
+  --plan: #0f4468;
+  --plan-deep: #0a2f49;
+  --pale: #f3f8fa;
+  --pale-deep: #c5d9e3;
+  --ink: #000000;
+  --ink-soft: #14242e;
+  --blood: #8c1115;
+  --energy: #0f4468;
+  --ok: #17492f;
+  --line: 1px solid #14242e;
+  --line-strong: 2px solid #0a2f49;
 }

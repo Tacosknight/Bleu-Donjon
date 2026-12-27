@@ -237,3 +237,27 @@ test('changer d’avis sur une invitation annule la première', async t => {
   await ok(gm, 'room:invite', { as: 'observer', replaces: first.code });
   assert.equal((await ok(gm, 'room:members:list')).pendingInvites, 1);
 });
+
+test('la carte X prévient toute la table sans dire qui l’a levée', async t => {
+  const session = await table(t);
+  const { gm, ada, room } = session;
+  const observer = await guest(t, session, { role: 'observer', name: 'Obs' });
+  const tv = await guest(t, session, { role: 'screen', view: 'screen' });
+  const heard = { gm: [], ada: [] };
+  gm.on('safety:raised', payload => heard.gm.push(payload));
+  ada.on('safety:raised', payload => heard.ada.push(payload));
+  const before = JSON.stringify([room.chat, room.history]);
+
+  await ok(observer, 'safety:raise');
+  await settle(gm, ada);
+  await call(tv, 'map:get_state');
+  assert.deepEqual(heard, { gm: [{}], ada: [{}] });
+  assert.deepEqual(observer.received.filter(m => m.event === 'safety:raised').map(m => m.payload), [{}]);
+  assert.equal(tv.received.filter(m => m.event === 'safety:raised').length, 0);
+  assert.equal(JSON.stringify([room.chat, room.history]), before);
+  const { result: history } = await ok(gm, 'history:list');
+  assert.ok(!JSON.stringify(history).includes('safety'));
+
+  await refused(observer, 'safety:raise'); // pas de rafale
+  await refused(tv, 'safety:raise');
+});

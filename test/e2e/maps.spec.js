@@ -97,6 +97,9 @@ test('carte prête : import, calage, aimantation, fenêtre, lumière, départ et
     // Le mur suivait une ligne de l'image : il tombe maintenant sur une ligne de la grille.
     expect([scene().walls[0].x1 % 50, scene().walls[0].y1 % 50, scene().walls[0].x2 - scene().walls[0].x1]).toEqual([0, 0, 550]);
 
+    // La carte se recentre à l'image suivante : viser avant tomberait à côté du pion.
+    await gm.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+
     // Aimantation du pion, sauf avec Alt.
     const { token } = await ask(gm, 'map:add_token', { token: { name: 'Orc', x: 325, y: 325 } });
     await expect.poll(() => gm.evaluate(() => tacticalMapState.tokens.length)).toBe(1);

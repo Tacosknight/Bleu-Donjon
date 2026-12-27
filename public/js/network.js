@@ -193,6 +193,7 @@ socket.on('map:token_added', ({ token }) => {
     if (CURRENT_ROLE !== 'mj') {
       if (isMyPlayerToken(token)) exploreCurrentPosition();
     }
+    updateMapSettingsUI();
     requestMapRender();
   }
 });
@@ -204,6 +205,7 @@ socket.on('map:token_removed', ({ tokenId }) => {
     hoveredToken = null;
     hideMapTooltip();
   }
+  updateMapSettingsUI();
   requestMapRender();
 });
 

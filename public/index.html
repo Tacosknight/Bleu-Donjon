@@ -2,8 +2,9 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
   <title>Foundry Lite</title>
+  <script src="/js/display.js"></script>
   <link rel="preload" href="/fonts/federo.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/tokens.css">
   <link rel="stylesheet" href="/css/base.css">
@@ -16,8 +17,9 @@
   <script src="/js/features/icons.js"></script>
 
   <header class="topbar">
-    <p class="topbar-room" id="current-room">Aucune</p>
+    <h1 class="topbar-room" id="current-room">Aucune</h1>
     <nav class="tabs" aria-label="Écrans">
+      <button type="button" class="tab phone-only" id="nav-tab-table" aria-label="Jeu">Jeu</button>
       <button type="button" data-tab="map" class="nav-tab tab">Carte</button>
       <button type="button" data-tab="team" class="nav-tab tab">Équipe</button>
       <button type="button" data-tab="investigation" class="nav-tab tab" id="nav-tab-investigation">Enquête</button>
@@ -31,6 +33,8 @@
           <button type="button" id="btn-save-room" class="menu-item hidden">Enregistrer la partie</button>
         </div>
       </div>
+      <button type="button" id="btn-safety" class="menu-button table-only" title="Arrêter la scène sans se nommer">Carte X</button>
+      <button type="button" class="btn-icon" data-open-display aria-label="Affichage" title="Affichage : taille du texte et contraste"><span class="icon-text" aria-hidden="true">Aa</span></button>
       <button type="button" id="btn-toggle-dock" class="btn-icon" aria-label="Afficher ou masquer le panneau de table" title="Panneau de table" aria-expanded="true"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-panel"></use></svg></button>
     </div>
   </header>
@@ -84,6 +88,7 @@
           <button type="button" id="btn-restore-archive" class="link">Restaurer une archive de campagne</button>
           <button type="button" id="btn-test-connection" class="link">Tester ma connexion</button>
           <button type="button" id="btn-recover" class="link">Récupérer mon identité</button>
+          <button type="button" class="link" data-open-display>Affichage</button>
           <details>
             <summary>Journal de connexion</summary>
             <div id="lobby-console"></div>
@@ -94,6 +99,7 @@
     </section>
 
     <section id="view-create-char" class="spa-view hidden">
+        <h2 class="sr-only">Créer un héros</h2>
       <form id="char-create-form" class="create">
         <div class="create-choices">
           <div class="create-block">
@@ -156,8 +162,8 @@
             </header>
             <dl class="stat-line"><div><dt>For</dt><dd id="parchment-stat-force">8</dd></div><div><dt>Dex</dt><dd id="parchment-stat-dexterite">8</dd></div><div><dt>Int</dt><dd id="parchment-stat-intelligence">8</dd></div><div><dt>Cha</dt><dd id="parchment-stat-charisme">8</dd></div></dl>
             <dl class="vital-line">
-              <div><dt>Points de vie</dt><dd id="parchment-hp">30</dd><small id="parchment-hp-detail"></small></div>
-              <div><dt>Énergie</dt><dd id="parchment-energy">12</dd><small id="parchment-energy-detail"></small></div>
+              <div><dt>Points de vie</dt><dd id="parchment-hp">30</dd><dd class="vital-note" id="parchment-hp-detail"></dd></div>
+              <div><dt>Énergie</dt><dd id="parchment-energy">12</dd><dd class="vital-note" id="parchment-energy-detail"></dd></div>
             </dl>
             <div><h3>Capacités</h3><ul id="parchment-abilities"></ul></div>
             <div><h3>Équipement de départ</h3><ul id="parchment-starting-package"></ul></div>
@@ -305,13 +311,14 @@
       </div>
 
       <div class="map-frame" id="map-canvas-container">
-        <canvas id="tactical-map-canvas"></canvas>
+        <canvas id="tactical-map-canvas" tabindex="0" role="application" aria-label="Carte. Les flèches déplacent votre pion d’une case, ou la vue avec Maj. Le bouton Pions donne la liste de ce que vous voyez."></canvas>
 
         <div id="turn-player-alert" class="map-notice turn-alert hidden" role="status">
           <span>À vous de jouer</span>
           <button type="button" id="btn-ack-turn" class="btn">Compris</button>
         </div>
         <p id="hud-fog-drawing-notice" class="map-notice hidden">Glissez sur la carte pour révéler une zone.</p>
+        <p id="hud-no-token" class="map-notice hidden" role="status">Le MJ n’a pas encore placé votre pion sur cette carte.</p>
         <p id="hud-measure-notice" class="map-notice hidden"></p>
         <p id="hud-shortcut-toast" class="map-notice hidden" role="status"><span id="hud-shortcut-toast-text"></span></p>
 
@@ -334,6 +341,7 @@
         <div class="map-foot">
           <div class="map-bar">
             <button type="button" id="hud-scene-pill" title="Scène active"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-map"></use></svg><span id="hud-scene-name">Scène</span></button>
+            <button type="button" id="btn-token-list" title="Liste des pions et objets visibles">Pions</button>
             <span id="hud-lighting-status">Jour</span>
             <span id="hud-fog-status">Brouillard</span>
             <button type="button" id="btn-toggle-my-torch" aria-pressed="false"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-torch"></use></svg><span id="torch-status-text">Allumer ma torche</span></button>
@@ -383,18 +391,19 @@
       </div>
       <p id="movement-paused" class="turn-paused hidden" role="status">Déplacements des joueurs suspendus.</p>
     </section>
+    <section class="my-hero hidden" id="my-hero" aria-label="Mon héros"></section>
     <section class="initiative hidden" id="initiative-panel" aria-label="Ordre d’initiative"></section>
     <div class="party" id="party-list"></div>
     <div class="latency gm-only" id="latency-list" aria-label="Latence des joueurs"></div>
     <section class="log" aria-label="Journal de table">
       <div class="log-filter"><div class="segments" role="group" aria-label="Filtrer le journal"><button type="button" data-log-filter="" class="is-active">Tout</button><button type="button" data-log-filter="only-chat">Messages</button><button type="button" data-log-filter="only-rolls">Jets</button></div></div>
-      <div id="table-log" role="log" tabindex="0"><p class="log-empty">Les messages et les jets de dés de la table s’affichent ici.</p></div>
+      <div id="table-log" role="region" aria-label="Messages et jets" tabindex="0"><p class="log-empty">Les messages et les jets de dés de la table s’affichent ici.</p></div>
       <div class="compose">
         <div class="dice-target gm-only" id="mj-target-container">
           <label for="dice-target-select">Jet pour</label>
           <select id="dice-target-select" class="input"><option value="all">Toute la table</option></select>
         </div>
-        <div class="dice" id="quick-dice-bar"><button type="button" class="die" data-quick-dice="1d4" aria-label="Lancer un d4"><svg viewBox="0 0 42 42" aria-hidden="true"><path d="M21 3L40 37H2z"/></svg><span>4</span></button><button type="button" class="die" data-quick-dice="1d6" aria-label="Lancer un d6"><svg viewBox="0 0 42 42" aria-hidden="true"><path d="M5 5h32v32H5z"/></svg><span>6</span></button><button type="button" class="die" data-quick-dice="1d8" aria-label="Lancer un d8"><svg viewBox="0 0 42 42" aria-hidden="true"><path d="M21 1l18 20-18 20L3 21z"/></svg><span>8</span></button><button type="button" class="die" data-quick-dice="1d10" aria-label="Lancer un d10"><svg viewBox="0 0 42 42" aria-hidden="true"><path d="M21 1l19 15v9L21 41 2 25v-9z"/></svg><span>10</span></button><button type="button" class="die" data-quick-dice="1d12" aria-label="Lancer un d12"><svg viewBox="0 0 42 42" aria-hidden="true"><path d="M21 1l12 4 8 11v10l-8 11-12 4-12-4L1 26V16L9 5z"/></svg><span>12</span></button><button type="button" class="die" data-quick-dice="1d20" aria-label="Lancer un d20"><svg viewBox="0 0 42 42" aria-hidden="true"><path d="M21 1l18 10v20L21 41 3 31V11z"/></svg><span>20</span></button><button type="button" class="die" data-quick-dice="1d100" aria-label="Lancer un d100"><svg viewBox="0 0 42 42" aria-hidden="true"><path d="M21 2a19 19 0 1 0 .1 0z"/></svg><span>%</span></button></div>
+        <div class="dice" id="quick-dice-bar"><button type="button" class="die" data-quick-dice="1d4" aria-label="Lancer un dé à 4 faces"><svg viewBox="0 0 42 42" aria-hidden="true"><path d="M21 3L40 37H2z"/></svg><span aria-hidden="true">4</span></button><button type="button" class="die" data-quick-dice="1d6" aria-label="Lancer un dé à 6 faces"><svg viewBox="0 0 42 42" aria-hidden="true"><path d="M5 5h32v32H5z"/></svg><span aria-hidden="true">6</span></button><button type="button" class="die" data-quick-dice="1d8" aria-label="Lancer un dé à 8 faces"><svg viewBox="0 0 42 42" aria-hidden="true"><path d="M21 1l18 20-18 20L3 21z"/></svg><span aria-hidden="true">8</span></button><button type="button" class="die" data-quick-dice="1d10" aria-label="Lancer un dé à 10 faces"><svg viewBox="0 0 42 42" aria-hidden="true"><path d="M21 1l19 15v9L21 41 2 25v-9z"/></svg><span aria-hidden="true">10</span></button><button type="button" class="die" data-quick-dice="1d12" aria-label="Lancer un dé à 12 faces"><svg viewBox="0 0 42 42" aria-hidden="true"><path d="M21 1l12 4 8 11v10l-8 11-12 4-12-4L1 26V16L9 5z"/></svg><span aria-hidden="true">12</span></button><button type="button" class="die" data-quick-dice="1d20" aria-label="Lancer un dé à 20 faces"><svg viewBox="0 0 42 42" aria-hidden="true"><path d="M21 1l18 10v20L21 41 3 31V11z"/></svg><span aria-hidden="true">20</span></button><button type="button" class="die" data-quick-dice="1d100" aria-label="Lancer un d100"><svg viewBox="0 0 42 42" aria-hidden="true"><path d="M21 2a19 19 0 1 0 .1 0z"/></svg><span aria-hidden="true">%</span></button></div>
         <input type="hidden" id="chat-sender" value="Maître du Jeu">
         <div class="compose-line">
           <button type="button" id="btn-dice-tray" class="link" aria-expanded="false" aria-controls="dice-tray">Composer un jet</button>
@@ -594,11 +603,13 @@
   </div>
 
   <div id="toasts" class="toasts" role="alert"></div>
+  <div id="announcer" class="sr-only" role="status" aria-live="polite"></div>
 
   <script src="/js/shared/state-patch.js"></script>
   <script src="/js/shared/fog-mask.js"></script>
   <script src="/js/shared/grid.js"></script>
   <script src="/js/app.js"></script>
+  <script src="/js/map-input.js"></script>
   <script src="/js/network.js"></script>
   <script src="/js/map-vision.js"></script>
   <script src="/js/map-render.js"></script>
@@ -609,5 +620,7 @@
   <script src="/js/features/map-setup-ui.js"></script>
   <script src="/js/features/connection-ui.js"></script>
   <script src="/js/features/screen-ui.js"></script>
+  <script src="/js/features/phone-ui.js"></script>
+  <script src="/js/features/accessibility-ui.js"></script>
 </body>
 </html>
