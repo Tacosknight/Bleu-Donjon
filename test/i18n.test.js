@@ -87,6 +87,9 @@ test('les phrases du serveur sont retrouvées avec leurs valeurs', () => {
   assert.equal(tr.message({ sender: 'Piège Déclenché', text: 'CLAC ! Ada a marché sur [Fosse Dissimulée] ! Mouvement stoppé net ! Subit 5 dégâts ! Altération subie : [À terre].' }).text,
     'SNAP! Ada stepped on [Hidden Pit]! Movement stopped dead! Takes 5 damage! Condition suffered: [Prone].');
   assert.equal(tr.given('Scène #2'), 'Scene #2');
+  // Même mot français : la forme d'un sort, et la taille d'un cercle.
+  assert.equal(tr.given('Rayon'), 'Ray');
+  assert.equal(tr('Rayon'), 'Radius');
 });
 
 test('ce qu’écrit un joueur n’est jamais traduit', () => {

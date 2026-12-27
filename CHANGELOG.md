@@ -19,6 +19,9 @@ Démarrage facile : un double-clic, puis un donjon déjà prêt.
 - Fermer la fenêtre du serveur enregistre la partie.
 - Le lanceur n'installe plus les outils de test.
 
+### Corrigé
+- Interface anglaise : la forme de sort « Rayon » s'affiche « Ray », et non « Radius ».
+
 ### Compatibilité
 - Rien à migrer. `npm start` et Docker fonctionnent comme avant.
 

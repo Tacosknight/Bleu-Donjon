@@ -2898,7 +2898,7 @@ window.VTT_TEXTS = {
     'Matériel': 'Gear',
     'Cercle': 'Circle',
     'Projectile': 'Projectile',
-    'Rayon': 'Radius',
+    'Rayon': 'Ray', // forme de sort ; dans `ui`, c'est le rayon d'un cercle
     'Cône': 'Cone',
     'Mur': 'Wall',
     'Aura': 'Aura',
