@@ -27,7 +27,7 @@ Ce document décrit les changements en cours. Les tests utilisent uniquement des
 - **Mettre à jour.** Décompressez la nouvelle version à côté, puis copiez-y `data/` et `.env`, serveur arrêté.
 - **Port occupé.** Le lanceur prend le premier port libre parmi les dix suivants et l'ajoute aux origines autorisées, pour cette fois seulement.
 - **Sans navigateur.** `BLEU_DONJON_NO_BROWSER=1` empêche son ouverture.
-- **Essai complet.** `node scripts/launcher/try-launcher.js`, sans dossier `.runtime`. La CI le fait sous Windows, macOS et Linux.
+- **Essai complet.** `node scripts/launcher/try-launcher.js`, sans dossier `.runtime`. La CI le fait sous Windows et Linux ; sous macOS, lancez-le à la main.
 - **Changer de version de Node.js.** Remplacez la version et les six empreintes, lues dans `SHASUMS256.txt` sur `nodejs.org`.
 
 ## Docker

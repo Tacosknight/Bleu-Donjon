@@ -210,7 +210,7 @@ Chaque version contient au plus un gros chantier (L). Échelle d'effort, tests c
 
 ### v2.7 : démarrage facile (1-2 semaines)
 **Contenu.** Lanceur qui apporte son propre Node.js ; partie d'exemple complète dans les deux langues ; guide du MJ en six gestes.
-**Contraintes.** Aucune modification hors du dossier du projet. Fichier téléchargé vérifié par empreinte. Lanceur essayé en CI sous Windows, macOS et Linux.
+**Contraintes.** Aucune modification hors du dossier du projet. Fichier téléchargé vérifié par empreinte. Lanceur essayé en CI sous Windows et Linux ; essai macOS réussi le 27 décembre 2026, puis retiré de la CI (attente trop longue).
 **Prérequis.** Contenu 5E (v2.6), tables aléatoires (v2.4).
 **Terminé quand.** Une personne qui n'a jamais ouvert un terminal dirige un combat dans le donjon d'exemple.
 **État.** Livré en v2.7.0 ; reste à vérifier avec une vraie personne débutante.
