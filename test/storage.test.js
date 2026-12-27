@@ -41,10 +41,13 @@ test('une installation v1.1 s’ouvre sans perte et rooms.json reste intact', as
     for (const [id, before] of Object.entries(rooms)) {
       const after = app.services.roomManager.getRoom(id);
       const scene = before.scenes[0], opened = after.scenes[0];
-      for (const key of ['access', 'assets', 'library', 'history', 'snapshots', 'investigation', 'epoch', 'createdAt']) assert.deepEqual(after[key], before[key], key);
+      for (const key of ['access', 'assets', 'history', 'snapshots', 'investigation', 'epoch', 'createdAt']) assert.deepEqual(after[key], before[key], key);
       for (const key of ['id', 'name', 'tokens', 'walls', 'lights', 'props', 'traps', 'zones', 'teleporters', 'drawings', 'backgroundUrl', 'lightingMode', 'turnSystem']) assert.deepEqual(opened[key], scene[key], key);
       assert.deepEqual(after.characters.map(c => ({ ...c, socketId: 0 })), before.characters.map(c => ({ ...c, socketId: 0 })));
       assert.ok(Object.keys(opened.fog.tiles).length, 'le brouillard révélé est conservé');
+      // Depuis la v1.9, les modèles de la campagne sont dans la bibliothèque de son MJ.
+      const shared = app.services.library.list(before.access.ownerId).entries.map(entry => entry.id);
+      for (const entry of before.library || []) assert.ok(shared.includes(entry.id), entry.name);
       const image = await get(scene.backgroundUrl, cookies.gm);
       assert.equal(image.status, 200);
       assert.equal((await get(scene.backgroundUrl, cookies.player)).status, 200);

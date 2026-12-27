@@ -31,6 +31,8 @@ La table est sur `http://localhost:3000`, et sur `http://<adresse de la machine>
 - **Adresse à partager.** Dans un conteneur, le serveur ne connaît pas l'adresse de votre machine. Le MJ ouvre la table par cette adresse, puis invite : le lien la reprend.
 - **Réglages.** `ALLOWED_ORIGINS` et `SECURE_COOKIES` se lisent dans un fichier `.env` placé à côté de `compose.yaml`.
 - **Sauvegarde.** Conteneur arrêté : `docker run --rm -v foundrylite_campagnes:/data -v "$PWD":/copie node:24-slim tar czf /copie/campagnes.tgz -C /data .` Le nom exact du volume s'affiche avec `docker volume ls`.
+- **Nom du dossier.** Docker Compose nomme le volume d'après le dossier du projet : `FoundryLite` donne `foundrylite_campagnes`. Si vous renommez ce dossier, ajoutez `COMPOSE_PROJECT_NAME=foundrylite` au fichier `.env`, sinon la table s'ouvre sur un volume vide. Les campagnes restent dans l'ancien.
+- **Ancien nom.** Le projet s'appelait Foundry Lite jusqu'à la v1.8. L'image se nomme maintenant `bleu-donjon` ; le service garde le nom `foundry-lite` dans `compose.yaml`, pour que la mise à jour remplace le conteneur existant. L'ancienne image s'efface avec `docker image rm foundry-lite`.
 - **Données existantes.** Elles doivent être copiées dans le volume avant de créer une campagne.
 
 ## Rôles (v1.7)
@@ -46,6 +48,19 @@ La table est sur `http://localhost:3000`, et sur `http://<adresse de la machine>
 - Un co-MJ voit tous les secrets, passés compris. Lui retirer ce rôle n'efface pas ce qu'il a déjà lu ou exporté.
 - Un écran inscrit par lien le reste après un redémarrage : l'adresse `#ecran=<campagne>` suffit à le rouvrir dans le même navigateur.
 - **Revenir à la v1.6.** Aucune commande, mais les observateurs et écrans y deviennent des joueurs, et un seul héros par joueur est pris en compte. Si un héros a été supprimé, la v1.6 confond les fiches : restaurez plutôt une sauvegarde antérieure.
+
+## Appareils du MJ (v1.9)
+
+- **Lier un téléphone.** Campagne, Lier mon téléphone, affiche un QR code valable deux minutes et une seule fois. Le téléphone reçoit la même identité, donc tous les droits du MJ : ne montrez pas ce code à l'écran partagé.
+- **Adresse.** Le téléphone doit pouvoir joindre l'adresse du code. En HTTP, elle ne vaut que sur le réseau local.
+- **Téléphone perdu.** Retirez-le dans la même fenêtre : il est déconnecté aussitôt.
+
+## Bibliothèque et journal (v1.9)
+
+- **Bibliothèque.** Elle appartient à l'identité du MJ, pas à la campagne : perdre cette identité sans code de récupération la rend inaccessible. Son export est séparé de celui des campagnes.
+- **Droits du journal.** Le serveur n'envoie ni titre, ni texte, ni image d'une page à qui n'y a pas droit. Une page déjà lue peut avoir été copiée : retirer un droit ne l'efface pas chez son lecteur.
+- **Archive.** Elle contient le journal et ses notes du MJ, sans les droits individuels : ils sont à redonner après un import.
+- **Revenir à la v1.8.** Elle ignore le journal, les déclencheurs et la visibilité par joueur : les pions réservés y apparaissent à tous. La bibliothèque des campagnes déjà ouvertes n'y est plus. Restaurez plutôt une sauvegarde antérieure.
 
 ## Politique de sécurité du navigateur
 
@@ -63,7 +78,7 @@ Ces commandes viennent de la documentation des outils et n'ont pas été testée
 **Adresse publique (Cloudflare Tunnel)** — les joueurs n'installent rien.
 
 1. Lancez `cloudflared tunnel --url http://localhost:3000` et notez l'adresse `https://….trycloudflare.com`.
-2. Dans `.env`, mettez `ALLOWED_ORIGINS=https://….trycloudflare.com` et `SECURE_COOKIES=true`, puis redémarrez Foundry Lite.
+2. Dans `.env`, mettez `ALLOWED_ORIGINS=https://….trycloudflare.com` et `SECURE_COOKIES=true`, puis redémarrez Bleu Donjon.
 3. Le MJ ouvre lui aussi cette adresse, puis invite ses joueurs.
 
 L'adresse gratuite change à chaque lancement du tunnel, et l'identité de chacun est liée à l'adresse : conservez les codes de récupération, ou utilisez un tunnel nommé avec votre domaine. L'adresse étant publique, arrêtez le tunnel après la partie.
@@ -89,6 +104,7 @@ data/
     backups/           copies automatiques compressées (<heure>.json.gz)
   trash/               campagnes supprimées, effacées après 30 jours avec leurs images
   assets/              images de toutes les campagnes
+  library/             bibliothèque de chaque MJ et ses images (v1.9)
   identities.json      identités et sessions (sensible)
 ```
 
@@ -144,7 +160,7 @@ L'objet retourné expose `server`, `services` et `close` (ainsi que `app` et `io
 
 ## English
 
-The storage, identity and media changes are in progress. Synthetic Chromium tests cover campaign creation, invitation, character creation, reconnect, voluntary turn completion with P, and restoration. These are targeted regressions, not a complete acceptance or security audit. Since v1.5 each campaign has its own directory, a self-contained ZIP archive (scenes, heroes, settings, library and images) can be exported and restored, and `npm run campaign:rollback` returns to the v1.4 format; an offline legacy media migration tool is available with the limitations described above. Use Node 24, `npm ci`, and `npm start`. Configure a private `DATA_DIRECTORY`, exact comma-separated `ALLOWED_ORIGINS`, and HTTPS with `SECURE_COOKIES=true`. Keep encrypted off-host backups of the entire data directory, including identities and assets, and test restores in isolation.
+The storage, identity and media changes are in progress. Synthetic Chromium tests cover campaign creation, invitation, character creation, reconnect, voluntary turn completion with P, and restoration. These are targeted regressions, not a complete acceptance or security audit. Since v1.5 each campaign has its own directory, a self-contained ZIP archive (scenes, heroes, settings, journal and images) can be exported and restored, and `npm run campaign:rollback` returns to the v1.4 format; an offline legacy media migration tool is available with the limitations described above. Use Node 24, `npm ci`, and `npm start`. Configure a private `DATA_DIRECTORY`, exact comma-separated `ALLOWED_ORIGINS`, and HTTPS with `SECURE_COOKIES=true`. Keep encrypted off-host backups of the entire data directory, including identities and assets, and test restores in isolation.
 
 There are no traditional accounts: a session cookie is created automatically. Protect the recovery code and share `room:invite` invitations privately. Neither cookies nor origin checks alone make an internet-facing deployment safe.
 

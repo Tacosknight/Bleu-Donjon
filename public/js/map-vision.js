@@ -33,16 +33,8 @@ function getTokenVisionRadius(token) {
       (c) => c && (c.slot === token.slot || (token.name && c.name && c.name.toLowerCase() === token.name.toLowerCase()))
     );
     if (char) {
-      const race = (char.race || '').toLowerCase();
-      // Vision dans le noir (Darkvision) : Un Elfe ou un Nain voit à 12 mètres (400px) dans l'obscurité
-      if (
-        race.includes('elfe') ||
-        race.includes('nain') ||
-        race.includes('orc') ||
-        race.includes('tieffelin') ||
-        race.includes('gnome') ||
-        race.includes('gobelin')
-      ) {
+      // Vision dans le noir : 12 mètres (400px) dans l'obscurité
+      if (HeroTraits.of(char).darkvision) {
         radius = Math.max(radius, 400); // 12 mètres
       } else {
         // Un Humain (ou race sans darkvision) est aveugle dans le noir sans torche/lumière

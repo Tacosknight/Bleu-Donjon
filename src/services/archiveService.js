@@ -1,33 +1,22 @@
 'use strict';
-// Archive portable : campagne.json (partie, réglages, bibliothèque) et images/.
+// Archive portable : campagne.json (partie et réglages, ou bibliothèque) et images/.
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { promisify } = require('node:util');
 const yauzl = require('yauzl');
 const yazl = require('yazl');
 const { version } = require('../../package.json');
-const { clean, bounded, validId: validEntryId, MAX_GAME_BYTES } = require('./campaignTools');
+const { MAX_GAME_BYTES } = require('./campaignTools');
+const { assetIds, mapUrls } = require('./imageUrls');
 const { urlFor, validId, fail } = require('./assetService');
 
 const ARCHIVE_VERSION = 2; // 1 : ancien export JSON, sans images
 const MAX_MANIFEST = 2 * MAX_GAME_BYTES;
 const MAX_ENTRIES = 10000;
-const ASSET_URL = /^\/api\/assets\/([0-9a-f-]{36})\?roomId=/;
 // Un dossier de premier niveau est toléré : beaucoup d'outils en ajoutent un en recompressant.
 const MANIFEST = /^(?:[^/]+\/)?campagne\.json$/;
 const IMAGE = /^(?:[^/]+\/)?images\/([0-9a-f-]{36})\.webp$/;
 
-function assetIds(value, found = new Set()) {
-  if (typeof value === 'string') { const id = value.match(ASSET_URL)?.[1]; if (id) found.add(id); }
-  else if (value && typeof value === 'object') for (const item of Object.values(value)) assetIds(item, found);
-  return found;
-}
-function mapUrls(value, replace) {
-  if (typeof value === 'string') { const id = value.match(ASSET_URL)?.[1]; return id ? replace(id) : value; }
-  if (Array.isArray(value)) return value.map(item => mapUrls(item, replace));
-  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, mapUrls(item, replace)]));
-  return value;
-}
 async function readEntry(zip, entry, limit) {
   if (entry.uncompressedSize > limit) throw fail(413, 'L’archive contient un fichier trop volumineux.');
   const stream = await promisify(zip.openReadStream.bind(zip))(entry);
@@ -61,22 +50,30 @@ async function openZip(file) {
 }
 
 class ArchiveService {
-  constructor({ roomManager, roomService, assetService, tools }) { Object.assign(this, { roomManager, roomService, assetService, tools }); }
+  constructor({ roomManager, roomService, assetService, tools, library }) { Object.assign(this, { roomManager, roomService, assetService, tools, library }); }
 
-  /** Rend un flux ZIP. Les images orphelines, le chat, les accès et les points de sauvegarde n'y sont pas. */
-  async export(roomId) {
-    const room = this.roomManager.getRoom(roomId);
-    const content = { game: this.tools.gameOf(room), library: clean(room.library || []) };
+  /** Flux ZIP : les données, et les images qu'elles citent. `fileOf` rend le chemin d'une image, ou rien. */
+  async pack(content, fileOf) {
     const zip = new yazl.ZipFile();
-    zip.addBuffer(Buffer.from(JSON.stringify({ format: 'foundry-lite', schemaVersion: ARCHIVE_VERSION, appVersion: version, name: room.id, exportedAt: new Date().toISOString(), ...content })), 'campagne.json');
+    // « foundry-lite » est l'ancien nom du projet. Il reste l'identifiant du format, déjà présent dans les archives.
+    zip.addBuffer(Buffer.from(JSON.stringify({ format: 'foundry-lite', schemaVersion: ARCHIVE_VERSION, appVersion: version, exportedAt: new Date().toISOString(), ...content })), 'campagne.json');
     for (const id of assetIds(content)) {
-      if (!validId(id) || !Object.hasOwn(room.assets || {}, id)) continue;
-      const file = this.assetService.fileOf(id);
+      const file = validId(id) && fileOf(id);
+      if (!file) continue;
       try { await fs.access(file); } catch { console.error(`[Archive] Image absente du disque : ${id}`); continue; }
       zip.addFile(file, `images/${id}.webp`, { compress: false });
     }
     zip.end();
     return zip.outputStream;
+  }
+  /** Les images orphelines, le chat, les accès, les points de sauvegarde et la bibliothèque du MJ n'y sont pas. */
+  export(roomId) {
+    const room = this.roomManager.getRoom(roomId);
+    const game = this.tools.gameOf(room);
+    // Les droits individuels désignent des participants de cette table : ils n'ont pas de sens ailleurs.
+    for (const page of game.journal?.pages || []) { page.rights.members = {}; delete page.authorId; }
+    for (const scene of game.scenes) for (const token of scene.tokens || []) if (token.visibleTo) token.visibleTo = [];
+    return this.pack({ name: room.id, game }, id => Object.hasOwn(room.assets || {}, id) && this.assetService.fileOf(id));
   }
 
   async read(file) {
@@ -94,60 +91,67 @@ class ArchiveService {
       }
       let data;
       try { data = JSON.parse(text.toString('utf8')); } catch { throw fail(400, 'Ce fichier n’est pas une archive de campagne.'); }
-      if (!data || typeof data !== 'object' || !data.game || !Number.isSafeInteger(data.schemaVersion) || data.schemaVersion < 1) throw fail(400, 'Ce fichier n’est pas une archive de campagne.');
-      if (data.schemaVersion > ARCHIVE_VERSION) throw fail(400, 'Archive créée par une version plus récente de Foundry Lite.');
+      if (!data || typeof data !== 'object' || !(data.game || data.library) || !Number.isSafeInteger(data.schemaVersion) || data.schemaVersion < 1) throw fail(400, 'Ce fichier n’est pas une archive de campagne.');
+      if (data.schemaVersion > ARCHIVE_VERSION) throw fail(400, 'Archive créée par une version plus récente de Bleu Donjon.');
       return { ...archive, data };
     } catch (error) { archive.zip?.close(); throw error.status ? error : fail(400, `Archive illisible : ${error.message}`); }
   }
 
-  libraryOf(entries, existing) {
-    if (entries === undefined) return [];
-    if (!Array.isArray(entries)) throw fail(400, 'Bibliothèque invalide.');
-    const known = new Set(existing.map(entry => entry.id));
-    return entries.filter(entry => {
-      if (!entry || !validEntryId(entry.id) || !['map', 'token', 'encounter'].includes(entry.type) || typeof entry.name !== 'string' || !entry.name.trim() || entry.name.length > 200 ||
-        !entry.data || typeof entry.data !== 'object' || (entry.type === 'encounter') !== Array.isArray(entry.data)) throw fail(400, 'Bibliothèque invalide.');
-      return !known.has(entry.id) && known.add(entry.id);
-    }).map(({ id, type, name, data }) => bounded({ id, type, name, data: clean(data) }));
+  /** Lit une image de l'archive, vérifiée. Rend null si elle n'y est pas. */
+  imageReader({ zip, images }) {
+    return async (id, fileOf) => images.has(id) ? this.assetService.importFile(await readEntry(zip, images.get(id), this.assetService.maxBytes), fileOf) : null;
   }
 
-  async applyTo(room, file, options = {}) {
-    const { zip, images, data } = await this.read(file);
+  async applyTo(room, identityId, file, options = {}) {
+    const archive = await this.read(file);
+    const { data } = archive, readImage = this.imageReader(archive);
     const assets = {};
     try {
-      const known = room.assets || {};
-      const urls = new Map();
-      let missing = 0, used = this.assetService.used(room);
-      for (const id of assetIds([data.game, data.library])) {
-        if (Object.hasOwn(known, id)) { urls.set(id, urlFor(room.id, id)); continue; } // déjà dans cette campagne
-        if (!images.has(id)) { missing++; continue; }
-        const buffer = await readEntry(zip, images.get(id), this.assetService.maxBytes);
-        used += buffer.length;
-        if (used > this.assetService.quota) throw fail(413, 'Les images de l’archive dépassent l’espace prévu par campagne (MEDIA_QUOTA_MB).');
-        const asset = await this.assetService.importFile(buffer);
-        assets[asset.id] = asset;
-        urls.set(id, urlFor(room.id, asset.id));
-      }
-      const { game, library } = mapUrls({ game: data.game, library: data.library }, id => urls.get(id) || null);
-      let result;
-      try { result = await this.tools.applyGame(room, game, { ...options, assets, library: this.libraryOf(library, room.library || []) }); }
-      catch (error) { throw error.code ? error : fail(error.status || 400, error.message); }
-      return { result, missing };
+      if (!data.game) throw fail(400, 'Cette archive ne contient qu’une bibliothèque. Importez-la depuis la bibliothèque.');
+      // Les modèles rejoignent la bibliothèque du MJ ; ils n'y restent pas si la partie est refusée.
+      return await this.library.receive(identityId, data.library, readImage, async () => {
+        const known = room.assets || {};
+        const urls = new Map();
+        let missing = 0, used = this.assetService.used(room);
+        for (const id of assetIds(data.game)) {
+          if (Object.hasOwn(known, id)) { urls.set(id, urlFor(room.id, id)); continue; } // déjà dans cette campagne
+          const asset = await readImage(id);
+          if (!asset) { missing++; continue; }
+          assets[asset.id] = asset;
+          used += asset.size;
+          if (used > this.assetService.quota) throw fail(413, 'Les images de l’archive dépassent l’espace prévu par campagne (MEDIA_QUOTA_MB).');
+          urls.set(id, urlFor(room.id, asset.id));
+        }
+        const game = mapUrls(data.game, id => urls.get(id) || null);
+        try { return { result: await this.tools.applyGame(room, game, { ...options, assets }), missing }; }
+        catch (error) { throw error.code ? error : fail(error.status || 400, error.message); }
+      }).then(({ result, missing }) => ({ ...result, missing: result.missing + missing }));
     } catch (error) {
       await this.assetService.removeFiles(Object.keys(assets));
       throw error;
-    } finally { zip?.close(); }
+    } finally { archive.zip?.close(); }
   }
 
   /** Remplace la partie en cours, après une copie de sauvegarde. */
-  replace(roomId, file) { return this.applyTo(this.roomManager.getRoom(roomId), file); }
+  replace(roomId, identityId, file) { return this.applyTo(this.roomManager.getRoom(roomId), identityId, file); }
 
   /** Nouvelle campagne à partir d'une archive : rien ne reste si elle est refusée. */
   async create(name, identityId, file) {
     const roomId = String(name || '').trim();
     const room = await this.roomService.create(roomId, identityId, { save: false });
-    try { return { name: roomId, ...await this.applyTo(room, file, { isNew: true }) }; }
+    try { return { name: roomId, ...await this.applyTo(room, identityId, file, { isNew: true }) }; }
     catch (error) { this.roomManager.rooms.delete(roomId); throw error; }
+  }
+
+  /** Bibliothèque seule, pour une autre installation. Accepte aussi les modèles d'une archive de campagne. */
+  exportLibrary(identityId) {
+    const { entries, images } = this.library.of(identityId);
+    return this.pack({ library: entries }, id => Object.hasOwn(images, id) && this.library.fileOf(id));
+  }
+  async importLibrary(identityId, file) {
+    const archive = await this.read(file);
+    try { const { added, missing } = await this.library.receive(identityId, archive.data.library, this.imageReader(archive)); return { added, missing }; }
+    finally { archive.zip?.close(); }
   }
 }
 module.exports = { ArchiveService };

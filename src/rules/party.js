@@ -1,4 +1,5 @@
 'use strict';
+const HeroTraits = require('../../public/js/shared/hero-traits');
 // Qui joue quoi. Un héros est désigné par son `slot`, numéro stable qui ne dépend ni du
 // nombre de héros ni de leur ordre ; un joueur peut en avoir plusieurs.
 const MAX_PLAYERS = 12;
@@ -26,6 +27,17 @@ function repairSlots(characters) {
   return characters;
 }
 
+/**
+ * Race et classe d'un héros enregistré avant la v1.9 : l'identifiant manquant se déduit du nom, et un nom connu
+ * écrit sur la fiche l'emporte, comme les règles le lisaient alors. Ensuite, seul l'identifiant compte.
+ */
+function stableIds(hero) {
+  const raceId = HeroTraits.raceNamed(hero.race) || HeroTraits.raceIdOf(hero), classId = HeroTraits.classNamed(hero.class) || HeroTraits.classIdOf(hero);
+  if (raceId) hero.raceId = raceId;
+  if (classId) hero.classId = classId;
+  return hero;
+}
+
 /** Héros d'un pion. Le nom ne sert qu'aux vieux pions sans numéro. */
 function heroOfToken(room, token) {
   if (token?.type !== 'player') return null;
@@ -42,4 +54,4 @@ function eyesOf(room, viewer) {
   const slots = new Set(heroesOf(room, viewer?.identityId).map(c => c.slot));
   return tokens.filter(t => slots.has(t.slot));
 }
-module.exports = { MAX_PLAYERS, MAX_HEROES, MAX_SPECTATORS, ROLES, isSpectator, isConcealed, heroesOf, heroAt, nextSlot, repairSlots, heroOfToken, tokenOfHero, eyesOf };
+module.exports = { MAX_PLAYERS, MAX_HEROES, MAX_SPECTATORS, ROLES, isSpectator, isConcealed, heroesOf, heroAt, nextSlot, repairSlots, stableIds, heroOfToken, tokenOfHero, eyesOf };

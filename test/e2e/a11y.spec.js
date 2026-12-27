@@ -58,7 +58,7 @@ for (const [name, options] of [['ordinateur', { viewport: { width: 1280, height:
     await page.locator('#char-name-input').fill('Ysolde');
     await page.locator('#btn-forge-destiny').click();
     await expect(page.locator('#view-map')).toBeVisible();
-    for (const view of ['team', 'investigation', 'map']) {
+    for (const view of ['team', 'investigation', 'journal', 'map']) {
       await page.locator(`.nav-tab[data-tab="${view}"]`).click();
       await audit(page, view);
     }

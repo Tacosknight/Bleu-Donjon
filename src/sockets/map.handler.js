@@ -1,8 +1,10 @@
+const crypto = require('node:crypto');
 const tactical = require('../rules/tactical');
 const { projectMap } = require('../security/projections');
 const { assertUnchanged } = require('../rules/conflicts');
 const { isUserMJ, ownHero } = require('./context');
 const { heroAt, heroOfToken } = require('../rules/party');
+const { entered } = require('../rules/triggers');
 const movements = new WeakMap();
 const operations = new WeakMap();
 
@@ -63,6 +65,24 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
     if (!portal) return;
     try { useTeleporter(roomId, portal.id, tokenId); }
     catch (err) { console.error('[MapHandler Error] téléporteur :', err.message); }
+  }
+
+  /** Déclencheurs franchis par ce déplacement. Rend vrai si le pion a été téléporté : il ne va alors pas plus loin. */
+  function runTriggers(roomId, map, token, from, to) {
+    const room = roomManager.getRoom(roomId);
+    const masters = roomService.getRoom(roomId)?.users.filter((u) => u.role === 'mj').map((u) => u.identityId) || [];
+    const owner = token.type === 'player' ? heroOfToken(room, token)?.ownerId : null;
+    const say = (text, target, extra = {}) => target.emit('chat:broadcast', { id: `msg-${crypto.randomUUID()}`, roomId, sender: 'Récit', color: '#facc15', isMJ: true, text, timestamp: new Date().toISOString(), ...extra });
+    for (const zone of entered(map, token, from, to)) {
+      const { messages, moved } = roomManager.runTrigger(roomId, zone.id, token.id);
+      for (const { text, to: audience } of messages) {
+        if (audience === 'all') say(text, io.to(roomId));
+        else say(text, io.toIdentities(roomId, audience === 'hero' && owner ? [owner, ...masters] : masters), { whisper: true, to: audience === 'hero' && owner ? token.name : 'Maître du Jeu' });
+      }
+      if (!messages.length && masters.length) say(`${token.name} a activé « ${zone.name} ».`, io.toIdentities(roomId, masters), { whisper: true, to: 'Maître du Jeu' });
+      if (moved) return true;
+    }
+    return false;
   }
 
   /**
@@ -205,10 +225,11 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
         const result = roomManager.revealTrap(roomId, trap.id, character?.name, passive, trap.dc);
         io.to(roomId).emit('map:trap_revealed', { roomId, trapId: trap.id, ...result });
       }
+      const teleported = runTriggers(roomId, mapState, updatedToken, origin, { x: updatedToken.x, y: updatedToken.y });
       socket.to(roomId).emit('map:token_moved', { roomId, tokenId, x: updatedToken.x, y: updatedToken.y });
       const response = { success: true, token: { ...updatedToken } };
       if (token.type === 'player') {
-        enterTeleporter(roomId, mapState, tokenId, origin, updatedToken);
+        if (!teleported) enterTeleporter(roomId, mapState, tokenId, origin, updatedToken);
         exploreFrom(roomId, tokenId);
       }
       if (opKey) { cache.set(opKey, { tokenId, x, y, response }); if (cache.size > 5000) cache.delete(cache.keys().next().value); }
@@ -1051,7 +1072,7 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
       });
 
       const zoneTypeLabel = newZone.type === 'hazard' ? 'Zone de Danger' : 'Terrain Difficile';
-      io.to(roomId).emit('chat:broadcast', {
+      if (newZone.type !== 'trigger') io.to(roomId).emit('chat:broadcast', {
         sender: 'Architecture Tactique',
         text: `Nouveau ${zoneTypeLabel} matérialisé : [${newZone.name}].`,
         timestamp: new Date().toISOString(),

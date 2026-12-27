@@ -35,7 +35,7 @@ test('l’archive ZIP se restaure, images comprises, sur une installation vierge
   await upload('#3333cc'); // jamais utilisée : elle n'encombre pas l'archive
   await ok(gm, 'map:set_background', { backgroundUrl: background });
   await ok(gm, 'map:add_wall', { wall: { x1: 0, y1: 0, x2: 100, y2: 0, wallType: 'wall' } });
-  await ok(gm, 'library:create', { type: 'token', name: 'Orc', data: { name: 'Orc', type: 'monster', hp: 5, maxHp: 9, imageUrl: model } });
+  await ok(gm, 'map:add_token', { token: { name: 'Orc', x: 400, y: 400, hp: 5, maxHp: 9, imageUrl: model } });
   await ok(gm, 'campaign:update_settings', { settings: { traps: false } });
   await ok(ada, 'chat:message', { text: 'SECRET-CHAT' });
   assert.equal((await http(ada, 'GET', '/api/campaigns/archive?roomId=table')).status, 403);
@@ -50,10 +50,9 @@ test('l’archive ZIP se restaure, images comprises, sur une installation vierge
   const copy = other.app.services.roomManager.getRoom('Copie été');
   assert.equal(Object.keys(copy.assets).length, 2);
   assert.equal(copy.settings.traps, false);
-  assert.equal(copy.library[0].name, 'Orc');
   assert.deepEqual(copy.scenes[0].walls, room.scenes[0].walls);
   assert.deepEqual(copy.characters.map(c => [c.name, c.ownerId]), [['Ada', undefined], ['Bob', undefined]]);
-  for (const [before, after] of [[background, copy.map.backgroundUrl], [model, copy.library[0].data.imageUrl]]) {
+  for (const [before, after] of [[background, copy.map.backgroundUrl], [model, copy.map.tokens.find(token => token.name === 'Orc').imageUrl]]) {
     assert.notEqual(after, before);
     const [a, b] = [await http(gm, 'GET', before), await http(other.gm, 'GET', after)];
     assert.equal(b.status, 200);
@@ -70,7 +69,6 @@ test('l’archive ZIP se restaure, images comprises, sur une installation vierge
   await settle(ada);
   assert.ok(!ada.view.state.map.tokens.some(token => token.name === 'Intrus'));
   assert.equal(Object.keys(room.assets).length, 3);
-  assert.equal(room.library.length, 1);
   assert.ok(room.characters.find(c => c.name === 'Ada').ownerId, 'Ada garde son héros');
   await nothingLeft(directory);
 });

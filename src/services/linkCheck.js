@@ -44,7 +44,7 @@ function createLinkCheck({ instanceId, isAllowedOrigin, ownOrigins, secureCookie
     try { answer = JSON.parse(body); } catch { /* une page, pas ce serveur */ }
     if (answer?.instance === instanceId) return { origin, reachable: true, code: 'ok', ms: Math.round(performance.now() - started), message: 'Cette adresse mène bien à votre table.' };
     if (response.status === 403) return { origin, ...no('host', 'Le relais modifie l’adresse demandée. Ajoutez-la à ALLOWED_ORIGINS, ou conservez l’en-tête Host dans sa configuration.') };
-    if (answer?.instance) return { origin, ...no('other-server', 'Un autre serveur Foundry Lite répond à cette adresse.') };
+    if (answer?.instance) return { origin, ...no('other-server', 'Un autre serveur Bleu Donjon répond à cette adresse.') };
     if (response.status >= 500) return { origin, ...no('relay', `Le tunnel ou le relais répond, mais ne joint pas ce serveur (erreur ${response.status}). Vérifiez le port qu’il vise.`) };
     return { origin, ...no('other-site', 'Un autre site répond à cette adresse, ou le tunnel affiche une page d’avertissement avant la table.') };
   };

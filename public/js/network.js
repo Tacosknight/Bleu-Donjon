@@ -84,6 +84,8 @@ socket.on('room:closed_by_mj', ({ message }) => {
   CURRENT_ROOM = null;
   CURRENT_ROLE = null;
   charactersCache.clear();
+  window.resetJournal();
+  window.onShown(null);
   const currentRoomEl = document.getElementById('current-room');
   if (currentRoomEl) currentRoomEl.textContent = 'Aucune';
   applyRolePermissions();
@@ -820,6 +822,8 @@ function replaceCampaignState(state, { resetView = false } = {}) {
     updateTacticalMapState(state.map);
     if (!cameraInitialized && !state.map.backgroundUrl) openSceneView();
   }
+  if (state.journal) window.onJournal(state.journal);
+  if (state.shown !== undefined) window.onShown(state.shown);
   if (state.investigation) {
     investigationState = state.investigation;
     refreshInvestigationBoardUI();

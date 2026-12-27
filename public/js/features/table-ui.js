@@ -234,7 +234,108 @@
     text.control.focus();
   };
 
-  window.openMapElementEditor = item => {
+  /** Fait choisir un point de la carte, qui reste déplaçable. Rend { x, y }, ou null si le MJ renonce (Échap). */
+  const pickOnMap = message => new Promise(resolve => {
+    const notice = el('p', message, 'map-notice map-pick'), cancel = button('Annuler', () => finish(null));
+    notice.append(' ', cancel);
+    notice.setAttribute('role', 'status');
+    let start = null;
+    const down = event => { start = { x: event.clientX, y: event.clientY }; };
+    const click = event => {
+      if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 6) return; // la carte vient d'être déplacée
+      finish(screenToWorld(event.clientX, event.clientY));
+    };
+    const key = event => { if (event.key === 'Escape') { event.preventDefault(); event.stopImmediatePropagation(); finish(null); } };
+    const finish = point => {
+      mapCanvas.removeEventListener('pointerdown', down, true);
+      mapCanvas.removeEventListener('click', click);
+      window.removeEventListener('keydown', key, true);
+      notice.remove();
+      setMapTool('select');
+      setTimeout(resolve, 0, point); // la touche Échap ne doit pas fermer la fenêtre qui se rouvre
+    };
+    setMapTool('pan');
+    mapCanvas.addEventListener('pointerdown', down, true);
+    mapCanvas.addEventListener('click', click);
+    window.addEventListener('keydown', key, true);
+    document.getElementById('view-map').append(notice);
+    cancel.focus();
+  });
+
+  /** Réglage du déclencheur d'une zone. `leave(suite)` ferme la fenêtre le temps d'un choix sur la carte. */
+  function triggerFields(trigger, leave) {
+    const draft = structuredClone(trigger || { enabled: false, once: true, who: 'heroes', actions: [] });
+    const box = el('fieldset', null, 'dialog-set'), details = el('div', null, 'stack'), list = el('ol', null, 'trigger-actions');
+    const enabled = checkbox('Déclencher quelque chose à l’entrée', draft.enabled), once = checkbox('Une seule fois', draft.once);
+    const who = selectField('Qui le déclenche', [['heroes', 'Les héros'], ['all', 'Tous les pions']]);
+    who.control.value = draft.who;
+    who.control.addEventListener('change', () => { draft.who = who.control.value; });
+    once.control.addEventListener('change', () => { draft.once = once.control.checked; });
+    enabled.control.addEventListener('change', () => { draft.enabled = enabled.control.checked; sync(); });
+    const scene = tacticalMapState, named = items => items.map(item => [item.id, item.name || item.label || 'Sans nom']);
+    const targets = {
+      token: () => named((scene.tokens || []).filter(t => t.type !== 'player')), trap: () => named(scene.traps || []),
+      area: () => named(scene.zones || []), page: () => journalPages().map(p => [p.id, p.title])
+    };
+    const kinds = { token: 'Un pion réservé', trap: 'Un piège ou passage caché', area: 'Le brouillard d’une zone', page: 'Une page du journal' };
+    const row = (action, index) => {
+      const item = el('li', null, 'stack');
+      const type = selectField('Action', [['message', 'Envoyer un message'], ['door', 'Agir sur une porte'], ['teleport', 'Téléporter le pion'], ['reveal', 'Révéler']]);
+      type.control.value = action.type;
+      type.control.addEventListener('change', () => { draft.actions[index] = fresh(type.control.value); draw(); });
+      item.append(type.wrapper);
+      const choose = (label, options, key) => {
+        const choice = selectField(label, options);
+        choice.control.value = action[key] ?? '';
+        choice.control.addEventListener('change', () => { action[key] = choice.control.value; if (key === 'kind') { action.id = ''; draw(); } });
+        item.append(choice.wrapper);
+      };
+      const place = (text, message, apply) => {
+        const line = el('div', null, 'actions');
+        line.append(el('span', text), button('Choisir sur la carte', () => leave(draft, async () => { const point = await pickOnMap(message); if (point) apply(point); })));
+        item.append(line);
+      };
+      if (action.type === 'message') {
+        const label = el('label', null, 'field'), text = el('textarea', null, 'input');
+        text.rows = 3;
+        text.maxLength = 500;
+        text.value = action.text;
+        text.addEventListener('input', () => { action.text = text.value; });
+        label.append(el('span', 'Message', 'label'), text);
+        item.append(label);
+        choose('Qui le reçoit', [['all', 'Toute la table'], ['hero', 'Le joueur du pion et vous'], ['gm', 'Vous seul']], 'to');
+      } else if (action.type === 'door') {
+        choose('Effet', [['open', 'Ouvrir, même verrouillée'], ['close', 'Fermer'], ['toggle', 'Ouvrir ou fermer']], 'state');
+        const known = (scene.walls || []).some(w => w.id === action.doorId);
+        place(known ? 'Porte choisie.' : 'Aucune porte choisie.', 'Cliquez la porte.', point => {
+          const [door] = (scene.walls || []).filter(w => w.wallType === 'door').map(w => ({ w, d: distToSegment(point.x, point.y, w.x1, w.y1, w.x2, w.y2) })).sort((a, b) => a.d - b.d);
+          if (door?.d <= 60) action.doorId = door.w.id;
+          else notify('Aucune porte à cet endroit.');
+        });
+      } else if (action.type === 'teleport') {
+        place(Number.isFinite(action.x) ? 'Arrivée choisie.' : 'Aucune arrivée choisie.', 'Cliquez l’arrivée du pion.', ({ x, y }) => Object.assign(action, { x: Math.max(0, Math.round(x)), y: Math.max(0, Math.round(y)) }));
+      } else {
+        choose('Quoi', Object.entries(kinds), 'kind');
+        const options = targets[action.kind]();
+        if (options.length) choose('Lequel', [['', 'Choisir'], ...options], 'id');
+        else item.append(el('p', 'Rien de ce genre sur cette scène.', 'hint'));
+      }
+      const remove = button('Retirer cette action', () => { draft.actions.splice(index, 1); draw(); });
+      item.append(remove);
+      return item;
+    };
+    const fresh = type => ({ message: { type, text: '', to: 'all' }, door: { type, doorId: '', state: 'open' }, teleport: { type }, reveal: { type, kind: 'token', id: '' } })[type];
+    const add = button('Ajouter une action', () => { draft.actions.push(fresh('message')); draw(); list.lastChild.querySelector('select').focus(); });
+    const draw = () => { list.replaceChildren(...draft.actions.map(row)); add.classList.toggle('hidden', draft.actions.length >= 5); };
+    const sync = () => { details.classList.toggle('hidden', !draft.enabled); if (draft.enabled && !draft.actions.length) { draft.actions.push(fresh('message')); draw(); } };
+    details.append(who.wrapper, once.label, list, add);
+    box.append(el('legend', 'Déclencheur'), enabled.label, details);
+    draw();
+    sync();
+    return { box, value: () => (draft.enabled || draft.actions.length ? draft : null) };
+  }
+
+  window.openMapElementEditor = (item, draft) => {
     if (CURRENT_ROLE !== 'mj') return;
     const { traps = [], zones = [], notes = [] } = tacticalMapState;
     if (notes.some(n => n.id === item.id)) return window.openNoteEditor(item);
@@ -245,7 +346,7 @@
     const d = dialog(isTrap ? 'Régler le piège' : 'Régler la zone');
     const label = field('Nom');
     label.control.maxLength = 80;
-    label.control.value = item.name || item.label || '';
+    label.control.value = draft?.name ?? (item.name || item.label || '');
     d.body.append(label.wrapper);
     let dc, damage, condition;
     if (isTrap) {
@@ -263,10 +364,18 @@
       condition.control.value = effect.condition || '';
       d.body.append(damage.wrapper, condition.wrapper);
     }
+    const trigger = isTrap ? null : triggerFields(draft ? draft.trigger : item.trigger, async (kept, choose) => {
+      const name = label.control.value;
+      d.box.close();
+      await choose();
+      window.openMapElementEditor(item, { name, trigger: kept });
+    });
+    if (trigger) d.body.append(trigger.box);
     d.body.append(button('Enregistrer', run(d.status, async () => {
       const fields = { name: label.control.value };
       if (dc) fields.dc = Number(dc.control.value);
       if (harmful) Object.assign(fields, { damage: damage.control.value, condition: condition.control.value || null });
+      if (trigger) fields.trigger = trigger.value();
       if (isTrap) await emit('map:update_trap', { trapId: item.id, fields });
       else await emit('map:update_zone', { zoneId: item.id, fields });
       d.box.close();

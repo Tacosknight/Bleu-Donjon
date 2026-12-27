@@ -1,9 +1,9 @@
 @echo off
-title Foundry Lite - Serveur
+title Bleu Donjon - Serveur
 cd /d "%~dp0"
 
 echo ==========================================
-echo        Demarrage de Foundry Lite
+echo        Demarrage de Bleu Donjon
 echo ==========================================
 echo.
 
@@ -26,7 +26,7 @@ if not exist .env (
 )
 
 :: 3. Installer les dependances, ou les mettre a jour apres une nouvelle version
-fc /b package-lock.json node_modules\.foundry-lite-lock >nul 2>nul
+fc /b package-lock.json node_modules\.bleu-donjon-lock >nul 2>nul
 if errorlevel 1 (
     echo [INFO] Installation des dependances npm...
     call npm install --no-audit --no-fund
@@ -35,7 +35,7 @@ if errorlevel 1 (
         pause
         exit /b 1
     )
-    copy /y package-lock.json node_modules\.foundry-lite-lock >nul
+    copy /y package-lock.json node_modules\.bleu-donjon-lock >nul
 )
 
 :: 4. Ouvrir l'application dans le navigateur et lancer le serveur

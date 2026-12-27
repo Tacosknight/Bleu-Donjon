@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
-  <title>Foundry Lite</title>
+  <title>Bleu Donjon</title>
   <script src="/js/display.js"></script>
   <link rel="preload" href="/fonts/federo.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/tokens.css">
@@ -23,6 +23,7 @@
       <button type="button" data-tab="map" class="nav-tab tab">Carte</button>
       <button type="button" data-tab="team" class="nav-tab tab">Équipe</button>
       <button type="button" data-tab="investigation" class="nav-tab tab" id="nav-tab-investigation">Enquête</button>
+      <button type="button" data-tab="journal" class="nav-tab tab" id="nav-tab-journal">Journal</button>
       <button type="button" data-tab="create-char" class="nav-tab tab" id="nav-tab-forge">Créer un héros</button>
     </nav>
     <div class="topbar-end">
@@ -61,7 +62,7 @@
       </div>
       <div class="home-panel">
         <div>
-          <h1>Foundry Lite</h1>
+          <h1>Bleu Donjon</h1>
           <p>Une table de jeu de rôle en ligne : un MJ, ses joueurs, une carte partagée.</p>
         </div>
         <div id="recovery-slot"></div>
@@ -177,6 +178,8 @@
       <div id="characters-grid" class="team"><p id="no-players-message" class="empty">Aucun héros pour l’instant.</p></div>
     </section>
 
+    <section id="view-journal" class="spa-view hidden"></section>
+
     <section id="view-map" class="spa-view hidden">
       <div class="rail" id="tactical-map-toolbar" role="toolbar" aria-label="Outils de la carte" aria-orientation="vertical">
           <div class="tool-group"><button type="button" id="map-tool-select" data-map-tool="select" class="tool-button map-tool-btn is-active" data-tip="Déplacer les pions" aria-label="Déplacer les pions"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-pointer"></use></svg></button></div>
@@ -232,6 +235,7 @@
               <button type="button" id="map-tool-zone-fire" data-map-tool="zone-fire" class="menu-item map-tool-btn"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-fire"></use></svg><span>Flammes<small>4 dégâts, brûlé</small></span><kbd data-shortcut="mj.2.4"></kbd></button>
               <button type="button" id="map-tool-zone-poison" data-map-tool="zone-poison" class="menu-item map-tool-btn"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-poison"></use></svg><span>Poison<small>3 dégâts, empoisonné</small></span><kbd data-shortcut="mj.2.5"></kbd></button>
               <button type="button" id="map-tool-zone-acid" data-map-tool="zone-acid" class="menu-item map-tool-btn"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-acid"></use></svg><span>Acide<small>5 dégâts</small></span><kbd data-shortcut="mj.2.6"></kbd></button>
+              <button type="button" id="map-tool-zone-trigger" data-map-tool="zone-trigger" class="menu-item map-tool-btn"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-lever"></use></svg><span>Déclencheur<small>Message, porte, téléportation, révélation</small></span><kbd data-shortcut="mj.2.8"></kbd></button>
               <hr>
               <button type="button" id="map-tool-zone-delete" data-map-tool="zone-delete" class="menu-item map-tool-btn"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-eraser"></use></svg><span>Retirer une zone</span><kbd data-shortcut="mj.2.7"></kbd></button>
               <button type="button" id="btn-clear-zones" class="menu-item is-danger"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-trash"></use></svg><span>Retirer toutes les zones</span></button>
@@ -608,6 +612,7 @@
   <script src="/js/shared/state-patch.js"></script>
   <script src="/js/shared/fog-mask.js"></script>
   <script src="/js/shared/grid.js"></script>
+  <script src="/js/shared/hero-traits.js"></script>
   <script src="/js/app.js"></script>
   <script src="/js/map-input.js"></script>
   <script src="/js/network.js"></script>
@@ -620,6 +625,11 @@
   <script src="/js/features/map-setup-ui.js"></script>
   <script src="/js/features/connection-ui.js"></script>
   <script src="/js/features/screen-ui.js"></script>
+  <script src="/js/features/devices-ui.js"></script>
+  <script src="/js/features/images-ui.js"></script>
+  <script src="/js/features/library-ui.js"></script>
+  <script src="/js/features/journal-ui.js"></script>
+  <script src="/js/features/shown-ui.js"></script>
   <script src="/js/features/phone-ui.js"></script>
   <script src="/js/features/accessibility-ui.js"></script>
 </body>

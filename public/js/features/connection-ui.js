@@ -8,47 +8,61 @@
   const KINDS = [['player', 'Un joueur'], ['mj', 'Un co-MJ, avec tous les droits de jeu'], ['observer', 'Un observateur, qui regarde et écrit'], ['screen', 'Un écran de table']];
   const onLocalhost = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 
+  /** Adresse à mettre dans un lien : celle de la page, ou sur le PC du serveur celles du réseau. */
+  const addressPicker = onChange => {
+    const { wrapper, control } = selectField('Adresse du serveur', []);
+    const none = el('p', 'Aucune adresse réseau détectée : ce lien ne fonctionne que sur cet ordinateur.', 'hint hidden');
+    wrapper.classList.add('hidden');
+    const picker = {
+      wrapper, none,
+      get value() { return control.value; },
+      offer(value) {
+        if (![...control.options].some(option => option.value === value)) {
+          const option = el('option', value);
+          option.value = value;
+          control.append(option);
+        }
+        control.value = value;
+        wrapper.classList.toggle('hidden', control.options.length < 2);
+      },
+      fill(origins) {
+        if (picker.value) return;
+        const known = onLocalhost && origins?.length ? origins : [location.origin];
+        known.forEach(picker.offer);
+        picker.offer(known[0]);
+        none.classList.toggle('hidden', !onLocalhost || Boolean(origins?.length));
+      }
+    };
+    control.addEventListener('change', onChange);
+    return picker;
+  };
+  window.VttUI.addressPicker = addressPicker;
+
   window.inviteUI = (kind = 'player') => {
     const d = dialog('Invitation');
-    let code = '', origin = '';
+    let code = '';
     const role = selectField('Pour', KINDS.filter(([value]) => value !== 'mj' || amOwner));
     role.control.value = kind;
     const link = field('Lien d’invitation'), codeField = field('Code d’invitation');
     link.control.readOnly = codeField.control.readOnly = true;
-    const address = selectField('Adresse du serveur', []);
-    const noAddress = el('p', 'Aucune adresse réseau détectée : ce lien ne fonctionne que sur cet ordinateur.', 'hint');
+    const address = addressPicker(() => { verdict.textContent = ''; draw(); });
     const verdict = el('p', '', 'verdict');
     verdict.setAttribute('role', 'status');
 
     const draw = () => {
       const secret = role.control.value === 'screen' ? { ecran: CURRENT_ROOM, invitation: code } : { campagne: CURRENT_ROOM, invitation: code };
-      link.control.value = `${origin}/#${new URLSearchParams(secret)}`;
+      link.control.value = `${address.value}/#${new URLSearchParams(secret)}`;
       codeField.control.value = code;
       codeField.wrapper.classList.toggle('hidden', role.control.value === 'screen');
-    };
-    const offer = value => {
-      if (![...address.control.options].some(option => option.value === value)) {
-        const option = el('option', value);
-        option.value = value;
-        address.control.append(option);
-      }
-      address.control.value = origin = value;
-      address.wrapper.classList.toggle('hidden', address.control.options.length < 2);
     };
     const invite = run(d.status, async () => {
       const response = await emit('room:invite', { as: role.control.value, replaces: code || undefined });
       ({ code } = response);
-      if (!origin) {
-        const origins = onLocalhost && response.origins?.length ? response.origins : [location.origin];
-        origins.forEach(offer);
-        offer(origins[0]);
-        noAddress.classList.toggle('hidden', !onLocalhost || Boolean(response.origins?.length));
-      }
+      address.fill(response.origins);
       draw();
       if (!d.body.children.length) d.body.append(...content); // rien à copier avant d'avoir un code
     });
     role.control.addEventListener('change', invite);
-    address.control.addEventListener('change', () => { origin = address.control.value; verdict.textContent = ''; draw(); });
 
     const say = result => {
       verdict.textContent = `${result.reachable ? 'Adresse valable' : 'Adresse inutilisable'}. ${result.message}`;
@@ -59,7 +73,7 @@
       verdict.textContent = `Test de ${value()}`;
       const { result } = await emit('room:check_link', { address: value() });
       say(result);
-      if (result.reachable) { offer(result.origin); draw(); }
+      if (result.reachable) { address.offer(result.origin); draw(); }
     });
     const other = field('Autre adresse : tunnel ou nom de domaine');
     other.control.placeholder = 'https://ma-table.exemple.fr';
@@ -74,12 +88,10 @@
       let copied = false;
       try { await navigator.clipboard.writeText(link.control.value); copied = true; } catch { copied = document.execCommand('copy'); }
       d.status.textContent = copied ? 'Lien copié.' : 'Copie impossible : sélectionnez le lien et copiez-le.';
-    }), button('Tester ce lien', check(() => origin)));
+    }), button('Tester ce lien', check(() => address.value)));
     actions.firstChild.classList.add('btn-primary');
-    noAddress.classList.add('hidden');
-    address.wrapper.classList.add('hidden');
     const content = [role.wrapper, el('p', 'Transmettez ce lien par un canal privé. Il sert une seule fois et expire dans 24 heures.'),
-      address.wrapper, noAddress, link.wrapper, actions, codeField.wrapper, el('h3', 'Jouer par Internet'), otherRow, verdict,
+      address.wrapper, address.none, link.wrapper, actions, codeField.wrapper, el('h3', 'Jouer par Internet'), otherRow, verdict,
       el('p', 'Le test part du serveur : il confirme que l’adresse mène à votre table, pas que le réseau de l’invité l’y autorise.', 'hint')];
     invite();
   };
@@ -108,7 +120,7 @@
         if (!navigator.onLine) throw new Error('Cet appareil n’a pas de réseau.');
         throw new Error(error.name === 'TimeoutError' ? 'Aucune réponse. Le serveur est arrêté, ou un pare-feu bloque le passage.' : 'Injoignable. Demandez au MJ si le serveur tourne et si le lien est toujours le bon.');
       }
-      if (result.body?.status !== 'ok') throw new Error('Cette adresse répond, mais ce n’est pas une table Foundry Lite.');
+      if (result.body?.status !== 'ok') throw new Error('Cette adresse répond, mais ce n’est pas une table Bleu Donjon.');
       const times = [];
       for (let i = 0; i < 4; i++) { times.push((await timed('/api/health')).ms); await pause(60); }
       const ms = times.sort((a, b) => a - b)[1];

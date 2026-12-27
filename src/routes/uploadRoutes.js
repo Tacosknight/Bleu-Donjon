@@ -29,7 +29,7 @@ function createUploadRouter({ roomManager, roomService, sessions, assetService }
     upload(req, res, async error => {
       if (error) return respondError(res, error);
       if (!req.file) return res.status(400).json({ success: false, error: 'Fichier manquant' });
-      try { res.status(201).json({ success: true, ...await assetService.upload(req.assetRoomId, req.assetIdentityId, req.file) }); }
+      try { res.status(201).json({ success: true, ...await assetService.upload(req.assetRoomId, req.assetIdentityId, req.file, req.query.name) }); }
       catch (err) { respondError(res, err); }
     });
   });

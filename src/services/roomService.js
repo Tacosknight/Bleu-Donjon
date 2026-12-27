@@ -1,10 +1,11 @@
 'use strict';
 const { hash, secret } = require('./sessionService');
 const { MAX_PLAYERS, MAX_SPECTATORS, ROLES, heroesOf, isSpectator } = require('../rules/party');
+const { memberIdOf } = require('../rules/members');
+const { forgetMember } = require('../state/journal');
 const fail = (status, message) => Object.assign(new Error(message), { status });
 
 const ROLE_NAMES = { mj: 'co-MJ', player: 'joueurs', spectator: 'spectateurs' };
-const memberIdOf = (roomId, identityId) => hash(`${roomId}:${identityId}`).slice(0, 16);
 
 class RoomService {
   constructor(roomManager) { this.manager = roomManager; this.rooms = new Map(); }
@@ -127,6 +128,7 @@ class RoomService {
     delete room.access.members[identityId];
     if (room.savedRolls) delete room.savedRolls[identityId];
     this._release(room, identityId);
+    forgetMember(room, identityId);
     await this.manager.persist(roomId);
     return identityId;
   }

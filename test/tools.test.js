@@ -66,13 +66,8 @@ test('scene duplication remaps references and resets state', async () => {
   assert.deepEqual(d.fog, { tiles: {} }); assert.equal(d.turnSystem.active, false);
 });
 
-test('encounters instantiate independent reset tokens and history filters before pagination', async () => {
-  const { manager, tools } = setup(); const s = manager.getRoom('x').map;
-  s.tokens.push({ id: 'monster', type: 'monster', x: 3, y: 4, hp: 1, maxHp: 10, conditions: ['poison'] });
-  const e = await tools.createLibrary('x', { type: 'encounter', name: 'Ambush', tokenIds: ['monster'] });
-  const a = await tools.instantiateLibrary('x', e.id, { x: 10, y: 20 });
-  const b = await tools.instantiateLibrary('x', e.id, { x: 10, y: 20 });
-  assert.notEqual(a[0].id, b[0].id); assert.equal(a[0].x, 13); assert.equal(a[0].hp, 10); assert.deepEqual(a[0].conditions, []);
+test('history filters before pagination', async () => {
+  const { tools } = setup();
   await tools.appendHistory('x', { actor: 'GM', action: 'secret', audience: 'gm' });
   await tools.appendHistory('x', { actor: 'GM', action: 'public', audience: 'all' });
   assert.equal((await tools.listHistory('x')).total, 1); assert.equal((await tools.listHistory('x', { isGM: true })).total, 2);

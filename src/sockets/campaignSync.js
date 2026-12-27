@@ -5,17 +5,22 @@ const { diff } = require('../../public/js/shared/state-patch');
 const { settingsOf } = require('../rules/settings');
 const { project } = require('../security/outbound');
 const { heroesOf } = require('../rules/party');
+const { journalSummary } = require('../state/journal');
 
 function createCampaignSync(io, services) {
-  const { roomManager, roomService, sessions } = services;
+  const { roomManager, roomService, sessions, shown } = services;
   const sent = new WeakMap(); // socket → { key, seq, state }, dernier état transmis
 
   function stateFor(room, viewer, role) {
-    return project({
+    const state = project({
       epoch: room.epoch, role, ownSlots: heroesOf(room, viewer.data.identityId).map(c => c.slot),
       characters: room.characters, map: roomManager.getMapState(room.id), ...(role !== 'screen' && { investigation: room.investigation }),
       settings: settingsOf(room), ...(role === 'mj' && { customConditions: room.customConditions || [] })
     }, viewer, roomManager, 'campaign:authoritative');
+    // Déjà réduits à ce que ce participant peut lire.
+    const who = { role, identityId: viewer.data.identityId };
+    const tokens = new Set(state.map.tokens.map(token => token.id));
+    return { ...state, shown: shown.for(room, who), ...(role !== 'screen' && { journal: journalSummary(room, who, id => tokens.has(id)) }) };
   }
 
   /** `always` : répondre même sans changement, pour annuler un déplacement affiché par avance. */

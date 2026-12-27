@@ -2,6 +2,7 @@
 const {distance,lineOfSight,visionRadius} = require('../rules/tactical');
 const {settingsOf} = require('../rules/settings');
 const {eyesOf,heroAt,isConcealed} = require('../rules/party');
+const {memberIdOf} = require('../rules/members');
 const pick=(o,keys)=>Object.fromEntries(keys.filter(k=>o && Object.hasOwn(o,k)).map(k=>[k,o[k]]));
 const tokenKeys=['id','type','slot','name','x','y','size','color','image','imageUrl','hp','maxHp','conditions','hasTorch','torchRadius','visionRadius','locked','icon'];
 const wallKeys=['id','x1','y1','x2','y2','wallType','blocksLight','blocksMovement','isOpen','isLocked'];
@@ -24,6 +25,8 @@ function visible(room,viewer,object) {
     return map.lightingMode==='night' && radius>0 && lineOfSight(t,object,map.walls||[]) && (lit??=isLit(object,map));
   });
 }
+/** Une zone se voit dès qu'on en voit un coin ou le centre. */
+const zonePoints=z=>z.shape==='circle' || !z.w ? [z] : [[0,0],[1,0],[0,1],[1,1],[.5,.5]].map(([i,j])=>({x:z.x+z.w*i,y:z.y+(z.h||0)*j}));
 function projectMap(room,viewer) {
   const map=room?.map||{};
   if(viewer?.role==='mj'||viewer?.role==='gm') return structuredClone(map);
@@ -32,7 +35,10 @@ function projectMap(room,viewer) {
   if(!settings.vision) out.fogEnabled=false;
   // Un joueur voit toujours ses héros ; un spectateur, seulement ceux que rien ne cache.
   const mine=new Set(viewer?.role==='observer'||viewer?.role==='screen' ? [] : eyesOf(room,viewer));
-  out.tokens=(map.tokens||[]).filter(t=>mine.has(t) || (!isConcealed(t) && visible(room,viewer,t))).map(t=>{
+  // Pion réservé à certains joueurs : ni les autres, ni un spectateur, ni l'écran de table ne le reçoivent.
+  const me=viewer?.role==='player' ? memberIdOf(room.id,viewer.identityId) : null;
+  const allowed=t=>!Array.isArray(t.visibleTo) || t.visibleTo.includes(me);
+  out.tokens=(map.tokens||[]).filter(t=>mine.has(t) || (allowed(t) && !isConcealed(t) && visible(room,viewer,t))).map(t=>{
     const safe=pick(t,tokenKeys);
     if(!settings.monsterHp && t.type!=='player') { delete safe.hp; delete safe.maxHp; }
     if (Array.isArray(safe.conditions)) safe.conditions=safe.conditions.map(c=>typeof c === 'string' ? c : pick(c,['id','name','icon','color','desc','duration']));
@@ -40,7 +46,8 @@ function projectMap(room,viewer) {
   });
   out.walls=(map.walls||[]).map(w=>pick(w,wallKeys));
   out.traps=(map.traps||[]).filter(t=>t.revealed && visible(room,viewer,t)).map(t=>pick(t,trapKeys));
-  out.zones=(map.zones||[]).filter(z=>!z.hidden && visible(room,viewer,z)).map(z=>pick(z,zoneKeys));
+  // Un déclencheur ne se devine pas : ni sa zone s'il n'est que cela, ni ses effets (zoneKeys) sinon.
+  out.zones=(map.zones||[]).filter(z=>!z.hidden && z.type!=='trigger' && zonePoints(z).some(p=>visible(room,viewer,p))).map(z=>pick(z,zoneKeys));
   out.props=(map.props||[]).filter(p=>!p.hidden && visible(room,viewer,p)).map(p=>{
     const prop=pick(p,['id','x','y','name','type','imageUrl','description','icon','size','stateLabel','interactionRadius','isDocRevealed']);
     if(p.isDocRevealed) prop.revealedDoc=p.revealedDoc;

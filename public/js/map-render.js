@@ -24,7 +24,8 @@ const ZONE_STYLES = {
   web: { name: 'Toiles d\'araignée', icon: 'web', fill: 'rgba(255, 255, 255, 0.6)', line: '#4d626e' },
   fire: { name: 'Flammes', icon: 'fire', fill: 'rgba(246, 190, 170, 0.85)', line: '#b3282d' },
   poison: { name: 'Poison', icon: 'poison', fill: 'rgba(214, 196, 226, 0.85)', line: '#5b2c78' },
-  acid: { name: 'Acide', icon: 'acid', fill: 'rgba(222, 226, 150, 0.85)', line: '#56590f' }
+  acid: { name: 'Acide', icon: 'acid', fill: 'rgba(222, 226, 150, 0.85)', line: '#56590f' },
+  trigger: { name: 'Déclencheur', icon: 'lever', fill: 'rgba(227, 176, 33, 0.28)', line: MAP_THEME.gm } // vu du MJ seul
 };
 
 const TRAP_ICONS = { pit: 'pit', snare: 'trap', poison_dart: 'dart', secret_passage: 'secret' };
@@ -630,13 +631,7 @@ function getTokenSpeed(token, checkPath = null) {
       (c) => c && (c.slot === token.slot || (token.name && c.name && c.name.toLowerCase() === token.name.toLowerCase()))
     );
     if (char) {
-      const race = (char.race || '').toLowerCase();
-      const vocation = (char.class || char.vocation || '').toLowerCase();
-      if (race.includes('nain') || race.includes('halfelin') || race.includes('gnome')) {
-        standardPx = 250; // 7.5m (5 cases)
-      } else if (vocation.includes('voleur') || vocation.includes('rôdeur') || vocation.includes('rodeur')) {
-        standardPx = 350; // 10.5m (7 cases)
-      }
+      standardPx = HeroTraits.of(char).speed;
     }
   } else if (token.type === 'monster') {
     if ((token.size || 40) > 60) standardPx = 400; // 12m pour les grands monstres
@@ -1101,6 +1096,16 @@ function drawToken(ctx, token, isHovered, isDragged) {
     ctx.fill();
     Icons.draw(ctx, 'torch', tx, ty, 16, MAP_THEME.line);
   }
+  // Page du journal liée, et pour le MJ pion réservé à certains joueurs
+  const badges = [window.hasPages?.(token.id) && 'book', token.visibleTo && 'mask'].filter(Boolean);
+  badges.forEach((icon, index) => {
+    const bx = token.x + radius * 0.85, by = token.y + radius * 0.6 - index * 22;
+    ctx.beginPath();
+    ctx.arc(bx, by, 11, 0, Math.PI * 2);
+    ctx.fillStyle = MAP_THEME.ink;
+    ctx.fill();
+    Icons.draw(ctx, icon, bx, by, 14, MAP_THEME.line);
+  });
   if (token.locked) {
     const lx = token.x - radius * 0.85;
     const ly = token.y + radius * 0.6;
@@ -1466,7 +1471,7 @@ function drawZones(ctx, zones) {
     }
     ctx.restore();
 
-    if (isHovered) drawMapBadge(ctx, minX + w / 2, minY + h / 2, z.name || style.name, isHazard ? 'danger' : 'ink');
+    if (isHovered || z.trigger) drawMapBadge(ctx, minX + w / 2, minY + h / 2, z.name || style.name, isHazard ? 'danger' : 'ink');
   });
 }
 

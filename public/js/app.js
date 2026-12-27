@@ -1,5 +1,5 @@
 /**
- * Foundry Lite - Application Client SPA Temps Réel
+ * Bleu Donjon - Application Client SPA Temps Réel
  */
 
 // Initialisation du client Socket.io (reste ouvert en permanence entre les vues SPA)
@@ -11,7 +11,11 @@ function newOperationId() {
   return [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 let CURRENT_EPOCH = null;
-const sessionReady = fetch('/api/session', { credentials: 'same-origin' })
+// Ouvert par le QR code du MJ : #appareil=code. devices-ui.js demande l'accord, puis laisse la page continuer.
+const PAIRING_CODE = new URLSearchParams(location.hash.slice(1)).get('appareil');
+let endPairing = null;
+const pairingDone = PAIRING_CODE ? new Promise((resolve) => { endPairing = resolve; }) : Promise.resolve();
+const sessionReady = pairingDone.then(() => fetch('/api/session', { credentials: 'same-origin' }))
   .then(r => r.json())
   .then(async status => {
     if (!status.authenticated) {
@@ -759,76 +763,6 @@ function getMyCharacter() {
 // ============================================================
 // 3. GESTION DES FICHES DE PERSONNAGES ET INVENTAIRE
 // ============================================================
-
-/**
- * Compresse une image côté client via HTML5 Canvas (max 400x400px, WebP 0.8)
- * et l'envoie via POST /api/upload
- * @param {File|Blob} file 
- * @returns {Promise<string>} URL publique de l'image
- */
-async function compressAndUploadImage(file) {
-  if (!file) throw new Error('Aucun fichier image sélectionné.');
-
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error('Erreur lors de la lecture du fichier image.'));
-    reader.onload = (e) => {
-      const img = new Image();
-      img.onerror = () => reject(new Error('Le fichier sélectionné n\'est pas une image valide.'));
-      img.onload = () => {
-        // Redimensionnement proportionnel max 400x400px
-        const maxDim = 400;
-        let width = img.width;
-        let height = img.height;
-
-        if (width > maxDim || height > maxDim) {
-          if (width > height) {
-            height = Math.round((height * maxDim) / width);
-            width = maxDim;
-          } else {
-            width = Math.round((width * maxDim) / height);
-            height = maxDim;
-          }
-        }
-
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, width, height);
-
-        // Conversion en Blob WebP (qualité 0.8)
-        canvas.toBlob(async (blob) => {
-          if (!blob) {
-            return reject(new Error('Échec de la conversion Canvas en WebP.'));
-          }
-
-          try {
-            const formData = new FormData();
-            formData.append('file', blob, 'item.webp');
-
-            const res = await fetch(`/api/upload?roomId=${encodeURIComponent(CURRENT_ROOM || '')}`, {
-              method: 'POST',
-              body: formData
-            });
-
-            const data = await res.json();
-            if (!res.ok || !data.success) {
-              throw new Error(data.error || 'Erreur lors de l\'upload de l\'image.');
-            }
-
-            const url = data.url || data.data?.url;
-            resolve(url);
-          } catch (uploadErr) {
-            reject(uploadErr);
-          }
-        }, 'image/webp', 0.8);
-      };
-      img.src = e.target.result;
-    };
-    reader.readAsDataURL(file);
-  });
-}
 
 /**
  * Génère le HTML de la grille des objets de l'inventaire
@@ -1786,7 +1720,7 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
           if (selectedItemFile) {
             if (btnSubmitItemText) btnSubmitItemText.textContent = 'Compression WebP...';
-            imgUrl = await compressAndUploadImage(selectedItemFile);
+            imgUrl = await uploadImage(selectedItemFile);
           }
 
           if (btnSubmitItemText) btnSubmitItemText.textContent = 'Forgé !';
@@ -1982,6 +1916,7 @@ const TOOL_HINTS = {
   'zone-fire': 'Glissez pour tracer des flammes.',
   'zone-poison': 'Glissez pour tracer une nappe de poison.',
   'zone-acid': 'Glissez pour tracer une flaque d\'acide.',
+  'zone-trigger': 'Glissez pour tracer un déclencheur. Les joueurs ne le voient pas.',
   'zone-delete': 'Cliquez sur une zone pour la retirer.',
   'trap-pit': 'Cliquez pour poser une fosse.',
   'trap-snare': 'Cliquez pour poser des mâchoires.',
@@ -3369,7 +3304,7 @@ function initMonsterModalUI() {
     let imageUrl = null;
     const imageFile = document.getElementById('monster-image-input')?.files[0];
     if (imageFile) {
-      try { imageUrl = await compressAndUploadImage(imageFile); }
+      try { imageUrl = await uploadImage(imageFile); }
       catch (err) { notify(`Image refusée : ${err.message}`); return; }
     }
 
@@ -4827,6 +4762,7 @@ const TACTICAL_SHORTCUTS = {
         { key: '6', action: 'Poison', run: () => setMapTool('zone-poison') },
         { key: '7', action: 'Acide', run: () => setMapTool('zone-acid') },
         { key: '8', action: 'Retirer une zone', run: () => setMapTool('zone-delete') },
+        { key: '9', action: 'Déclencheur', run: () => setMapTool('zone-trigger') },
       ]
     },
     {
