@@ -37,12 +37,12 @@ A shape, a matter, an ending: everyone builds their own, with no code.
 
 <table>
   <tr>
-    <td width="50%" align="center"><img src="docs/images/sort-givre.webp" alt="A cone of ice bursts from Ysolde and traps two skeletons in a ring of frost." width="100%"><br><b>Frost breath</b><br><sub>Cone + ice + bind</sub></td>
+    <td width="50%" align="center"><img src="docs/images/sort-givre.webp" alt="A cone of ice bursts from Ysolde and traps two skeletons in a ring of frost." width="100%"><br><b>Frost breath</b><br><sub>Cone + ice + snare</sub></td>
     <td width="50%" align="center"><img src="docs/images/sort-foudre.webp" alt="A bolt crosses the room and strikes a skeleton, which falls." width="100%"><br><b>Lightning lance</b><br><sub>Ray + lightning + explosion</sub></td>
   </tr>
   <tr>
     <td width="50%" align="center"><img src="docs/images/sort-invocation.webp" alt="A circle of purple runes opens, then a spectral wolf appears at its centre." width="100%"><br><b>Call of the wolf</b><br><sub>Circle + arcane + summoning</sub></td>
-    <td width="50%" align="center"><img src="docs/images/sort-ombre.webp" alt="Ysolde vanishes in black smoke and reappears behind a skeleton." width="100%"><br><b>Shadow step</b><br><sub>Teleport + shadow + vanish</sub></td>
+    <td width="50%" align="center"><img src="docs/images/sort-ombre.webp" alt="Ysolde vanishes in black smoke and reappears behind a skeleton." width="100%"><br><b>Shadow step</b><br><sub>Teleport + shadow + vanishing</sub></td>
   </tr>
 </table>
 
