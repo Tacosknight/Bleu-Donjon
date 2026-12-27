@@ -4,6 +4,17 @@ Toutes les modifications notables apportées à Bleu Donjon sont consignées dan
 
 ---
 
+## [Non publié]
+
+### Modifié
+- `app.js` (5 955 lignes) est découpé en quinze fichiers, un par sujet. Rien ne change à l'écran.
+- Le navigateur ne se connecte au serveur qu'une fois tous ses scripts chargés.
+
+### Corrigé
+- La règle et les gabarits de sort ne provoquent plus d'erreur pendant le tracé.
+
+---
+
 ## [v2.7.0] - 2026-12-27
 
 Démarrage facile : un double-clic, puis un donjon déjà prêt.

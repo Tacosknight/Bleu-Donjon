@@ -580,7 +580,6 @@ function moveMap(e) {
         currentX: measureState.currentX,
         currentY: measureState.currentY,
         sender: CURRENT_USER_NAME || (CURRENT_ROLE === 'mj' ? tr('Maître du Jeu') : tr('Joueur')),
-        color: mySelectedColor || (MAP_THEME.line),
         isMJ: CURRENT_ROLE === 'mj'
       });
     }

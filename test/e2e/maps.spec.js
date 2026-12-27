@@ -126,6 +126,11 @@ test('carte prête : import, calage, aimantation, fenêtre, lumière, départ et
     expect([landings.far.x % 50, landings.far.y % 50]).toEqual([25, 25]);
     expect(landings.reach).toBeLessThanOrEqual(landings.speed);
 
+    // La règle suit la souris sans erreur ; elle est vérifiée avec les autres erreurs en fin de test.
+    await gm.keyboard.press('m');
+    await drag([325, 625], [475, 625]);
+    await gm.keyboard.press('v');
+
     // Fenêtre aimantée, lumière réglée, puis tout s'annule au clavier.
     await gm.keyboard.press('Shift+W');
     await drag([612, 303], [608, 447]);
