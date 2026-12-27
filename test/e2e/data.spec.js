@@ -8,6 +8,9 @@ const { createServer } = require('../../src/createServer');
 const ask = (page, event, data = {}) => page.evaluate(([e, d]) => new Promise(resolve => socket.emit(e, d, resolve)), [event, data]);
 const shot = async (page, name) => { if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/data-${name}.png` }); };
 
+// La scène des dés est aussi un dialogue, encore affiché un instant après un jet : on vise la fenêtre.
+const box = page => page.getByRole('dialog').and(page.locator('.dialog'));
+
 test('données en sécurité : archive, corbeille, participants, sauvegardes et chat conservé', async ({ browser }) => {
   test.setTimeout(90000);
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'foundry-data-'));
@@ -69,11 +72,11 @@ test('données en sécurité : archive, corbeille, participants, sauvegardes et 
     await gm.keyboard.press('Escape');
 
     await menu(gm, 'Participants');
-    await expect(gm.getByRole('dialog')).toContainText('Ada');
+    await expect(box(gm)).toContainText('Ada');
     await shot(gm, 'participants');
     gm.once('dialog', dialog => dialog.accept());
     await gm.getByRole('button', { name: 'Retirer Ada' }).click();
-    await expect(gm.getByRole('dialog')).not.toContainText('Ada');
+    await expect(box(gm)).not.toContainText('Ada');
     await expect(ada.locator('#view-home')).toBeVisible();
     await expect(ada.locator('#toasts')).toContainText('retiré');
     await gm.keyboard.press('Escape');
@@ -81,27 +84,27 @@ test('données en sécurité : archive, corbeille, participants, sauvegardes et 
     await menu(gm, 'Sauvegardes');
     await gm.getByLabel('Nom du point de sauvegarde').fill('Fin de séance');
     await gm.getByRole('button', { name: 'Créer un point' }).click();
-    await expect(gm.getByRole('dialog')).toContainText('Fin de séance');
+    await expect(box(gm)).toContainText('Fin de séance');
     await shot(gm, 'sauvegardes');
     await gm.keyboard.press('Escape');
 
     // Supprimer, reprendre, puis repartir de l'archive sous un autre nom.
     await gm.reload();
     await gm.getByRole('button', { name: 'Supprimer La crypte' }).click();
-    await gm.getByRole('dialog').getByRole('button', { name: 'Supprimer la campagne' }).click();
-    await expect(gm.getByRole('dialog').getByRole('status')).toContainText('ne correspond pas');
+    await box(gm).getByRole('button', { name: 'Supprimer la campagne' }).click();
+    await expect(box(gm).getByRole('status')).toContainText('ne correspond pas');
     await gm.getByLabel('Recopiez le nom').fill('La crypte');
-    await gm.getByRole('dialog').getByRole('button', { name: 'Supprimer la campagne' }).click();
+    await box(gm).getByRole('button', { name: 'Supprimer la campagne' }).click();
     await expect(gm.locator('#my-campaigns')).toContainText('Dans la corbeille');
     await gm.getByRole('button', { name: 'Restaurer une archive' }).click();
     await gm.getByLabel(/^Archive/).setInputFiles(archive);
     await expect(gm.getByLabel('Nom de la nouvelle campagne')).toHaveValue('La crypte');
     await gm.getByLabel('Nom de la nouvelle campagne').fill('La crypte, suite');
     await gm.getByRole('button', { name: 'Restaurer', exact: true }).click();
-    await expect(gm.getByRole('dialog').getByRole('status')).toContainText('invalide');
+    await expect(box(gm).getByRole('status')).toContainText('invalide');
     await gm.getByLabel('Nom de la nouvelle campagne').fill('Crypte bis');
     await gm.getByRole('button', { name: 'Restaurer', exact: true }).click();
-    await expect(gm.getByRole('dialog')).toContainText('« Crypte bis » est prête.');
+    await expect(box(gm)).toContainText('« Crypte bis » est prête.');
     await gm.keyboard.press('Escape');
     await shot(gm, 'accueil');
     await gm.getByRole('button', { name: 'Reprendre La crypte' }).click();
@@ -123,7 +126,7 @@ test('données en sécurité : archive, corbeille, participants, sauvegardes et 
     await ask(gm, 'chat:message', { text: 'À oublier' });
     await expect(ada.locator('#table-log')).toContainText('À oublier');
     await menu(gm, 'Effacer les messages');
-    await gm.getByRole('dialog').getByRole('button', { name: 'Effacer les messages' }).click();
+    await box(gm).getByRole('button', { name: 'Effacer les messages' }).click();
     await expect(ada.locator('#table-log')).not.toContainText('À oublier');
     await gm.getByRole('button', { name: 'Campagne', exact: true }).click();
     await expect(gm.locator('#campaign-menu-items')).toContainText(`Version ${require('../../package.json').version}`);

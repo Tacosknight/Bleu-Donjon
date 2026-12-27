@@ -17,6 +17,7 @@ Sorts composables et crochetage.
 - Réglage de campagne pour couper les sorts des joueurs.
 
 ### Modifié
+- Logo du projet sur l'écran d'accueil, dans l'onglet du navigateur et comme icône de téléphone.
 - Le clic droit du MJ sur une porte ouvre ses réglages (ouvrir, verrouiller, difficulté, essais) au lieu de la verrouiller aussitôt.
 
 ### Corrigé
