@@ -209,7 +209,14 @@ L'application assure une synchronisation multijoueur en temps réel via WebSocke
 #### 18. Sons et musiques
 - **Préparer (Campagne, Sons) :** musiques et bruitages du MJ, en MP3, OGG, WAV ou M4A.
 - **Lancer (Diriger, Sons) :** bruitages en un appui, une musique en boucle, pour toute la table ou l'écran de table seul.
+- **Listes de lecture :** dans l'ordre ou en aléatoire, morceau suivant, fondu réglable entre deux musiques.
 - **Chez soi :** chaque participant règle ou coupe le son de son appareil.
+
+#### 19. Ambiance des scènes et images sur la carte
+- **Ambiance (Diriger, Scènes) :** chaque scène a sa liste de lecture, sa lumière et sa météo (pluie, neige, brume). Ouvrir une scène depuis le téléphone suffit : l'écran de table et les joueurs suivent, avec un fondu au noir et le nom du lieu.
+- **Moments forts :** un 20 naturel public ou un héros qui tombe est souligné par une image et un son.
+- **Images :** glissez un fichier sur la carte, ou « Ajouter une image » au téléphone ; déplacez, redimensionnez, pivotez, cachez ou supprimez sur place.
+- **Animations :** chacun peut les couper sur son appareil (bouton « Aa »).
 
 ---
 
@@ -459,7 +466,9 @@ The application delivers real-time multiplayer synchronization via WebSockets wi
 * **Simple Triggers:** Entering a zone sends a message, moves a door, teleports the token, or reveals something. No code, invisible to players.
 * **GM's Second Device:** Pair a phone by QR code under the same identity; one-time code, removable device.
 * **Sheets for Any Simple Game:** Built-in classic, generic and minimal 5E templates, or build your own without code: text, numbers, counters, checkboxes, lists, computed values, portrait, and rolls that read the sheet. Players edit their own sheet, share it or print it. NPC roster with tokens. Templates export as documented JSON.
-* **Sounds & Music:** The GM uploads music and sound effects, then plays them from a phone, to the whole table or the table screen only. Everyone sets their own volume or mutes.
+* **Sounds & Music:** The GM uploads music and sound effects, then plays them from a phone, to the whole table or the table screen only. Everyone sets their own volume or mutes. Playlists loop or shuffle, with adjustable crossfades.
+* **Scene Mood:** Each scene can carry a playlist, a light setting and animated weather. The GM switches scenes from a phone and the table screen follows, with a fade to black and the place name. Everyone can turn animations off.
+* **Images on the Map:** The GM drops an image on the scene, then moves, resizes, rotates, hides or deletes it in place.
 * **Investigation Board (Detective Wall):** Shared conspiracy pinboard with clue cards, evidence linking red strings, and PC image uploads.
 * **Chalk Drawing & Animated Pings:** Freehand drawing with 7 colors, 3 stroke widths, ephemeral (5s fade) or permanent mode, eraser tool, and animated pings (`Alt + Click` or `I`).
 * **Sandbox Freeform Props & NPCs:** Deposit chests, altars, levers, corpses, or books with PC images; 2m range check; revealable secret documents; linked door toggles; and direct chat improvisation.

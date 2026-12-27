@@ -830,3 +830,52 @@ body:not(.is-joined) :is(.shown-image, .shown-again), body.is-screen .shown-imag
   .print-sheet td { padding: 2pt 4pt; border-bottom: 0.5pt solid #999; vertical-align: top; }
   .print-text { white-space: pre-wrap; }
 }
+
+/* Listes de lecture, ambiance des scènes --------------------------------------- */
+.sound-now { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.sound-now.hidden { display: none; }
+.sound-now strong { min-width: 0; overflow-wrap: anywhere; }
+.playlist { display: grid; gap: 10px; }
+.scene-board { display: grid; gap: 14px; padding: 14px; }
+.scene-board.hidden { display: none; }
+.scene-board h3 { margin: 0; padding: 0; font-size: var(--text-m); }
+.scene-here { display: grid; gap: 8px; }
+.scene-board .segments .btn { flex: 1; min-height: 48px; padding-inline: 4px; border-width: 0; border-radius: 0; }
+.scene-board .segments .btn + .btn { border-left: var(--line-strong); }
+.scene-board .segments.hidden { display: none; }
+.scene-rows { border-top: var(--line); }
+.scene-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; min-height: 64px; padding: 8px 0; border-bottom: var(--line); }
+.scene-row strong, .scene-row small { display: block; overflow-wrap: anywhere; }
+.scene-row .btn { min-height: 48px; }
+
+/* Météo, transition de scène et moments forts : jamais au-dessus des commandes -- */
+.weather { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.weather.hidden { display: none; }
+.curtain { position: absolute; z-index: 50; inset: 0; display: grid; place-items: center; overflow: hidden; pointer-events: none; }
+.curtain.hidden { display: none; }
+.curtain canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.curtain-dark { position: absolute; inset: 0; background: #000; opacity: 0; transition: opacity 0.8s ease-in; }
+.curtain p { position: relative; max-width: 90%; color: var(--paper); font: 400 clamp(1.8rem, 7vmin, 5.5rem) / 1.2 var(--font-title); overflow-wrap: anywhere; text-align: center; opacity: 0; transition: opacity 0.6s; }
+.curtain.is-closed .curtain-dark { opacity: 1; transition: opacity 0.5s ease-out; }
+.curtain.is-closed p { opacity: 1; transition-delay: 0.3s; }
+.curtain.is-still { place-items: start center; padding-top: 24px; }
+.curtain.is-still .curtain-dark { display: none; }
+.curtain.is-still p { padding: 10px 22px; background: var(--ink); opacity: 1; }
+.moment { position: fixed; z-index: 101; inset: 0; display: grid; place-content: center; justify-items: center; padding: 20px; color: var(--paper); text-align: center; pointer-events: none; animation: moment-pass 3s both; }
+.moment.hidden { display: none; }
+.moment strong, .moment span { max-width: 90vw; padding: 0 24px; background: var(--ink); overflow-wrap: anywhere; }
+.moment strong { padding-top: 14px; font: 400 clamp(2rem, 8vmin, 6rem) / 1.2 var(--font-title); }
+.moment span { padding-bottom: 14px; font-size: clamp(1.2rem, 4vmin, 2.6rem); }
+.moment.is-critical { box-shadow: inset 0 0 0 14px var(--plan); }
+.moment.is-fall { box-shadow: inset 0 0 22vmin var(--blood); }
+.moment.is-fall :is(strong, span) { background: var(--blood); }
+@keyframes moment-pass { 0% { opacity: 0; } 12%, 78% { opacity: 1; } 100% { opacity: 0; } }
+/* Sans animation, l'image fixe reste lisible jusqu'à ce qu'elle soit retirée. */
+.no-motion .moment { animation: none; }
+@media (prefers-reduced-motion: reduce) { .moment { animation: none; } }
+
+/* Images posées sur la carte */
+.map-frame.is-dropping::after { content: 'Déposez l’image ici'; position: absolute; z-index: 40; inset: 10px; display: grid; place-items: center; border: 4px dashed var(--gm); background: rgb(20 36 46 / 0.55); color: var(--paper); font: 400 var(--title-m) / 1.2 var(--font-title); pointer-events: none; }
+.image-bar { position: absolute; z-index: 30; top: 10px; left: 50%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; width: max-content; max-width: calc(100% - 16px); padding: 6px; border: var(--line-strong); background: var(--paper); transform: translateX(-50%); }
+.image-bar.hidden { display: none; }
+.image-bar :is(.btn, .btn-icon) { min-width: 44px; min-height: 44px; }

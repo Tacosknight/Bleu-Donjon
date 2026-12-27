@@ -71,6 +71,15 @@ La table est sur `http://localhost:3000`, et sur `http://<adresse de la machine>
 - **Limites.** 40 modèles, 150 champs par modèle et 500 PNJ par campagne.
 - **Revenir à la v1.11.** Aucune commande. Elle ignore modèles, valeurs et PNJ ; un héros créé avec un autre modèle y apparaît sans race ni classe. Une archive exportée depuis la v1.11 perd modèles et PNJ. Sauvegardez avant.
 
+## Immersion : listes, scènes, météo, images (v2.1)
+
+- **Préparer.** Campagne, Sons, « Nouvelle liste de lecture ». Puis Diriger, Scènes, « Régler » (téléphone), ou Gérer les scènes, « Ambiance » (ordinateur).
+- **Jouer.** Diriger, Scènes, « Ouvrir » : musique, lumière et météo de la scène suivent partout. Après un redémarrage du serveur, « Lancer l'ambiance » relance la musique de la scène en cours.
+- **Une liste reste sur le même morceau.** Sa durée est inconnue : ouvrez la partie sur un appareil du MJ, qui la mesure. Si ce navigateur ne lit pas le format, convertissez le fichier en MP3.
+- **La météo saccade.** Elle réduit seule le nombre de gouttes. Sinon, bouton « Aa », Animations, « Coupées » : la météo devient une image fixe.
+- **Images sur la carte.** Réduites à 2000 pixels de côté, 200 par scène au plus ; elles comptent dans `MEDIA_QUOTA_MB`. Une image n'est envoyée à un joueur que si son héros en voit une partie, et jamais si elle est cachée. Un joueur qui l'a déjà vue peut la garder dans le cache de son navigateur.
+- **Revenir à la v2.0.** Aucune commande. Listes, ambiances et images posées sont ignorées ; exportez une archive avant, car une campagne modifiée puis enregistrée en v2.0 peut les perdre.
+
 ## Sons et musiques (v1.11)
 
 - **Formats.** MP3 de préférence : tous les navigateurs le lisent. OGG n'est pas lu par tous les iPhone. 30 Mo et 200 sons au plus ; ils comptent dans `MEDIA_QUOTA_MB`, comme les images.

@@ -3,7 +3,7 @@
 // Musiques et bruitages. Le serveur dit ce qui joue et depuis quand ; chaque appareil règle son propre volume.
 (() => {
   const { el, button, selectField, dialog, emit, run, megabytes } = window.VttUI;
-  let state = { music: null, musicVolume: 60 };
+  let state = { music: null, musicVolume: 60, fade: 3 };
   let clockGap = 0; // horloge du serveur moins celle de cet appareil
 
   // --- Réglage de cet appareil -----------------------------------------------------------
@@ -21,21 +21,21 @@
     localStorage.setItem(KEY, JSON.stringify({ ...device(), ...next }));
     apply();
   }
-  const audible = () => Boolean(CURRENT_ROOM && CURRENT_ROLE) && !device().muted && !state.elsewhere && (CURRENT_ROLE !== 'mj' || state.output !== 'screen');
+  const audible = () => Boolean(CURRENT_ROOM && CURRENT_ROLE) && !device().muted && !state.elsewhere && !state.quiet && (CURRENT_ROLE !== 'mj' || state.output !== 'screen');
   const level = value => (Math.max(0, Math.min(100, value)) / 100) ** 2; // l'oreille entend en puissance
 
   // --- Lecteur -------------------------------------------------------------------------------
   // Tout passe par Web Audio : sur iPhone, le volume d'une balise audio ne se règle pas.
   let audio = null;
-  const player = new Audio();
-  player.loop = true;
-  player.preload = 'auto';
+  // Deux platines : pendant un fondu, l'une s'efface et l'autre monte.
+  const decks = [new Audio(), new Audio()].map(player => { player.preload = 'auto'; return { player, gain: null, ready: false, stopping: null }; });
+  let live = decks[0];
   function context() {
     if (audio) return audio;
     const Context = window.AudioContext || window.webkitAudioContext;
     if (!Context) return null;
     const ctx = new Context(), music = ctx.createGain(), effects = ctx.createGain();
-    ctx.createMediaElementSource(player).connect(music);
+    for (const deck of decks) ctx.createMediaElementSource(deck.player).connect(deck.gain = ctx.createGain()).connect(music);
     music.connect(ctx.destination);
     effects.connect(ctx.destination);
     ctx.addEventListener('statechange', () => unlock.classList.toggle('hidden', ctx.state === 'running' || !wantsSound()));
@@ -50,6 +50,7 @@
   const wantsSound = () => audible() && Boolean(state.music || missedEffect);
   async function wake() {
     if (!audio) return prime();
+    if (audible()) decks.filter(deck => !deck.ready && deck !== live).forEach(ready);
     if (audio.ctx.state === 'running' && (current || !state.music)) return;
     current = null; // reprendre au bon endroit
     const resumed = audio.ctx.resume();
@@ -58,13 +59,17 @@
     missedEffect = false;
     unlock.classList.add('hidden');
   }
-  /** Premier geste à la table : un silence débloque le lecteur pour les musiques à venir. */
+  /** Premier geste à la table : un silence débloque les lecteurs pour les musiques à venir. */
   function prime() {
     if (!audible() || state.music || !context()) return;
     audio.ctx.resume().catch(() => {});
-    const url = URL.createObjectURL(silent());
+    decks.forEach(ready);
+  }
+  function ready(deck) {
+    const { player } = deck, url = URL.createObjectURL(silent());
+    deck.ready = true;
     player.src = url;
-    player.play().then(() => { if (!current) player.pause(); }, () => {}).finally(() => URL.revokeObjectURL(url));
+    player.play().then(() => { if (player.src === url) player.pause(); }, () => { if (player.src === url) deck.ready = false; }).finally(() => URL.revokeObjectURL(url));
   }
   function silent() {
     const data = new DataView(new ArrayBuffer(844)), text = (at, value) => [...value].forEach((letter, i) => data.setUint8(at + i, letter.charCodeAt(0)));
@@ -81,25 +86,78 @@
     const elapsed = Math.max(0, (Date.now() + clockGap - state.music.startedAt) / 1000);
     return elapsed < 1.5 ? 0 : elapsed;
   };
-  function start() {
-    player.play().catch(error => { if (error.name === 'NotAllowedError') { current = null; unlock.classList.remove('hidden'); } });
+  const playing = deck => deck === live && current && deck.player.dataset.music === current;
+  function start(deck) {
+    deck.player.play().then(() => { deck.ready = true; }, error => { if (error.name === 'NotAllowedError' && playing(deck)) { current = null; unlock.classList.remove('hidden'); } });
   }
-  player.addEventListener('loadedmetadata', () => {
-    if (!state.music) return;
-    if (Number.isFinite(player.duration) && player.duration > 0) player.currentTime = position() % player.duration;
-    start();
-  });
-  player.addEventListener('error', () => {
-    if (!player.getAttribute('src') || unreadable === state.music?.id) return;
-    unreadable = state.music?.id;
-    notify('La musique ne peut pas être lue sur cet appareil.');
-  });
-  function silence() {
-    if (!current) return;
+  for (const deck of decks) {
+    const { player } = deck;
+    player.addEventListener('loadedmetadata', () => {
+      if (!playing(deck) || !state.music) return;
+      const at = position();
+      if (Number.isFinite(player.duration) && player.duration > 0) {
+        if (!player.loop && at >= player.duration) return; // terminée : la suivante arrive
+        player.currentTime = at % player.duration;
+      }
+      start(deck);
+    });
+    player.addEventListener('error', () => {
+      if (!playing(deck) || unreadable === state.music?.id) return;
+      unreadable = state.music?.id;
+      notify('La musique ne peut pas être lue sur cet appareil.');
+    });
+  }
+  function clear(deck) {
+    clearTimeout(deck.stopping);
+    deck.stopping = null;
+    if (!deck.player.dataset.music) return;
+    delete deck.player.dataset.music;
+    deck.player.pause();
+    deck.player.removeAttribute('src');
+    deck.player.load();
+  }
+  /** Mène une platine à ce niveau, à puissance constante pour que la somme des deux ne creuse pas. */
+  function ramp(deck, to, seconds) {
+    const { gain } = deck.gain, now = audio.ctx.currentTime, from = gain.value;
+    gain.cancelScheduledValues(now);
+    if (!(seconds > 0)) { gain.setValueAtTime(to, now); return; }
+    gain.setValueCurveAtTime(Float32Array.from({ length: 33 }, (_, i) => { const x = i / 32 * Math.PI / 2; return from + (to - from) * (to > from ? Math.sin(x) : 1 - Math.cos(x)); }), now, seconds);
+  }
+  function fadeOut(deck, seconds) {
+    if (!deck.player.dataset.music || deck.stopping) return;
+    ramp(deck, 0, seconds);
+    deck.stopping = setTimeout(() => clear(deck), seconds * 1000 + 60);
+  }
+  /** Arrête la musique : aussitôt, ou en l'effaçant. */
+  function silence(seconds = 0) {
     current = null;
-    player.pause();
-    player.removeAttribute('src');
-    player.load();
+    if (seconds > 0 && audio) decks.forEach(deck => fadeOut(deck, seconds));
+    else decks.forEach(clear);
+  }
+  /** Pose la musique de la table sur la platine libre ; celle qui jouait s'efface quand la nouvelle démarre vraiment. */
+  function change(music) {
+    const before = live.player.dataset.music && !live.stopping && !live.player.paused ? live : null;
+    const deck = before ? decks.find(item => item !== before) : live, { player } = deck;
+    clear(deck);
+    live = deck;
+    current = music.id;
+    player.dataset.music = music.id;
+    player.loop = music.loop !== false;
+    const fade = before ? state.fade || 0 : 0;
+    ramp(deck, before && fade ? 0 : 1, 0);
+    player.src = music.url;
+    if (before) {
+      let done = false;
+      const cross = () => {
+        if (done) return;
+        done = true;
+        if (current === music.id) ramp(deck, 1, fade);
+        fadeOut(before, fade);
+      };
+      player.addEventListener('playing', cross, { once: true });
+      setTimeout(cross, 4000); // fichier lent ou illisible : l'ancienne musique s'arrête quand même
+    }
+    start(deck);
   }
   function apply() {
     const { volume } = device();
@@ -108,15 +166,13 @@
       audio.music.gain.value = level(volume) * level(state.musicVolume);
       audio.effects.gain.value = level(volume);
     }
-    if (!state.music || !audible()) { silence(); if (!wantsSound()) unlock.classList.add('hidden'); return; }
+    if (!state.music || !audible()) { if (current || !audible()) silence(audible() ? state.fade : 0); if (!wantsSound()) unlock.classList.add('hidden'); return; }
     if (!context()) return;
-    if (current === state.music.id) return;
+    if (current === state.music.id) { live.player.loop = state.music.loop !== false; return; }
     audio.music.gain.value = level(volume) * level(state.musicVolume);
     audio.effects.gain.value = level(volume);
-    current = state.music.id;
-    player.src = state.music.url;
     if (audio.ctx.state !== 'running') audio.ctx.resume().catch(() => {});
-    start();
+    change(state.music);
     setTimeout(() => { if (audio.ctx.state !== 'running' && wantsSound()) unlock.classList.remove('hidden'); }, 400);
   }
 
@@ -160,27 +216,50 @@
     sounding.clear();
   }
   socket.on('sound:effect', playEffect);
-  socket.on('sound:hush', hush);
+  socket.on('sound:hush', () => { hush(); silence(); });
+  /** Signal d'un moment fort, fabriqué ici : aucun fichier à fournir. */
+  window.soundMoment = kind => {
+    if (!audible() || !context() || audio.ctx.state !== 'running') return;
+    const { ctx } = audio, at = ctx.currentTime + 0.02, loud = level(state.effectVolume ?? 80);
+    audio.effects.gain.value = level(device().volume);
+    const note = (type, from, to, start, length, volume) => {
+      const source = ctx.createOscillator(), gain = ctx.createGain();
+      source.type = type;
+      source.frequency.setValueAtTime(from, at + start);
+      source.frequency.exponentialRampToValueAtTime(to, at + start + length);
+      gain.gain.setValueAtTime(0.0001, at + start);
+      gain.gain.exponentialRampToValueAtTime(volume * loud + 0.0001, at + start + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, at + start + length);
+      source.connect(gain).connect(audio.effects);
+      sounding.add(source);
+      source.addEventListener('ended', () => sounding.delete(source));
+      source.start(at + start);
+      source.stop(at + start + length + 0.05);
+    };
+    if (kind === 'critical') [523, 659, 784, 1047].forEach((hertz, i) => { note('triangle', hertz, hertz, i * 0.09, 1.1, 0.35); note('sine', hertz * 2, hertz * 2, i * 0.09, 0.7, 0.12); });
+    else { note('sine', 130, 38, 0, 1.3, 0.9); note('triangle', 98, 92, 0.25, 1.9, 0.35); note('triangle', 117, 110, 0.25, 1.9, 0.3); }
+  };
   socket.on('room:closed_by_mj', () => { state = { ...state, music: null }; silence(); hush(); });
   window.onSoundClock = serverTime => { if (Number.isFinite(serverTime)) clockGap = serverTime - Date.now(); };
   window.onSound = (next, isLinked) => {
     if (isLinked !== undefined) linked = isLinked;
     if (next) state = next;
     apply();
+    measureMissing();
     for (const board of boards) board.isConnected ? board.refresh() : boards.delete(board);
   };
   /** Pour les tests et le diagnostic : ce que cet appareil fait entendre. */
-  window.soundStatus = () => ({ music: Boolean(current) && !player.paused, position: player.currentTime, running: audio?.ctx.state === 'running', effects: sounding.size, volume: audio?.music.gain.value });
+  window.soundStatus = () => ({ music: Boolean(current) && !live.player.paused, id: current, url: state.music?.url, position: live.player.currentTime, decks: decks.filter(deck => deck.player.dataset.music && !deck.player.paused).map(deck => deck.gain?.gain.value), running: audio?.ctx.state === 'running', effects: sounding.size, volume: audio?.music.gain.value });
 
   // --- Son de cet appareil -------------------------------------------------------------------------
-  const slider = (label, value, change) => {
-    const wrapper = el('label', null, 'field sound-slider'), control = el('input'), shown = el('span', `${value} %`), head = el('span', label, 'label');
+  const slider = (label, value, change, { max = 100, step = 5, unit = '%' } = {}) => {
+    const wrapper = el('label', null, 'field sound-slider'), control = el('input'), shown = el('span', `${value} ${unit}`), head = el('span', label, 'label');
     shown.setAttribute('aria-hidden', 'true'); // le curseur annonce déjà sa valeur
-    Object.assign(control, { type: 'range', min: 0, max: 100, step: 5, value });
+    Object.assign(control, { type: 'range', min: 0, max, step, value });
     head.append(shown);
-    control.addEventListener('input', () => { shown.textContent = `${control.value} %`; change(Number(control.value)); });
+    control.addEventListener('input', () => { shown.textContent = `${control.value} ${unit}`; change(Number(control.value)); });
     wrapper.append(head, control);
-    return { wrapper, control, set(next) { control.value = next; shown.textContent = `${next} %`; } };
+    return { wrapper, control, set(next) { control.value = next; shown.textContent = `${next} ${unit}`; } };
   };
   const checkbox = (text, checked, change) => {
     const label = el('label', null, 'check'), box = el('input');
@@ -210,10 +289,13 @@
   }
   window.soundBoard = ({ prepare = true } = {}) => {
     const node = el('div', null, 'sound-board'), effects = el('div', null, 'sound-effects'), tracks = el('div', null, 'sound-tracks');
-    const effectsTitle = el('h3', 'Bruitages'), tracksTitle = el('h3', 'Musiques'), empty = el('p', 'Aucun son pour l’instant.', 'hint'), warning = el('p', null, 'notice hidden');
+    const effectsTitle = el('h3', 'Bruitages'), tracksTitle = el('h3', 'Musiques'), lists = el('div', null, 'sound-tracks'), listsTitle = el('h3', 'Listes de lecture'), now = el('div', null, 'sound-now hidden'), empty = el('p', 'Aucun son pour l’instant.', 'hint'), warning = el('p', null, 'notice hidden');
     const quiet = button('Tout couper', () => send('sound:stop', { all: true }));
     const music = slider('Volume de la musique', state.musicVolume, paced(musicVolume => send('sound:configure', { musicVolume })));
     const effect = slider('Volume des bruitages', state.effectVolume ?? 80, paced(effectVolume => send('sound:configure', { effectVolume })));
+    const fade = slider('Fondu entre deux musiques', state.fade ?? 3, paced(value => send('sound:configure', { fade: value })), { max: 10, step: 1, unit: 's' });
+    const nowName = el('strong'), next = button('Morceau suivant', () => send('sound:next'));
+    now.append(nowName, next);
     const output = el('div', null, 'segments');
     output.setAttribute('role', 'group');
     output.setAttribute('aria-label', 'Sortie du son');
@@ -224,31 +306,38 @@
     }
     const foot = el('div', null, 'actions');
     foot.append(quiet, ...(prepare ? [button('Préparer les sons', () => window.soundsUI())] : []));
-    node.append(warning, empty, effectsTitle, effects, tracksTitle, tracks, foot, music.wrapper, effect.wrapper, el('span', 'Sortie', 'label'), output);
+    node.append(warning, empty, now, effectsTitle, effects, listsTitle, lists, tracksTitle, tracks, foot, music.wrapper, effect.wrapper, fade.wrapper, el('span', 'Sortie', 'label'), output);
 
     let drawn = '';
     node.refresh = () => {
-      const { list = [], music: playing } = state, screens = tableMembers.some(user => user.role === 'screen');
+      const { list = [], playlists = [], music: playing } = state, screens = tableMembers.some(user => user.role === 'screen');
       if (document.activeElement !== music.control) music.set(state.musicVolume);
       if (document.activeElement !== effect.control) effect.set(state.effectVolume ?? 80);
+      if (document.activeElement !== fade.control) fade.set(state.fade ?? 3);
       for (const choice of output.children) { const on = choice.dataset.output === state.output; choice.classList.toggle('is-active', on); choice.setAttribute('aria-pressed', String(on)); }
       const silent = state.output === 'screen' && !screens;
       warning.textContent = silent ? 'Aucun écran de table n’est ouvert : personne n’entend les sons.' : '';
       warning.classList.toggle('hidden', !silent);
-      const signature = JSON.stringify([list, playing?.soundId]);
+      const signature = JSON.stringify([list, playlists, playing?.soundId, playing?.playlistId]);
       if (signature === drawn) return;
       drawn = signature;
       const focused = node.contains(document.activeElement) && document.activeElement.dataset.sound;
       const of = kind => list.filter(sound => sound.kind === kind);
       const key = (sound, cls, act) => { const b = button(sound.name, act); b.className = `btn ${cls}`; b.dataset.sound = sound.id; return b; };
       effects.replaceChildren(...of('effect').map(sound => key(sound, 'sound-effect', () => send('sound:play', { soundId: sound.id }))));
-      tracks.replaceChildren(...of('music').map(sound => {
-        const on = playing?.soundId === sound.id;
-        const track = key(sound, `sound-track${on ? ' is-playing' : ''}`, () => on ? send('sound:stop') : send('sound:play', { soundId: sound.id }));
-        track.setAttribute('aria-pressed', String(on));
-        track.insertAdjacentHTML('afterbegin', Icons.html(on ? 'stop' : 'play'));
-        return track;
-      }));
+      const track = (item, on, command) => {
+        const row = key(item, `sound-track${on ? ' is-playing' : ''}`, () => on ? send('sound:stop') : send('sound:play', command));
+        row.setAttribute('aria-pressed', String(on));
+        row.insertAdjacentHTML('afterbegin', Icons.html(on ? 'stop' : 'play'));
+        return row;
+      };
+      tracks.replaceChildren(...of('music').map(sound => track(sound, playing?.soundId === sound.id && !playing.playlistId, { soundId: sound.id })));
+      lists.replaceChildren(...playlists.filter(item => item.soundIds.length).map(item => track(item, playing?.playlistId === item.id, { playlistId: item.id })));
+      const listed = playlists.find(item => item.id === playing?.playlistId);
+      now.classList.toggle('hidden', !listed);
+      nowName.textContent = listed ? list.find(sound => sound.id === playing.soundId)?.name || '' : '';
+      next.classList.toggle('hidden', !(listed?.soundIds.length > 1));
+      listsTitle.classList.toggle('hidden', !lists.children.length);
       effectsTitle.classList.toggle('hidden', !effects.children.length);
       tracksTitle.classList.toggle('hidden', !tracks.children.length);
       empty.classList.toggle('hidden', list.length > 0);
@@ -262,25 +351,103 @@
 
   // --- Préparation ------------------------------------------------------------------------------------------
   /** Durée du fichier, lue par ce navigateur : un son qu'il ne sait pas lire est signalé avant l'envoi. */
-  const durationOf = file => new Promise((resolve, reject) => {
-    const probe = new Audio(), url = URL.createObjectURL(file);
-    const done = action => { clearTimeout(timer); URL.revokeObjectURL(url); action(); };
+  const durationOf = source => new Promise((resolve, reject) => {
+    const probe = new Audio(), url = typeof source === 'string' ? source : URL.createObjectURL(source);
+    const done = action => { clearTimeout(timer); if (url !== source) URL.revokeObjectURL(url); probe.removeAttribute('src'); action(); };
     const timer = setTimeout(() => done(() => reject(new Error('fichier illisible'))), 10000);
     probe.preload = 'metadata';
     probe.addEventListener('loadedmetadata', () => done(() => resolve(probe.duration)));
     probe.addEventListener('error', () => done(() => reject(new Error('format non lu par ce navigateur'))));
     probe.src = url;
   });
+  // Musiques ajoutées avant la v2.1 : leur durée manque pour enchaîner les morceaux. Le navigateur du MJ la mesure.
+  const measured = new Set();
+  async function measureMissing() {
+    if (CURRENT_ROLE !== 'mj') return;
+    const listed = new Set((state.playlists || []).flatMap(item => item.soundIds));
+    for (const { id, url } of (state.list || []).filter(sound => !sound.duration && listed.has(sound.id) && !measured.has(sound.id))) {
+      measured.add(id);
+      try { const duration = await durationOf(url); if (Number.isFinite(duration)) await emit('sound:update', { soundId: id, fields: { duration } }); } catch { /* elle tournera en boucle */ }
+    }
+  }
   async function sendSound(file) {
     if (file.size > 30 * 1024 * 1024) throw new Error('30 Mo maximum');
     const duration = await durationOf(file), body = new FormData();
     body.append('file', file, 'son');
-    const query = new URLSearchParams({ roomId: CURRENT_ROOM, name: file.name.replace(/\.[^.]+$/, '').replace(/_/g, ' ').slice(0, 80) || 'Son', kind: duration < 20 ? 'effect' : 'music' });
+    const query = new URLSearchParams({ roomId: CURRENT_ROOM, name: file.name.replace(/\.[^.]+$/, '').replace(/_/g, ' ').slice(0, 80) || 'Son', kind: duration < 20 ? 'effect' : 'music', ...(Number.isFinite(duration) && { duration }) });
     let response;
     try { response = await fetch(`/api/sounds?${query}`, { method: 'POST', body }); } catch { throw new Error('le serveur ne répond pas'); }
     const result = await response.json().catch(() => null);
     if (!result?.success) throw new Error(result?.error || 'envoi refusé');
   }
+  /** Une liste de lecture : nom, ordre, morceaux. Chaque changement est enregistré aussitôt. */
+  function playlistUI(id) {
+    const find = () => state.playlists?.find(item => item.id === id), first = find();
+    if (!first) return;
+    const d = dialog('Liste de lecture');
+    const save = fields => run(d.status, () => emit('sound:playlist:save', { playlist: { id, ...fields } }))();
+    const name = window.VttUI.field('Nom', 'text', first.name), order = selectField('Lecture', [['loop', 'Dans l’ordre, en boucle'], ['shuffle', 'Aléatoire']]);
+    name.control.maxLength = 80;
+    name.control.addEventListener('change', () => save({ name: name.control.value }));
+    order.control.value = first.order;
+    order.control.addEventListener('change', () => save({ order: order.control.value }));
+    const holder = el('section', null, 'playlist'), chosen = el('ol', null, 'dialog-list'), others = el('ul', null, 'dialog-list'), othersTitle = el('h3', 'Ajouter'), none = el('p', null, 'hint');
+    const act = (text, label, action) => { const b = button(text, action); b.setAttribute('aria-label', label); return b; };
+    let drawn = '';
+    holder.refresh = () => {
+      const playlist = find();
+      if (!playlist) return d.box.close();
+      const music = (state.list || []).filter(sound => sound.kind === 'music'), { soundIds } = playlist;
+      const signature = JSON.stringify([soundIds, music.map(sound => [sound.id, sound.name])]);
+      if (signature === drawn) return;
+      drawn = signature;
+      const focused = holder.contains(document.activeElement) ? document.activeElement.getAttribute('aria-label') : null;
+      const line = (sound, ...actions) => { const row = el('li', null, 'dialog-row'); row.append(el('span', sound.name, 'dialog-row-name'), ...actions); return row; };
+      chosen.replaceChildren(...soundIds.map((soundId, at) => {
+        const sound = music.find(item => item.id === soundId);
+        const up = act('Monter', `Monter ${sound.name}`, () => { const next = [...soundIds]; [next[at - 1], next[at]] = [next[at], next[at - 1]]; save({ soundIds: next }); });
+        up.disabled = at === 0;
+        return line(sound, up, act('Retirer', `Retirer ${sound.name}`, () => save({ soundIds: soundIds.filter(item => item !== soundId) })));
+      }));
+      const rest = music.filter(sound => !soundIds.includes(sound.id));
+      others.replaceChildren(...rest.map(sound => line(sound, act('Ajouter', `Ajouter ${sound.name}`, () => save({ soundIds: [...soundIds, sound.id] })))));
+      othersTitle.classList.toggle('hidden', !rest.length);
+      none.textContent = !music.length ? 'Ajoutez d’abord des musiques dans « Sons ».' : !soundIds.length ? 'Aucun morceau dans cette liste.' : '';
+      if (focused) [...holder.querySelectorAll('button')].find(node => node.getAttribute('aria-label') === focused && !node.disabled)?.focus({ preventScroll: true });
+    };
+    holder.append(el('h3', 'Morceaux'), none, chosen, othersTitle, others);
+    boards.add(holder);
+    const remove = button('Supprimer la liste', run(d.status, async () => { if (confirm(`Supprimer la liste « ${find().name} » ? Les musiques restent.`)) { await emit('sound:playlist:delete', { playlistId: id }); d.box.close(); } }));
+    remove.classList.add('btn-danger');
+    d.body.append(name.wrapper, order.wrapper, holder, remove);
+    holder.refresh();
+  }
+  /** Les listes, dans la préparation des sons. */
+  function playlistsSection(status) {
+    const holder = el('section'), list = el('ul', null, 'dialog-list');
+    const create = button('Nouvelle liste de lecture', run(status, async () => {
+      const { playlistId } = await emit('sound:playlist:save', { playlist: { name: `Liste ${(state.playlists || []).length + 1}` } });
+      for (let i = 0; i < 40 && !state.playlists?.some(item => item.id === playlistId); i++) await new Promise(resolve => setTimeout(resolve, 50));
+      playlistUI(playlistId);
+    }));
+    let drawn = '';
+    holder.refresh = () => {
+      const signature = JSON.stringify(state.playlists);
+      if (signature === drawn) return;
+      drawn = signature;
+      list.replaceChildren(...(state.playlists || []).map(item => {
+        const row = el('li', null, 'dialog-row'), count = item.soundIds.length, change = button('Modifier', () => playlistUI(item.id));
+        change.setAttribute('aria-label', `Modifier la liste ${item.name}`);
+        row.append(el('span', item.name, 'dialog-row-name'), el('small', `${count} morceau${count > 1 ? 'x' : ''}${item.order === 'shuffle' ? ', aléatoire' : ''}`), change);
+        return row;
+      }));
+    };
+    holder.append(el('h3', 'Listes de lecture'), list, create);
+    boards.add(holder);
+    holder.refresh();
+    return holder;
+  }
+  window.playlists = () => state.playlists || [];
   window.soundsUI = () => {
     const d = dialog('Sons');
     d.box.classList.add('dialog-wide');
@@ -341,7 +508,7 @@
     };
     holder.append(list);
     boards.add(holder);
-    d.body.append(add.wrapper, el('p', 'MP3 de préférence, lu par tous les téléphones. OGG, WAV et M4A sont acceptés. 30 Mo maximum par son. N’ajoutez que des sons que vous avez le droit d’utiliser.', 'hint'), holder);
+    d.body.append(add.wrapper, el('p', 'MP3 de préférence, lu par tous les téléphones. OGG, WAV et M4A sont acceptés. 30 Mo maximum par son. N’ajoutez que des sons que vous avez le droit d’utiliser.', 'hint'), holder, playlistsSection(d.status));
     if (wide) d.body.append(window.soundBoard({ prepare: false }));
     holder.refresh();
   };

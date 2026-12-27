@@ -55,6 +55,8 @@ function requestMapRender() {
   mapAnimationId = requestAnimationFrame(() => {
     mapAnimationId = null;
     renderTacticalMap();
+    window.mapImages.drawFrame(mapCtx);
+    window.onMapDrawn();
   });
 }
 
@@ -118,10 +120,12 @@ function renderTacticalMap() {
     const { x, y, scale } = mapBackground();
     if (x || y) { mapCtx.fillStyle = MAP_THEME.ground; mapCtx.fillRect(0, 0, worldW, worldH); }
     mapCtx.drawImage(bgImage, x, y, bgImage.naturalWidth * scale, bgImage.naturalHeight * scale);
+    window.mapImages.draw(mapCtx, worldW, worldH);
     if (mapGrid().show) drawGridLines(mapCtx, worldW, worldH);
   } else {
     mapCtx.fillStyle = MAP_THEME.ground;
     mapCtx.fillRect(0, 0, worldW, worldH);
+    window.mapImages.draw(mapCtx, worldW, worldH);
     [false, true].forEach((major) => {
       mapCtx.beginPath();
       for (let px = 50; px < worldW; px += 50) if ((px % 250 === 0) === major) { mapCtx.moveTo(px, 0); mapCtx.lineTo(px, worldH); }

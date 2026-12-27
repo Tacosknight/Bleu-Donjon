@@ -4,6 +4,37 @@ Toutes les modifications notables apportées à Bleu Donjon sont consignées dan
 
 ---
 
+## [v2.1.0] - 2026-12-27
+
+Immersion et musique.
+
+### Ajouté
+- Listes de lecture (Campagne, Sons) : musiques regroupées, dans l'ordre en boucle ou en aléatoire, avec « Morceau suivant ».
+- Fondu entre deux musiques, de 0 à 10 secondes.
+- Bouton « Scènes » dans l'onglet Diriger du téléphone : changer de scène, régler lumière et météo en direct.
+- Ambiance par scène : liste de lecture et lumière lancées à l'arrivée. L'automatisme se coupe dans « Scènes » ou dans les réglages de campagne.
+- Transition de scène sur l'écran de table et chez les joueurs : fondu au noir avec le nom du lieu.
+- Météo animée par scène : pluie, neige ou brume, en trois intensités.
+- Moments forts : effet visuel et sonore sur un 20 naturel public ou quand un héros tombe à 0 PV. Ils se coupent dans les réglages de campagne.
+- Images sur la carte : le MJ glisse un fichier sur la scène, ou choisit « Ajouter une image ». Il la déplace, la redimensionne, la pivote, la cache aux joueurs ou la supprime sur place ; l'annulation fonctionne.
+- Réglage « Animations » dans Affichage, pour chaque appareil. Le réglage système « réduire les animations » est suivi d'office.
+
+### Modifié
+- Arrêter une musique la fait s'effacer selon la durée du fondu ; « Tout couper » reste immédiat.
+- L'archive ZIP contient les listes de lecture, l'ambiance des scènes et les images posées.
+
+### Compatibilité
+- Les campagnes v2.0 s'ouvrent sans changement : aucune scène n'a d'ambiance ni de météo tant que le MJ n'en choisit pas. La durée des musiques déjà ajoutées est mesurée par le navigateur du MJ quand elles entrent dans une liste.
+
+### Confidentialité
+- Une image cachée, l'ambiance d'une scène non montrée et le nom des listes ne quittent pas les appareils du MJ. Un jet privé ou caché ne déclenche aucun effet.
+
+### Limites
+- La météo est décorative : elle ne change ni la vue ni les déplacements.
+- Aucune musique n'est fournie. Les sons des moments forts sont synthétisés par le navigateur.
+
+---
+
 ## [v2.0.0] - 2026-12-27
 
 N'importe quel jeu simple.

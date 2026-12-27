@@ -27,7 +27,7 @@ function createSoundRouter(services, { incoming }) {
       const buffer = await fs.readFile(file);
       return runExclusive(services, async () => {
         const room = asGM(req);
-        const { id } = await sounds.add(room, buffer, { name: req.query.name, kind: req.query.kind });
+        const { id } = await sounds.add(room, buffer, { name: req.query.name, kind: req.query.kind, duration: req.query.duration });
         services.live.refresh(room.id);
         return { soundId: id };
       });

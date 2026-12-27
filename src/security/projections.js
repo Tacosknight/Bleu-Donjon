@@ -1,4 +1,5 @@
 'use strict';
+const { pointsOn } = require('../rules/sceneImages');
 const {distance,lineOfSight,visionRadius} = require('../rules/tactical');
 const {settingsOf} = require('../rules/settings');
 const {eyesOf,heroAt,isConcealed} = require('../rules/party');
@@ -30,7 +31,7 @@ const zonePoints=z=>z.shape==='circle' || !z.w ? [z] : [[0,0],[1,0],[0,1],[1,1],
 function projectMap(room,viewer) {
   const map=room?.map||{};
   if(viewer?.role==='mj'||viewer?.role==='gm') return structuredClone(map);
-  const out=pick(map,['id','name','backgroundUrl','lightingMode','fogEnabled','activeSceneId','grid','background','start','showWalls']);
+  const out=pick(map,['id','name','backgroundUrl','lightingMode','fogEnabled','activeSceneId','grid','background','start','showWalls','weather']);
   const settings=settingsOf(room);
   if(!settings.vision) out.fogEnabled=false;
   // Un joueur voit toujours ses héros ; un spectateur, seulement ceux que rien ne cache.
@@ -48,6 +49,9 @@ function projectMap(room,viewer) {
   out.traps=(map.traps||[]).filter(t=>t.revealed && visible(room,viewer,t)).map(t=>pick(t,trapKeys));
   // Un déclencheur ne se devine pas : ni sa zone s'il n'est que cela, ni ses effets (zoneKeys) sinon.
   out.zones=(map.zones||[]).filter(z=>!z.hidden && z.type!=='trigger' && zonePoints(z).some(p=>visible(room,viewer,p))).map(z=>pick(z,zoneKeys));
+  // Le nom d'un fichier en dirait trop : seul le MJ le lit.
+  const near=(map.images||[]).length ? eyesOf(room,viewer).map(t=>({x:t.x,y:t.y})) : [];
+  out.images=(map.images||[]).filter(i=>!i.hidden && pointsOn(i,near).some(p=>visible(room,viewer,p))).map(i=>pick(i,['id','imageUrl','x','y','w','h','rotation']));
   out.props=(map.props||[]).filter(p=>!p.hidden && visible(room,viewer,p)).map(p=>{
     const prop=pick(p,['id','x','y','name','type','imageUrl','description','icon','size','stateLabel','interactionRadius','isDocRevealed']);
     if(p.isDocRevealed) prop.revealedDoc=p.revealedDoc;

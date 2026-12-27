@@ -10,11 +10,15 @@ function registerSoundHandlers(io, socket, { roomManager, roomService, sounds })
   });
   const noScreen = room => sounds.of(room).output === 'screen' && !roomService.getRoom(room.id).users.some(user => user.role === 'screen');
 
-  on('sound:play', (room, { soundId }) => {
+  on('sound:play', (room, { soundId, playlistId }) => {
+    if (playlistId !== undefined) { sounds.playPlaylist(room, playlistId); return { noScreen: noScreen(room) }; }
     const effect = sounds.play(room, soundId);
     if (effect) io.to(room.id).emit('sound:effect', effect);
     return { noScreen: noScreen(room) };
   });
+  on('sound:next', room => { if (!sounds.advance(room)) throw new Error('Aucune liste de lecture en cours.'); });
+  on('sound:playlist:save', (room, { playlist }) => ({ playlistId: sounds.savePlaylist(room, playlist || {}).id }));
+  on('sound:playlist:delete', (room, { playlistId }) => { sounds.removePlaylist(room, playlistId); roomManager.forgetPlaylist(room, playlistId); });
   on('sound:stop', (room, { all }) => {
     sounds.stop(room);
     if (all) io.to(room.id).emit('sound:hush', {});

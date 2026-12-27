@@ -9,7 +9,9 @@ const DEFAULT_SETTINGS = Object.freeze({
   hpBars: true,          // barres de PV sur les pions
   monsterHp: true,       // PV des créatures transmis aux joueurs
   severalHeroes: false,  // un joueur peut créer plusieurs héros
-  movementPaused: false  // déplacements des joueurs suspendus
+  movementPaused: false, // déplacements des joueurs suspendus
+  sceneAmbience: true,   // musique et lumière prévues lancées au changement de scène
+  moments: true          // réussites critiques et chutes de héros soulignées
 });
 const isFlag = (input, key) => Boolean(input) && typeof input === 'object' && typeof input[key] === 'boolean';
 

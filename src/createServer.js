@@ -41,6 +41,7 @@ async function createServer({ dataDirectory, allowedOrigins = ['http://localhost
   await assetService.init();
   const sounds = new SoundService({ directory: path.join(directory, 'sounds'), roomManager, assetService });
   await sounds.init();
+  roomManager.onSceneEntered = (room, music) => sounds.enterScene(room, music);
   for (const { room } of await roomManager.repository.purgeTrash()) {
     await assetService.removeFiles(Object.keys(room.assets || {}));
     await sounds.removeFiles(room.sounds?.list);
@@ -55,6 +56,7 @@ async function createServer({ dataDirectory, allowedOrigins = ['http://localhost
   const archives = new ArchiveService({ roomManager, roomService, assetService, tools, library, sounds });
   const undo = new UndoService(roomManager);
   const services = { roomManager, roomService, sessions, pairing: new PairingService(sessions), assetService, tools, archives, chatLog, undo, library, images: new ImageCleaner({ roomManager, assetService, undo, shown }), shown, sounds, openChats: new Map(), screenFrames: new Map() };
+  sounds.onAdvance = roomId => services.live?.refresh(roomId);
   const isAllowedOrigin = createOriginCheck({ allowedOrigins, allowLan });
   const instanceId = randomUUID(); // reconnaître ce serveur derrière une adresse à partager
   const app = express();
