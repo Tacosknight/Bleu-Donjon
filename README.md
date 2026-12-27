@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/Tacosknight/FoundryLite/actions/workflows/ci.yml"><img src="https://github.com/Tacosknight/FoundryLite/actions/workflows/ci.yml/badge.svg?branch=main" alt="État des tests"></a>
-  <img src="https://img.shields.io/badge/version-2.6.0-1f5f8b" alt="Version 2.6.0">
+  <img src="https://img.shields.io/badge/version-2.7.0-1f5f8b" alt="Version 2.7.0">
   <img src="https://img.shields.io/badge/Node.js-20.9%2B-1f5f8b" alt="Node.js 20.9 ou plus récent">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-ISC-1f5f8b" alt="Licence ISC"></a>
 </p>
@@ -80,26 +80,23 @@ Le détail de chaque fonction et tous les raccourcis sont dans le [guide complet
 
 ## Jouer en trois étapes
 
-Il faut [Node.js](https://nodejs.org/) 20.9 ou plus récent sur l'ordinateur du MJ.
+Rien à installer d'avance : au premier lancement, Bleu Donjon télécharge ce qui lui manque dans son propre dossier.
 
 **1. Téléchargez le projet**
 
-```bash
-git clone https://github.com/Tacosknight/FoundryLite.git
-```
-
-Sans Git : bouton vert **Code**, puis **Download ZIP**, et décompressez.
+[Téléchargez le ZIP](https://github.com/Tacosknight/FoundryLite/archive/refs/heads/main.zip), puis décompressez-le.
 
 **2. Lancez-le**
 
-- **Windows :** double-cliquez sur `start.bat`.
-- **Linux et macOS :** dans le dossier du projet, lancez :
+- **Windows :** double-cliquez sur `start.bat`. Si Windows affiche un avertissement, cliquez sur **Informations complémentaires**, puis **Exécuter quand même**.
+- **macOS :** double-cliquez sur `start.command`. S'il est bloqué, autorisez-le dans Réglages Système, Confidentialité et sécurité, **Ouvrir quand même**.
+- **Linux :** dans le dossier du projet, lancez :
 
 ```bash
 bash start.sh
 ```
 
-La table s'ouvre sur `http://localhost:3000`. Cochez **Créer cette table et en être le MJ**.
+Le navigateur s'ouvre sur `http://localhost:3000`. Cliquez sur **Essayer une partie d'exemple** pour découvrir l'outil dans un donjon déjà prêt, ou cochez **Créer cette table et en être le MJ** pour partir de zéro. Gardez la fenêtre noire ouverte pendant la partie.
 
 **3. Invitez vos joueurs**
 

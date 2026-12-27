@@ -4,6 +4,30 @@ Toutes les modifications notables apportées à Bleu Donjon sont consignées dan
 
 ---
 
+## [v2.7.0] - 2026-12-27
+
+Démarrage facile : un double-clic, puis un donjon déjà prêt.
+
+### Ajouté
+- Lanceur sans installation préalable. Si Node.js manque ou est trop ancien, `start.bat`, `start.command` (macOS) et `start.sh` en téléchargent une copie dans le dossier du projet, vérifiée par son empreinte. Le reste de l'ordinateur n'est pas touché.
+- « Essayer une partie d'exemple », sur l'accueil : le donjon du plan bleu, avec murs, portes, serrures, piège, sept pions, scénario, rumeur pour les joueurs et deux tables aléatoires. En français ou en anglais.
+- Guide du MJ en six étapes, posé sur la carte : déplacer un pion, ouvrir une porte, lancer un dé, lancer un combat, tirer un butin, inviter. Une étape se coche quand le geste est fait. Fermé, il se retrouve dans le menu Campagne.
+
+### Modifié
+- Le navigateur s'ouvre quand la table répond, et non avant.
+- Un second lancement rouvre la page au lieu d'échouer. Si le port 3000 sert à un autre programme, le lanceur prend le suivant.
+- Fermer la fenêtre du serveur enregistre la partie.
+- Le lanceur n'installe plus les outils de test.
+
+### Compatibilité
+- Rien à migrer. `npm start` et Docker fonctionnent comme avant.
+
+### Limites
+- Le premier lancement a besoin d'internet.
+- Les lanceurs ne sont pas signés : Windows et macOS peuvent afficher un avertissement la première fois.
+
+---
+
 ## [v2.6.0] - 2026-12-27
 
 Contenu 5E prêt à jouer, en français et en anglais.

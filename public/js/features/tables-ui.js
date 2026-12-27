@@ -44,6 +44,7 @@
     const keep = draw => { draws = [draw, ...draws.filter(item => item.id !== draw.id)]; };
     const roll = id => run(d.status, async () => {
       const { draw } = await emit('table:roll', { id });
+      window.guideDone('table');
       keep(draw);
       list();
       panel.querySelector('.table-draw .btn-primary')?.focus();

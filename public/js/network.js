@@ -511,6 +511,12 @@ socket.on('draw:cleared', ({ author, all }) => {
 // Réception d'un signal d'attention lumineux (Ping animé)
 ['map:token_added', 'map:token_removed', 'token:conditions_updated', 'map:trap_triggered', 'map:hazard_triggered'].forEach((event) => socket.on(event, refreshCharacterConditions));
 
+/** Cercles qui attirent l'œil sur un point, sur cet appareil seulement. */
+function addMapPing(x, y) {
+  activePings.push({ id: `ping_${Date.now()}`, x, y, color: MAP_THEME.line, author: '', createdAt: Date.now(), maxAge: 3500 });
+  requestMapRender();
+}
+
 socket.on('map:ping', ({ ping }) => {
   if (!ping) return;
   activePings.push({
@@ -737,7 +743,7 @@ socket.emit = (event, data, ...rest) => {
   }
   return emitRaw(event, data, ...rest);
 };
-const BOOTSTRAP_EVENTS = new Set(['room:create', 'room:join', 'map:get_state', 'char:get_all']);
+const BOOTSTRAP_EVENTS = new Set(['room:create', 'room:create_example', 'room:join', 'map:get_state', 'char:get_all']);
 const SCENE_EVENTS = /^(map|token|draw|prop|turn|note):/;
 
 // Copie fidèle du dernier état envoyé par le serveur. L'état affiché en est une copie de

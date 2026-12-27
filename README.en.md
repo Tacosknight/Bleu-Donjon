@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/Tacosknight/FoundryLite/actions/workflows/ci.yml"><img src="https://github.com/Tacosknight/FoundryLite/actions/workflows/ci.yml/badge.svg?branch=main" alt="Test status"></a>
-  <img src="https://img.shields.io/badge/version-2.6.0-1f5f8b" alt="Version 2.6.0">
+  <img src="https://img.shields.io/badge/version-2.7.0-1f5f8b" alt="Version 2.7.0">
   <img src="https://img.shields.io/badge/Node.js-20.9%2B-1f5f8b" alt="Node.js 20.9 or later">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-ISC-1f5f8b" alt="ISC license"></a>
 </p>
@@ -81,30 +81,27 @@ Every feature is described in the [full guide](docs/GUIDE.en.md).
 
 ## Play in three steps
 
-You need [Node.js](https://nodejs.org/) 20.9 or later on the GM's computer.
+Nothing to install first: on its first start, Bleu Donjon downloads what it needs into its own folder.
 
 **1. Download the project**
 
-```bash
-git clone https://github.com/Tacosknight/FoundryLite.git
-```
-
-Without Git: green **Code** button, then **Download ZIP**, and unzip it.
+[Download the ZIP](https://github.com/Tacosknight/FoundryLite/archive/refs/heads/main.zip), then unzip it.
 
 **2. Start it**
 
-- **Windows:** double-click `start.bat`.
-- **Linux and macOS:** in the project folder, run:
+- **Windows:** double-click `start.bat`. If Windows shows a warning, click **More info**, then **Run anyway**.
+- **macOS:** double-click `start.command`. If it is blocked, allow it in System Settings, Privacy & Security, **Open Anyway**.
+- **Linux:** in the project folder, run:
 
 ```bash
 bash start.sh
 ```
 
-The table opens at `http://localhost:3000`. Tick **Créer cette table et en être le MJ** (create this table and be its GM).
+Your browser opens `http://localhost:3000`. Click **Try an example game** to explore a ready-made dungeon, or tick **Create this table and be its GM** to start from scratch. Keep the black window open during the game.
 
 **3. Invite your players**
 
-Click **Campagne**, then **Inviter**, and send the link. It works once and expires after 24 hours.
+Click **Campaign**, then **Invite**, and send the link. It works once and expires after 24 hours.
 
 - **Same Wi-Fi:** it works right away. Allow Node.js through the firewall if asked.
 - **Remote play:** follow the [remote play guide (French)](docs/OPERATIONS.md#jouer-à-distance-tunnel).

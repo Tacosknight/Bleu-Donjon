@@ -78,6 +78,7 @@ class AssetService {
     return [...Object.values(room.assets || {}), ...(room.sounds?.list || [])].reduce((total, asset) => total + (Number.isSafeInteger(asset?.size) && asset.size >= 0 ? asset.size : this.quota), 0);
   }
   fileOf(id) { if (!validId(id)) throw new Error('Identifiant invalide'); return path.join(this.directory, `${id}.webp`); }
+  urlOf(roomId, id) { return urlFor(roomId, id); }
   /** Copie dans la campagne une image déjà vérifiée ; la campagne reste à enregistrer. Rend null si le fichier manque. */
   async addFile(room, file, extra = {}) {
     let size;
