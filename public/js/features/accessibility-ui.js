@@ -13,7 +13,7 @@
     while (announcer.children.length > 5) announcer.firstElementChild.remove();
     setTimeout(() => line.remove(), 10000);
   };
-  socket.on('chat:broadcast', ({ sender, text, whisper }) => window.announce(`${sender}${whisper ? ', message privé' : ''} : ${text}`));
+  socket.on('chat:broadcast', ({ sender, text, whisper, spin }) => window.afterSpin(spin, () => window.announce(`${sender}${whisper ? ', message privé' : ''} : ${text}`)));
   socket.on('dice:result', result => window.announce(result.blind
     ? `${result.sender} : jet caché, seul le MJ connaît le résultat.`
     : `${result.sender}${result.label ? `, ${result.label}` : ''} : ${result.formula}, résultat ${result.total}${result.isCriticalSuccess ? ', réussite critique' : result.isCriticalFailure ? ', échec critique' : ''}.`));

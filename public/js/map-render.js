@@ -189,9 +189,10 @@ function renderTacticalMap() {
     }
     const isHovered = hoveredToken && hoveredToken.id === token.id;
     const isDragged = draggedToken && draggedToken.id === token.id;
-    drawToken(mapCtx, token, isHovered, isDragged);
+    drawToken(mapCtx, window.groupUI.placed(token), isHovered, isDragged);
   });
   drawLiveDrags(mapCtx);
+  window.groupUI.draw(mapCtx);
 
   // 5. Calque de Brouillard de Guerre dynamique (occulté par les murs)
   if (tacticalMapState.fogEnabled) {

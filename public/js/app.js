@@ -2477,6 +2477,7 @@ function setMapTool(toolName) {
   }
 
   window.spellAim.toolChanged(toolName);
+  window.groupUI.sync();
   if (!mapCanvas) return;
   if (toolName === 'pan') mapCanvas.style.cursor = 'grab';
   else if (toolName === 'select') mapCanvas.style.cursor = 'default';
@@ -4820,6 +4821,7 @@ const TACTICAL_SHORTCUTS = {
         { key: 'R', action: 'Tour suivant', run: () => document.getElementById('btn-next-turn')?.click() },
         { key: 'Shift + R', action: 'Lancer l’initiative', run: () => document.getElementById('btn-roll-initiative')?.click() },
         { key: 'Shift + E', action: 'Montrer ma vue sur l’écran de table', run: () => window.frameScreen() },
+        { key: 'Shift + S', action: 'Choisir plusieurs pions', run: () => setMapTool('group') },
       ]
     },
     {

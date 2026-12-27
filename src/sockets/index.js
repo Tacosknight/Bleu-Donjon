@@ -12,6 +12,7 @@ const registerSoundHandlers = require('./sound.handler');
 const registerSheetHandlers = require('./sheet.handler');
 const registerSpellHandlers = require('./spell.handler');
 const registerLockHandlers = require('./lock.handler');
+const registerRandomTableHandlers = require('./randomTable.handler');
 const registerTools = require('./tools.handler');
 const { installGuard } = require('../security/authorization');
 const { createCampaignSync } = require('./campaignSync');
@@ -50,7 +51,7 @@ function initSocketServer(httpServer, services, { isAllowedOrigin = origin => !o
     if (!room) return;
     if (event === 'campaign:sync') return sync.reset(room, socket);
     const readOnly = /(:get|:read|:get_all|:get_state|:get_conditions_catalogue|:list|:export)$/.test(event);
-    if (readOnly || /^(chat:|dice:|safety:|spell:cast$|lock:(?!set|restore)|map:(measure|clear_measure|ping|drag_token)$)/.test(event)) return;
+    if (readOnly || /^(chat:|dice:|safety:|table:|group:copy$|spell:cast$|lock:(?!set|restore)|map:(measure|clear_measure|ping|drag_token)$)/.test(event)) return;
     // Un déplacement refusé est aussi confirmé, pour annuler la position affichée par avance.
     if (result?.success === false && event !== 'map:move_token') return;
     sync.push(room, socket);
@@ -65,7 +66,7 @@ function initSocketServer(httpServer, services, { isAllowedOrigin = origin => !o
       }
     });
     const guarded = outbound.socketFor(socket);
-    for (const register of [registerRoomHandlers, registerCharHandlers, registerChatHandlers, registerInvHandlers, registerMapHandlers, registerTurnHandlers, registerTableHandlers, registerJournalHandlers, registerSoundHandlers, registerSheetHandlers, registerSpellHandlers, registerLockHandlers, registerTools]) register(outbound, guarded, services);
+    for (const register of [registerRoomHandlers, registerCharHandlers, registerChatHandlers, registerInvHandlers, registerMapHandlers, registerTurnHandlers, registerTableHandlers, registerJournalHandlers, registerSoundHandlers, registerSheetHandlers, registerSpellHandlers, registerLockHandlers, registerRandomTableHandlers, registerTools]) register(outbound, guarded, services);
     guarded.on('campaign:sync', () => {});
     // Écran fermé : l'ordinateur qui l'affichait reprend le son.
     socket.on('disconnect', () => { if (socket.data.asScreen) services.live.refresh(socket.data.roomId); });
@@ -96,6 +97,8 @@ function initSocketServer(httpServer, services, { isAllowedOrigin = origin => !o
     async close(roomId, message) {
       services.screenFrames.delete(roomId);
       services.shown.delete(roomId);
+      services.draws.delete(roomId);
+      services.copied.delete(roomId);
       services.casts.close(roomId);
       services.sounds.close(roomId);
       services.openChats.delete(roomId);

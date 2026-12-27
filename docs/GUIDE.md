@@ -183,6 +183,18 @@ Aller à : [Fonctionnalités](#fonctionnalités) · [Raccourcis clavier](#raccou
 - **MJ :** clic droit sur la porte, ou fiche de l'objet, pour choisir parmi cinq difficultés. Un coffre peut montrer son document et ouvrir une porte.
 - **Aux dés :** « Lancer les dés à la place » joue un d20 (plus Dextérité si la fiche en a une). Chaque jet coûte un essai.
 
+### 23. Tables aléatoires et machine à sous
+- **Écrire :** menu Campagne, « Tables aléatoires » (sur téléphone : Diriger, « Tables »). Un résultat par ligne. Sans nombre, chances égales ; avec « 1-3 : », « 4 : », chacun choisit son poids. Une liste copiée d'un tableur se colle telle quelle.
+- **Enrichir :** « 2d6 pièces d'or » lance les dés, « [Butin] » tire aussi dans la table Butin.
+- **Tirer :** le résultat ne s'affiche que pour le MJ. « Montrer à la table » lance la machine à sous chez tout le monde : trois rouleaux s'arrêtent sur le nombre tiré, puis un ticket donne le résultat. « Cacher le nom de la table » affiche « Tirage du MJ ».
+- **Sans animation :** la machine apparaît déjà arrêtée, avec le ticket. Le résultat reste dans le journal.
+
+### 24. Plusieurs pions à la fois (MJ)
+- **Choisir :** outil « Choisir plusieurs pions » du rail, puis entourez ou touchez les pions. Avec l'outil Sélection, `Shift + glisser` entoure et `Shift + clic` ajoute ou retire un pion. « Liste » permet de cocher sans viser.
+- **Agir :** glissez un pion choisi pour déplacer tout le groupe, ou utilisez les flèches. La barre du haut gère PV, états, visibilité, copie et suppression.
+- **Murs :** un seul pion arrêté bloque tout le groupe. « Traverser les murs » refait le déplacement.
+- **Autre scène :** copiez, changez de scène, collez. Le groupe arrive au milieu de la vue. Les héros ne se copient pas.
+
 ## Raccourcis clavier
 | Raccourci | Rôle | Action |
 | :--- | :--- | :--- |
@@ -198,6 +210,9 @@ Aller à : [Fonctionnalités](#fonctionnalités) · [Raccourcis clavier](#raccou
 | `Shift + Q` | Tous | Gomme à craie (ses propres traits ; tous pour le MJ) |
 | Clic droit sur un pion, une porte, un piège, une zone ou une note | MJ | Modifier l'élément |
 | `Maj` pendant un glisser | MJ | Faire traverser les murs au pion |
+| `Shift + S` | MJ | Choisir plusieurs pions |
+| `Shift + glisser` / `Shift + clic` | MJ | Entourer des pions / en ajouter ou en retirer un |
+| `Ctrl + C` / `Ctrl + V` / `Suppr` / `Échap` | MJ | Pions choisis : copier / coller / supprimer / ne plus choisir |
 | `Alt` pendant un glisser | Tous | Ignorer l'aimantation à la grille |
 | `Alt + Clic` ou `I` | Tous | Émettre un signal d'attention lumineux (Ping) |
 | `W` | MJ | Tracer un segment de mur de pierre |

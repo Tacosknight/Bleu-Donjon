@@ -3,7 +3,7 @@
 // Bibliothèque du MJ : la même dans toutes ses campagnes. Dossiers, étiquettes, recherche.
 (() => {
   const { el, button, field, selectField, dialog, emit, run, imageField, viewCenter, megabytes } = window.VttUI;
-  const KIND = { map: 'Carte', token: 'Pion', encounter: 'Rencontre', image: 'Image', npc: 'PNJ' };
+  const KIND = { map: 'Carte', token: 'Pion', encounter: 'Rencontre', image: 'Image', npc: 'PNJ', table: 'Table aléatoire' };
   const simple = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const tagList = value => value.split(',').map(tag => tag.trim()).filter(Boolean);
   let folderIds = 0;
@@ -33,6 +33,7 @@
     const folders = () => [...new Set(entries.map(entry => entry.folder).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
 
     const place = entry => run(status, async () => {
+      if (entry.type === 'table') return window.tablesUI();
       const { result } = await emit('library:instantiate', { id: entry.id, center: viewCenter() });
       if (entry.type === 'image') return window.tokenMakerUI({ url: result.result.url, name: entry.name });
       status.textContent = entry.type === 'npc' ? `« ${entry.name} » est dans les PNJ de cette campagne.` : entry.type === 'map' ? `Scène « ${entry.name} » créée. Ouvrez-la depuis le menu des scènes.` : `« ${entry.name} » est au centre de la carte.`;
@@ -41,13 +42,13 @@
       const item = el('li', null, 'library-entry');
       const picture = el(entry.image ? 'img' : 'span', null, 'library-picture');
       if (entry.image) Object.assign(picture, { src: entry.image, alt: '', loading: 'lazy' });
-      else picture.innerHTML = Icons.html(entry.icon || { map: 'map', encounter: 'swords' }[entry.type] || 'pawn');
+      else picture.innerHTML = Icons.html(entry.icon || { map: 'map', encounter: 'swords', table: 'dice' }[entry.type] || 'pawn');
       const text = el('span');
       const count = entry.tokens ? `, ${entry.tokens.length} pion${entry.tokens.length > 1 ? 's' : ''}` : '';
-      text.append(el('b', entry.name), el('small', `${KIND[entry.type]}${count}${entry.folder ? `, dans ${entry.folder}` : ''}`));
+      text.append(el('b', entry.name), el('small', `${KIND[entry.type]}${count}${entry.type === 'table' ? `, ${entry.rows} résultat${entry.rows > 1 ? 's' : ''}` : ''}${entry.folder ? `, dans ${entry.folder}` : ''}`));
       if (entry.tags.length) text.append(el('small', `Étiquettes : ${entry.tags.join(', ')}`));
       const actions = el('div', null, 'actions');
-      const put = button({ map: 'Créer la scène', image: 'Créer un jeton', npc: 'Ajouter aux PNJ' }[entry.type] || 'Poser ici', place(entry));
+      const put = button({ map: 'Créer la scène', image: 'Créer un jeton', npc: 'Ajouter aux PNJ', table: 'Ouvrir' }[entry.type] || 'Poser ici', place(entry));
       const edit = button('Modifier', () => { editing = editing === entry.id ? null : entry.id; draw(); });
       const remove = button('Supprimer', run(status, async () => {
         if (!confirm(`Supprimer « ${entry.name} » de la bibliothèque, pour toutes vos campagnes ? Ce qui est déjà posé reste.`)) return;

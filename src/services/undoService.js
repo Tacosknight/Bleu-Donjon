@@ -7,7 +7,9 @@ const MAX_ACTIONS = 30;
 const TRACKED = {
   tokens: { 'map:move_token': 'déplacement', 'map:update_token': 'modification du pion', 'map:adjust_hp': 'PV de la créature', 'map:remove_token': 'pion retiré', 'map:add_token': 'pion ajouté',
     'map:duplicate_token': 'copies de pion', 'map:spawn_player_token': 'héros placé', 'map:spawn_all_players': 'héros placés', 'map:toggle_torch': 'torche', 'npc:place': 'PNJ placé',
-    'token:set_condition': 'état ajouté', 'token:remove_condition': 'état retiré', 'token:clear_conditions': 'états retirés' },
+    'token:set_condition': 'état ajouté', 'token:remove_condition': 'état retiré', 'token:clear_conditions': 'états retirés',
+    'group:move': 'déplacement du groupe', 'group:adjust_hp': 'PV du groupe', 'group:hide': 'visibilité du groupe', 'group:set_condition': 'état du groupe', 'group:remove_condition': 'état retiré du groupe',
+    'group:remove': 'groupe retiré', 'group:paste': 'groupe collé' },
   walls: { 'map:add_wall': 'mur tracé', 'map:remove_wall': 'mur retiré', 'map:clear_walls': 'murs retirés', 'lock:set': 'serrure' },
   lights: { 'map:add_light': 'lumière posée', 'map:remove_light': 'lumière retirée', 'map:clear_lights': 'lumières retirées', 'map:update_light': 'réglage de la lumière' },
   zones: { 'map:add_zone': 'zone tracée', 'map:remove_zone': 'zone retirée', 'map:clear_zones': 'zones retirées', 'map:update_zone': 'réglage de la zone' },
@@ -20,6 +22,8 @@ const TRACKED = {
   npcs: { 'npc:save': 'PNJ', 'npc:delete': 'PNJ supprimé', 'npc:duplicate': 'copie de PNJ' }
 };
 const COMMANDS = new Map(Object.entries(TRACKED).flatMap(([list, events]) => Object.entries(events).map(([event, label]) => [event, { list, label }])));
+// Les PV d'un groupe touchent des pions et des fiches de héros.
+const ALSO = { 'group:adjust_hp': ['characters'] };
 const listOf = (room, sceneId, list) => list === 'characters' ? room.characters : list === 'npcs' ? room.sheets?.npcs : room.scenes.find(s => s.id === sceneId)?.[list];
 
 function changesBetween(before, after) {
@@ -44,19 +48,19 @@ class UndoService {
   capture(event, data, room, identityId) {
     const command = COMMANDS.get(event);
     if (!command || !room || data.preview || room.access?.members[identityId]?.role !== 'mj') return null;
-    const { label } = command, list = data.target?.npcId !== undefined ? 'npcs' : command.list;
-    return { list, label, sceneId: room.activeSceneId, epoch: room.epoch, items: structuredClone(listOf(room, room.activeSceneId, list) || []),
-      order: event === 'map:remove_token' ? structuredClone(room.map.turnSystem?.turnOrder || []) : null };
+    const { label } = command, lists = [data.target?.npcId !== undefined ? 'npcs' : command.list, ...ALSO[event] || []];
+    return { label, sceneId: room.activeSceneId, epoch: room.epoch, before: lists.map(list => ({ list, items: structuredClone(listOf(room, room.activeSceneId, list) || []) })),
+      order: event === 'map:remove_token' || event === 'group:remove' ? structuredClone(room.map.turnSystem?.turnOrder || []) : null };
   }
 
   /** Après la commande : retient ce qui a réellement changé. */
   commit(captured, result, room, identityId) {
     // Un héros qui prend un passage change la scène de toute la table : rien d'annulable simplement.
     if (!captured || result?.success !== true || room.activeSceneId !== captured.sceneId) return;
-    const { items, order, ...action } = captured;
-    action.changes = changesBetween(items, listOf(room, action.sceneId, action.list) || []);
-    if (!action.changes.length) return;
-    if (order) action.initiative = order.map((entry, index) => ({ entry, index })).filter(({ entry }) => action.changes.some(c => c.removed && c.id === entry.id));
+    const { before, order, ...action } = captured;
+    action.parts = before.map(({ list, items }) => ({ list, changes: changesBetween(items, listOf(room, action.sceneId, list) || []) })).filter(({ changes }) => changes.length);
+    if (!action.parts.length) return;
+    if (order) action.initiative = order.map((entry, index) => ({ entry, index })).filter(({ entry }) => action.parts[0].changes.some(c => c.removed && c.id === entry.id));
     const key = this.key(room.id, identityId);
     const stack = this.stacks.get(key) || [];
     stack.push(action);
@@ -74,34 +78,34 @@ class UndoService {
     while (stack.length && stack.at(-1).epoch !== room.epoch) stack.pop();
     const action = stack.pop();
     if (!action) throw new Error('Rien à annuler.');
-    const items = listOf(room, action.sceneId, action.list);
-    if (!items) throw new Error(`Annulation impossible (${action.label}) : la scène n’existe plus.`);
-    const find = id => items.find(item => item.id === id);
-    const conflict = action.changes.some(change => {
-      const current = find(change.id);
+    const parts = action.parts.map(part => ({ ...part, items: listOf(room, action.sceneId, part.list) }));
+    if (parts.some(({ items }) => !items)) throw new Error(`Annulation impossible (${action.label}) : la scène n’existe plus.`);
+    const find = (items, id) => items.find(item => item.id === id);
+    const conflict = parts.some(({ items, changes }) => changes.some(change => {
+      const current = find(items, change.id);
       if (change.removed) return Boolean(current);
       if (change.added) return false; // déjà retiré : rien à faire
       return !current || change.fields.some(([key, , after]) => !isDeepStrictEqual(current[key], after));
-    });
+    }));
     if (conflict) throw new Error(`Annulation abandonnée (${action.label}) : l’élément a changé depuis.`);
 
     const scene = room.scenes.find(s => s.id === action.sceneId);
-    for (const change of action.changes.toSorted((a, b) => (a.index ?? 0) - (b.index ?? 0))) {
+    for (const { list, items, changes } of parts) for (const change of changes.toSorted((a, b) => (a.index ?? 0) - (b.index ?? 0))) {
       if (change.removed) items.splice(Math.min(change.index, items.length), 0, structuredClone(change.removed));
       else if (change.added) {
         const index = items.findIndex(item => item.id === change.id);
         if (index !== -1) items.splice(index, 1);
-        if (action.list === 'tokens' && scene === room.map) this.roomManager._dropFromInitiative(room, change.id);
+        if (list === 'tokens' && scene === room.map) this.roomManager._dropFromInitiative(room, change.id);
       } else for (const [key, before] of change.fields) {
-        if (before === undefined) delete find(change.id)[key];
-        else find(change.id)[key] = structuredClone(before);
+        if (before === undefined) delete find(items, change.id)[key];
+        else find(items, change.id)[key] = structuredClone(before);
       }
     }
     const turnOrder = scene?.turnSystem?.turnOrder;
     if (turnOrder && scene.currentTurn) for (const { entry, index } of action.initiative || []) turnOrder.splice(Math.min(index, turnOrder.length), 0, structuredClone(entry));
     if (scene === room.map) this.roomManager._syncTurn(room);
     else this.roomManager._touch(room);
-    return { label: action.label, scene: !['characters', 'npcs'].includes(action.list) && scene !== room.map ? scene.name : null, remaining: stack.length };
+    return { label: action.label, scene: !['characters', 'npcs'].includes(action.parts[0].list) && scene !== room.map ? scene.name : null, remaining: stack.length };
   }
 }
 module.exports = { UndoService };

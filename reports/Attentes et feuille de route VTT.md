@@ -18,6 +18,7 @@ Les utilisateurs attendent d'un VTT gratuit et léger six choses : **rejoindre p
 | **v2.1** | Immersion et musique | Listes de lecture, fondus, ambiance et météo par scène, transition, moments forts, images posées sur la carte | 4-7 | 58-101 |
 | **v2.2** | Dés runiques en 3D | Physique réaliste, cinq matières, lancer chargé en secouant le téléphone | 2-4 | 60-105 |
 | **v2.3** | Sorts composables et crochetage | Sorts en briques visés sur la carte, pions qui réagissent, serrures à crocheter | 3-5 | 63-110 |
+| **v2.4** | Tables aléatoires et groupes de pions | Tirage secret puis machine à sous pour toute la table, actions sur plusieurs pions, copie entre scènes | 2-3 | 65-113 |
 
 *Portée des preuves.* La plupart des forums et sites officiels étaient bloqués : ils n'ont été lus qu'à travers des extraits de moteur de recherche, donc leurs chiffres sont à revérifier (signalés **†**). Les pages GitHub ont été ouvertes. Aucun fil Reddit n'a été lu pour les attentes générales ou les concurrents. Les votes sont petits, non représentatifs et non comparables entre plateformes. Aucune source ne mesure l'usage réel de chaque fonction. La répartition par version est mon jugement, pas un résultat de sondage.
 
@@ -179,6 +180,17 @@ Chaque version contient au plus un gros chantier (L). Échelle d'effort, tests c
 **Terminé quand.** Un joueur compose un sort sur son téléphone et le lance : tous ceux qui voient l'endroit voient le même effet. Il crochète ensuite un coffre au doigt, et la porte liée s'ouvre sans que l'angle ait quitté le serveur.
 **État.** Livré en v2.3.0. Reste à essayer sur de vrais téléphones : vibration et tenue du bouton.
 
+### v2.4 : tables aléatoires et groupes de pions (2-3 semaines)
+**Contenu.**
+1. Tables aléatoires dans la bibliothèque commune : lignes pondérées, dés dans le texte, renvoi à une autre table.
+2. Tirage secret du MJ, puis publication par une machine à sous animée chez tous et sur l'écran de table.
+3. Choix de plusieurs pions au cadre, au doigt ou dans une liste ; déplacement, PV, états, visibilité, suppression, copie vers une autre scène.
+
+**Contraintes.** Aucun autre résultat de la table n'est transmis aux joueurs. Une action de groupe s'annule en une fois. L'animation se coupe.
+**Prérequis.** Bibliothèque (v1.9), annulation (v1.6) et sons (v1.11).
+**Terminé quand.** Le MJ tire une rencontre en secret sur son téléphone, la montre à la table, puis pose et déplace le groupe de créatures en quelques gestes.
+**État.** Livré en v2.4.0.
+
 ### Pourquoi deux estimations différentes circulaient
 **9-15 mois** supposait une version toutes les 4 à 8 semaines, sans interruption, avec un découpage plus court. **12-24 mois** s'inspirait de projets comparables à deux à quatre versions par an ; [PlanarAlly](https://github.com/Kruptein/PlanarAlly/releases) en a livré trois principales par an de 2023 à 2025. La somme présente donne 12-21 mois de travail ; avec 25 % d'interruptions, **15-26 mois, soit environ avril 2028 à mars 2029 en partant de janvier 2027**. La v1.10, ajoutée après coup, compte pour 3-6 semaines, la v1.11 pour 1-2, et l'appairage avancé en v1.9 pour une. L'historique du dépôt (v1.0 en deux jours, v1.1 après 25 jours, puis 46 jours sans commit) ne permet pas de mieux calibrer. Mesurez le temps réel de la v1.2, puis corrigez toutes les durées par ce rapport. En cas de retard, reportez dans l'ordre : Docker, annulation, déclencheurs, écran TV. Ne coupez ni la v1.4 ni la v1.5.
 
@@ -275,7 +287,7 @@ Le contrat de Foundry consulté ([copie de la version 11](https://github.com/amu
 | Ranger les scènes en dossiers | Moyenne | Absent | avec bibliothèque | v1.9 |
 | Déclencheurs simples | Forte | Partiel : pièges, leviers, téléporteurs | M | v1.9 |
 | Annuler/rétablir complet | Faible | Absent | L | Après |
-| Sélection multiple, copier-coller groupé | Moyenne | Absent | M | Après |
+| Sélection multiple, copier-coller groupé | Moyenne | Présent | - | v2.4 |
 | Rotation des pions ou de la carte | Faible | Absent | S-M | Après |
 | Formes, courbes, texte joueur | Moyenne | Absent | S-M | Après |
 | Calques complets | Faible | Absent | M | Après |
@@ -367,7 +379,7 @@ Le contrat de Foundry consulté ([copie de la version 11](https://github.com/amu
 | Contenu SRD 5.1/5.2.1 avec attribution | Moyenne | Absent | M-L | Après |
 | Systèmes de jeu déclaratifs complets | Moyenne | Absent | XL | Après |
 | Sorts et objets partagés, historique de fiche | Faible | Absent | M | Après |
-| Tables aléatoires | Forte | Absent | S-M | Après, première extension |
+| Tables aléatoires | Forte | Présent | - | v2.4 |
 | Butin partagé, marchands | Moyenne | Partiel : coffres narratifs | M | Après |
 | Calendrier de campagne | Moyenne | Absent | M | Après |
 | Résumés, liens internes avancés, aventures partageables | Moyenne | Absent ; ZIP en v1.5 | M | Après |
@@ -419,7 +431,7 @@ Le contrat de Foundry consulté ([copie de la version 11](https://github.com/amu
 
 ## Après la v2.0, laissez l'usage choisir
 
-Le meilleur ordre de départ serait tables aléatoires, sélection multiple, puis interface anglaise ; les dés 3D sont passés devant en v2.2, à la demande du propriétaire. Le SRD vient ensuite, avec l'attribution exacte demandée par Wizards († [SRD 5.2.1](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf)). Les systèmes déclaratifs et l'API demandent chacun un cycle propre.
+Tables aléatoires et sélection multiple sont arrivées en v2.4 ; la suite recommandée est l'interface anglaise ; les dés 3D sont passés devant en v2.2, à la demande du propriétaire. Le SRD vient ensuite, avec l'attribution exacte demandée par Wizards († [SRD 5.2.1](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf)). Les systèmes déclaratifs et l'API demandent chacun un cycle propre.
 
 ## Conclusion
 
