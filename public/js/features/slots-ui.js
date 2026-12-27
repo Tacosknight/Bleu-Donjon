@@ -7,7 +7,7 @@
   const COLORS = { ink: '#14242e', deep: '#0d181f', plan: '#1f5f8b', planDeep: '#17496c', planDark: '#0f3550', pale: '#dce9ef', paper: '#ffffff', blood: '#b3282d', bloodDeep: '#7f1a1e' };
   const stage = el('dialog', null, 'slot-stage'), canvas = el('canvas'), title = el('p', null, 'slot-title');
   const shown = el('div', null, 'slot-ticket'), text = el('p');
-  stage.setAttribute('aria-label', 'Machine à sous');
+  stage.setAttribute('aria-label', tr('Machine à sous'));
   canvas.setAttribute('aria-hidden', 'true'); // le résultat est écrit, annoncé et inscrit au journal
   shown.append(text);
   stage.append(canvas, title, shown);

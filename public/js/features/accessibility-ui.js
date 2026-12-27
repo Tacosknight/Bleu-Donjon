@@ -13,13 +13,13 @@
     while (announcer.children.length > 5) announcer.firstElementChild.remove();
     setTimeout(() => line.remove(), 10000);
   };
-  socket.on('chat:broadcast', ({ sender, text, whisper, spin }) => window.afterSpin(spin, () => window.announce(`${sender}${whisper ? ', message privé' : ''} : ${text}`)));
+  socket.on('chat:broadcast', message => window.afterSpin(message.spin, () => { const { sender, text, whisper } = tr.message(message); window.announce(tr`${sender}${whisper ? tr(', message privé') : ''} : ${text}`); }));
   socket.on('dice:result', result => window.announce(result.blind
-    ? `${result.sender} : jet caché, seul le MJ connaît le résultat.`
-    : `${result.sender}${result.label ? `, ${result.label}` : ''} : ${result.formula}, résultat ${result.total}${result.isCriticalSuccess ? ', réussite critique' : result.isCriticalFailure ? ', échec critique' : ''}.`));
+    ? tr`${result.sender} : jet caché, seul le MJ connaît le résultat.`
+    : tr`${result.sender}${result.label ? `, ${tr.server(result.label, 10)}` : ''} : ${result.formula}, résultat ${result.total}${result.isCriticalSuccess ? tr(', réussite critique') : result.isCriticalFailure ? tr(', échec critique') : ''}.`));
   socket.on('turn:changed', ({ currentTurn }) => {
     if (!currentTurn) return;
-    window.announce(CURRENT_ROLE === 'player' && mySlots.includes(currentTurn.slot) ? `À vous de jouer, ${currentTurn.name}.` : `Tour de ${currentTurn.name}.`);
+    window.announce(CURRENT_ROLE === 'player' && mySlots.includes(currentTurn.slot) ? tr`À vous de jouer, ${currentTurn.name}.` : tr`Tour de ${currentTurn.name}.`);
   });
 
   // --- Fenêtres --------------------------------------------------------------------
@@ -46,12 +46,12 @@
   modals.forEach(modal => watch.observe(modal, { attributes: true, attributeFilter: ['class'] }));
 
   // --- Liste des pions ---------------------------------------------------------------
-  const DIRECTIONS = ['à l’est', 'au sud-est', 'au sud', 'au sud-ouest', 'à l’ouest', 'au nord-ouest', 'au nord', 'au nord-est'];
+  const DIRECTIONS = [tr('à l’est'), tr('au sud-est'), tr('au sud'), tr('au sud-ouest'), tr('à l’ouest'), tr('au nord-ouest'), tr('au nord'), tr('au nord-est')];
   const whereFrom = (from, to) => {
     const distance = mapDistance(from, to);
-    if (distance < 1) return 'au même endroit';
+    if (distance < 1) return tr('au même endroit');
     const turn = Math.round(Math.atan2(to.y - from.y, to.x - from.x) / (Math.PI / 4));
-    return `à ${formatDistance(distance)}, ${DIRECTIONS[(turn + 8) % 8]}`;
+    return tr`à ${formatDistance(distance)}, ${DIRECTIONS[(turn + 8) % 8]}`;
   };
   const showOnMap = target => {
     switchView('map');
@@ -61,7 +61,7 @@
   };
 
   function tokensUI() {
-    const d = dialog('Pions et objets visibles');
+    const d = dialog(tr('Pions et objets visibles'));
     const mine = getMyPlayerToken();
     const act = (text, label, action) => {
       const node = button(text, () => { d.box.close(); action(); });
@@ -72,7 +72,7 @@
     const rows = (items, describe, actions) => {
       const list = el('ul', null, 'dialog-list');
       items.forEach(item => {
-        const row = el('li', null, 'dialog-row'), text = el('span', item.name || 'Sans nom');
+        const row = el('li', null, 'dialog-row'), text = el('span', item.name || tr('Sans nom'));
         text.append(el('small', describe(item)));
         row.append(text, ...actions(item));
         list.append(row);
@@ -82,63 +82,69 @@
     const place = item => mine && mine.id !== item.id ? whereFrom(mine, item) : cellOf(item);
     const tokens = (tacticalMapState.tokens || []).filter(isTokenVisibleToCurrentClient);
     const describe = token => [
-      token.type === 'player' ? 'Héros' : 'Créature',
-      isTurnOfToken(tacticalMapState.currentTurn, token) && 'à son tour',
-      typeof token.hp === 'number' && token.maxHp > 0 && `${token.hp} PV sur ${token.maxHp}`,
+      token.type === 'player' ? tr('Héros') : tr('Créature'),
+      isTurnOfToken(tacticalMapState.currentTurn, token) && tr('à son tour'),
+      typeof token.hp === 'number' && token.maxHp > 0 && tr`${token.hp} PV sur ${token.maxHp}`,
       place(token),
       ...getTokenConditions(token).map(condition => condition.name)
     ].filter(Boolean).join(', ');
     d.body.append(tokens.length ? rows(tokens, describe, token => [
-      act('Voir', `Voir ${token.name} sur la carte`, () => showOnMap(token)),
-      ...(!isSpectator() && canUserMoveToken(token) ? [act('Déplacer', `Déplacer ${token.name} avec les flèches`, () => {
+      act(tr('Voir'), tr`Voir ${token.name} sur la carte`, () => showOnMap(token)),
+      ...(!isSpectator() && canUserMoveToken(token) ? [act(tr('Déplacer'), tr`Déplacer ${token.name} avec les flèches`, () => {
         chooseToken(token);
         showOnMap(token);
-        notify(`Flèches du clavier : ${token.name} avance d’une case.`);
+        notify(tr`Flèches du clavier : ${token.name} avance d’une case.`);
       })] : [])
-    ]) : el('p', 'Aucun pion visible.', 'hint'));
+    ]) : el('p', tr('Aucun pion visible.'), 'hint'));
 
     const props = tacticalMapState.props || [];
     if (props.length) {
-      d.body.append(el('h3', 'Objets'), rows(props, prop => [place(prop), prop.stateLabel].filter(Boolean).join(', '),
-        prop => isSpectator() ? [] : [act('Examiner', `Examiner ${prop.name || 'cet objet'}`, () => inspectProp(prop))]));
+      d.body.append(el('h3', tr('Objets')), rows(props, prop => [place(prop), tr.given(prop.stateLabel)].filter(Boolean).join(', '),
+        prop => isSpectator() ? [] : [act(tr('Examiner'), tr`Examiner ${prop.name || tr('cet objet')}`, () => inspectProp(prop))]));
     }
   }
   document.getElementById('btn-token-list').addEventListener('click', tokensUI);
 
   // --- Affichage -----------------------------------------------------------------------
   function displayUI() {
-    const d = dialog('Affichage');
+    const d = dialog(tr('Affichage'));
     const current = window.vttDisplay.get();
-    const text = selectField('Taille du texte', [['normal', 'Normale'], ['large', 'Grande'], ['huge', 'Très grande']]);
-    const contrast = selectField('Contraste', [['auto', 'Comme cet appareil'], ['normal', 'Normal'], ['more', 'Renforcé']]);
-    const motion = selectField('Animations', [['auto', 'Comme cet appareil'], ['off', 'Coupées']]);
+    const text = selectField(tr('Taille du texte'), [['normal', tr('Normale')], ['large', tr('Grande')], ['huge', tr('Très grande')]]);
+    const contrast = selectField(tr('Contraste'), [['auto', tr('Comme cet appareil')], ['normal', tr('Normal')], ['more', tr('Renforcé')]]);
+    const motion = selectField(tr('Animations'), [['auto', tr('Comme cet appareil')], ['off', tr('Coupées')]]);
     motion.control.value = current.motion;
     motion.control.addEventListener('change', () => window.vttDisplay.set({ motion: motion.control.value }));
+    const language = selectField(tr('Langue'), [['auto', tr('Celle du navigateur')], ['fr', 'Français'], ['en', 'English']]);
+    language.control.value = current.language;
+    language.control.addEventListener('change', () => { window.vttDisplay.set({ language: language.control.value }); location.reload(); });
     text.control.value = current.text;
     contrast.control.value = current.contrast;
     text.control.addEventListener('change', () => window.vttDisplay.set({ text: text.control.value }));
     contrast.control.addEventListener('change', () => window.vttDisplay.set({ contrast: contrast.control.value }));
-    d.body.append(text.wrapper, contrast.wrapper, motion.wrapper, el('p', 'Animations coupées : météo, sorts et pions immobiles, scènes et dés sans mouvement. Ces réglages ne concernent que cet appareil.', 'hint'), button('Mes dés', () => { d.box.close(); window.diceSettings(); }));
+    d.body.append(language.wrapper, text.wrapper, contrast.wrapper, motion.wrapper, el('p', tr('Animations coupées : météo, sorts et pions immobiles, scènes et dés sans mouvement. Ces réglages ne concernent que cet appareil.'), 'hint'), button(tr('Mes dés'), () => { d.box.close(); window.diceSettings(); }));
   }
+  const other = document.getElementById('btn-language');
+  if (LANGUAGE !== 'fr') Object.assign(other, { lang: 'fr', textContent: 'Français' });
+  other.addEventListener('click', () => { window.vttDisplay.set({ language: LANGUAGE === 'fr' ? 'en' : 'fr' }); location.reload(); });
   document.querySelectorAll('[data-open-display]').forEach(node => node.addEventListener('click', displayUI));
 
   // --- Carte X : arrêter la scène sans se nommer ---------------------------------------
   document.getElementById('btn-safety').addEventListener('click', () => {
-    const d = dialog('Carte X');
-    const raise = button('Lever la carte', run(d.status, async () => {
+    const d = dialog(tr('Carte X'));
+    const raise = button(tr('Lever la carte'), run(d.status, async () => {
       await ask('safety:raise');
       d.box.close();
     }));
     raise.classList.add('btn-danger');
-    d.body.append(el('p', 'Quelque chose vous met mal à l’aise ? Levez la carte : toute la table est prévenue qu’il faut s’arrêter ou changer de sujet.'),
-      el('p', 'Votre nom n’est montré à personne, pas même au MJ, et rien n’est conservé.', 'hint'), raise);
+    d.body.append(el('p', tr('Quelque chose vous met mal à l’aise ? Levez la carte : toute la table est prévenue qu’il faut s’arrêter ou changer de sujet.')),
+      el('p', tr('Votre nom n’est montré à personne, pas même au MJ, et rien n’est conservé.'), 'hint'), raise);
   });
   let raised = null;
   socket.on('safety:raised', () => {
     if (raised?.isConnected) return;
-    const d = dialog('La carte X est levée');
+    const d = dialog(tr('La carte X est levée'));
     raised = d.box;
     d.box.classList.add('is-safety');
-    d.body.append(el('p', 'Quelqu’un demande d’arrêter cette scène ou de changer de sujet. Personne n’a à se justifier.'));
+    d.body.append(el('p', tr('Quelqu’un demande d’arrêter cette scène ou de changer de sujet. Personne n’a à se justifier.')));
   });
 })();

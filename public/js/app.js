@@ -3,7 +3,28 @@
  */
 
 // Initialisation du client Socket.io (reste ouvert en permanence entre les vues SPA)
+tr.page(document.body);
 const socket = io({ autoConnect: false });
+// Les refus du serveur arrivent en français : ils sont traduits ici, une fois pour toutes.
+if (LANGUAGE !== 'fr') {
+  const emitNow = socket.emit.bind(socket);
+  socket.emit = (event, ...args) => {
+    const answer = args.at(-1);
+    if (typeof answer === 'function') args[args.length - 1] = (response, ...rest) => answer(response?.error ? { ...response, error: tr.server(response.error) } : response, ...rest);
+    return emitNow(event, ...args);
+  };
+  // Les modèles livrés et les briques de sort sont partagés avec le serveur, donc écrits en français.
+  for (const template of SheetRules.BUILTIN) {
+    template.name = tr.given(template.name);
+    for (const section of template.sections) {
+      section.name = tr.given(section.name);
+      for (const field of section.fields) field.label = tr.server(field.label);
+    }
+  }
+  for (const bind of Object.values(SheetRules.BINDS)) bind.name = tr.given(bind.name);
+  for (const names of [SheetRules.TYPES, SpellParts.FORMS, SpellParts.ENDINGS]) for (const key of Object.keys(names)) names[key] = tr.given(names[key]);
+  for (const matter of Object.values(SpellParts.MATTERS)) matter.name = tr.given(matter.name);
+}
 
 /** Identifiant unique, y compris en HTTP sur le réseau local où crypto.randomUUID n'existe pas. */
 function newOperationId() {
@@ -21,21 +42,21 @@ const sessionReady = pairingDone.then(() => fetch('/api/session', { credentials:
     if (!status.authenticated) {
       const response = await fetch('/api/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
       const result = await response.json();
-      if (!result.success) throw new Error(result.error);
+      if (!result.success) throw new Error(tr.server(result.error));
       if (result.recoveryCode) {
         const notice = document.createElement('div');
         notice.className = 'recovery';
         notice.setAttribute('role', 'status');
         const label = document.createElement('p');
-        label.textContent = 'Notez ce code : il vous rend votre place à table depuis un autre appareil. Il ne sera plus affiché.';
+        label.textContent = tr('Notez ce code : il vous rend votre place à table depuis un autre appareil. Il ne sera plus affiché.');
         const code = document.createElement('input'); code.readOnly = true; code.value = result.recoveryCode;
-        code.setAttribute('aria-label', 'Code personnel de récupération'); code.className = 'input';
-        const close = document.createElement('button'); close.type = 'button'; close.className = 'btn btn-s'; close.textContent = 'C’est noté'; close.addEventListener('click', () => notice.remove());
+        code.setAttribute('aria-label', tr('Code personnel de récupération')); code.className = 'input';
+        const close = document.createElement('button'); close.type = 'button'; close.className = 'btn btn-s'; close.textContent = tr('C’est noté'); close.addEventListener('click', () => notice.remove());
         notice.append(label, code, close); document.getElementById('recovery-slot').append(notice);
       }
     }
     socket.connect();
-  }).catch(error => { notify(`Connexion personnelle impossible : ${error.message}`); throw error; });
+  }).catch(error => { notify(tr`Connexion personnelle impossible : ${error.message}`); throw error; });
 
 // Configuration de la salle et rôle du client actuel (défini lors de la création / connexion)
 let CURRENT_ROOM = null;
@@ -82,7 +103,7 @@ function selectHero(slot) {
 function isSpectator() {
   return CURRENT_ROLE === 'observer' || CURRENT_ROLE === 'screen';
 }
-const ROLE_LABELS = { mj: 'MJ', player: 'Joueur', observer: 'Observateur', screen: 'Écran de table' };
+const ROLE_LABELS = { mj: tr('MJ'), player: tr('Joueur'), observer: tr('Observateur'), screen: tr('Écran de table') };
 
 // Ouvert par le lien d'un écran de table : #ecran=campagne
 const SCREEN_VIEW = new URLSearchParams(location.hash.slice(1)).has('ecran');
@@ -147,132 +168,132 @@ const appBody = document.getElementById('app-body') || document.body;
 const RPG_RACES = {
   humain: {
     id: 'humain',
-    name: 'Humain',
+    name: tr('Humain'),
     icon: '👤',
-    tagline: 'Adaptable et résolu',
-    description: 'Les humains excellent dans la polyvalence. Robuste adaptabilité face à toutes les épreuves.',
+    tagline: tr('Adaptable et résolu'),
+    description: tr('Les humains excellent dans la polyvalence. Robuste adaptabilité face à toutes les épreuves.'),
     hpMod: 2,
     energyMod: 2,
     passive: {
-      name: 'Volonté Indomptable',
-      description: 'Équilibré en toutes circonstances (+2 PV Max, +2 Énergie Max).'
+      name: tr('Volonté Indomptable'),
+      description: tr('Équilibré en toutes circonstances (+2 PV Max, +2 Énergie Max).')
     }
   },
   elfe: {
     id: 'elfe',
-    name: 'Elfe',
+    name: tr('Elfe'),
     icon: '🧝',
-    tagline: 'Grâce et affinité arcanique',
-    description: 'Agilité surnaturelle et affinité mystique remarquable.',
+    tagline: tr('Grâce et affinité arcanique'),
+    description: tr('Agilité surnaturelle et affinité mystique remarquable.'),
     hpMod: -2,
     energyMod: 6,
     passive: {
-      name: 'Grâce Arcanique',
-      description: 'Canalise les énergies supérieures (+6 Énergie Max, -2 PV Max).'
+      name: tr('Grâce Arcanique'),
+      description: tr('Canalise les énergies supérieures (+6 Énergie Max, -2 PV Max).')
     }
   },
   nain: {
     id: 'nain',
-    name: 'Nain',
+    name: tr('Nain'),
     icon: '🧔',
-    tagline: 'Inébranlable comme le roc',
-    description: 'Forgerons et guerriers coriaces forgés dans les entrailles rocheuses.',
+    tagline: tr('Inébranlable comme le roc'),
+    description: tr('Forgerons et guerriers coriaces forgés dans les entrailles rocheuses.'),
     hpMod: 6,
     energyMod: -2,
     passive: {
-      name: 'Cœur de Granit',
-      description: 'Résistance physique légendaire (+6 PV Max, -2 Énergie Max).'
+      name: tr('Cœur de Granit'),
+      description: tr('Résistance physique légendaire (+6 PV Max, -2 Énergie Max).')
     }
   },
   'demi-orc': {
     id: 'demi-orc',
-    name: 'Demi-Orc',
+    name: tr('Demi-Orc'),
     icon: '🐗',
-    tagline: 'Férocité sauvage et sang chaud',
-    description: 'Force martiale brute capable d\'encaisser les pires chocs.',
+    tagline: tr('Férocité sauvage et sang chaud'),
+    description: tr('Force martiale brute capable d\'encaisser les pires chocs.'),
     hpMod: 8,
     energyMod: -4,
     passive: {
-      name: 'Fureur Sauvage',
-      description: 'Dévoué à la puissance martiale brute (+8 PV Max, -4 Énergie Max).'
+      name: tr('Fureur Sauvage'),
+      description: tr('Dévoué à la puissance martiale brute (+8 PV Max, -4 Énergie Max).')
     }
   },
   halfelin: {
     id: 'halfelin',
-    name: 'Halfelin',
+    name: tr('Halfelin'),
     icon: '🍀',
-    tagline: 'Chance insolente & esquive',
-    description: 'Petits par la taille mais insaisissables et bénis des dieux de la fortune.',
+    tagline: tr('Chance insolente & esquive'),
+    description: tr('Petits par la taille mais insaisissables et bénis des dieux de la fortune.'),
     hpMod: -1,
     energyMod: 4,
     passive: {
-      name: 'Chance Insolente',
-      description: 'Évite le péril avec nonchalance (+4 Énergie Max, -1 PV Max).'
+      name: tr('Chance Insolente'),
+      description: tr('Évite le péril avec nonchalance (+4 Énergie Max, -1 PV Max).')
     }
   },
   drakeide: {
     id: 'drakeide',
-    name: 'Drakéide',
+    name: tr('Drakéide'),
     icon: '🐲',
-    tagline: 'Lignée draconique fière',
-    description: 'Écailles épaisses impénétrables et souffle destructeur intimidant.',
+    tagline: tr('Lignée draconique fière'),
+    description: tr('Écailles épaisses impénétrables et souffle destructeur intimidant.'),
     hpMod: 4,
     energyMod: 0,
     passive: {
-      name: 'Souffle Draconique',
-      description: 'Écailles épaisses et aura intimidante (+4 PV Max).'
+      name: tr('Souffle Draconique'),
+      description: tr('Écailles épaisses et aura intimidante (+4 PV Max).')
     }
   },
   tieffelin: {
     id: 'tieffelin',
-    name: 'Tieffelin',
+    name: tr('Tieffelin'),
     icon: '😈',
-    tagline: 'Filiation infernale & ruse',
-    description: 'Puise dans les flammes des abîmes pour nourrir ses ressources spirituelles.',
+    tagline: tr('Filiation infernale & ruse'),
+    description: tr('Puise dans les flammes des abîmes pour nourrir ses ressources spirituelles.'),
     hpMod: 0,
     energyMod: 5,
     passive: {
-      name: 'Héritage Infernal',
-      description: 'Le feu des abîmes nourrit son esprit (+5 Énergie Max).'
+      name: tr('Héritage Infernal'),
+      description: tr('Le feu des abîmes nourrit son esprit (+5 Énergie Max).')
     }
   },
   gnome: {
     id: 'gnome',
-    name: 'Gnome',
+    name: tr('Gnome'),
     icon: '⚙️',
-    tagline: 'Esprit ingénieux & vivacité',
-    description: 'Inventeurs et illusionnistes perpétuels dotés d\'une vivacité d\'esprit hors pair.',
+    tagline: tr('Esprit ingénieux & vivacité'),
+    description: tr('Inventeurs et illusionnistes perpétuels dotés d\'une vivacité d\'esprit hors pair.'),
     hpMod: -3,
     energyMod: 7,
     passive: {
-      name: 'Esprit Ingénieux',
-      description: 'Vivacité mentale exceptionnelle (+7 Énergie Max, -3 PV Max).'
+      name: tr('Esprit Ingénieux'),
+      description: tr('Vivacité mentale exceptionnelle (+7 Énergie Max, -3 PV Max).')
     }
   },
   gobelin: {
     id: 'gobelin',
-    name: 'Gobelin',
+    name: tr('Gobelin'),
     icon: '👺',
-    tagline: 'Opportunisme & ruse fourbe',
-    description: 'Survivant des ruines prompt à frapper en traître puis à fuir.',
+    tagline: tr('Opportunisme & ruse fourbe'),
+    description: tr('Survivant des ruines prompt à frapper en traître puis à fuir.'),
     hpMod: -2,
     energyMod: 5,
     passive: {
-      name: 'Fuite Agile',
-      description: 'Réflexes d\'anguille forgés par le danger (+5 Énergie Max, -2 PV Max).'
+      name: tr('Fuite Agile'),
+      description: tr('Réflexes d\'anguille forgés par le danger (+5 Énergie Max, -2 PV Max).')
     }
   },
   'demi-elfe': {
     id: 'demi-elfe',
-    name: 'Demi-Elfe',
+    name: tr('Demi-Elfe'),
     icon: '🌿',
-    tagline: 'Harmonie des deux mondes',
-    description: 'Héritage mixte combinant la robustesse humaine et la finesse elfique.',
+    tagline: tr('Harmonie des deux mondes'),
+    description: tr('Héritage mixte combinant la robustesse humaine et la finesse elfique.'),
     hpMod: 1,
     energyMod: 3,
     passive: {
-      name: 'Héritage Mixte',
-      description: 'Combine constitution et grâce (+1 PV Max, +3 Énergie Max).'
+      name: tr('Héritage Mixte'),
+      description: tr('Combine constitution et grâce (+1 PV Max, +3 Énergie Max).')
     }
   }
 };
@@ -280,96 +301,96 @@ const RPG_RACES = {
 const RPG_CLASSES = {
   guerrier: {
     id: 'guerrier',
-    name: 'Guerrier',
+    name: tr('Guerrier'),
     icon: '🛡️',
-    tagline: 'Maître d\'armes et pilier de combat',
+    tagline: tr('Maître d\'armes et pilier de combat'),
     baseHp: 28,
     baseEnergy: 10,
-    role: 'Tank / Dégâts Physiques',
-    classPassive: 'Second Souffle (Tenacité au corps-à-corps)'
+    role: tr('Tank / Dégâts Physiques'),
+    classPassive: tr('Second Souffle (Tenacité au corps-à-corps)')
   },
   mage: {
     id: 'mage',
-    name: 'Mage',
+    name: tr('Mage'),
     icon: '🔮',
-    tagline: 'Érudit des arts mystiques arcaniques',
+    tagline: tr('Érudit des arts mystiques arcaniques'),
     baseHp: 16,
     baseEnergy: 26,
-    role: 'Dégâts Magiques / Contrôle',
-    classPassive: 'Affinité Élémentaire (Sorts destructeurs)'
+    role: tr('Dégâts Magiques / Contrôle'),
+    classPassive: tr('Affinité Élémentaire (Sorts destructeurs)')
   },
   voleur: {
     id: 'voleur',
-    name: 'Voleur',
+    name: tr('Voleur'),
     icon: '🗡️',
-    tagline: 'Ombre mortelle et frappes chirurgicales',
+    tagline: tr('Ombre mortelle et frappes chirurgicales'),
     baseHp: 20,
     baseEnergy: 16,
-    role: 'Dégâts Critiques / Furtivité',
-    classPassive: 'Attaque Sournoise (Frappe dans l\'angle mort)'
+    role: tr('Dégâts Critiques / Furtivité'),
+    classPassive: tr('Attaque Sournoise (Frappe dans l\'angle mort)')
   },
   clerc: {
     id: 'clerc',
-    name: 'Clerc',
+    name: tr('Clerc'),
     icon: '☀️',
-    tagline: 'Serviteur dévoué des puissances saintes',
+    tagline: tr('Serviteur dévoué des puissances saintes'),
     baseHp: 24,
     baseEnergy: 18,
-    role: 'Soutien / Soins Divins',
-    classPassive: 'Bénédiction Lumineuse (Prière protectrice)'
+    role: tr('Soutien / Soins Divins'),
+    classPassive: tr('Bénédiction Lumineuse (Prière protectrice)')
   },
   rodeur: {
     id: 'rodeur',
-    name: 'Rôdeur',
+    name: tr('Rôdeur'),
     icon: '🏹',
-    tagline: 'Traqueur infatigable des contrées sauvages',
+    tagline: tr('Traqueur infatigable des contrées sauvages'),
     baseHp: 22,
     baseEnergy: 15,
-    role: 'Dégâts à Distance / Pistage',
-    classPassive: 'Œil du Faucon (Tir précis et pistage)'
+    role: tr('Dégâts à Distance / Pistage'),
+    classPassive: tr('Œil du Faucon (Tir précis et pistage)')
   },
   paladin: {
     id: 'paladin',
-    name: 'Paladin',
+    name: tr('Paladin'),
     icon: '⚔️',
-    tagline: 'Champion en armure investi d\'un serment sacré',
+    tagline: tr('Champion en armure investi d\'un serment sacré'),
     baseHp: 26,
     baseEnergy: 14,
-    role: 'Tank Saint / Châtiment',
-    classPassive: 'Châtiment Divin (Lame sacrée et aura)'
+    role: tr('Tank Saint / Châtiment'),
+    classPassive: tr('Châtiment Divin (Lame sacrée et aura)')
   }
 };
 
 const CLASS_STARTING_PACKAGES = {
   guerrier: [
-    { name: 'Épée longue d\'acier trempé', type: 'item', icon: '🗡️' },
-    { name: 'Potion de soin mineure', type: 'item', icon: '🧪' },
-    { name: 'Second Souffle', type: 'spell', icon: '🛡️' }
+    { name: tr('Épée longue d\'acier trempé'), type: 'item', icon: '🗡️' },
+    { name: tr('Potion de soin mineure'), type: 'item', icon: '🧪' },
+    { name: tr('Second Souffle'), type: 'spell', icon: '🛡️' }
   ],
   mage: [
-    { name: 'Bâton de sorcier gravé', type: 'item', icon: '🪄' },
-    { name: 'Fiole de mana concentrée', type: 'item', icon: '🧪' },
-    { name: 'Boule de Feu', type: 'spell', icon: '🔥' }
+    { name: tr('Bâton de sorcier gravé'), type: 'item', icon: '🪄' },
+    { name: tr('Fiole de mana concentrée'), type: 'item', icon: '🧪' },
+    { name: tr('Boule de Feu'), type: 'spell', icon: '🔥' }
   ],
   voleur: [
-    { name: 'Dagues jumelles effilées', type: 'item', icon: '🗡️' },
-    { name: 'Outils de crochetage complexes', type: 'item', icon: '🗝️' },
-    { name: 'Attaque Sournoise', type: 'spell', icon: '👤' }
+    { name: tr('Dagues jumelles effilées'), type: 'item', icon: '🗡️' },
+    { name: tr('Outils de crochetage complexes'), type: 'item', icon: '🗝️' },
+    { name: tr('Attaque Sournoise'), type: 'spell', icon: '👤' }
   ],
   clerc: [
-    { name: 'Masse d\'armes sanctifiée', type: 'item', icon: '🔨' },
-    { name: 'Symbole sacré en argent pur', type: 'item', icon: '✨' },
-    { name: 'Prière de Guérison', type: 'spell', icon: '☀️' }
+    { name: tr('Masse d\'armes sanctifiée'), type: 'item', icon: '🔨' },
+    { name: tr('Symbole sacré en argent pur'), type: 'item', icon: '✨' },
+    { name: tr('Prière de Guérison'), type: 'spell', icon: '☀️' }
   ],
   rodeur: [
-    { name: 'Arc long en if & carquois', type: 'item', icon: '🏹' },
-    { name: 'Piège à loup en fer forgé', type: 'item', icon: '⛓️' },
-    { name: 'Tir Précis Mortel', type: 'spell', icon: '🎯' }
+    { name: tr('Arc long en if & carquois'), type: 'item', icon: '🏹' },
+    { name: tr('Piège à loup en fer forgé'), type: 'item', icon: '⛓️' },
+    { name: tr('Tir Précis Mortel'), type: 'spell', icon: '🎯' }
   ],
   paladin: [
-    { name: 'Espadon de justice éclatant', type: 'item', icon: '⚔️' },
-    { name: 'Flasque d\'eau lustrale', type: 'item', icon: '🧪' },
-    { name: 'Châtiment Radiant', type: 'spell', icon: '⚡' }
+    { name: tr('Espadon de justice éclatant'), type: 'item', icon: '⚔️' },
+    { name: tr('Flasque d\'eau lustrale'), type: 'item', icon: '🧪' },
+    { name: tr('Châtiment Radiant'), type: 'spell', icon: '⚡' }
   ]
 };
 
@@ -381,13 +402,13 @@ let currentSelectedClass = 'guerrier';
 // ⚠️ La couleur JAUNE / OR (#facc15 / #eab308) est réservée au MJ
 // ============================================================
 const HERO_COLORS = [
-  { id: 'red', name: 'Rouge', hex: '#ef4444' },
-  { id: 'blue', name: 'Bleu', hex: '#3b82f6' },
-  { id: 'emerald', name: 'Vert', hex: '#10b981' },
-  { id: 'purple', name: 'Violet', hex: '#a855f7' },
-  { id: 'orange', name: 'Orange', hex: '#f97316' },
-  { id: 'cyan', name: 'Cyan', hex: '#06b6d4' },
-  { id: 'rose', name: 'Rose', hex: '#f43f5e' }
+  { id: 'red', name: tr('Rouge'), hex: '#ef4444' },
+  { id: 'blue', name: tr('Bleu'), hex: '#3b82f6' },
+  { id: 'emerald', name: tr('Vert'), hex: '#10b981' },
+  { id: 'purple', name: tr('Violet'), hex: '#a855f7' },
+  { id: 'orange', name: tr('Orange'), hex: '#f97316' },
+  { id: 'cyan', name: tr('Cyan'), hex: '#06b6d4' },
+  { id: 'rose', name: tr('Rose'), hex: '#f43f5e' }
 ];
 
 let currentSelectedColor = HERO_COLORS[0].hex; // #ef4444 par défaut
@@ -411,8 +432,8 @@ let currentAttributes = {
 function getForgedTitle() {
   const statusEl = document.getElementById('select-origin-status');
   const conceptEl = document.getElementById('select-origin-concept');
-  const status = statusEl ? statusEl.value : 'Réfugié';
-  const concept = conceptEl ? conceptEl.value : 'des cendres';
+  const status = statusEl ? statusEl.selectedOptions[0].textContent : tr('Réfugié');
+  const concept = conceptEl ? conceptEl.selectedOptions[0].textContent : tr('des cendres');
   return `${status} ${concept}`;
 }
 
@@ -444,14 +465,14 @@ function updateAttributesUI() {
   const modeText = document.getElementById('attr-mode-badge');
 
   if (currentAttributeMode === 'random' || currentAttributeMode === '3d6') {
-    if (modeText) modeText.textContent = 'Points tirés au hasard. Relancez, ou répartissez-les vous-même.';
+    if (modeText) modeText.textContent = tr('Points tirés au hasard. Relancez, ou répartissez-les vous-même.');
 
     // Verrouillage de tous les boutons [+] et [-]
     document.querySelectorAll('.attr-btn-minus, .attr-btn-plus').forEach((btn) => {
       btn.disabled = true;
     });
   } else {
-    if (modeText) modeText.textContent = 'De 8 à 15 par attribut. Les 20 points doivent être dépensés.';
+    if (modeText) modeText.textContent = tr('De 8 à 15 par attribut. Les 20 points doivent être dépensés.');
 
     // Gestion de l'activation/désactivation des boutons
     ['force', 'dexterite', 'intelligence', 'charisme'].forEach((stat) => {
@@ -479,8 +500,8 @@ function renderChoices(container, attribute, options, selectedId, onSelect) {
     <button type="button" class="choice" data-${attribute}="${option.id}" aria-pressed="${option.id === selectedId}">
       ${Icons.html(option.icon)}
       <span><b>${escapeHtml(option.name)}</b>${option.note ? `<small>${escapeHtml(option.note)}</small>` : ''}</span>
-      <span class="choice-hp">${option.hp} PV</span>
-      <span class="choice-energy">${option.energy} én.</span>
+      <span class="choice-hp">${tr`${option.hp} PV`}</span>
+      <span class="choice-energy">${tr`${option.energy} én.`}</span>
     </button>`).join('');
   container.querySelectorAll('.choice').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -538,7 +559,7 @@ function initCharacterCreationUI() {
           currentAttributes.charisme = res.stats.charisme;
           updateAttributesUI();
         } else {
-          notify('Échec de la génération des statistiques par le serveur.');
+          notify(tr('Échec de la génération des statistiques par le serveur.'));
         }
       });
     });
@@ -601,7 +622,7 @@ function renderColorPalette() {
   charColorsGrid.innerHTML = HERO_COLORS.map(({ name, hex }) => {
     const isTaken = takenColors.has(hex.toLowerCase());
     const isSelected = hex === currentSelectedColor && !isTaken;
-    const label = isTaken ? `${name}, déjà prise` : name;
+    const label = isTaken ? tr`${name}, déjà prise` : name;
     return `<button type="button" class="swatch-button color-select-btn${isSelected ? ' is-active' : ''}" data-color="${hex}" style="--hero: ${hex}" title="${label}" aria-label="${label}" aria-pressed="${isSelected}"${isTaken ? ' disabled' : ''}></button>`;
   }).join('');
 
@@ -627,7 +648,7 @@ function updateCharacterPreview() {
   const cls = RPG_CLASSES[currentSelectedClass] || RPG_CLASSES.guerrier;
   const setText = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
 
-  setText('parchment-name', document.getElementById('char-name-input')?.value.trim() || 'Sans nom');
+  setText('parchment-name', document.getElementById('char-name-input')?.value.trim() || tr('Sans nom'));
   document.getElementById('parchment-sheet-card')?.style.setProperty('--hero', currentSelectedColor);
   setText('parchment-title', getForgedTitle());
   setText('parchment-archetype', `${race.name}, ${cls.name.toLowerCase()}`);
@@ -646,7 +667,7 @@ function updateCharacterPreview() {
   const startingPackage = document.getElementById('parchment-starting-package');
   if (startingPackage) {
     startingPackage.innerHTML = (CLASS_STARTING_PACKAGES[currentSelectedClass] || [])
-      .map((item) => `<li>${Icons.html(item.icon)}<span>${escapeHtml(item.name)}</span>${item.type === 'spell' ? '<small>sort</small>' : ''}</li>`).join('');
+      .map((item) => `<li>${Icons.html(item.icon)}<span>${escapeHtml(item.name)}</span>${item.type === 'spell' ? '<small>' + tr('sort') + '</small>' : ''}</li>`).join('');
   }
 
   // Synchronisation des statistiques d'attributs sur le parchemin
@@ -666,7 +687,7 @@ function switchView(tabId) {
   if (stage && document.body.dataset.view !== tabId) stage.scrollTop = 0;
   // Tant qu'aucune table n'est rejointe, seul l'accueil est accessible
   if (tabId !== 'home' && !CURRENT_ROOM) {
-    notify('Rejoignez d’abord une table.');
+    notify(tr('Rejoignez d’abord une table.'));
     return;
   }
 
@@ -694,8 +715,8 @@ function switchView(tabId) {
 function setConnectionStatus(connected) {
   statusIndicator.classList.toggle('is-online', connected);
   statusIndicator.classList.toggle('is-offline', !connected);
-  if (connected) statusText.textContent = CURRENT_ROOM && CURRENT_ROLE !== 'player' ? ROLE_LABELS[CURRENT_ROLE] : 'Connecté';
-  else statusText.textContent = 'Déconnecté';
+  if (connected) statusText.textContent = CURRENT_ROOM && CURRENT_ROLE !== 'player' ? ROLE_LABELS[CURRENT_ROLE] : tr('Connecté');
+  else statusText.textContent = tr('Déconnecté');
 }
 
 /**
@@ -714,7 +735,7 @@ function applyRolePermissions() {
   document.body.classList.toggle('is-spectator', isJoined && isSpectator());
   document.body.classList.toggle('is-screen', isJoined && CURRENT_ROLE === 'screen');
 
-  if (chatInput) chatInput.placeholder = isSpectator() ? 'Message' : 'Message, ou /r 1d20+3';
+  if (chatInput) chatInput.placeholder = isSpectator() ? tr('Message') : tr('Message, ou /r 1d20+3');
 
   // Les outils de campagne (campaign-ui.js) suivent la visibilité de ce bouton
   document.getElementById('btn-save-room')?.classList.toggle('hidden', !(isJoined && isMJ));
@@ -742,22 +763,22 @@ function updateForgeModeUI() {
   const hasForgedChar = Boolean(myChar?.created) && !forgingAnother;
   const another = document.getElementById('btn-forge-another');
   another?.classList.toggle('hidden', !canForgeAnother);
-  if (another) another.textContent = forgingAnother ? `Revenir à ${myChar.name}` : 'Créer un autre héros';
+  if (another) another.textContent = forgingAnother ? tr`Revenir à ${myChar.name}` : tr('Créer un autre héros');
 
   if (navTabForge) {
     // Au téléphone, la barre du bas n'a la place que d'un mot court.
     const wide = document.createElement('span'), narrow = document.createElement('span');
     wide.className = 'tab-wide';
-    wide.textContent = hasForgedChar ? 'Renommer' : 'Créer un héros';
+    wide.textContent = hasForgedChar ? tr('Renommer') : tr('Créer un héros');
     narrow.className = 'tab-narrow';
-    narrow.textContent = 'Héros';
+    narrow.textContent = tr('Héros');
     navTabForge.replaceChildren(wide, narrow);
   }
   document.getElementById('full-forge-steps')?.classList.toggle('hidden', hasForgedChar);
   document.querySelector('.create')?.classList.toggle('is-rename', hasForgedChar);
   document.getElementById('rename-notice-box')?.classList.toggle('hidden', !hasForgedChar);
   const submitBtn = document.getElementById('btn-forge-destiny');
-  if (submitBtn) submitBtn.textContent = hasForgedChar ? 'Enregistrer le nom' : 'Créer le héros';
+  if (submitBtn) submitBtn.textContent = hasForgedChar ? tr('Enregistrer le nom') : tr('Créer le héros');
   const charNameInput = document.getElementById('char-name-input');
   if (hasForgedChar && charNameInput && myChar.name) charNameInput.value = myChar.name;
 }
@@ -777,22 +798,22 @@ function getMyCharacter() {
  * Génère le HTML de la grille des objets de l'inventaire
  */
 function renderInventoryItemsHTML(slot, inventory = []) {
-  if (!inventory || inventory.length === 0) return '<li class="hint">Sac vide</li>';
+  if (!inventory || inventory.length === 0) return `<li class="hint">${tr`Sac vide`}</li>`;
 
   return inventory.map((item) => {
-    const name = escapeHtml(item.name);
+    const name = escapeHtml(tr.given(item.name));
     const data = `data-slot="${slot}" data-item-id="${escapeHtml(item.id || '')}"`;
     const qty = item.qty || 1;
     return `
       <li class="item">
         ${item.imgUrl ? `<img src="${escapeHtml(item.imgUrl)}" alt="">` : Icons.html(item.icon || 'crate')}
-        <div><b>${name}</b>${item.desc ? `<small>${escapeHtml(item.desc)}</small>` : ''}</div>
+        <div><b>${name}</b>${item.desc ? `<small>${escapeHtml(tr.server(item.desc))}</small>` : ''}</div>
         <div class="stepper stepper-s">
-          <button type="button" class="gm-only" data-action="change-item-qty" ${data} data-delta="-1" aria-label="Un de moins : ${name}">−</button>
+          <button type="button" class="gm-only" data-action="change-item-qty" ${data} data-delta="-1" aria-label="${tr`Un de moins : ${name}`}">−</button>
           <output>${qty}</output>
-          <button type="button" class="gm-only" data-action="change-item-qty" ${data} data-delta="1" aria-label="Un de plus : ${name}">+</button>
+          <button type="button" class="gm-only" data-action="change-item-qty" ${data} data-delta="1" aria-label="${tr`Un de plus : ${name}`}">+</button>
         </div>
-        <button type="button" class="btn-icon btn-icon-s" data-action="remove-item" ${data} aria-label="Jeter : ${name}" title="Jeter">${Icons.html('close')}</button>
+        <button type="button" class="btn-icon btn-icon-s" data-action="remove-item" ${data} aria-label="${tr`Jeter : ${name}`}" title="${tr`Jeter`}">${Icons.html('close')}</button>
       </li>`;
   }).join('');
 }
@@ -825,8 +846,8 @@ function createCharacterCardHTML(char) {
             <h2 class="char-name">${escapeHtml(char.name)}</h2>
             <p>${char.title ? `${escapeHtml(char.title)}<br>` : ''}<span class="char-class">${escapeHtml(window.heroSubtitle(char))}</span></p>
           </div>
-          ${window.canOpenSheet(char) ? `<button type="button" class="btn btn-s" data-action="open-sheet" data-slot="${char.slot}" aria-label="Fiche de ${escapeHtml(char.name)}">Fiche</button>` : ''}
-          <button type="button" class="btn-icon gm-only${classic ? '' : ' hidden'}" data-action="open-edit-modal" data-slot="${char.slot}" title="Modifier la fiche" aria-label="Modifier la fiche de ${escapeHtml(char.name)}">${Icons.html('pencil')}</button>
+          ${window.canOpenSheet(char) ? `<button type="button" class="btn btn-s" data-action="open-sheet" data-slot="${char.slot}" aria-label="${tr`Fiche de ${escapeHtml(char.name)}`}">${tr`Fiche`}</button>` : ''}
+          <button type="button" class="btn-icon gm-only${classic ? '' : ' hidden'}" data-action="open-edit-modal" data-slot="${char.slot}" title="${tr`Modifier la fiche`}" aria-label="${tr`Modifier la fiche de ${escapeHtml(char.name)}`}">${Icons.html('pencil')}</button>
         </header>
         ${stats ? `<dl class="stat-line">${stats}</dl>` : ''}
       </div>
@@ -835,8 +856,8 @@ function createCharacterCardHTML(char) {
         <p class="character-conditions"></p>
       </div>
       <div class="hero-bag">
-        <div class="sub-head"><h3>Inventaire <span class="char-inv-count" data-slot="${char.slot}">${(char.inventory || []).length}</span></h3>
-          <button type="button" class="btn btn-s gm-only" data-action="open-add-item-modal" data-slot="${char.slot}">Ajouter un objet</button></div>
+        <div class="sub-head"><h3>${tr`Inventaire`} <span class="char-inv-count" data-slot="${char.slot}">${(char.inventory || []).length}</span></h3>
+          <button type="button" class="btn btn-s gm-only" data-action="open-add-item-modal" data-slot="${char.slot}">${tr`Ajouter un objet`}</button></div>
         <ul class="char-inventory-grid" data-slot="${char.slot}">${renderInventoryItemsHTML(char.slot, char.inventory || [])}</ul>
       </div>
     </article>`;
@@ -851,7 +872,7 @@ function updateCharactersGrid(characters = []) {
   if (!grid) return;
 
   if (!characters || characters.length === 0) {
-    grid.innerHTML = `<p id="no-players-message" class="empty">${CURRENT_ROLE === 'mj' ? 'Aucun héros pour l’instant. Invitez vos joueurs depuis le menu Campagne.' : 'Aucun héros pour l’instant.'}</p>`;
+    grid.innerHTML = `<p id="no-players-message" class="empty">${CURRENT_ROLE === 'mj' ? tr('Aucun héros pour l’instant. Invitez vos joueurs depuis le menu Campagne.') : tr('Aucun héros pour l’instant.')}</p>`;
     updateDiceTargetOptions([]);
     renderPartyList();
     return;
@@ -890,7 +911,7 @@ function refreshCharacterConditions() {
     const token = (tacticalMapState.tokens || []).find((t) => t.type === 'player' && Number(t.slot) === slot);
     const display = card.querySelector('.character-conditions');
     const conditions = Array.isArray(token?.conditions) ? token.conditions.filter(Boolean) : [];
-    display.textContent = conditions.map((c) => `${c.name || c.id}${typeof c.duration === 'number' ? `, ${c.duration} tour${c.duration > 1 ? 's' : ''}` : ''}`).join(' ; ');
+    display.textContent = conditions.map((c) => `${tr.given(c.name) || c.id}${typeof c.duration === 'number' ? tr`, ${c.duration} tour${c.duration > 1 ? 's' : ''}` : ''}`).join(tr(' ; '));
   });
 }
 
@@ -900,7 +921,7 @@ function refreshCharacterConditions() {
 function updateDiceTargetOptions(characters = []) {
   if (!diceTargetSelect) return;
   const currentVal = diceTargetSelect.value;
-  let optionsHTML = '<option value="all">Toute la table</option>';
+  let optionsHTML = `<option value="all">${tr`Toute la table`}</option>`;
   characters.forEach((char) => {
     optionsHTML += `<option value="${char.slot}">${escapeHtml(char.name)}</option>`;
   });
@@ -969,10 +990,10 @@ function openMjEditModal(slot) {
   if (!char) return;
 
   editSlotInput.value = slotIndex;
-  modalSlotLabel.textContent = `${char.name}, ${char.class}`;
+  modalSlotLabel.textContent = `${char.name}, ${tr.given(char.class)}`;
 
   editNameInput.value = char.name || '';
-  editClassInput.value = char.class || '';
+  editClassInput.value = tr.given(char.class) || '';
   editHpInput.value = char.hp;
   editMaxHpInput.value = char.maxHp;
   editEnergyInput.value = char.energy;
@@ -995,7 +1016,7 @@ function closeMjEditModal() {
 
 function getSenderName() {
   const name = chatSenderInput?.value?.trim();
-  return name && name.length > 0 ? name : 'Aventurier';
+  return name && name.length > 0 ? name : tr('Aventurier');
 }
 
 function scrollChatToBottom() {
@@ -1004,9 +1025,9 @@ function scrollChatToBottom() {
 
 function formatTime(isoString) {
   const date = isoString ? new Date(isoString) : new Date();
-  const time = date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  const time = date.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
   // Les messages d'une séance passée portent aussi leur date
-  return date.toDateString() === new Date().toDateString() ? time : `${date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}, ${time}`;
+  return date.toDateString() === new Date().toDateString() ? time : `${date.toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' })}, ${time}`;
 }
 
 /** Message bref en bas de l'écran, à la place des alertes du navigateur */
@@ -1043,24 +1064,25 @@ function logEntryHead({ sender, color, isMJ, timestamp }, suffix = '') {
     </div>`;
 }
 
-function chatEntry({ sender, text, timestamp, color, isMJ, whisper, to, seq }) {
+function chatEntry(message) {
+  const { sender, text, timestamp, color, isMJ, whisper, to, seq } = tr.message(message);
   const msgEl = document.createElement('div');
   msgEl.className = 'message';
   msgEl.setAttribute('data-sender', sender);
-  msgEl.innerHTML = `${logEntryHead({ sender, color, isMJ, timestamp }, whisper ? `<span class="whisper-to">à ${escapeHtml(to)} seulement</span>` : '')}<p>${escapeHtml(text)}</p>`;
+  msgEl.innerHTML = `${logEntryHead({ sender, color, isMJ, timestamp }, whisper ? `<span class="whisper-to">${tr`à ${escapeHtml(to)} seulement`}</span>` : '')}<p>${escapeHtml(text)}</p>`;
   if (seq) msgEl.dataset.seq = seq;
   return msgEl;
 }
 function appendChatMessage(message) { if (tableLog) appendLogEntry(chatEntry(message)); }
 
-const ROLL_VISIBILITY_LABELS = { private: 'Lanceur et MJ seulement', blind: 'Caché au lanceur' };
+const ROLL_VISIBILITY_LABELS = { private: tr('Lanceur et MJ seulement'), blind: tr('Caché au lanceur') };
 
 /** Détail d'un jet ; les dés écartés apparaissent barrés. */
 function diceDetailHTML(terms) {
   return terms.map((term, index) => {
     const sign = term.sign < 0 ? '− ' : (index ? '+ ' : '');
     if (!term.dice) return `${sign}${term.value}`;
-    return sign + term.dice.map((die) => die.kept ? die.value : `<s title="Dé écarté">${die.value}</s>`).join(term.sign < 0 ? ' − ' : ' + ');
+    return sign + term.dice.map((die) => die.kept ? die.value : `<s title="${tr`Dé écarté`}">${die.value}</s>`).join(term.sign < 0 ? ' − ' : ' + ');
   }).join(' ');
 }
 
@@ -1069,13 +1091,13 @@ function diceEntry(result) {
   const formula = escapeHtml(result.formula);
   const rollEl = document.createElement('div');
   rollEl.className = `roll${isCriticalSuccess ? ' is-crit' : ''}${isCriticalFailure ? ' is-fumble' : ''}`;
-  const verdict = isCriticalSuccess ? '20 naturel, réussite critique' : isCriticalFailure ? '1 naturel, échec critique' : formula;
+  const verdict = isCriticalSuccess ? tr('20 naturel, réussite critique') : isCriticalFailure ? tr('1 naturel, échec critique') : formula;
   const isPlain = terms.length === 1 && (!terms[0].dice || terms[0].dice.length === 1);
   const detail = isCriticalSuccess || isCriticalFailure || !isPlain ? diceDetailHTML(terms) : '';
   const secrecy = !result.blind && ROLL_VISIBILITY_LABELS[result.visibility];
   rollEl.innerHTML = `
-    ${logEntryHead({ sender, color, isMJ, timestamp }, target ? `<span>pour ${escapeHtml(target.name)}</span>` : '')}
-    <div class="roll-detail">${result.label ? `<b class="roll-label">${escapeHtml(result.label)}</b>` : ''}<b>${verdict}</b>${result.blind ? 'Seul le MJ connaît le résultat.' : detail}${secrecy ? `<small class="roll-secret">${secrecy}</small>` : ''}</div>
+    ${logEntryHead({ sender, color, isMJ, timestamp }, target ? `<span>${tr`pour ${escapeHtml(target.name)}`}</span>` : '')}
+    <div class="roll-detail">${result.label ? `<b class="roll-label">${escapeHtml(tr.server(result.label, 10))}</b>` : ''}<b>${verdict}</b>${result.blind ? tr('Seul le MJ connaît le résultat.') : detail}${secrecy ? `<small class="roll-secret">${secrecy}</small>` : ''}</div>
     ${result.blind ? '' : `<div class="roll-total">${total}</div>`}`;
   if (result.seq) rollEl.dataset.seq = result.seq;
   return rollEl;
@@ -1108,7 +1130,7 @@ function triggerDiceSuspenseAnimation(dice) {
   const natural = isD20 ? dice.natural : dice.total;
   const sides = isD20 ? 20 : dice.sides || 20;
 
-  overlaySender.textContent = `${dice.isMJ ? 'Le MJ' : dice.sender} lance ${dice.formula}${dice.target ? ` pour ${dice.target.name}` : ''}`;
+  overlaySender.textContent = tr`${dice.isMJ ? tr('Le MJ') : dice.sender} lance ${dice.formula}${dice.target ? tr` pour ${dice.target.name}` : ''}`;
   overlayIcon.setAttribute('d', DIE_SHAPES[sides] || DIE_SHAPES[20]);
   overlayVerdict.textContent = '';
   overlaySub.textContent = '';
@@ -1122,10 +1144,10 @@ function triggerDiceSuspenseAnimation(dice) {
     suspenseOverlay.classList.replace('is-rolling', 'is-landed');
     overlayVal.textContent = isD20 ? natural : dice.total;
     if (isD20) {
-      overlayVerdict.textContent = natural === 1 ? 'Échec critique' : natural === 20 ? 'Réussite critique' : natural >= 10 ? 'Réussite' : 'Échec';
+      overlayVerdict.textContent = natural === 1 ? tr('Échec critique') : natural === 20 ? tr('Réussite critique') : natural >= 10 ? tr('Réussite') : tr('Échec');
       suspenseOverlay.classList.toggle('is-fumble', natural === 1);
       suspenseOverlay.classList.toggle('is-crit', natural === 20);
-      if (dice.total !== natural) overlaySub.textContent = `Total : ${dice.total}`;
+      if (dice.total !== natural) overlaySub.textContent = tr`Total : ${dice.total}`;
     } else if (dice.rolls?.length > 1) {
       overlaySub.textContent = dice.rolls.join(' + ');
     }
@@ -1148,7 +1170,7 @@ function emitDiceRoll(formula, { visibility = window.diceVisibility?.() || 'publ
       const char = charactersCache.get(slotIndex);
       target = {
         slot: slotIndex,
-        name: char ? char.name : 'un héros'
+        name: char ? char.name : tr('un héros')
       };
     }
   }
@@ -1165,7 +1187,7 @@ function emitDiceRoll(formula, { visibility = window.diceVisibility?.() || 'publ
   }, (res) => {
     window.throwDone?.();
     if (res && !res.success) notify(res.error);
-    else if (visibility !== 'public' && window.secretsAway?.()) notify('Jet lancé : le résultat est sur votre téléphone.');
+    else if (visibility !== 'public' && window.secretsAway?.()) notify(tr('Jet lancé : le résultat est sur votre téléphone.'));
   });
   // Le joueur peut d'abord charger son lancer, ou y renoncer.
   const cast = window.prepareThrow?.(formula);
@@ -1197,7 +1219,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const createCampaign = document.getElementById('campaign-create');
   createCampaign?.addEventListener('change', () => {
-    document.getElementById('btn-join').textContent = createCampaign.checked ? 'Créer la table' : 'Rejoindre la table';
+    document.getElementById('btn-join').textContent = createCampaign.checked ? tr('Créer la table') : tr('Rejoindre la table');
   });
 
   // 1.1 Bouton Sauvegarder la Table pour le MJ
@@ -1205,16 +1227,16 @@ document.addEventListener('DOMContentLoaded', () => {
   if (btnSaveRoom) {
     btnSaveRoom.addEventListener('click', () => {
       if (!CURRENT_ROOM || CURRENT_ROLE !== 'mj') return;
-      btnSaveRoom.textContent = 'Enregistrement';
+      btnSaveRoom.textContent = tr('Enregistrement');
       socket.emit('room:save', { roomId: CURRENT_ROOM }, (res) => {
         if (res?.success) {
-          btnSaveRoom.textContent = 'Partie enregistrée';
+          btnSaveRoom.textContent = tr('Partie enregistrée');
           setTimeout(() => {
-            btnSaveRoom.textContent = 'Enregistrer la partie';
+            btnSaveRoom.textContent = tr('Enregistrer la partie');
           }, 2500);
         } else {
-          notify(`Erreur lors de la sauvegarde : ${res?.error || 'Inconnue'}`);
-          btnSaveRoom.textContent = 'Enregistrer la partie';
+          notify(tr`Erreur lors de la sauvegarde : ${res?.error || tr('Inconnue')}`);
+          btnSaveRoom.textContent = tr('Enregistrer la partie');
         }
       });
     });
@@ -1226,7 +1248,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!button) return;
 
     if (CURRENT_ROLE !== 'mj') {
-      notify('Seul le MJ peut modifier les fiches.');
+      notify(tr('Seul le MJ peut modifier les fiches.'));
       return;
     }
 
@@ -1312,14 +1334,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const slot = parseInt(editSlotInput.value, 10);
       const name = editNameInput.value.trim();
-      const charClass = editClassInput.value.trim();
+      const shownClass = editClassInput.value.trim(), charClass = shownClass === tr.given(editExpect?.class) ? editExpect.class : shownClass;
       const hp = parseInt(editHpInput.value, 10);
       const maxHp = parseInt(editMaxHpInput.value, 10);
       const energy = parseInt(editEnergyInput.value, 10);
       const maxEnergy = parseInt(editMaxEnergyInput.value, 10);
 
       if (isNaN(slot) || !name || !charClass || isNaN(maxHp) || maxHp <= 0) {
-        notify('Remplissez les champs obligatoires.');
+        notify(tr('Remplissez les champs obligatoires.'));
         return;
       }
 
@@ -1341,7 +1363,7 @@ document.addEventListener('DOMContentLoaded', () => {
           closeMjEditModal();
         } else {
           if (response?.current) Object.assign(editExpect, response.current);
-          notify(response?.error || 'La fiche n’a pas pu être enregistrée.');
+          notify(response?.error || tr('La fiche n’a pas pu être enregistrée.'));
         }
       });
     });
@@ -1362,11 +1384,11 @@ document.addEventListener('DOMContentLoaded', () => {
       e.preventDefault();
       const name = charNameInput?.value.trim();
       if (!name) {
-        notify('Donnez un nom à votre héros.');
+        notify(tr('Donnez un nom à votre héros.'));
         return;
       }
       if (!CURRENT_ROOM) {
-        notify('Rejoignez d’abord une table.');
+        notify(tr('Rejoignez d’abord une table.'));
         return;
       }
 
@@ -1398,7 +1420,7 @@ document.addEventListener('DOMContentLoaded', () => {
             updateForgeModeUI();
             switchView('team');
           } else {
-            notify(`Erreur : ${response?.error || 'Échec du renommage du héros'}`);
+            notify(tr`Erreur : ${response?.error || tr('Échec du renommage du héros')}`);
           }
         });
       } else {
@@ -1409,7 +1431,7 @@ document.addEventListener('DOMContentLoaded', () => {
           if (submitBtn) {
             submitBtn.disabled = false;
           }
-          notify(`Il reste ${pointsRemaining} point${pointsRemaining > 1 ? 's' : ''} à répartir.`);
+          notify(tr`Il reste ${pointsRemaining} point${pointsRemaining > 1 ? 's' : ''} à répartir.`);
           return;
         }
 
@@ -1440,7 +1462,7 @@ document.addEventListener('DOMContentLoaded', () => {
             switchView('map');
             if (!classic) window.openNewSheet({ slot: response.character.slot });
           } else {
-            notify(`Erreur : ${response?.error || 'le héros n’a pas été créé'}`);
+            notify(tr`Erreur : ${response?.error || tr('le héros n’a pas été créé')}`);
           }
         });
       }
@@ -1460,7 +1482,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     if (!lobbyConsole) return;
     const line = document.createElement('p');
-    line.textContent = `${new Date().toLocaleTimeString()}  ${msg}`;
+    line.textContent = `${new Date().toLocaleTimeString(LOCALE)}  ${msg}`;
     lobbyConsole.appendChild(line);
     lobbyConsole.scrollTop = lobbyConsole.scrollHeight;
   }
@@ -1475,11 +1497,11 @@ document.addEventListener('DOMContentLoaded', () => {
       const role = document.getElementById('role')?.value || 'player';
 
       if (!username) {
-        logLobby('Indiquez un pseudo.', 'error');
+        logLobby(tr('Indiquez un pseudo.'), 'error');
         return;
       }
 
-      logLobby(`Connexion à ${roomId}`);
+      logLobby(tr`Connexion à ${roomId}`);
 
       // Mettre à jour l'expéditeur du chat avec le pseudo et le rôle
       if (chatSenderInput) {
@@ -1492,7 +1514,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!socket.connected) await new Promise(resolve => socket.once('connect', resolve));
       if (document.getElementById('campaign-create')?.checked) {
         const created = await new Promise(resolve => socket.emit('room:create', { roomId }, resolve));
-        if (!created?.success) { logLobby(created?.error || 'Création impossible.', 'error'); return; }
+        if (!created?.success) { logLobby(created?.error || tr('Création impossible.'), 'error'); return; }
       }
       const invitationCode = document.getElementById('campaign-invitation')?.value.trim();
       socket.emit('room:join', { roomId, username, invitationCode, ...(SCREEN_VIEW && { view: 'screen' }) }, (res) => {
@@ -1503,7 +1525,7 @@ document.addEventListener('DOMContentLoaded', () => {
           setMySlots(res.ownSlots);
           applyCampaignOptions(res);
           window.onJoined?.(res);
-          logLobby(`Table ${roomId} rejointe`);
+          logLobby(tr`Table ${roomId} rejointe`);
           
           // Mise à jour de l'affichage de la salle dans la navbar
           const currentRoomEl = document.getElementById('current-room');
@@ -1548,7 +1570,7 @@ document.addEventListener('DOMContentLoaded', () => {
             window.showTable(CURRENT_ROLE === 'player');
           }
         } else {
-          logLobby(res?.error || 'Connexion à la table impossible.', 'error');
+          logLobby(res?.error || tr('Connexion à la table impossible.'), 'error');
           document.body.classList.remove('is-screen-loading');
         }
       });
@@ -1579,12 +1601,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function openAddItemModal(slot) {
       if (CURRENT_ROLE !== 'mj') {
-        notify('Seul le MJ peut ajouter des objets.');
+        notify(tr('Seul le MJ peut ajouter des objets.'));
         return;
       }
       const char = charactersCache.get(Number(slot));
       if (modalItemSlotLabel) {
-        modalItemSlotLabel.textContent = char ? `Pour ${char.name}` : '';
+        modalItemSlotLabel.textContent = char ? tr`Pour ${char.name}` : '';
       }
       if (itemSlotInput) itemSlotInput.value = slot;
       if (itemNameInput) itemNameInput.value = '';
@@ -1610,7 +1632,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function handleFileSelected(file) {
       if (!file || !file.type.startsWith('image/')) {
-        notify('Choisissez une image PNG, JPEG ou WebP.');
+        notify(tr('Choisissez une image PNG, JPEG ou WebP.'));
         return;
       }
       selectedItemFile = file;
@@ -1686,7 +1708,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const slot = removeBtn.getAttribute('data-slot');
         const itemId = removeBtn.getAttribute('data-item-id');
         if (slot !== null && itemId) {
-          if (confirm('Jeter cet objet ?')) {
+          if (confirm(tr('Jeter cet objet ?'))) {
             socket.emit('inv:remove_item', {
               roomId: CURRENT_ROOM,
               slot: Number(slot),
@@ -1701,7 +1723,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const changeQtyBtn = event.target.closest('button[data-action="change-item-qty"]');
       if (changeQtyBtn) {
         if (CURRENT_ROLE !== 'mj') {
-          notify('Seul le MJ peut modifier les quantités.');
+          notify(tr('Seul le MJ peut modifier les quantités.'));
           return;
         }
         const slot = changeQtyBtn.getAttribute('data-slot');
@@ -1729,21 +1751,21 @@ document.addEventListener('DOMContentLoaded', () => {
         const qty = Math.max(1, parseInt(itemQtyInput.value, 10) || 1);
 
         if (!name) {
-          notify('Donnez un nom à l’objet.');
+          notify(tr('Donnez un nom à l’objet.'));
           return;
         }
 
         if (btnSubmitNewItem) btnSubmitNewItem.disabled = true;
-        if (btnSubmitItemText) btnSubmitItemText.textContent = 'Envoi...';
+        if (btnSubmitItemText) btnSubmitItemText.textContent = tr('Envoi...');
 
         let imgUrl = null;
         try {
           if (selectedItemFile) {
-            if (btnSubmitItemText) btnSubmitItemText.textContent = 'Compression WebP...';
+            if (btnSubmitItemText) btnSubmitItemText.textContent = tr('Compression WebP...');
             imgUrl = await uploadImage(selectedItemFile);
           }
 
-          if (btnSubmitItemText) btnSubmitItemText.textContent = 'Forgé !';
+          if (btnSubmitItemText) btnSubmitItemText.textContent = tr('Forgé !');
 
           socket.emit('inv:add_item', {
             roomId: CURRENT_ROOM,
@@ -1756,19 +1778,19 @@ document.addEventListener('DOMContentLoaded', () => {
             }
           }, (response) => {
             if (btnSubmitNewItem) btnSubmitNewItem.disabled = false;
-            if (btnSubmitItemText) btnSubmitItemText.textContent = 'Forger l\'Objet';
+            if (btnSubmitItemText) btnSubmitItemText.textContent = tr('Forger l\'Objet');
 
             if (response?.success) {
               closeAddItemModal();
             } else {
-              notify(`Erreur : ${response?.error || 'Échec de l\'ajout de l\'objet'}`);
+              notify(tr`Erreur : ${response?.error || tr('Échec de l\'ajout de l\'objet')}`);
             }
           });
         } catch (err) {
           console.error('[Inventory Error]', err);
-          notify(`Erreur lors du traitement de l'image : ${err.message}`);
+          notify(tr`Erreur lors du traitement de l'image : ${err.message}`);
           if (btnSubmitNewItem) btnSubmitNewItem.disabled = false;
-          if (btnSubmitItemText) btnSubmitItemText.textContent = 'Forger l\'Objet';
+          if (btnSubmitItemText) btnSubmitItemText.textContent = tr('Forger l\'Objet');
         }
       });
     }
@@ -1800,7 +1822,7 @@ let tacticalMapState = {
   traps: [],           // Pièges et découvertes dissimulées [{ id, name, type, subType, x, y, r, dc, damage, condition, revealed, triggered, disarmed }]
   teleporters: [],     // Téléporteurs et points de transition de scène [{ id, name, type, x, y, r, targetSceneId, targetX, targetY }]
   activeSceneId: 'scene_main',
-  sceneName: 'Rez-de-chaussée',
+  sceneName: tr('Rez-de-chaussée'),
   scenes: [],
   currentTurn: null
 };
@@ -1917,39 +1939,39 @@ const DEFAULT_MAP_WIDTH = 2400;
 const DEFAULT_MAP_HEIGHT = 1600;
 
 const TOOL_HINTS = {
-  note: 'Cliquez pour écrire une note. Les joueurs ne la voient pas.',
-  measure: 'Glissez pour mesurer une distance.',
-  'aoe-circle': 'Glissez depuis le centre pour régler le rayon.',
-  'aoe-cone': 'Glissez depuis le lanceur pour orienter le cône.',
-  'aoe-line': 'Glissez depuis le lanceur pour tracer la ligne.',
-  wall: 'Glissez pour tracer un mur. Les extrémités s\'accrochent entre elles.',
-  chasm: 'Glissez pour tracer un gouffre.',
-  door: 'Glissez pour poser une porte.',
-  window: 'Glissez pour poser une fenêtre : on voit au travers, on ne passe pas.',
-  'grid-fit': 'Tracez un carré autour des cases indiquées, d’un coin à l’autre.',
-  light: 'Cliquez pour poser un brasero.',
-  'wall-delete': 'Cliquez sur un mur, une porte ou un gouffre pour le retirer.',
-  'zone-swamp': 'Glissez pour tracer un marais.',
-  'zone-water': 'Glissez pour tracer une étendue d\'eau.',
-  'zone-rubble': 'Glissez pour tracer des gravats.',
-  'zone-web': 'Glissez pour tracer des toiles d\'araignée.',
-  'zone-fire': 'Glissez pour tracer des flammes.',
-  'zone-poison': 'Glissez pour tracer une nappe de poison.',
-  'zone-acid': 'Glissez pour tracer une flaque d\'acide.',
-  'zone-trigger': 'Glissez pour tracer un déclencheur. Les joueurs ne le voient pas.',
-  'zone-delete': 'Cliquez sur une zone pour la retirer.',
-  'trap-pit': 'Cliquez pour poser une fosse.',
-  'trap-snare': 'Cliquez pour poser des mâchoires.',
-  'trap-poison-dart': 'Cliquez pour poser des fléchettes.',
-  'trap-secret-passage': 'Cliquez pour poser un passage secret.',
-  'trap-delete': 'Cliquez sur un piège pour le retirer.',
-  teleport: 'Cliquez à l\'endroit du passage.',
-  'teleport-delete': 'Cliquez sur un passage pour le retirer.',
-  prop: 'Cliquez pour poser un objet.',
-  'prop-delete': 'Cliquez sur un objet pour le retirer.',
+  note: tr('Cliquez pour écrire une note. Les joueurs ne la voient pas.'),
+  measure: tr('Glissez pour mesurer une distance.'),
+  'aoe-circle': tr('Glissez depuis le centre pour régler le rayon.'),
+  'aoe-cone': tr('Glissez depuis le lanceur pour orienter le cône.'),
+  'aoe-line': tr('Glissez depuis le lanceur pour tracer la ligne.'),
+  wall: tr('Glissez pour tracer un mur. Les extrémités s\'accrochent entre elles.'),
+  chasm: tr('Glissez pour tracer un gouffre.'),
+  door: tr('Glissez pour poser une porte.'),
+  window: tr('Glissez pour poser une fenêtre : on voit au travers, on ne passe pas.'),
+  'grid-fit': tr('Tracez un carré autour des cases indiquées, d’un coin à l’autre.'),
+  light: tr('Cliquez pour poser un brasero.'),
+  'wall-delete': tr('Cliquez sur un mur, une porte ou un gouffre pour le retirer.'),
+  'zone-swamp': tr('Glissez pour tracer un marais.'),
+  'zone-water': tr('Glissez pour tracer une étendue d\'eau.'),
+  'zone-rubble': tr('Glissez pour tracer des gravats.'),
+  'zone-web': tr('Glissez pour tracer des toiles d\'araignée.'),
+  'zone-fire': tr('Glissez pour tracer des flammes.'),
+  'zone-poison': tr('Glissez pour tracer une nappe de poison.'),
+  'zone-acid': tr('Glissez pour tracer une flaque d\'acide.'),
+  'zone-trigger': tr('Glissez pour tracer un déclencheur. Les joueurs ne le voient pas.'),
+  'zone-delete': tr('Cliquez sur une zone pour la retirer.'),
+  'trap-pit': tr('Cliquez pour poser une fosse.'),
+  'trap-snare': tr('Cliquez pour poser des mâchoires.'),
+  'trap-poison-dart': tr('Cliquez pour poser des fléchettes.'),
+  'trap-secret-passage': tr('Cliquez pour poser un passage secret.'),
+  'trap-delete': tr('Cliquez sur un piège pour le retirer.'),
+  teleport: tr('Cliquez à l\'endroit du passage.'),
+  'teleport-delete': tr('Cliquez sur un passage pour le retirer.'),
+  prop: tr('Cliquez pour poser un objet.'),
+  'prop-delete': tr('Cliquez sur un objet pour le retirer.'),
   chalk: '',
-  ping: 'Cliquez pour signaler un point à la table.',
-  'chalk-eraser': 'Cliquez sur un trait pour le gommer.'
+  ping: tr('Cliquez pour signaler un point à la table.'),
+  'chalk-eraser': tr('Cliquez sur un trait pour le gommer.')
 };
 
 /**
@@ -1978,7 +2000,7 @@ function updateTacticalMapState(newMap) {
 
   const hudSceneName = document.getElementById('hud-scene-name');
   if (hudSceneName && tacticalMapState.sceneName) {
-    hudSceneName.textContent = tacticalMapState.sceneName;
+    hudSceneName.textContent = tr.given(tacticalMapState.sceneName);
   }
 
   if (tacticalMapState.backgroundUrl) {
@@ -2084,17 +2106,17 @@ function getMapWorldDimensions() {
  * Catalogue des 11 altérations d'état et bénédictions tactiques
  */
 const RPG_CONDITIONS_CATALOGUE = [
-  { id: 'blinded', name: 'Aveuglé', icon: '[x_x]', color: '#64748b', desc: 'Ne voit plus rien.' },
-  { id: 'prone', name: 'À terre', icon: '[v]', color: '#78716c', desc: 'Se déplace deux fois moins vite.' },
-  { id: 'restrained', name: 'Entravé', icon: '[#]', color: '#a8a29e', desc: 'Ne peut pas se déplacer.' },
-  { id: 'invisible', name: 'Invisible', icon: '[?]', color: '#38bdf8', desc: 'Caché même à découvert.' },
-  { id: 'burning', name: 'Brûlé', icon: '[♨]', color: '#f97316', desc: 'Subit des brûlures.' },
-  { id: 'poisoned', name: 'Empoisonné', icon: '[☣]', color: '#22c55e', desc: 'Affaibli par le poison.' },
-  { id: 'cursed', name: 'Maudit', icon: '[☠]', color: '#a855f7', desc: 'Frappé d’une malédiction.' },
-  { id: 'blessed', name: 'Béni', icon: '[✦]', color: '#eab308', desc: 'Protégé par une bénédiction.' },
-  { id: 'asleep', name: 'Endormi', icon: '[Zz]', color: '#6366f1', desc: 'Ne peut ni agir ni bouger.' },
-  { id: 'charmed', name: 'Amoureux', icon: '[<3]', color: '#ec4899', desc: 'N’attaque plus celui qui l’a charmé.' },
-  { id: 'confused', name: 'Confus', icon: '[~?]', color: '#e11d48', desc: 'Désorienté.' }
+  { id: 'blinded', name: tr('Aveuglé'), icon: '[x_x]', color: '#64748b', desc: tr('Ne voit plus rien.') },
+  { id: 'prone', name: tr('À terre'), icon: '[v]', color: '#78716c', desc: tr('Se déplace deux fois moins vite.') },
+  { id: 'restrained', name: tr('Entravé'), icon: '[#]', color: '#a8a29e', desc: tr('Ne peut pas se déplacer.') },
+  { id: 'invisible', name: tr('Invisible'), icon: '[?]', color: '#38bdf8', desc: tr('Caché même à découvert.') },
+  { id: 'burning', name: tr('Brûlé'), icon: '[♨]', color: '#f97316', desc: tr('Subit des brûlures.') },
+  { id: 'poisoned', name: tr('Empoisonné'), icon: '[☣]', color: '#22c55e', desc: tr('Affaibli par le poison.') },
+  { id: 'cursed', name: tr('Maudit'), icon: '[☠]', color: '#a855f7', desc: tr('Frappé d’une malédiction.') },
+  { id: 'blessed', name: tr('Béni'), icon: '[✦]', color: '#eab308', desc: tr('Protégé par une bénédiction.') },
+  { id: 'asleep', name: tr('Endormi'), icon: '[Zz]', color: '#6366f1', desc: tr('Ne peut ni agir ni bouger.') },
+  { id: 'charmed', name: tr('Amoureux'), icon: '[<3]', color: '#ec4899', desc: tr('N’attaque plus celui qui l’a charmé.') },
+  { id: 'confused', name: tr('Confus'), icon: '[~?]', color: '#e11d48', desc: tr('Désorienté.') }
 ];
 
 function hasTokenCondition(token, conditionId) {
@@ -2104,7 +2126,7 @@ function hasTokenCondition(token, conditionId) {
 
 function getTokenConditions(token) {
   if (!token || !Array.isArray(token.conditions)) return [];
-  return token.conditions;
+  return LANGUAGE === 'fr' ? token.conditions : token.conditions.map((condition) => condition && { ...condition, name: tr.given(condition.name) });
 }
 
 /**
@@ -2173,14 +2195,14 @@ async function preloadAllScenes(notify = false) {
 
   if (scenesWithBg.length === 0) {
     if (badge) {
-      badge.textContent = 'Aucun fond à charger';
+      badge.textContent = tr('Aucun fond à charger');
     }
-    if (notify) notify('Aucune scène n’a d’image de fond.');
+    if (notify) notify(tr('Aucune scène n’a d’image de fond.'));
     return;
   }
 
   if (badge) {
-    badge.textContent = 'Chargement';
+    badge.textContent = tr('Chargement');
   }
 
   const promises = scenesWithBg.map((s) => preloadScene(s));
@@ -2193,11 +2215,11 @@ async function preloadAllScenes(notify = false) {
   });
 
   if (badge) {
-    badge.textContent = `${readyCount}/${scenesWithBg.length} chargés`;
+    badge.textContent = tr`${readyCount}/${scenesWithBg.length} chargés`;
   }
 
   if (notify) {
-    notify(`${readyCount} fonds sur ${scenesWithBg.length} sont chargés.`);
+    notify(tr`${readyCount} fonds sur ${scenesWithBg.length} sont chargés.`);
   }
 }
 
@@ -2415,8 +2437,8 @@ function showMapTooltip(token, clientX, clientY) {
   if (!tooltip || !mapContainer) return;
 
   document.getElementById('tooltip-token-icon').innerHTML = Icons.html(token.icon || 'pawn');
-  document.getElementById('tooltip-token-name').textContent = token.name || 'Pion';
-  document.getElementById('tooltip-token-type').textContent = token.type === 'monster' ? 'Monstre ou PNJ' : 'Héros';
+  document.getElementById('tooltip-token-name').textContent = token.name || tr('Pion');
+  document.getElementById('tooltip-token-type').textContent = token.type === 'monster' ? tr('Monstre ou PNJ') : tr('Héros');
 
   const hasHp = typeof token.hp === 'number' && typeof token.maxHp === 'number' && token.maxHp > 0;
   document.getElementById('tooltip-token-hp-container').classList.toggle('hidden', !hasHp);
@@ -2429,7 +2451,7 @@ function showMapTooltip(token, clientX, clientY) {
   const conditions = getTokenConditions(token);
   document.getElementById('tooltip-token-conditions-container').classList.toggle('hidden', !conditions.length);
   document.getElementById('tooltip-token-conditions-list').textContent = conditions
-    .map((c) => `${c.name}${typeof c.duration === 'number' ? ` (${c.duration} tours)` : ''}`).join(', ');
+    .map((c) => `${c.name}${typeof c.duration === 'number' ? tr` (${c.duration} tours)` : ''}`).join(', ');
 
   tooltip.classList.remove('hidden');
   const frame = mapContainer.getBoundingClientRect();
@@ -2489,10 +2511,10 @@ function setMapTool(toolName) {
 function updateFogNotice() {
   const notice = document.getElementById('hud-fog-drawing-notice');
   if (!notice) return;
-  const verb = fogHides ? 'masquer' : 'révéler';
+  const verb = fogHides ? tr('masquer') : tr('révéler');
   notice.textContent = mapActiveTool === 'fog-poly'
-    ? `Cliquez chaque sommet de la zone à ${verb}. Entrée ou double-clic pour finir, Échap pour annuler.`
-    : `Glissez sur la carte pour ${verb} une zone.`;
+    ? tr`Cliquez chaque sommet de la zone à ${verb}. Entrée ou double-clic pour finir, Échap pour annuler.`
+    : tr`Glissez sur la carte pour ${verb} une zone.`;
   notice.classList.toggle('hidden', !(mapActiveTool.startsWith('fog-') && CURRENT_ROLE === 'mj'));
 }
 
@@ -2511,7 +2533,7 @@ function setFogHides(hides) {
 function sendFogArea(area) {
   if (CURRENT_ROLE !== 'mj' || !CURRENT_ROOM) return;
   socket.emit(fogHides ? 'map:hide_fog' : 'map:reveal_fog', { area }, (res) => {
-    if (!res?.success) notify(res?.error || 'Le brouillard n’a pas pu être modifié.');
+    if (!res?.success) notify(res?.error || tr('Le brouillard n’a pas pu être modifié.'));
   });
 }
 
@@ -2591,14 +2613,14 @@ function initDropdowns() {
 function updateMapSettingsUI() {
   const isNight = tacticalMapState.lightingMode === 'night';
   const setText = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
-  setText('hud-fog-status', tacticalMapState.fogEnabled ? 'Brouillard' : 'Sans brouillard');
-  setText('hud-lighting-status', isNight ? 'Nuit' : 'Jour');
-  setText('label-day-night-btn', isNight ? 'Passer au jour' : 'Passer à la nuit');
+  setText('hud-fog-status', tacticalMapState.fogEnabled ? tr('Brouillard') : tr('Sans brouillard'));
+  setText('hud-lighting-status', isNight ? tr('Nuit') : tr('Jour'));
+  setText('label-day-night-btn', isNight ? tr('Passer au jour') : tr('Passer à la nuit'));
 
   const myToken = getMyPlayerToken();
   document.getElementById('hud-no-token')?.classList.toggle('hidden', CURRENT_ROLE !== 'player' || !getMyCharacter()?.created || Boolean(myToken));
   const hasTorch = Boolean(myToken?.hasTorch);
-  setText('torch-status-text', CURRENT_ROLE === 'mj' ? 'Torche du pion survolé' : hasTorch ? 'Éteindre ma torche' : 'Allumer ma torche');
+  setText('torch-status-text', CURRENT_ROLE === 'mj' ? tr('Torche du pion survolé') : hasTorch ? tr('Éteindre ma torche') : tr('Allumer ma torche'));
   const torchBtn = document.getElementById('btn-toggle-my-torch');
   torchBtn?.classList.toggle('is-active', hasTorch);
   torchBtn?.setAttribute('aria-pressed', String(hasTorch));
@@ -2655,7 +2677,7 @@ function initTacticalMapUI() {
   if (btnResetFog) {
     btnResetFog.addEventListener('click', () => {
       if (CURRENT_ROLE !== 'mj' || !CURRENT_ROOM) return;
-      if (confirm('Recouvrir toute la carte de brouillard pour les joueurs ?')) {
+      if (confirm(tr('Recouvrir toute la carte de brouillard pour les joueurs ?'))) {
         socket.emit('map:reset_fog', {});
       }
     });
@@ -2666,7 +2688,7 @@ function initTacticalMapUI() {
   if (btnClearWalls) {
     btnClearWalls.addEventListener('click', () => {
       if (CURRENT_ROLE !== 'mj' || !CURRENT_ROOM) return;
-      if (confirm('Retirer tous les murs de la carte ?')) {
+      if (confirm(tr('Retirer tous les murs de la carte ?'))) {
         socket.emit('map:clear_walls', { roomId: CURRENT_ROOM, role: CURRENT_ROLE }, (res) => {
           if (res?.success) {
             tacticalMapState.walls = [];
@@ -2699,7 +2721,7 @@ function initTacticalMapUI() {
   if (btnClearLights) {
     btnClearLights.addEventListener('click', () => {
       if (CURRENT_ROLE !== 'mj' || !CURRENT_ROOM) return;
-      if (confirm('Retirer tous les braseros de la carte ?')) {
+      if (confirm(tr('Retirer tous les braseros de la carte ?'))) {
         socket.emit('map:clear_lights', { roomId: CURRENT_ROOM, role: CURRENT_ROLE }, (res) => {
           if (res?.success) {
             tacticalMapState.lights = [];
@@ -2720,9 +2742,9 @@ function initTacticalMapUI() {
       }
       if (!targetToken) {
         if (CURRENT_ROLE === 'mj') {
-          notify('Survolez un pion, puis appuyez sur T pour sa torche.');
+          notify(tr('Survolez un pion, puis appuyez sur T pour sa torche.'));
         } else {
-          notify('Votre pion n’est pas sur la carte.');
+          notify(tr('Votre pion n’est pas sur la carte.'));
         }
         return;
       }
@@ -2785,7 +2807,7 @@ function initTacticalMapUI() {
  */
 function initChalkUI() {
   const chalkBar = document.getElementById('chalk-settings-bar');
-  const authorName = () => CURRENT_USER_NAME || (CURRENT_ROLE === 'mj' ? 'Maître du Jeu' : 'Aventurier');
+  const authorName = () => CURRENT_USER_NAME || (CURRENT_ROLE === 'mj' ? tr('Maître du Jeu') : tr('Aventurier'));
 
   // Un clic sur la palette ne doit rien tracer sur la carte
   ['pointerdown', 'mousedown', 'click'].forEach((type) => chalkBar?.addEventListener(type, (e) => e.stopPropagation()));
@@ -2821,7 +2843,7 @@ function initChalkUI() {
   });
 
   document.getElementById('btn-clear-all-chalk')?.addEventListener('click', () => {
-    if (!CURRENT_ROOM || !confirm('Effacer tous les traits de craie de la carte ?')) return;
+    if (!CURRENT_ROOM || !confirm(tr('Effacer tous les traits de craie de la carte ?'))) return;
     socket.emit('draw:clear', { roomId: CURRENT_ROOM, all: true, role: CURRENT_ROLE }, (res) => {
       if (!res?.success) return;
       tacticalMapState.drawings = [];
@@ -2842,13 +2864,13 @@ function openPropDetailModal(prop) {
   if (iconEl) iconEl.innerHTML = Icons.html(prop.icon || '[■]');
 
   const nameEl = document.getElementById('prop-detail-name');
-  if (nameEl) nameEl.textContent = prop.name || 'Objet sans nom';
+  if (nameEl) nameEl.textContent = tr.given(prop.name) || tr('Objet sans nom');
 
   const stateEl = document.getElementById('prop-detail-state');
-  if (stateEl) stateEl.textContent = prop.stateLabel || 'Intact';
+  if (stateEl) stateEl.textContent = tr.given(prop.stateLabel) || tr('Intact');
 
   const descEl = document.getElementById('prop-detail-desc');
-  if (descEl) descEl.textContent = prop.description || 'Aucune description disponible.';
+  if (descEl) descEl.textContent = prop.description || tr('Aucune description disponible.');
 
   // Image d'illustration
   const imgBox = document.getElementById('prop-detail-img-box');
@@ -2870,7 +2892,7 @@ function openPropDetailModal(prop) {
     if (docText) {
       let content = prop.revealedDoc;
       if (!prop.isDocRevealed && CURRENT_ROLE === 'mj') {
-        content += '\n\nLes joueurs ne voient pas encore ce document.';
+        content += tr('\n\nLes joueurs ne voient pas encore ce document.');
       }
       docText.textContent = content;
     }
@@ -2897,7 +2919,7 @@ function openPropDetailModal(prop) {
     if (mjActionsBox) mjActionsBox.classList.remove('hidden');
     if (btnToggleReveal) {
       btnToggleReveal.classList.toggle('hidden', !hasDoc);
-      btnToggleReveal.textContent = prop.isDocRevealed ? 'Cacher le document' : 'Montrer le document';
+      btnToggleReveal.textContent = prop.isDocRevealed ? tr('Cacher le document') : tr('Montrer le document');
     }
     if (btnTriggerDoor) {
       if (prop.linkedDoorId) {
@@ -2927,7 +2949,7 @@ function openPropEditModal(prop = null, defaultCoords = null) {
 
   const modalTitle = document.getElementById('prop-edit-modal-title');
   if (modalTitle) {
-    modalTitle.textContent = prop ? `Modifier ${prop.name || 'l’objet'}` : 'Nouvel objet ou PNJ';
+    modalTitle.textContent = prop ? tr`Modifier ${prop.name || tr('l’objet')}` : tr('Nouvel objet ou PNJ');
   }
 
   const btnDelete = document.getElementById('btn-prop-delete-edit');
@@ -2939,7 +2961,7 @@ function openPropEditModal(prop = null, defaultCoords = null) {
   if (nameInput) nameInput.value = prop?.name || '';
 
   const stateInput = document.getElementById('prop-edit-state');
-  if (stateInput) stateInput.value = prop?.stateLabel || 'Intact';
+  if (stateInput) stateInput.value = prop?.stateLabel || tr('Intact');
 
   const iconSelect = document.getElementById('prop-edit-icon');
   if (iconSelect) iconSelect.value = prop?.icon || '[■]';
@@ -2979,14 +3001,14 @@ function openPropEditModal(prop = null, defaultCoords = null) {
   // Remplissage du menu déroulant des portes
   const doorSelect = document.getElementById('prop-edit-door-select');
   if (doorSelect) {
-    doorSelect.innerHTML = '<option value="">Aucune</option>';
+    doorSelect.innerHTML = `<option value="">${tr`Aucune`}</option>`;
     const doors = (tacticalMapState.walls || []).filter((w) => w.wallType === 'door');
     doors.forEach((d) => {
       const opt = document.createElement('option');
       opt.value = d.id;
-      const status = d.isOpen ? 'ouverte' : 'fermée';
-      const locked = d.isLocked ? ', verrouillée' : '';
-      opt.textContent = `Porte ${doors.indexOf(d) + 1}, ${status}${locked}`;
+      const status = d.isOpen ? tr('ouverte') : tr('fermée');
+      const locked = d.isLocked ? tr(', verrouillée') : '';
+      opt.textContent = tr`Porte ${doors.indexOf(d) + 1}, ${status}${locked}`;
       doorSelect.appendChild(opt);
     });
     doorSelect.value = prop?.linkedDoorId || '';
@@ -3061,12 +3083,12 @@ function initPropsUI() {
             if (prevImg) prevImg.src = data.url;
             if (prevBox) prevBox.classList.remove('hidden');
           } else {
-            notify('Erreur lors de l\'envoi de l\'image.');
+            notify(tr('Erreur lors de l\'envoi de l\'image.'));
           }
         })
         .catch((err) => {
           console.error('Erreur envoi image objet:', err);
-          notify('Erreur réseau lors de l\'envoi de l\'image.');
+          notify(tr('Erreur réseau lors de l\'envoi de l\'image.'));
         });
     });
   }
@@ -3098,8 +3120,8 @@ function initPropsUI() {
     btnSaveEdit.addEventListener('click', () => {
       if (CURRENT_ROLE !== 'mj' || !CURRENT_ROOM) return;
 
-      const name = document.getElementById('prop-edit-name')?.value.trim() || 'Élément Interactif';
-      const stateLabel = document.getElementById('prop-edit-state')?.value.trim() || 'Intact';
+      const name = document.getElementById('prop-edit-name')?.value.trim() || tr('Élément Interactif');
+      const stateLabel = document.getElementById('prop-edit-state')?.value.trim() || tr('Intact');
       const icon = document.getElementById('prop-edit-icon')?.value || '[■]';
       const size = parseInt(document.getElementById('prop-edit-size')?.value, 10) || 44;
       const imageUrl = document.getElementById('prop-edit-img-url')?.value.trim() || '';
@@ -3166,7 +3188,7 @@ function initPropsUI() {
   if (btnDeleteEdit) {
     btnDeleteEdit.addEventListener('click', () => {
       if (!selectedPropForEdit || !CURRENT_ROOM || CURRENT_ROLE !== 'mj') return;
-      if (confirm(`Supprimer ${selectedPropForEdit.name || 'cet objet'} ?`)) {
+      if (confirm(tr`Supprimer ${selectedPropForEdit.name || tr('cet objet')} ?`)) {
         socket.emit('prop:remove', {
           roomId: CURRENT_ROOM,
           propId: selectedPropForEdit.id,
@@ -3222,13 +3244,13 @@ function initPropsUI() {
   if (btnExportClue) {
     btnExportClue.addEventListener('click', () => {
       if (!selectedPropForDetail || !CURRENT_ROOM || CURRENT_ROLE !== 'mj') return;
-      const author = CURRENT_USER_NAME || 'Maître du Jeu';
+      const author = CURRENT_USER_NAME || tr('Maître du Jeu');
       socket.emit('prop:export_investigation', {
         roomId: CURRENT_ROOM,
         propId: selectedPropForDetail.id,
         authorName: author
       });
-      notify(`${selectedPropForDetail.name || 'L’objet'} est ajouté à l’enquête.`);
+      notify(tr`${selectedPropForDetail.name || tr('L’objet')} est ajouté à l’enquête.`);
     });
   }
 
@@ -3239,18 +3261,18 @@ function initPropsUI() {
   const sendPropAction = () => {
     const text = actionInput?.value.trim();
     if (!text || !CURRENT_ROOM) return;
-    const author = CURRENT_USER_NAME || (CURRENT_ROLE === 'mj' ? 'Le Maître du Jeu' : 'Un aventurier');
-    const propName = selectedPropForDetail?.name || 'un élément de décor';
+    const author = CURRENT_USER_NAME || (CURRENT_ROLE === 'mj' ? tr('Le Maître du Jeu') : tr('Un aventurier'));
+    const propName = selectedPropForDetail?.name || tr('un élément de décor');
 
     socket.emit('chat:message', {
       roomId: CURRENT_ROOM,
       sender: author,
-      text: `${propName} : ${text}`,
+      text: tr`${propName} : ${text}`,
       role: CURRENT_ROLE
     });
 
     if (actionInput) actionInput.value = '';
-    notify(`Envoyé à la table.`);
+    notify(tr`Envoyé à la table.`);
   };
 
   if (btnSendAction) btnSendAction.addEventListener('click', sendPropAction);
@@ -3327,7 +3349,7 @@ function initMonsterModalUI() {
     const color = colorInput?.value || '#dc2626';
 
     if (!name) {
-      notify('Donnez un nom à la créature.');
+      notify(tr('Donnez un nom à la créature.'));
       return;
     }
 
@@ -3335,7 +3357,7 @@ function initMonsterModalUI() {
     const imageFile = document.getElementById('monster-image-input')?.files[0];
     if (imageFile) {
       try { imageUrl = await uploadImage(imageFile); }
-      catch (err) { notify(`Image refusée : ${err.message}`); return; }
+      catch (err) { notify(tr`Image refusée : ${err.message}`); return; }
     }
 
     // Spawn du monstre au centre de la vue courante
@@ -3363,7 +3385,7 @@ function initMonsterModalUI() {
         closeModal();
         formAdd.reset();
       } else {
-        notify(`Erreur : ${res?.error || 'le monstre n’a pas été placé'}`);
+        notify(tr`Erreur : ${res?.error || tr('le monstre n’a pas été placé')}`);
       }
     });
   });
@@ -3392,7 +3414,7 @@ function initMapBgModalUI() {
     modalMapBg.classList.remove('hidden');
     if (urlInput) urlInput.value = tacticalMapState.backgroundUrl || '';
     selectedMapFile = null;
-    if (labelFileName) labelFileName.textContent = 'Choisir une image';
+    if (labelFileName) labelFileName.textContent = tr('Choisir une image');
   };
 
   const closeModal = () => {
@@ -3436,7 +3458,7 @@ function initMapBgModalUI() {
       if (!CURRENT_ROOM || CURRENT_ROLE !== 'mj') return;
 
       if (selectedMapFile) {
-        btnApply.textContent = 'Envoi de l\'image...';
+        btnApply.textContent = tr('Envoi de l\'image...');
         btnApply.disabled = true;
 
         try {
@@ -3450,7 +3472,7 @@ function initMapBgModalUI() {
           const data = await response.json();
 
           if (!data.success || !data.url) {
-            throw new Error(data.error || 'Erreur lors de l\'upload');
+            throw new Error(tr.server(data.error) || tr('Erreur lors de l\'upload'));
           }
 
           socket.emit('map:set_background', {
@@ -3458,14 +3480,14 @@ function initMapBgModalUI() {
             backgroundUrl: data.url,
             role: CURRENT_ROLE
           }, (res) => {
-            btnApply.textContent = 'Utiliser ce fond';
+            btnApply.textContent = tr('Utiliser ce fond');
             btnApply.disabled = false;
             if (res?.success) closeModal();
           });
         } catch (err) {
           console.error('[Battlemap Upload Error]', err);
-          notify(`Erreur d'upload : ${err.message}`);
-          btnApply.textContent = 'Utiliser ce fond';
+          notify(tr`Erreur d'upload : ${err.message}`);
+          btnApply.textContent = tr('Utiliser ce fond');
           btnApply.disabled = false;
         }
       } else {
@@ -3570,8 +3592,8 @@ function renderPartyList() {
     return `
       <div class="party-row${mySlots.length === 1 && Number(char.slot) === myAssignedSlot ? ' is-only-hero' : ''}${isTurn ? ' is-turn' : ''}${played ? ' is-played' : ''}" style="--hero: ${escapeHtml(char.color || '#14242e')}"${isTurn ? ' aria-current="true"' : ''}>
         ${Icons.html(char.classIcon || char.raceIcon || 'pawn')}
-        ${mine ? `<button type="button" class="party-pick" data-play-hero="${char.slot}" aria-pressed="${played}" title="${played ? 'Le héros que vous jouez' : 'Jouer ce héros'}">${name}</button>` : `<strong>${name}</strong>`}
-        ${char.maxHp > 0 ? `<span>${char.hp} / ${char.maxHp} PV</span>
+        ${mine ? `<button type="button" class="party-pick" data-play-hero="${char.slot}" aria-pressed="${played}" title="${played ? tr('Le héros que vous jouez') : tr('Jouer ce héros')}">${name}</button>` : `<strong>${name}</strong>`}
+        ${char.maxHp > 0 ? `<span>${tr`${char.hp} / ${char.maxHp} PV`}</span>
         <div class="gauge"><div style="width: ${percent}%"></div></div>` : ''}
       </div>`;
   }).join('');
@@ -3579,12 +3601,12 @@ function renderPartyList() {
 
 function updateTurnDisplay(currentTurn) {
   const setText = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
-  setText('turn-active-name', currentTurn?.name || 'Exploration libre');
-  setText('turn-round-badge', `Manche ${tacticalMapState.turnRound || currentTurn?.round || 1}`);
+  setText('turn-active-name', currentTurn?.name || tr('Exploration libre'));
+  setText('turn-round-badge', tr`Manche ${tacticalMapState.turnRound || currentTurn?.round || 1}`);
   document.getElementById('turn-round-badge')?.classList.toggle('hidden', !currentTurn?.name);
 
   const hasRoll = typeof currentTurn?.roll === 'number';
-  setText('turn-d20-badge', hasRoll ? `Initiative ${currentTurn.roll}` : '');
+  setText('turn-d20-badge', hasRoll ? tr`Initiative ${currentTurn.roll}` : '');
   document.getElementById('turn-d20-badge')?.classList.toggle('hidden', !hasRoll);
 
   const isMyTurn = CURRENT_ROLE === 'player' && mySlots.includes(currentTurn?.slot);
@@ -3718,7 +3740,7 @@ function initPlayerTokensModalUI() {
 
     if (allChars.length === 0) {
       listContainer.innerHTML = `
-        <p class="empty">Aucun joueur n’a encore créé son héros.</p>
+        <p class="empty">${tr`Aucun joueur n’a encore créé son héros.`}</p>
       `;
       return;
     }
@@ -3734,9 +3756,9 @@ function initPlayerTokensModalUI() {
 
       row.innerHTML = `
         <span class="row-pawn">${Icons.html(char.classIcon || char.raceIcon || 'pawn')}</span>
-        <div class="row-main"><b>${escapeHtml(char.name)}</b><small>${escapeHtml([char.race, char.class].filter(Boolean).join(', '))}${isOnMap ? ', sur la carte' : ''}</small></div>
-        ${isOnMap ? `<button type="button" data-slot="${char.slot}" class="btn btn-s btn-despawn-single">Retirer</button>` : ''}
-        <button type="button" data-slot="${char.slot}" class="btn btn-s btn-spawn-single">${isOnMap ? 'Amener ici' : 'Placer'}</button>`;
+        <div class="row-main"><b>${escapeHtml(char.name)}</b><small>${escapeHtml([char.race, char.class].filter(Boolean).map(tr.given).join(', '))}${isOnMap ? tr(', sur la carte') : ''}</small></div>
+        ${isOnMap ? `<button type="button" data-slot="${char.slot}" class="btn btn-s btn-despawn-single">${tr`Retirer`}</button>` : ''}
+        <button type="button" data-slot="${char.slot}" class="btn btn-s btn-spawn-single">${isOnMap ? tr('Amener ici') : tr('Placer')}</button>`;
 
       listContainer.appendChild(row);
     });
@@ -3762,7 +3784,7 @@ function initPlayerTokensModalUI() {
             renderPlayerList();
             requestMapRender();
           } else {
-            notify(`Erreur : ${res?.error || 'le pion n’a pas été placé'}`);
+            notify(tr`Erreur : ${res?.error || tr('le pion n’a pas été placé')}`);
           }
         });
       });
@@ -3819,7 +3841,7 @@ function initPlayerTokensModalUI() {
           closeModal();
           requestMapRender();
         } else {
-          notify(`Erreur : ${res?.error || 'le pion n’a pas été placé'}`);
+          notify(tr`Erreur : ${res?.error || tr('le pion n’a pas été placé')}`);
         }
       });
     });
@@ -3842,8 +3864,8 @@ function refreshConditionsModalUI() {
 
   const tokens = tacticalMapState.tokens || [];
   if (tokens.length === 0) {
-    select.innerHTML = '<option value="">Aucun pion sur le terrain</option>';
-    activeList.innerHTML = '<p class="hint">Aucun pion sur la carte.</p>';
+    select.innerHTML = `<option value="">${tr`Aucun pion sur le terrain`}</option>`;
+    activeList.innerHTML = `<p class="hint">${tr`Aucun pion sur la carte.`}</p>`;
     grid.innerHTML = '';
     return;
   }
@@ -3860,7 +3882,7 @@ function refreshConditionsModalUI() {
 
   select.innerHTML = tokens.map((t) => {
     const isSel = t.id === selectedConditionTokenId ? 'selected' : '';
-    return `<option value="${t.id}" ${isSel}>${escapeHtml(t.name || 'Pion')}${t.type === 'monster' ? ' (monstre)' : ''}</option>`;
+    return `<option value="${t.id}" ${isSel}>${escapeHtml(t.name || tr('Pion'))}${t.type === 'monster' ? tr(' (monstre)') : ''}</option>`;
   }).join('');
 
   if (CURRENT_ROLE !== 'mj') {
@@ -3875,14 +3897,14 @@ function refreshConditionsModalUI() {
   // 1. Conditions actives
   const activeConds = getTokenConditions(currentToken);
   if (activeConds.length === 0) {
-    activeList.innerHTML = '<p class="hint">Aucun état.</p>';
+    activeList.innerHTML = `<p class="hint">${tr`Aucun état.`}</p>`;
   } else {
     activeList.innerHTML = activeConds.map((c) => {
       return `
         <div class="row">
           ${Icons.html(conditionIcon(c))}
-          <div class="row-main"><b>${escapeHtml(c.name)}</b><small>${typeof c.duration === 'number' ? `${c.duration} ${c.duration > 1 ? 'tours' : 'tour'}` : 'Sans limite'}</small></div>
-          <button type="button" data-remove-condition="${c.id}" class="btn btn-s btn-remove-cond">Retirer</button>
+          <div class="row-main"><b>${escapeHtml(c.name)}</b><small>${typeof c.duration === 'number' ? `${c.duration} ${c.duration > 1 ? tr('tours') : tr('tour')}` : tr('Sans limite')}</small></div>
+          <button type="button" data-remove-condition="${c.id}" class="btn btn-s btn-remove-cond">${tr`Retirer`}</button>
         </div>`;
     }).join('');
 
@@ -3907,7 +3929,7 @@ function refreshConditionsModalUI() {
       <div class="row">
         ${Icons.html(conditionIcon(def))}
         <div class="row-main"><b>${escapeHtml(def.name)}</b><small>${escapeHtml(def.desc)}</small></div>
-        <button type="button" data-apply-condition="${def.id}" class="btn btn-s btn-apply-cond">${isAlreadyActive ? 'Prolonger' : 'Ajouter'}</button>
+        <button type="button" data-apply-condition="${def.id}" class="btn btn-s btn-apply-cond">${isAlreadyActive ? tr('Prolonger') : tr('Ajouter')}</button>
       </div>`;
   }).join('');
 
@@ -3997,7 +4019,7 @@ function refreshTrapsModalUI() {
 
   if (traps.length === 0) {
     list.innerHTML = `
-      <p class="empty">Aucun piège sur cette carte.</p>
+      <p class="empty">${tr`Aucun piège sur cette carte.`}</p>
     `;
     return;
   }
@@ -4006,16 +4028,16 @@ function refreshTrapsModalUI() {
     const isPassage = trap.subType === 'secret_passage';
     const row = document.createElement('div');
     row.className = 'row';
-    const status = trap.triggered ? 'déclenché' : trap.disarmed ? 'désamorcé' : trap.revealed ? 'révélé' : 'caché';
-    const effect = isPassage ? '' : `, ${trap.damage || 0} dégâts${trap.condition ? `, ${(RPG_CONDITIONS_CATALOGUE.find((c) => c.id === trap.condition)?.name || escapeHtml(String(trap.condition))).toLowerCase()}` : ''}`;
+    const status = trap.triggered ? tr('déclenché') : trap.disarmed ? tr('désamorcé') : trap.revealed ? tr('révélé') : tr('caché');
+    const effect = isPassage ? '' : tr`, ${trap.damage || 0} dégâts${trap.condition ? `, ${(RPG_CONDITIONS_CATALOGUE.find((c) => c.id === trap.condition)?.name || escapeHtml(String(trap.condition))).toLowerCase()}` : ''}`;
     row.innerHTML = `
       ${Icons.html(TRAP_ICONS[trap.subType] || 'trap')}
-      <div class="row-main"><b>${escapeHtml(trap.label || `Piège ${index + 1}`)}</b><small>${status}${effect}</small></div>
-      <label class="inline">DD <input type="number" min="5" max="30" value="${trap.dc || 12}" data-trap-id="${trap.id}" class="input input-s trap-dc-input"></label>
-      ${isPassage ? '' : `<button type="button" data-action="toggle-disarm" data-trap-id="${trap.id}" class="btn btn-s">${trap.disarmed ? 'Réarmer' : 'Désamorcer'}</button>`}
-      <button type="button" data-action="toggle-reveal" data-trap-id="${trap.id}" class="btn btn-s">${trap.revealed ? 'Cacher' : 'Révéler'}</button>
-      <button type="button" data-action="edit" class="btn btn-s">Régler</button>
-      <button type="button" data-action="delete" data-trap-id="${trap.id}" class="btn-icon" aria-label="Retirer ce piège" title="Retirer">${Icons.html('trash')}</button>`;
+      <div class="row-main"><b>${escapeHtml(tr.given(trap.label) || tr`Piège ${index + 1}`)}</b><small>${status}${effect}</small></div>
+      <label class="inline">${tr`DD`} <input type="number" min="5" max="30" value="${trap.dc || 12}" data-trap-id="${trap.id}" class="input input-s trap-dc-input"></label>
+      ${isPassage ? '' : `<button type="button" data-action="toggle-disarm" data-trap-id="${trap.id}" class="btn btn-s">${trap.disarmed ? tr('Réarmer') : tr('Désamorcer')}</button>`}
+      <button type="button" data-action="toggle-reveal" data-trap-id="${trap.id}" class="btn btn-s">${trap.revealed ? tr('Cacher') : tr('Révéler')}</button>
+      <button type="button" data-action="edit" class="btn btn-s">${tr`Régler`}</button>
+      <button type="button" data-action="delete" data-trap-id="${trap.id}" class="btn-icon" aria-label="${tr`Retirer ce piège`}" title="${tr`Retirer`}">${Icons.html('trash')}</button>`;
 
     const dcInput = row.querySelector('.trap-dc-input');
     if (dcInput) {
@@ -4048,7 +4070,7 @@ function refreshTrapsModalUI() {
           socket.emit('map:reveal_trap', {
             roomId: CURRENT_ROOM,
             trapId: trap.id,
-            characterName: 'Maître du Jeu',
+            characterName: tr('Maître du Jeu'),
             score: trap.dc || 12,
             dc: trap.dc || 12
           });
@@ -4096,7 +4118,7 @@ function initTrapsModalUI() {
   if (btnClearAll) {
     btnClearAll.addEventListener('click', () => {
       if (!CURRENT_ROOM || CURRENT_ROLE !== 'mj') return;
-      if (confirm('Retirer tous les pièges de la carte ?')) {
+      if (confirm(tr('Retirer tous les pièges de la carte ?'))) {
         socket.emit('map:clear_traps', { roomId: CURRENT_ROOM, role: CURRENT_ROLE });
       }
     });
@@ -4105,7 +4127,7 @@ function initTrapsModalUI() {
   if (btnClearTraps) {
     btnClearTraps.addEventListener('click', () => {
       if (!CURRENT_ROOM || CURRENT_ROLE !== 'mj') return;
-      if (confirm('Retirer tous les pièges de la carte ?')) {
+      if (confirm(tr('Retirer tous les pièges de la carte ?'))) {
         socket.emit('map:clear_traps', { roomId: CURRENT_ROOM, role: CURRENT_ROLE });
       }
     });
@@ -4114,7 +4136,7 @@ function initTrapsModalUI() {
   if (btnClearZones) {
     btnClearZones.addEventListener('click', () => {
       if (!CURRENT_ROOM || CURRENT_ROLE !== 'mj') return;
-      if (confirm('Retirer toutes les zones de la carte ?')) {
+      if (confirm(tr('Retirer toutes les zones de la carte ?'))) {
         socket.emit('map:clear_zones', { roomId: CURRENT_ROOM, role: CURRENT_ROLE });
       }
     });
@@ -4145,13 +4167,13 @@ function refreshSceneManagerModalUI() {
           const cached = preloadedScenesCache.get(s.id);
           if (cached && cached.loaded && cached.img?.complete) readyCount++;
         });
-        badge.textContent = `${readyCount}/${scenesWithBg.length} chargés`;
+        badge.textContent = tr`${readyCount}/${scenesWithBg.length} chargés`;
       }
     }
 
     if (!Array.isArray(scenes) || scenes.length === 0) {
       list.innerHTML = `
-        <p class="empty">Aucune scène.</p>
+        <p class="empty">${tr`Aucune scène.`}</p>
       `;
       return;
     }
@@ -4165,18 +4187,18 @@ function refreshSceneManagerModalUI() {
       row.className = `row${isActive ? ' is-current' : ''}`;
       const hasBg = Boolean(s.backgroundUrl);
       const cached = preloadedScenesCache.get(s.id);
-      const count = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
-      const facts = [count(s.tokenCount ?? 0, 'pion'), count(s.teleporterCount ?? 0, 'passage'), s.lightingMode === 'night' ? 'nuit' : 'jour'];
-      if (hasBg && !(cached?.loaded && cached.img?.complete)) facts.push('fond non chargé');
+      const count = tr.count;
+      const facts = [count(s.tokenCount ?? 0, 'pion'), count(s.teleporterCount ?? 0, 'passage'), s.lightingMode === 'night' ? tr('nuit') : tr('jour')];
+      if (hasBg && !(cached?.loaded && cached.img?.complete)) facts.push(tr('fond non chargé'));
 
       row.innerHTML = `
         ${hasBg ? `<img src="${escapeHtml(s.backgroundUrl)}" alt="">` : '<span class="row-grid"></span>'}
-        <div class="row-main"><b>${escapeHtml(s.name || 'Scène sans nom')}</b><small>${isActive ? 'Scène en cours, ' : ''}${facts.join(', ')}</small></div>
-        <button type="button" data-action="mood" class="btn btn-s">Ambiance</button>
-        ${isActive ? '' : `<button type="button" data-action="switch" data-scene-id="${s.id}" class="btn btn-s btn-primary">Ouvrir</button>`}
-        <button type="button" data-action="pick-bg" data-scene-id="${s.id}" class="btn btn-s">${hasBg ? 'Changer le fond' : 'Ajouter un fond'}</button>
-        ${hasBg ? `<button type="button" data-action="clear-bg" data-scene-id="${s.id}" class="btn btn-s">Retirer le fond</button>` : ''}
-        ${!isActive && scenes.length > 1 ? `<button type="button" data-action="delete" data-scene-id="${s.id}" class="btn-icon" aria-label="Supprimer cette scène" title="Supprimer">${Icons.html('trash')}</button>` : ''}`;
+        <div class="row-main"><b>${escapeHtml(tr.given(s.name) || tr('Scène sans nom'))}</b><small>${isActive ? tr('Scène en cours, ') : ''}${facts.join(', ')}</small></div>
+        <button type="button" data-action="mood" class="btn btn-s">${tr`Ambiance`}</button>
+        ${isActive ? '' : `<button type="button" data-action="switch" data-scene-id="${s.id}" class="btn btn-s btn-primary">${tr`Ouvrir`}</button>`}
+        <button type="button" data-action="pick-bg" data-scene-id="${s.id}" class="btn btn-s">${hasBg ? tr('Changer le fond') : tr('Ajouter un fond')}</button>
+        ${hasBg ? `<button type="button" data-action="clear-bg" data-scene-id="${s.id}" class="btn btn-s">${tr`Retirer le fond`}</button>` : ''}
+        ${!isActive && scenes.length > 1 ? `<button type="button" data-action="delete" data-scene-id="${s.id}" class="btn-icon" aria-label="${tr`Supprimer cette scène`}" title="${tr`Supprimer`}">${Icons.html('trash')}</button>` : ''}`;
 
       row.querySelector('[data-action="mood"]').addEventListener('click', () => window.sceneMoodUI(s.id));
       const btnSwitch = row.querySelector('[data-action="switch"]');
@@ -4211,7 +4233,7 @@ function refreshSceneManagerModalUI() {
       if (btnClearBg) {
         btnClearBg.addEventListener('click', () => {
           if (!CURRENT_ROOM || CURRENT_ROLE !== 'mj') return;
-          if (confirm(`Retirer le fond de ${s.name || 'cette scène'} ?`)) {
+          if (confirm(tr`Retirer le fond de ${tr.given(s.name) || tr('cette scène')} ?`)) {
             socket.emit('scene:update', {
               roomId: CURRENT_ROOM,
               role: CURRENT_ROLE,
@@ -4229,7 +4251,7 @@ function refreshSceneManagerModalUI() {
       if (btnDelete) {
         btnDelete.addEventListener('click', () => {
           if (!CURRENT_ROOM || CURRENT_ROLE !== 'mj') return;
-          if (confirm(`Supprimer définitivement ${s.name || 'cette scène'} ?`)) {
+          if (confirm(tr`Supprimer définitivement ${tr.given(s.name) || tr('cette scène')} ?`)) {
             socket.emit('scene:delete', {
               roomId: CURRENT_ROOM,
               role: CURRENT_ROLE,
@@ -4278,13 +4300,13 @@ function openTeleportConfigModal(x, y) {
     if (scenes.length === 0) {
       const opt = document.createElement('option');
       opt.value = activeId;
-      opt.textContent = tacticalMapState.sceneName || 'Scène Principale';
+      opt.textContent = tr.given(tacticalMapState.sceneName) || tr('Scène Principale');
       select.appendChild(opt);
     } else {
       scenes.forEach((s) => {
         const opt = document.createElement('option');
         opt.value = s.id;
-        opt.textContent = `${s.name || s.id} ${s.id === activeId ? '(en cours)' : ''}`;
+        opt.textContent = `${tr.given(s.name) || s.id} ${s.id === activeId ? tr('(en cours)') : ''}`;
         if (s.id !== activeId) {
           opt.selected = true;
         }
@@ -4295,7 +4317,7 @@ function openTeleportConfigModal(x, y) {
 
   const nameInput = document.getElementById('teleport-input-name');
   if (nameInput) {
-    nameInput.value = 'Escalier';
+    nameInput.value = tr('Escalier');
   }
 
   const targetXInput = document.getElementById('teleport-input-target-x');
@@ -4359,7 +4381,7 @@ function initTeleportConfigModalUI() {
       const typeSelect = document.getElementById('teleport-input-type');
       const targetSceneSelect = document.getElementById('teleport-input-target-scene');
 
-      const name = nameInput?.value.trim() || 'Point de passage';
+      const name = nameInput?.value.trim() || tr('Point de passage');
       const type = typeSelect?.value || 'stairs_down';
       const targetSceneId = targetSceneSelect?.value || tacticalMapState.activeSceneId;
       const targetX = parseInt(targetXInput?.value, 10) || 500;
@@ -4458,7 +4480,7 @@ function initSceneManagerModalUI() {
       const file = newSceneFileInput.files?.[0];
       if (!file) {
         newSceneSelectedFile = null;
-        if (newSceneFileLabel) newSceneFileLabel.textContent = 'Aucune image, plan quadrillé par défaut';
+        if (newSceneFileLabel) newSceneFileLabel.textContent = tr('Aucune image, plan quadrillé par défaut');
         if (btnClearNewSceneFile) btnClearNewSceneFile.classList.add('hidden');
         if (previewContainer) previewContainer.classList.add('hidden');
         return;
@@ -4486,7 +4508,7 @@ function initSceneManagerModalUI() {
         if (previewSize) {
           const sizeKb = (file.size / 1024).toFixed(1);
           const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
-          previewSize.textContent = file.size > 1024 * 1024 ? `${sizeMb} Mo` : `${sizeKb} Ko`;
+          previewSize.textContent = file.size > 1024 * 1024 ? tr`${sizeMb} Mo` : tr`${sizeKb} Ko`;
         }
         if (previewContainer) previewContainer.classList.remove('hidden');
       };
@@ -4499,7 +4521,7 @@ function initSceneManagerModalUI() {
     btnClearNewSceneFile.addEventListener('click', () => {
       newSceneSelectedFile = null;
       if (newSceneFileInput) newSceneFileInput.value = '';
-      if (newSceneFileLabel) newSceneFileLabel.textContent = 'Aucune image, plan quadrillé par défaut';
+      if (newSceneFileLabel) newSceneFileLabel.textContent = tr('Aucune image, plan quadrillé par défaut');
       btnClearNewSceneFile.classList.add('hidden');
       if (previewContainer) previewContainer.classList.add('hidden');
     });
@@ -4531,11 +4553,11 @@ function initSceneManagerModalUI() {
             refreshSceneManagerModalUI();
           });
         } else {
-          notify('Erreur lors de l\'envoi de l\'image : ' + (uploadData?.message || 'Erreur inconnue'));
+          notify(tr('Erreur lors de l\'envoi de l\'image : ') + (tr.server(uploadData?.message) || tr('Erreur inconnue')));
         }
       } catch (err) {
         console.error('Erreur upload fond scène :', err);
-        notify('Erreur réseau lors de l\'envoi du fichier.');
+        notify(tr('Erreur réseau lors de l\'envoi du fichier.'));
       } finally {
         sceneUpdateBgFileInput.value = '';
         activeSceneIdForBg = null;
@@ -4554,7 +4576,7 @@ function initSceneManagerModalUI() {
 
       const name = nameInput?.value.trim();
       if (!name) {
-        notify('Donnez un nom à la scène.');
+        notify(tr('Donnez un nom à la scène.'));
         return;
       }
 
@@ -4565,7 +4587,7 @@ function initSceneManagerModalUI() {
       // Si un fichier local PC a été sélectionné, on le téléverse au préalable
       if (newSceneSelectedFile) {
         const originalText = btnCreateSubmit.innerHTML;
-        btnCreateSubmit.innerHTML = 'Envoi de l’image';
+        btnCreateSubmit.innerHTML = tr('Envoi de l’image');
         btnCreateSubmit.disabled = true;
 
         try {
@@ -4577,14 +4599,14 @@ function initSceneManagerModalUI() {
           if (uploadData?.success && uploadData.url) {
             backgroundUrl = uploadData.url;
           } else {
-            notify('Erreur lors de l\'envoi de la carte : ' + (uploadData?.message || 'Erreur inconnue'));
+            notify(tr('Erreur lors de l\'envoi de la carte : ') + (tr.server(uploadData?.message) || tr('Erreur inconnue')));
             btnCreateSubmit.innerHTML = originalText;
             btnCreateSubmit.disabled = false;
             return;
           }
         } catch (err) {
           console.error('Erreur envoi carte :', err);
-          notify('Erreur réseau lors de l\'envoi de la carte.');
+          notify(tr('Erreur réseau lors de l\'envoi de la carte.'));
           btnCreateSubmit.innerHTML = originalText;
           btnCreateSubmit.disabled = false;
           return;
@@ -4608,7 +4630,7 @@ function initSceneManagerModalUI() {
           if (nameInput) nameInput.value = '';
           newSceneSelectedFile = null;
           if (newSceneFileInput) newSceneFileInput.value = '';
-          if (newSceneFileLabel) newSceneFileLabel.textContent = 'Aucune image, plan quadrillé par défaut';
+          if (newSceneFileLabel) newSceneFileLabel.textContent = tr('Aucune image, plan quadrillé par défaut');
           if (btnClearNewSceneFile) btnClearNewSceneFile.classList.add('hidden');
           if (previewContainer) previewContainer.classList.add('hidden');
 
@@ -4617,7 +4639,7 @@ function initSceneManagerModalUI() {
           }
           refreshSceneManagerModalUI();
         } else if (res?.error) {
-          notify('Erreur lors de la création de la scène : ' + res.error);
+          notify(tr('Erreur lors de la création de la scène : ') + res.error);
         }
       });
     });
@@ -4690,7 +4712,7 @@ function toggleNearestDoor() {
 
   const doors = (tacticalMapState.walls || []).filter((w) => w.wallType === 'door');
   if (doors.length === 0) {
-    showShortcutTriggerFeedback('Aucune porte sur la carte');
+    showShortcutTriggerFeedback(tr('Aucune porte sur la carte'));
     return;
   }
 
@@ -4706,7 +4728,7 @@ function toggleNearestDoor() {
 
   if (nearestDoor) {
     if (CURRENT_ROLE !== 'mj' && minDist > 120) {
-      showShortcutTriggerFeedback(`Porte trop loin, à plus de ${formatDistance(120)}`);
+      showShortcutTriggerFeedback(tr`Porte trop loin, à plus de ${formatDistance(120)}`);
       return;
     }
     if (CURRENT_ROLE !== 'mj' && nearestDoor.canPick) { window.pickLock({ doorId: nearestDoor.id }); return; }
@@ -4716,9 +4738,9 @@ function toggleNearestDoor() {
         const idx = (tacticalMapState.walls || []).findIndex((w) => w.id === res.door.id);
         if (idx !== -1) tacticalMapState.walls[idx] = res.door;
         requestMapRender();
-        showShortcutTriggerFeedback(res.door.isOpen ? 'Porte ouverte' : 'Porte fermée');
+        showShortcutTriggerFeedback(res.door.isOpen ? tr('Porte ouverte') : tr('Porte fermée'));
       } else if (res?.locked) {
-        showShortcutTriggerFeedback('Porte verrouillée');
+        showShortcutTriggerFeedback(tr('Porte verrouillée'));
       }
     });
   }
@@ -4730,106 +4752,106 @@ function toggleNearestDoor() {
 function finishMyTurnShortcut() {
   const btn = document.getElementById('btn-finish-my-turn');
   if (btn && !btn.disabled && btn.getClientRects().length) btn.click();
-  else showShortcutTriggerFeedback('Fin de tour indisponible');
+  else showShortcutTriggerFeedback(tr('Fin de tour indisponible'));
 }
 
 // Données exhaustives des raccourcis clavier pour Joueurs et MJ
 const TACTICAL_SHORTCUTS = {
   player: [
     {
-      category: 'Pions et vue',
+      category: tr('Pions et vue'),
       items: [
-        { key: 'C', action: 'Centrer la vue sur mon héros', run: () => { const tok = getMyPlayerToken(); tok ? centerCameraOnToken(tok) : centerMapCamera(); } },
-        { key: 'V', action: 'Déplacer les pions', run: () => setMapTool('select') },
-        { key: 'O', action: 'Déplacer la vue', run: () => setMapTool('pan') },
-        { key: '+', action: 'Zoom avant', run: () => setZoom(mapCamera.zoom * 1.2) },
-        { key: '-', action: 'Zoom arrière', run: () => setZoom(mapCamera.zoom / 1.2) },
-        { key: '0', action: 'Zoom à 100 %', run: () => setZoom(1) },
-        { key: 'Shift + L', action: 'Lister les pions et objets visibles', run: () => document.getElementById('btn-token-list')?.click() },
+        { key: 'C', action: tr('Centrer la vue sur mon héros'), run: () => { const tok = getMyPlayerToken(); tok ? centerCameraOnToken(tok) : centerMapCamera(); } },
+        { key: 'V', action: tr('Déplacer les pions'), run: () => setMapTool('select') },
+        { key: 'O', action: tr('Déplacer la vue'), run: () => setMapTool('pan') },
+        { key: '+', action: tr('Zoom avant'), run: () => setZoom(mapCamera.zoom * 1.2) },
+        { key: '-', action: tr('Zoom arrière'), run: () => setZoom(mapCamera.zoom / 1.2) },
+        { key: '0', action: tr('Zoom à 100 %'), run: () => setZoom(1) },
+        { key: 'Shift + L', action: tr('Lister les pions et objets visibles'), run: () => document.getElementById('btn-token-list')?.click() },
       ]
     },
     {
-      category: 'Actions',
+      category: tr('Actions'),
       items: [
-        { key: 'T', action: 'Allumer ou éteindre ma torche', run: () => document.getElementById('btn-toggle-my-torch')?.click() },
-        { key: 'E', action: 'Ouvrir ou fermer la porte proche', run: () => toggleNearestDoor() },
-        { key: 'M', action: 'Mesurer une distance', run: () => setMapTool('measure') },
-        { key: 'Q', action: 'Dessiner à la craie', run: () => setMapTool('chalk') },
-        { key: 'Shift + Q', action: 'Gommer un trait', run: () => setMapTool('chalk-eraser') },
-        { key: 'I', action: 'Signaler un point', run: () => setMapTool('ping') },
-        { key: 'P', action: 'Finir mon tour', run: () => finishMyTurnShortcut() },
+        { key: 'T', action: tr('Allumer ou éteindre ma torche'), run: () => document.getElementById('btn-toggle-my-torch')?.click() },
+        { key: 'E', action: tr('Ouvrir ou fermer la porte proche'), run: () => toggleNearestDoor() },
+        { key: 'M', action: tr('Mesurer une distance'), run: () => setMapTool('measure') },
+        { key: 'Q', action: tr('Dessiner à la craie'), run: () => setMapTool('chalk') },
+        { key: 'Shift + Q', action: tr('Gommer un trait'), run: () => setMapTool('chalk-eraser') },
+        { key: 'I', action: tr('Signaler un point'), run: () => setMapTool('ping') },
+        { key: 'P', action: tr('Finir mon tour'), run: () => finishMyTurnShortcut() },
       ]
     }
   ],
   mj: [
     {
-      category: 'Murs et portes',
+      category: tr('Murs et portes'),
       items: [
-        { key: 'W', action: 'Tracer un mur', run: () => setMapTool('wall') },
-        { key: 'D', action: 'Poser une porte', run: () => setMapTool('door') },
-        { key: 'G', action: 'Tracer un gouffre', run: () => setMapTool('chasm') },
-        { key: 'X', action: 'Retirer un segment', run: () => setMapTool('wall-delete') },
-        { key: 'Shift + W', action: 'Poser une fenêtre', run: () => setMapTool('window') },
+        { key: 'W', action: tr('Tracer un mur'), run: () => setMapTool('wall') },
+        { key: 'D', action: tr('Poser une porte'), run: () => setMapTool('door') },
+        { key: 'G', action: tr('Tracer un gouffre'), run: () => setMapTool('chasm') },
+        { key: 'X', action: tr('Retirer un segment'), run: () => setMapTool('wall-delete') },
+        { key: 'Shift + W', action: tr('Poser une fenêtre'), run: () => setMapTool('window') },
       ]
     },
     {
-      category: 'Lumière et brouillard',
+      category: tr('Lumière et brouillard'),
       items: [
-        { key: 'L', action: 'Poser un brasero', run: () => setMapTool('light') },
-        { key: 'N', action: 'Passer du jour à la nuit', run: () => document.getElementById('btn-toggle-day-night')?.click() },
-        { key: 'F', action: 'Brouillard : rectangle', run: () => setMapTool('fog-rect') },
-        { key: 'H', action: 'Brouillard : cercle', run: () => setMapTool('fog-circle') },
-        { key: 'Shift + F', action: 'Recouvrir toute la carte', run: () => document.getElementById('btn-reset-fog')?.click() },
-        { key: 'Shift + H', action: 'Brouillard : polygone', run: () => setMapTool('fog-poly') },
-        { key: 'J', action: 'Brouillard : révéler ou masquer', run: () => { setFogHides(!fogHides); if (!mapActiveTool.startsWith('fog-')) setMapTool('fog-rect'); } },
+        { key: 'L', action: tr('Poser un brasero'), run: () => setMapTool('light') },
+        { key: 'N', action: tr('Passer du jour à la nuit'), run: () => document.getElementById('btn-toggle-day-night')?.click() },
+        { key: 'F', action: tr('Brouillard : rectangle'), run: () => setMapTool('fog-rect') },
+        { key: 'H', action: tr('Brouillard : cercle'), run: () => setMapTool('fog-circle') },
+        { key: 'Shift + F', action: tr('Recouvrir toute la carte'), run: () => document.getElementById('btn-reset-fog')?.click() },
+        { key: 'Shift + H', action: tr('Brouillard : polygone'), run: () => setMapTool('fog-poly') },
+        { key: 'J', action: tr('Brouillard : révéler ou masquer'), run: () => { setFogHides(!fogHides); if (!mapActiveTool.startsWith('fog-')) setMapTool('fog-rect'); } },
       ]
     },
     {
-      category: 'Terrains et dangers',
+      category: tr('Terrains et dangers'),
       items: [
-        { key: '1', action: 'Marais', run: () => setMapTool('zone-swamp') },
-        { key: '2', action: 'Eau profonde', run: () => setMapTool('zone-water') },
-        { key: '3', action: 'Gravats', run: () => setMapTool('zone-rubble') },
-        { key: '4', action: 'Toiles d\'araignée', run: () => setMapTool('zone-web') },
-        { key: '5', action: 'Flammes', run: () => setMapTool('zone-fire') },
-        { key: '6', action: 'Poison', run: () => setMapTool('zone-poison') },
-        { key: '7', action: 'Acide', run: () => setMapTool('zone-acid') },
-        { key: '8', action: 'Retirer une zone', run: () => setMapTool('zone-delete') },
-        { key: '9', action: 'Déclencheur', run: () => setMapTool('zone-trigger') },
+        { key: '1', action: tr('Marais'), run: () => setMapTool('zone-swamp') },
+        { key: '2', action: tr('Eau profonde'), run: () => setMapTool('zone-water') },
+        { key: '3', action: tr('Gravats'), run: () => setMapTool('zone-rubble') },
+        { key: '4', action: tr('Toiles d\'araignée'), run: () => setMapTool('zone-web') },
+        { key: '5', action: tr('Flammes'), run: () => setMapTool('zone-fire') },
+        { key: '6', action: tr('Poison'), run: () => setMapTool('zone-poison') },
+        { key: '7', action: tr('Acide'), run: () => setMapTool('zone-acid') },
+        { key: '8', action: tr('Retirer une zone'), run: () => setMapTool('zone-delete') },
+        { key: '9', action: tr('Déclencheur'), run: () => setMapTool('zone-trigger') },
       ]
     },
     {
-      category: 'Pièges et secrets',
+      category: tr('Pièges et secrets'),
       items: [
-        { key: 'Shift + 1', action: 'Poser une fosse', run: () => setMapTool('trap-pit') },
-        { key: 'Shift + 2', action: 'Poser des mâchoires', run: () => setMapTool('trap-snare') },
-        { key: 'Shift + 3', action: 'Poser des fléchettes', run: () => setMapTool('trap-poison-dart') },
-        { key: 'Shift + 4', action: 'Poser un passage secret', run: () => setMapTool('trap-secret-passage') },
-        { key: 'Shift + 5', action: 'Retirer un piège', run: () => setMapTool('trap-delete') },
-        { key: 'K', action: 'Gérer les pièges', run: () => document.getElementById('btn-open-traps-modal')?.click() },
+        { key: 'Shift + 1', action: tr('Poser une fosse'), run: () => setMapTool('trap-pit') },
+        { key: 'Shift + 2', action: tr('Poser des mâchoires'), run: () => setMapTool('trap-snare') },
+        { key: 'Shift + 3', action: tr('Poser des fléchettes'), run: () => setMapTool('trap-poison-dart') },
+        { key: 'Shift + 4', action: tr('Poser un passage secret'), run: () => setMapTool('trap-secret-passage') },
+        { key: 'Shift + 5', action: tr('Retirer un piège'), run: () => setMapTool('trap-delete') },
+        { key: 'K', action: tr('Gérer les pièges'), run: () => document.getElementById('btn-open-traps-modal')?.click() },
       ]
     },
     {
-      category: 'Scènes, pions et tours',
+      category: tr('Scènes, pions et tours'),
       items: [
-        { key: 'S', action: 'Gérer les scènes', run: () => document.getElementById('btn-open-scene-manager')?.click() },
-        { key: 'Shift + T', action: 'Poser un passage', run: () => setMapTool('teleport') },
-        { key: 'Shift + X', action: 'Retirer un passage', run: () => setMapTool('teleport-delete') },
-        { key: 'B', action: 'Ajouter un monstre ou un PNJ', run: () => document.getElementById('btn-open-monster-modal')?.click() },
-        { key: 'Shift + B', action: 'Placer un héros', run: () => document.getElementById('btn-open-player-tokens-modal')?.click() },
-        { key: 'A', action: 'États des pions', run: () => document.getElementById('btn-open-conditions-modal')?.click() },
-        { key: 'R', action: 'Tour suivant', run: () => document.getElementById('btn-next-turn')?.click() },
-        { key: 'Shift + R', action: 'Lancer l’initiative', run: () => document.getElementById('btn-roll-initiative')?.click() },
-        { key: 'Shift + E', action: 'Montrer ma vue sur l’écran de table', run: () => window.frameScreen() },
-        { key: 'Shift + S', action: 'Choisir plusieurs pions', run: () => setMapTool('group') },
+        { key: 'S', action: tr('Gérer les scènes'), run: () => document.getElementById('btn-open-scene-manager')?.click() },
+        { key: 'Shift + T', action: tr('Poser un passage'), run: () => setMapTool('teleport') },
+        { key: 'Shift + X', action: tr('Retirer un passage'), run: () => setMapTool('teleport-delete') },
+        { key: 'B', action: tr('Ajouter un monstre ou un PNJ'), run: () => document.getElementById('btn-open-monster-modal')?.click() },
+        { key: 'Shift + B', action: tr('Placer un héros'), run: () => document.getElementById('btn-open-player-tokens-modal')?.click() },
+        { key: 'A', action: tr('États des pions'), run: () => document.getElementById('btn-open-conditions-modal')?.click() },
+        { key: 'R', action: tr('Tour suivant'), run: () => document.getElementById('btn-next-turn')?.click() },
+        { key: 'Shift + R', action: tr('Lancer l’initiative'), run: () => document.getElementById('btn-roll-initiative')?.click() },
+        { key: 'Shift + E', action: tr('Montrer ma vue sur l’écran de table'), run: () => window.frameScreen() },
+        { key: 'Shift + S', action: tr('Choisir plusieurs pions'), run: () => setMapTool('group') },
       ]
     },
     {
-      category: 'Objets et PNJ',
+      category: tr('Objets et PNJ'),
       items: [
-        { key: 'Shift + O', action: 'Poser un objet', run: () => setMapTool('prop') },
-        { key: 'Shift + P', action: 'Rédiger une fiche d\'objet', run: () => document.getElementById('btn-open-prop-modal')?.click() },
-        { key: 'Shift + D', action: 'Retirer un objet', run: () => setMapTool('prop-delete') },
+        { key: 'Shift + O', action: tr('Poser un objet'), run: () => setMapTool('prop') },
+        { key: 'Shift + P', action: tr('Rédiger une fiche d\'objet'), run: () => document.getElementById('btn-open-prop-modal')?.click() },
+        { key: 'Shift + D', action: tr('Retirer un objet'), run: () => setMapTool('prop-delete') },
       ]
     }
   ]
@@ -4858,12 +4880,12 @@ function shortcutBinding(item) {
   return binding && typeof binding.code === 'string' && typeof binding.shift === 'boolean' ? binding : item.defaultBinding;
 }
 function shortcutLabel(binding) {
-  const name = binding.code.replace(/^Key/, '').replace(/^Digit/, '').replace('Equal', '+').replace('Minus', '-').replace('Space', 'Espace');
-  return `${binding.shift ? 'Maj + ' : ''}${name}`;
+  const name = binding.code.replace(/^Key/, '').replace(/^Digit/, '').replace('Equal', '+').replace('Minus', '-').replace('Space', tr('Espace'));
+  return `${binding.shift ? tr('Maj + ') : ''}${name}`;
 }
 function shortcutSave() {
   try { localStorage.setItem(SHORTCUT_STORAGE_KEY, JSON.stringify({ version: 1, bindings: shortcutBindings })); }
-  catch (_) { showShortcutTriggerFeedback('Stockage local indisponible'); }
+  catch (_) { showShortcutTriggerFeedback(tr('Stockage local indisponible')); }
 }
 
 /**
@@ -4885,7 +4907,7 @@ function renderTacticalShortcutsPanel(tab = 'player') {
   const reset = document.createElement('button');
   reset.type = 'button';
   reset.className = 'link';
-  reset.textContent = 'Rétablir les raccourcis d\'origine';
+  reset.textContent = tr('Rétablir les raccourcis d\'origine');
   reset.addEventListener('click', () => { shortcutBindings = {}; shortcutSave(); renderTacticalShortcutsPanel(tab); });
   container.appendChild(reset);
 
@@ -4909,23 +4931,23 @@ function renderTacticalShortcutsPanel(tab = 'player') {
       const binding = document.createElement('button');
       binding.type = 'button';
       binding.textContent = shortcutLabel(shortcutBinding(item));
-      binding.setAttribute('aria-label', `Modifier le raccourci : ${item.action}`);
+      binding.setAttribute('aria-label', tr`Modifier le raccourci : ${item.action}`);
       binding.addEventListener('click', () => {
         if (shortcutCapture) shortcutCapture.abort();
         shortcutCapture = new AbortController();
-        binding.textContent = 'Appuyez sur une touche, Échap annule';
+        binding.textContent = tr('Appuyez sur une touche, Échap annule');
         const capture = (e) => {
           e.preventDefault(); e.stopImmediatePropagation();
           if (e.key === 'Escape') { renderTacticalShortcutsPanel(tab); return; }
           if (e.repeat || e.isComposing || e.ctrlKey || e.altKey || e.metaKey || !/^(Key[A-Z]|Digit[0-9]|Equal|Minus|Space|Numpad[0-9]|NumpadAdd|NumpadSubtract)$/.test(e.code)) {
-            binding.textContent = 'Touche invalide, réessayez';
+            binding.textContent = tr('Touche invalide, réessayez');
             window.addEventListener('keydown', capture, { capture: true, once: true, signal: shortcutCapture.signal });
             return;
           }
           const next = { code: e.code, shift: e.shiftKey };
           const conflict = shortcutItems.find((other) => other !== item && (other.role === item.role || other.role === 'player' || item.role === 'player') && shortcutBinding(other).code === next.code && shortcutBinding(other).shift === next.shift);
           if (conflict) {
-            binding.textContent = `Conflit : ${conflict.action}`;
+            binding.textContent = tr`Conflit : ${conflict.action}`;
             window.addEventListener('keydown', capture, { capture: true, once: true, signal: shortcutCapture.signal });
             return;
           }
@@ -5104,7 +5126,7 @@ function renderInvestigationStrings() {
     gLabel.setAttribute('transform', `translate(${cx}, ${(y1 + y2) / 2 + sag / 2})`);
     gLabel.setAttribute('class', 'string-label');
     const title = document.createElementNS('http://www.w3.org/2000/svg', 'title');
-    title.textContent = 'Couper cette ficelle';
+    title.textContent = tr('Couper cette ficelle');
     const labelText = !link.label ? '×' : link.label.length > 24 ? `${link.label.slice(0, 23)}…` : link.label;
     const bgRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
     const txt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
@@ -5119,20 +5141,20 @@ function renderInvestigationStrings() {
 
     gLabel.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (confirm(`Couper cette ficelle ?`)) {
+      if (confirm(tr`Couper cette ficelle ?`)) {
         socket.emit('investigation:delete_link', { roomId: CURRENT_ROOM, linkId: link.id });
       }
     });
   });
 }
 
-const CLUE_STATUS = { neutral: 'neutre', suspect: 'suspect', ally: 'allié', enemy: 'ennemi', witness: 'témoin', missing: 'disparu', evidence: 'preuve' };
+const CLUE_STATUS = { neutral: tr('neutre'), suspect: tr('suspect'), ally: tr('allié'), enemy: tr('ennemi'), witness: tr('témoin'), missing: tr('disparu'), evidence: tr('preuve') };
 
 function clueTypeLabel(clue) {
-  if (clue.type === 'npc') return `Personnage, ${CLUE_STATUS[clue.status] || 'neutre'}`;
-  if (clue.type === 'document') return 'Document';
-  if (clue.type === 'sealed') return clue.isSealed ? 'Lettre scellée' : 'Lettre ouverte';
-  return 'Note';
+  if (clue.type === 'npc') return tr`Personnage, ${CLUE_STATUS[clue.status] || tr('neutre')}`;
+  if (clue.type === 'document') return tr('Document');
+  if (clue.type === 'sealed') return clue.isSealed ? tr('Lettre scellée') : tr('Lettre ouverte');
+  return tr('Note');
 }
 
 /**
@@ -5150,8 +5172,8 @@ function renderInvestigationBoard() {
   const clues = investigationState.clues || [];
   const links = investigationState.links || [];
 
-  if (countClues) countClues.textContent = `${clues.length} indice${clues.length > 1 ? 's' : ''}`;
-  if (countLinks) countLinks.textContent = `${links.length} ficelle${links.length > 1 ? 's' : ''}`;
+  if (countClues) countClues.textContent = tr`${clues.length} indice${clues.length > 1 ? 's' : ''}`;
+  if (countLinks) countLinks.textContent = tr`${links.length} ficelle${links.length > 1 ? 's' : ''}`;
 
   if (btnClear) {
     if (CURRENT_ROLE === 'mj' && clues.length > 0) {
@@ -5181,16 +5203,16 @@ function renderInvestigationBoard() {
 
     const deductions = Array.isArray(clue.deductions) ? clue.deductions.length : 0;
     const body = isSealed
-      ? `<p class="clue-sealed">${Icons.html('seal')}Sceau intact</p>`
+      ? `<p class="clue-sealed">${tr`${Icons.html('seal')}Sceau intact`}</p>`
       : `${clue.image ? `<img src="${escapeHtml(clue.image)}" alt="">` : ''}${clue.content ? `<p>${escapeHtml(clue.content)}</p>` : ''}`;
     card.innerHTML = `
-      <header><span>${clueTypeLabel(clue)}</span><button type="button" data-inv-action="delete" class="btn-icon btn-icon-s" aria-label="Supprimer cet indice" title="Supprimer">${Icons.html('close')}</button></header>
-      <h3>${escapeHtml(clue.title)}</h3>
+      <header><span>${clueTypeLabel(clue)}</span><button type="button" data-inv-action="delete" class="btn-icon btn-icon-s" aria-label="${tr`Supprimer cet indice`}" title="${tr`Supprimer`}">${Icons.html('close')}</button></header>
+      <h3>${escapeHtml(tr.given(clue.title))}</h3>
       ${body}
       <footer>
-        <small>${escapeHtml(clue.author || '')}${deductions ? `, ${deductions} déduction${deductions > 1 ? 's' : ''}` : ''}</small>
-        <button type="button" data-inv-action="link" class="btn-icon btn-icon-s" aria-label="Relier cet indice" title="Relier">${Icons.html('string')}</button>
-        <button type="button" data-inv-action="inspect" class="btn-icon btn-icon-s" aria-label="Ouvrir cet indice" title="Ouvrir">${Icons.html('expand')}</button>
+        <small>${escapeHtml(tr.given(clue.author) || '')}${deductions ? tr`, ${deductions} déduction${deductions > 1 ? 's' : ''}` : ''}</small>
+        <button type="button" data-inv-action="link" class="btn-icon btn-icon-s" aria-label="${tr`Relier cet indice`}" title="${tr`Relier`}">${Icons.html('string')}</button>
+        <button type="button" data-inv-action="inspect" class="btn-icon btn-icon-s" aria-label="${tr`Ouvrir cet indice`}" title="${tr`Ouvrir`}">${Icons.html('expand')}</button>
       </footer>`;
 
     // Gestion du clic pour mode ficelle ou inspection
@@ -5224,7 +5246,7 @@ function renderInvestigationBoard() {
     if (btnDelete) {
       btnDelete.addEventListener('click', (e) => {
         e.stopPropagation();
-        if (confirm(`Supprimer l’indice ${clue.title} ?`)) {
+        if (confirm(tr`Supprimer l’indice ${clue.title} ?`)) {
           socket.emit('investigation:delete_clue', { roomId: CURRENT_ROOM, clueId: clue.id });
         }
       });
@@ -5334,10 +5356,10 @@ function updateLinkModeNotice() {
   const btnText = document.getElementById('inv-link-mode-text');
 
   notice?.classList.toggle('hidden', !invLinkModeActive);
-  if (notice) notice.textContent = invLinkPendingFromId ? 'Cliquez sur le second indice.' : 'Cliquez sur le premier indice à relier.';
+  if (notice) notice.textContent = invLinkPendingFromId ? tr('Cliquez sur le second indice.') : tr('Cliquez sur le premier indice à relier.');
   btn?.classList.toggle('is-active', invLinkModeActive);
   btn?.setAttribute('aria-pressed', String(invLinkModeActive));
-  if (btnText) btnText.textContent = invLinkModeActive ? 'Annuler le lien' : 'Relier deux indices';
+  if (btnText) btnText.textContent = invLinkModeActive ? tr('Annuler le lien') : tr('Relier deux indices');
 }
 
 /**
@@ -5357,8 +5379,8 @@ function openAddLinkModal(fromId, toId) {
   const toLabel = document.getElementById('link-to-title');
   const inputLabel = document.getElementById('inv-link-label-input');
 
-  if (fromLabel) fromLabel.textContent = c1 ? c1.title : 'Indice A';
-  if (toLabel) toLabel.textContent = c2 ? c2.title : 'Indice B';
+  if (fromLabel) fromLabel.textContent = c1 ? c1.title : tr('Indice A');
+  if (toLabel) toLabel.textContent = c2 ? c2.title : tr('Indice B');
   if (inputLabel) inputLabel.value = '';
 
   modal.classList.remove('hidden');
@@ -5391,10 +5413,10 @@ function openClueDetailModal(clueId) {
   const npcBadge = document.getElementById('detail-clue-status-badge');
   const npcRole = document.getElementById('detail-clue-npc-role');
 
-  if (titleEl) titleEl.textContent = clue.title;
+  if (titleEl) titleEl.textContent = tr.given(clue.title);
   if (metaEl) {
-    const timeStr = clue.createdAt ? new Date(clue.createdAt).toLocaleDateString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
-    metaEl.textContent = `ajouté par ${clue.author || 'un joueur'}${timeStr ? ` le ${timeStr}` : ''}`;
+    const timeStr = clue.createdAt ? new Date(clue.createdAt).toLocaleDateString(LOCALE, { hour: '2-digit', minute: '2-digit' }) : '';
+    metaEl.textContent = tr`ajouté par ${clue.author || tr('un joueur')}${timeStr ? tr` le ${timeStr}` : ''}`;
   }
 
   const isSealed = clue.type === 'sealed' && clue.isSealed;
@@ -5409,7 +5431,7 @@ function openClueDetailModal(clueId) {
   } else {
     if (sealedBox) sealedBox.classList.add('hidden');
     if (contentBox) contentBox.classList.remove('hidden');
-    if (contentP) contentP.textContent = clue.content || 'Aucun texte.';
+    if (contentP) contentP.textContent = clue.content || tr('Aucun texte.');
 
     if (clue.image && imgContainer && imgEl) {
       imgEl.src = clue.image;
@@ -5421,7 +5443,7 @@ function openClueDetailModal(clueId) {
     if (clue.type === 'npc' && npcBar) {
       npcBar.classList.remove('hidden');
       if (npcBadge) {
-        npcBadge.textContent = (CLUE_STATUS[clue.status] || 'neutre').replace(/^./, (c) => c.toUpperCase());
+        npcBadge.textContent = (CLUE_STATUS[clue.status] || tr('neutre')).replace(/^./, (c) => c.toUpperCase());
       }
       if (npcRole) npcRole.textContent = clue.role || '';
     } else if (npcBar) {
@@ -5444,10 +5466,10 @@ function renderDeductionsList(clue) {
   if (!list) return;
 
   const deductions = Array.isArray(clue.deductions) ? clue.deductions : [];
-  if (countEl) countEl.textContent = `${deductions.length} déduction${deductions.length > 1 ? 's' : ''}`;
+  if (countEl) countEl.textContent = tr`${deductions.length} déduction${deductions.length > 1 ? 's' : ''}`;
 
   if (deductions.length === 0) {
-    list.innerHTML = '<p class="hint">Aucune pour l’instant.</p>';
+    list.innerHTML = `<p class="hint">${tr`Aucune pour l’instant.`}</p>`;
     return;
   }
 
@@ -5455,8 +5477,8 @@ function renderDeductionsList(clue) {
   deductions.forEach((d) => {
     const row = document.createElement('div');
     row.className = 'deduction';
-    const time = d.createdAt ? new Date(d.createdAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
-    row.innerHTML = `<div class="entry-head"><b>${escapeHtml(d.author || 'Un joueur')}</b><time>${time}</time></div><p>${escapeHtml(d.text)}</p>`;
+    const time = d.createdAt ? new Date(d.createdAt).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' }) : '';
+    row.innerHTML = `<div class="entry-head"><b>${escapeHtml(d.author || tr('Un joueur'))}</b><time>${time}</time></div><p>${escapeHtml(d.text)}</p>`;
     list.appendChild(row);
   });
 }
@@ -5556,7 +5578,7 @@ function initInvestigationUI() {
   if (btnClearBoard) {
     btnClearBoard.addEventListener('click', () => {
       if (!CURRENT_ROOM || CURRENT_ROLE !== 'mj') return;
-      if (confirm('Supprimer tous les indices et toutes les ficelles ?')) {
+      if (confirm(tr('Supprimer tous les indices et toutes les ficelles ?'))) {
         socket.emit('investigation:clear_all', { roomId: CURRENT_ROOM, role: CURRENT_ROLE });
       }
     });
@@ -5576,7 +5598,7 @@ function initInvestigationUI() {
         if (contentInput) contentInput.value = '';
         invNewClueSelectedImageFile = null;
         if (fileInputImage) fileInputImage.value = '';
-        if (labelImage) labelImage.textContent = 'Aucune image';
+        if (labelImage) labelImage.textContent = tr('Aucune image');
         if (btnClearImage) btnClearImage.classList.add('hidden');
         if (previewImgContainer) previewImgContainer.classList.add('hidden');
       }
@@ -5603,13 +5625,13 @@ function initInvestigationUI() {
 
       if (type === 'npc') {
         if (npcOptions) npcOptions.classList.remove('hidden');
-        if (contentLabel) contentLabel.textContent = 'Ce que l’on sait';
+        if (contentLabel) contentLabel.textContent = tr('Ce que l’on sait');
       } else if (type === 'sealed') {
         if (npcOptions) npcOptions.classList.add('hidden');
-        if (contentLabel) contentLabel.textContent = 'Contenu de la lettre';
+        if (contentLabel) contentLabel.textContent = tr('Contenu de la lettre');
       } else {
         if (npcOptions) npcOptions.classList.add('hidden');
-        if (contentLabel) contentLabel.textContent = 'Texte';
+        if (contentLabel) contentLabel.textContent = tr('Texte');
       }
     });
   });
@@ -5642,7 +5664,7 @@ function initInvestigationUI() {
     btnClearImage.addEventListener('click', () => {
       invNewClueSelectedImageFile = null;
       if (fileInputImage) fileInputImage.value = '';
-      if (labelImage) labelImage.textContent = 'Aucune image';
+      if (labelImage) labelImage.textContent = tr('Aucune image');
       btnClearImage.classList.add('hidden');
       if (previewImgContainer) previewImgContainer.classList.add('hidden');
     });
@@ -5662,7 +5684,7 @@ function initInvestigationUI() {
 
       const title = titleInput?.value.trim();
       if (!title) {
-        notify('Donnez un titre à l’indice.');
+        notify(tr('Donnez un titre à l’indice.'));
         return;
       }
 
@@ -5675,7 +5697,7 @@ function initInvestigationUI() {
 
       if (invNewClueSelectedImageFile) {
         const originalText = btnSubmitAddClue.innerHTML;
-        btnSubmitAddClue.innerHTML = 'Envoi de l’image';
+        btnSubmitAddClue.innerHTML = tr('Envoi de l’image');
         btnSubmitAddClue.disabled = true;
 
         try {
@@ -5696,7 +5718,7 @@ function initInvestigationUI() {
       }
 
       const myChar = typeof getMyPlayerToken === 'function' ? getMyPlayerToken() : null;
-      const author = myChar?.name || (CURRENT_ROLE === 'mj' ? 'Maître du Jeu' : 'Aventurier');
+      const author = myChar?.name || (CURRENT_ROLE === 'mj' ? tr('Maître du Jeu') : tr('Aventurier'));
 
       const clueData = {
         title,
@@ -5738,7 +5760,7 @@ function initInvestigationUI() {
       if (!CURRENT_ROOM || !invActiveDetailClueId) return;
 
       const myChar = typeof getMyPlayerToken === 'function' ? getMyPlayerToken() : null;
-      const unsealedBy = myChar?.name || (CURRENT_ROLE === 'mj' ? 'Le Maître du Jeu' : 'Un Aventurier');
+      const unsealedBy = myChar?.name || (CURRENT_ROLE === 'mj' ? tr('Le Maître du Jeu') : tr('Un Aventurier'));
 
       socket.emit('investigation:unseal', {
         roomId: CURRENT_ROOM,
@@ -5752,7 +5774,7 @@ function initInvestigationUI() {
   if (btnDeleteClue) {
     btnDeleteClue.addEventListener('click', () => {
       if (!CURRENT_ROOM || !invActiveDetailClueId) return;
-      if (confirm('Supprimer cet indice ?')) {
+      if (confirm(tr('Supprimer cet indice ?'))) {
         socket.emit('investigation:delete_clue', {
           roomId: CURRENT_ROOM,
           clueId: invActiveDetailClueId
@@ -5779,7 +5801,7 @@ function initInvestigationUI() {
       if (!text || !CURRENT_ROOM || !invActiveDetailClueId) return;
 
       const myChar = typeof getMyPlayerToken === 'function' ? getMyPlayerToken() : null;
-      const author = myChar?.name || (CURRENT_ROLE === 'mj' ? 'Maître du Jeu' : 'Aventurier');
+      const author = myChar?.name || (CURRENT_ROLE === 'mj' ? tr('Maître du Jeu') : tr('Aventurier'));
 
       socket.emit('investigation:add_deduction', {
         roomId: CURRENT_ROOM,

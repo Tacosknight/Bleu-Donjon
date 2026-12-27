@@ -26,7 +26,7 @@
     const open = readable(char, { slot: char.slot });
     return chosen.filter(item => open || SheetRules.BINDS[item.bind]?.attribute).map(item => ({ label: chosen.length > 3 ? item.label.slice(0, 3) : item.label, name: item.label, value: SheetRules.stored(item, char) }));
   };
-  window.heroSubtitle = char => (isClassic(char) ? [char.race, char.class].filter(Boolean).join(', ') : templateOf(char).name);
+  window.heroSubtitle = char => (isClassic(char) ? [char.race, char.class].filter(Boolean).map(tr.given).join(', ') : templateOf(char).name);
   window.canOpenSheet = char => readable(char, { slot: char.slot });
 
   // --- Jets --------------------------------------------------------------------------------
@@ -41,7 +41,7 @@
       const cast = await window.prepareThrow(ready);
       if (!cast) return;
       const { result } = await ask('dice:roll', { cast, formula: ready, label: `${who}${label}`.slice(0, 60), visibility: window.diceVisibility?.() || 'public' });
-      const text = result.blind ? `${label} : jet envoyé au MJ.` : `${label} : ${result.total} (${result.formula})`;
+      const text = result.blind ? tr`${label} : jet envoyé au MJ.` : tr`${label} : ${result.total} (${result.formula})`;
       window.afterDice(() => { status.textContent = text; });
     } catch (error) { status.textContent = error.message; }
     finally { window.throwDone(); }
@@ -76,8 +76,8 @@
       if (!rollButton) return;
       const text = shownFormula(actorOf(target), formula);
       rollButton.innerHTML = Icons.html('dice');
-      rollButton.append(text || 'Lancer');
-      rollButton.setAttribute('aria-label', `Lancer ${item.label}${text ? ` : ${text}` : ''}`);
+      rollButton.append(text || tr('Lancer'));
+      rollButton.setAttribute('aria-label', tr`Lancer ${item.label}${text ? tr` : ${text}` : ''}`);
     };
     const input = (type, value) => { const control = el('input', null, 'input'); Object.assign(control, { id, type, value }); return control; };
     const whole = control => (control.value.trim() === '' || !Number.isInteger(Number(control.value)) ? null : Number(control.value));
@@ -86,17 +86,17 @@
 
     if (item.type === 'roll') { box.append(el('span', item.label, 'label')); if (rollButton) box.append(rollButton); }
     else if (item.type === 'portrait') {
-      const picture = el('img'), none = el('p', 'Aucun portrait', 'hint');
+      const picture = el('img'), none = el('p', tr('Aucun portrait'), 'hint');
       box.append(picture, none);
       if (writable) {
-        label.textContent = 'Changer le portrait';
+        label.textContent = tr('Changer le portrait');
         const file = input('file', '');
         file.accept = 'image/png,image/jpeg,image/webp';
-        const remove = button('Retirer', () => save(null, { exact: false }));
+        const remove = button(tr('Retirer'), () => save(null, { exact: false }));
         file.addEventListener('change', async () => {
           if (!file.files[0]) return;
-          ctx.status.textContent = 'Envoi du portrait';
-          try { if (await save(await uploadImage(file.files[0], { maxSide: 1024 }), { exact: false })) ctx.status.textContent = 'Portrait enregistré.'; }
+          ctx.status.textContent = tr('Envoi du portrait');
+          try { if (await save(await uploadImage(file.files[0], { maxSide: 1024 }), { exact: false })) ctx.status.textContent = tr('Portrait enregistré.'); }
           catch (error) { ctx.status.textContent = error.message; }
           file.value = '';
         });
@@ -106,7 +106,7 @@
       const inner = view.sync;
       view.sync = () => {
         const { portraitUrl, name } = actorOf(target);
-        if (portraitUrl) { if (picture.getAttribute('src') !== portraitUrl) picture.src = portraitUrl; picture.alt = `Portrait de ${name}`; }
+        if (portraitUrl) { if (picture.getAttribute('src') !== portraitUrl) picture.src = portraitUrl; picture.alt = tr`Portrait de ${name}`; }
         picture.classList.toggle('hidden', !portraitUrl);
         none.classList.toggle('hidden', Boolean(portraitUrl));
         inner();
@@ -130,13 +130,13 @@
     } else if (item.type === 'counter') {
       const value = input('number', ''), max = input('number', ''), row = el('div', null, 'sheet-counter');
       value.min = max.min = 0;
-      max.setAttribute('aria-label', `${item.label}, maximum`);
+      max.setAttribute('aria-label', tr`${item.label}, maximum`);
       max.removeAttribute('id');
       value.disabled = max.disabled = !writable;
-      const step = delta => { const b = button(delta < 0 ? '−' : '+', () => save({ delta }, { exact: false })); b.setAttribute('aria-label', `${item.label} : ${delta < 0 ? 'un de moins' : 'un de plus'}`); return b; };
+      const step = delta => { const b = button(delta < 0 ? '−' : '+', () => save({ delta }, { exact: false })); b.setAttribute('aria-label', tr`${item.label} : ${delta < 0 ? tr('un de moins') : tr('un de plus')}`); return b; };
       const change = (control, part) => control.addEventListener('change', async () => {
         const number = whole(control);
-        if (number === null) ctx.status.textContent = `${item.label} : indiquez un nombre entier.`;
+        if (number === null) ctx.status.textContent = tr`${item.label} : indiquez un nombre entier.`;
         else await save({ [part]: number }, { exact: false });
         control.value = shown[part];
       });
@@ -153,21 +153,21 @@
       const commit = () => save(read());
       const line = (row, index) => {
         const node = el('div', null, 'sheet-row');
-        const cell = (value, text, max) => { const control = el('input', null, 'input'); Object.assign(control, { value: value || '', maxLength: max, placeholder: text, disabled: !writable }); control.setAttribute('aria-label', `${item.label}, ligne ${index + 1} : ${text.toLowerCase()}`); control.addEventListener('change', commit); return control; };
-        node.append(cell(row.name, 'Nom', 120), cell(row.note, 'Note', 600));
+        const cell = (value, text, max) => { const control = el('input', null, 'input'); Object.assign(control, { value: value || '', maxLength: max, placeholder: text, disabled: !writable }); control.setAttribute('aria-label', tr`${item.label}, ligne ${index + 1} : ${text.toLowerCase()}`); control.addEventListener('change', commit); return control; };
+        node.append(cell(row.name, tr('Nom'), 120), cell(row.note, tr('Note'), 600));
         if (item.rolls) {
-          const dice = cell(row.roll, 'Jet, ex. 1d20+@…', 200);
+          const dice = cell(row.roll, tr('Jet, ex. 1d20+@…'), 200);
           node.append(dice);
-          if (ctx.canRoll) { const go = button('', () => (dice.value.trim() ? ctx.roll(node.querySelector('input').value || item.label, dice.value) : (ctx.status.textContent = 'Écrivez d’abord un jet, par exemple 1d6+2.'))); go.innerHTML = Icons.html('dice'); go.classList.add('btn-icon'); go.setAttribute('aria-label', `Lancer ${row.name || `la ligne ${index + 1}`}`); node.append(go); }
+          if (ctx.canRoll) { const go = button('', () => (dice.value.trim() ? ctx.roll(node.querySelector('input').value || item.label, dice.value) : (ctx.status.textContent = tr('Écrivez d’abord un jet, par exemple 1d6+2.')))); go.innerHTML = Icons.html('dice'); go.classList.add('btn-icon'); go.setAttribute('aria-label', tr`Lancer ${row.name || tr`la ligne ${index + 1}`}`); node.append(go); }
         }
-        if (writable) { const remove = button('', async () => { node.remove(); await commit(); rows.replaceChildren(...shown.map(line)); }); remove.innerHTML = Icons.html('close'); remove.classList.add('btn-icon'); remove.setAttribute('aria-label', `Retirer ${row.name || `la ligne ${index + 1}`}`); node.append(remove); }
+        if (writable) { const remove = button('', async () => { node.remove(); await commit(); rows.replaceChildren(...shown.map(line)); }); remove.innerHTML = Icons.html('close'); remove.classList.add('btn-icon'); remove.setAttribute('aria-label', tr`Retirer ${row.name || tr`la ligne ${index + 1}`}`); node.append(remove); }
         return node;
       };
       box.append(label, rows);
-      if (writable) box.append(button('Ajouter une ligne', () => { rows.append(line({}, rows.children.length)); rows.lastElementChild.querySelector('input').focus(); }));
+      if (writable) box.append(button(tr('Ajouter une ligne'), () => { rows.append(line({}, rows.children.length)); rows.lastElementChild.querySelector('input').focus(); }));
       let drawn = null;
       update(now => { const signature = JSON.stringify(now); if (signature === drawn && rows.children.length === now.length) return; drawn = signature; rows.replaceChildren(...now.map(line)); });
-      if (!writable) { const inner = view.sync; view.sync = () => { inner(); if (!shown.length) rows.replaceChildren(el('p', 'Rien pour l’instant.', 'hint')); }; }
+      if (!writable) { const inner = view.sync; view.sync = () => { inner(); if (!shown.length) rows.replaceChildren(el('p', tr('Rien pour l’instant.'), 'hint')); }; }
     } else {
       let control;
       if (item.type === 'choice') { control = el('select', null, 'input'); control.id = id; control.append(...item.options.map(option => { const node = el('option', option); node.value = option; return node; })); }
@@ -176,7 +176,7 @@
       control.disabled = !writable;
       control.addEventListener('change', async () => {
         const value = item.type === 'number' ? whole(control) : control.value;
-        if (value === null) { ctx.status.textContent = `${item.label} : indiquez un nombre entier.`; control.value = shown; return; }
+        if (value === null) { ctx.status.textContent = tr`${item.label} : indiquez un nombre entier.`; control.value = shown; return; }
         // En cas de refus, un texte reste à l'écran pour ne pas être perdu.
         if (!await save(value) && item.type !== 'text') control.value = shown;
       });
@@ -184,7 +184,7 @@
       if (rollButton) box.append(rollButton);
       update(now => { control.value = now; });
     }
-    if (item.gm || item.secret) box.append(el('small', item.secret ? 'Caché aux joueurs' : 'Modifié par le MJ', 'sheet-mark'));
+    if (item.gm || item.secret) box.append(el('small', item.secret ? tr('Caché aux joueurs') : tr('Modifié par le MJ'), 'sheet-mark'));
     const { sync } = view;
     view.sync = () => { if (!saving) sync(); };
     return view;
@@ -203,12 +203,12 @@
   window.openNewSheet = target => { awaited = target; window.refreshSheets(); };
   window.openSheet = target => {
     const first = actorOf(target);
-    if (!first) return notify('Cette fiche n’est plus disponible.');
-    if (!readable(first, target)) return notify('Cette fiche n’est pas montrée à la table.');
+    if (!first) return notify(tr('Cette fiche n’est plus disponible.'));
+    if (!readable(first, target)) return notify(tr('Cette fiche n’est pas montrée à la table.'));
     const gm = CURRENT_ROLE === 'mj', editable = gm || isMine(target), d = dialog(first.name);
     d.box.classList.add('dialog-wide', 'sheet');
     const heading = d.box.querySelector('h2'), tools = el('div', null, 'sheet-tools'), content = el('div', null, 'sheet-body');
-    const mode = selectField('Dé de 20', [['', 'Normal'], ['up', 'Avantage'], ['down', 'Désavantage']]);
+    const mode = selectField(tr('Dé de 20'), [['', tr('Normal')], ['up', tr('Avantage')], ['down', tr('Désavantage')]]);
     let queue = Promise.resolve();
     const ctx = {
       target, editable, canRoll: editable, status: d.status,
@@ -220,7 +220,7 @@
       roll: async (label, formula) => { await queue; await roll(target, label, formula, mode.control.value, d.status); }
     };
     if (editable) {
-      const name = field('Nom');
+      const name = field(tr('Nom'));
       name.control.maxLength = target.npcId ? 80 : 30;
       name.control.value = first.name;
       name.control.addEventListener('change', async () => {
@@ -235,7 +235,7 @@
       mode.wrapper.classList.add('sheet-mode');
       tools.append(mode.wrapper);
     }
-    const model = selectField('Modèle de fiche', []);
+    const model = selectField(tr('Modèle de fiche'), []);
     if (gm) {
       model.control.addEventListener('change', async () => { try { await emit('sheet:assign', { target, templateId: model.control.value }); } catch (error) { d.status.textContent = error.message; } });
       tools.append(model.wrapper);
@@ -244,11 +244,11 @@
     shared.type = 'checkbox';
     if (editable) {
       const line = el('label', null, 'check');
-      line.append(shared, el('span', 'Montrer cette fiche à la table'));
+      line.append(shared, el('span', tr('Montrer cette fiche à la table')));
       shared.addEventListener('change', async () => { try { await ask('sheet:share', { target, shared: shared.checked }); } catch (error) { d.status.textContent = error.message; shared.checked = !shared.checked; } });
       actions.append(line);
     }
-    actions.append(button('Imprimer', () => printSheet(target)));
+    actions.append(button(tr('Imprimer'), () => printSheet(target)));
     d.status.classList.add('sheet-status');
     d.body.append(tools, actions);
     if (gm && target.npcId) d.body.append(npcSettings(target, d));
@@ -292,7 +292,7 @@
   /** Ce qui concerne le pion et le rangement d'un PNJ. */
   function npcSettings(target, d) {
     const npc = actorOf(target), box = el('details', null, 'dialog-set'), parts = el('div', null, 'cols');
-    const folder = field('Dossier'), size = selectField('Taille du pion', window.VttUI.TOKEN_SIZES), color = field('Couleur du pion', 'color'), icon = field('Symbole sans portrait');
+    const folder = field(tr('Dossier')), size = selectField(tr('Taille du pion'), window.VttUI.TOKEN_SIZES), color = field(tr('Couleur du pion'), 'color'), icon = field(tr('Symbole sans portrait'));
     folder.control.value = npc.folder;
     folder.control.maxLength = 60;
     size.control.value = npc.size;
@@ -305,7 +305,7 @@
     save(color.control, 'color');
     save(icon.control, 'icon');
     parts.append(folder.wrapper, size.wrapper, icon.wrapper, color.wrapper);
-    box.append(el('summary', 'Pion et dossier'), el('p', 'Chaque pion posé garde ses propres points de vie. Changer cette fiche ne modifie pas les pions déjà sur la carte.', 'hint'), parts);
+    box.append(el('summary', tr('Pion et dossier')), el('p', tr('Chaque pion posé garde ses propres points de vie. Changer cette fiche ne modifie pas les pions déjà sur la carte.'), 'hint'), parts);
     return box;
   }
 
@@ -345,8 +345,8 @@
     }
     if (actor.inventory?.length) {
       const part = el('section'), list = el('ul');
-      list.append(...actor.inventory.map(thing => el('li', `${thing.name}${thing.qty > 1 ? ` × ${thing.qty}` : ''}${thing.desc ? ` : ${thing.desc}` : ''}`)));
-      part.append(el('h2', 'Inventaire'), list);
+      list.append(...actor.inventory.map(thing => el('li', `${thing.name}${thing.qty > 1 ? ` × ${thing.qty}` : ''}${thing.desc ? tr` : ${thing.desc}` : ''}`)));
+      part.append(el('h2', tr('Inventaire')), list);
       page.append(part);
     }
     document.body.append(page);
@@ -372,7 +372,7 @@
   // --- Création d'un héros --------------------------------------------------------------------------
   const picker = document.getElementById('forge-template');
   let chosen = null;
-  const choice = selectField('Modèle de fiche', []);
+  const choice = selectField(tr('Modèle de fiche'), []);
   picker.append(choice.wrapper);
   choice.control.addEventListener('change', () => { chosen = choice.control.value; window.syncForgeTemplate(); });
   /** Modèle choisi pour le héros à créer. Hors du modèle d'origine, seuls le nom et la couleur sont demandés. */

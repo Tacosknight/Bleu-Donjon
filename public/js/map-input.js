@@ -30,7 +30,7 @@ function inspectProp(prop) {
   if (CURRENT_ROLE !== 'mj' && getMyPlayerToken()) {
     const dist = Math.min(...getMyPlayerTokens().map((t) => Math.hypot(t.x - prop.x, t.y - prop.y)));
     if (dist > maxDist) {
-      notify(`Trop loin de ${prop.name || 'cet objet'} : ${formatDistance(dist)}. Approchez-vous à moins de ${formatDistance(maxDist)}.`);
+      notify(tr`Trop loin de ${prop.name || tr('cet objet')} : ${formatDistance(dist)}. Approchez-vous à moins de ${formatDistance(maxDist)}.`);
       return;
     }
   }
@@ -65,7 +65,7 @@ function openMapContext(e) {
       return true;
     }
 
-    if (confirm('Retirer ce mur ?')) {
+    if (confirm(tr('Retirer ce mur ?'))) {
       socket.emit('map:remove_wall', { roomId: CURRENT_ROOM, wallId: clickedWall.id, role: CURRENT_ROLE }, (res) => {
         if (res?.success) {
           tacticalMapState.walls = (tacticalMapState.walls || []).filter((w) => w.id !== clickedWall.id);
@@ -139,7 +139,7 @@ function pressMap(e) {
     if (mapActiveTool === 'chalk-eraser') {
       const targetDrawing = findDrawingAtPoint(worldX, worldY, 15);
       if (targetDrawing && CURRENT_ROLE !== 'mj' && !targetDrawing.mine) {
-        notify('Vous ne pouvez gommer que vos propres traits.');
+        notify(tr('Vous ne pouvez gommer que vos propres traits.'));
         return;
       }
       if (targetDrawing && CURRENT_ROOM) {
@@ -157,7 +157,7 @@ function pressMap(e) {
         x: Math.round(worldX),
         y: Math.round(worldY),
         radius: lastLightRadius,
-        label: 'Brasero'
+        label: tr('Brasero')
       };
       socket.emit('map:add_light', { roomId: CURRENT_ROOM, role: CURRENT_ROLE, light: lightData }, (res) => {
         if (res?.success && res.light) {
@@ -231,12 +231,12 @@ function pressMap(e) {
       const rawType = mapActiveTool.replace('trap-', '');
       const trapType = rawType.replace(/-/g, '_');
       const trapConfigs = {
-        'pit': { label: 'Fosse', dc: 12, damage: 5, condition: 'prone', r: 25 },
-        'snare': { label: 'Piège à mâchoires', dc: 13, damage: 6, condition: 'restrained', r: 25 },
-        'poison_dart': { label: 'Fléchettes empoisonnées', dc: 14, damage: 4, condition: 'poisoned', r: 25 },
-        'secret_passage': { label: 'Passage secret', dc: 13, damage: 0, condition: null, r: 30 }
+        'pit': { label: tr('Fosse'), dc: 12, damage: 5, condition: 'prone', r: 25 },
+        'snare': { label: tr('Piège à mâchoires'), dc: 13, damage: 6, condition: 'restrained', r: 25 },
+        'poison_dart': { label: tr('Fléchettes empoisonnées'), dc: 14, damage: 4, condition: 'poisoned', r: 25 },
+        'secret_passage': { label: tr('Passage secret'), dc: 13, damage: 0, condition: null, r: 30 }
       };
-      const cfg = trapConfigs[trapType] || { label: 'Mécanisme', dc: 12, damage: 5, condition: null, r: 25 };
+      const cfg = trapConfigs[trapType] || { label: tr('Mécanisme'), dc: 12, damage: 5, condition: null, r: 25 };
       const trapData = {
         x: Math.round(worldX),
         y: Math.round(worldY),
@@ -304,7 +304,7 @@ function pressMap(e) {
     if (mapActiveTool === 'prop-delete' && CURRENT_ROLE === 'mj') {
       const targetProp = findPropAtPoint(worldX, worldY, 15);
       if (targetProp && CURRENT_ROOM) {
-        if (confirm(`Retirer ${targetProp.name || 'cet objet'} de la carte ?`)) {
+        if (confirm(tr`Retirer ${targetProp.name || tr('cet objet')} de la carte ?`)) {
           socket.emit('prop:remove', { roomId: CURRENT_ROOM, propId: targetProp.id, role: CURRENT_ROLE });
           tacticalMapState.props = (tacticalMapState.props || []).filter((p) => p.id !== targetProp.id);
           hoveredProp = null;
@@ -362,20 +362,20 @@ function pressMap(e) {
           hideMapTooltip();
         } else {
           if (clickedToken.locked) {
-            notify('Ce pion est verrouillé.');
+            notify(tr('Ce pion est verrouillé.'));
           } else if (CURRENT_ROLE !== 'mj' && campaignSettings.movementPaused) {
-            notify('Le MJ a suspendu les déplacements.');
+            notify(tr('Le MJ a suspendu les déplacements.'));
           } else if (hasTokenCondition(clickedToken, 'restrained')) {
-            notify('Ce pion est entravé, il ne peut pas bouger.');
+            notify(tr('Ce pion est entravé, il ne peut pas bouger.'));
           } else if (hasTokenCondition(clickedToken, 'asleep')) {
-            notify('Ce pion est endormi, il ne peut pas bouger.');
+            notify(tr('Ce pion est endormi, il ne peut pas bouger.'));
           } else {
             const isOwner = isMyPlayerToken(clickedToken);
             if (isOwner) {
-              const activeTurnName = tacticalMapState.currentTurn?.name || 'En attente';
-              notify(`Ce n’est pas votre tour. C’est à ${activeTurnName} de jouer.`);
+              const activeTurnName = tacticalMapState.currentTurn?.name || tr('En attente');
+              notify(tr`Ce n’est pas votre tour. C’est à ${activeTurnName} de jouer.`);
             } else {
-              notify('Vous ne pouvez déplacer que votre pion.');
+              notify(tr('Vous ne pouvez déplacer que votre pion.'));
             }
           }
         }
@@ -396,7 +396,7 @@ function pressMap(e) {
           if (getMyPlayerToken()) {
             const distToDoor = Math.min(...getMyPlayerTokens().map((t) => distToSegment(t.x, t.y, clickedDoor.x1, clickedDoor.y1, clickedDoor.x2, clickedDoor.y2)));
             if (distToDoor > 120) {
-              notify(`Approchez-vous à moins de ${formatDistance(120)} de la porte.`);
+              notify(tr`Approchez-vous à moins de ${formatDistance(120)} de la porte.`);
               return;
             }
           }
@@ -409,7 +409,7 @@ function pressMap(e) {
             if (idx !== -1) tacticalMapState.walls[idx] = res.door;
             requestMapRender();
           } else if (res?.locked) {
-            notify('La porte est verrouillée.');
+            notify(tr('La porte est verrouillée.'));
           }
         });
         return;
@@ -579,7 +579,7 @@ function moveMap(e) {
         startY: measureState.startY,
         currentX: measureState.currentX,
         currentY: measureState.currentY,
-        sender: CURRENT_USER_NAME || (CURRENT_ROLE === 'mj' ? 'Maître du Jeu' : 'Joueur'),
+        sender: CURRENT_USER_NAME || (CURRENT_ROLE === 'mj' ? tr('Maître du Jeu') : tr('Joueur')),
         color: mySelectedColor || (MAP_THEME.line),
         isMJ: CURRENT_ROLE === 'mj'
       });
@@ -774,7 +774,7 @@ function releaseMap(e) {
     if (pts.length > 0 && CURRENT_ROOM) {
       const stroke = {
         id: `draw_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`,
-        author: CURRENT_USER_NAME || (CURRENT_ROLE === 'mj' ? 'Maître du Jeu' : 'Aventurier'),
+        author: CURRENT_USER_NAME || (CURRENT_ROLE === 'mj' ? tr('Maître du Jeu') : tr('Aventurier')),
         color: chalkState.color,
         width: chalkState.width,
         isEphemeral: chalkState.isEphemeral,
@@ -865,13 +865,13 @@ function releaseMap(e) {
       const isHazard = ['fire', 'poison', 'acid'].includes(subType);
       const type = isHazard ? 'hazard' : 'difficult';
       const zoneLabels = {
-        'swamp': 'Marais',
-        'water': 'Eau profonde',
-        'rubble': 'Gravats',
-        'web': 'Toiles d’araignée',
-        'fire': 'Flammes',
-        'poison': 'Poison',
-        'acid': 'Acide'
+        'swamp': tr('Marais'),
+        'water': tr('Eau profonde'),
+        'rubble': tr('Gravats'),
+        'web': tr('Toiles d’araignée'),
+        'fire': tr('Flammes'),
+        'poison': tr('Poison'),
+        'acid': tr('Acide')
       };
       const damages = { 'fire': 4, 'poison': 3, 'acid': 5 };
       const conditions = { 'fire': 'burning', 'poison': 'poisoned' };
@@ -1032,7 +1032,7 @@ function touchDown(e) {
     longPressTimer = setTimeout(longPressMap, LONG_PRESS);
     if (!window.spellAim.active() && !localStorage.getItem(TOUCH_HINT_KEY)) {
       localStorage.setItem(TOUCH_HINT_KEY, 'vu');
-      notify('Un doigt déplace un pion ou la vue, deux doigts zooment, un appui long signale un point.');
+      notify(tr('Un doigt déplace un pion ou la vue, deux doigts zooment, un appui long signale un point.'));
     }
   } else if (mapTouches.size === 2) {
     forgetTouchStart();
@@ -1132,7 +1132,7 @@ const STEP_KEYS = {
 let stepPending = false;
 
 /** Colonne et ligne d'un point, comptées à partir de 1. */
-const cellOf = ({ x, y }) => `colonne ${Math.floor(x / Grid.CELL) + 1}, ligne ${Math.floor(y / Grid.CELL) + 1}`;
+const cellOf = ({ x, y }) => tr`colonne ${Math.floor(x / Grid.CELL) + 1}, ligne ${Math.floor(y / Grid.CELL) + 1}`;
 
 /** Garde un point à l'écran, avec une marge. */
 function keepInView({ x, y }) {
@@ -1144,10 +1144,10 @@ function keepInView({ x, y }) {
 /** Avance d'une case. Le serveur applique les mêmes règles qu'au glissement. */
 function stepToken(token, [dx, dy]) {
   if (stepPending) return;
-  if (token.locked) return notify('Ce pion est verrouillé.');
+  if (token.locked) return notify(tr('Ce pion est verrouillé.'));
   if (!canUserMoveToken(token)) {
-    if (campaignSettings.movementPaused) return notify('Le MJ a suspendu les déplacements.');
-    return notify(tacticalMapState.currentTurn && !isTurnOfToken(tacticalMapState.currentTurn, token) ? 'Ce n’est pas votre tour.' : 'Ce pion ne peut pas bouger.');
+    if (campaignSettings.movementPaused) return notify(tr('Le MJ a suspendu les déplacements.'));
+    return notify(tacticalMapState.currentTurn && !isTurnOfToken(tacticalMapState.currentTurn, token) ? tr('Ce n’est pas votre tour.') : tr('Ce pion ne peut pas bouger.'));
   }
   const from = mapGrid().snap ? Grid.snapToken(token, token.size) : token;
   const target = { x: from.x + dx * Grid.CELL, y: from.y + dy * Grid.CELL };
@@ -1155,8 +1155,8 @@ function stepToken(token, [dx, dy]) {
   // Sans réponse (coupure), la touche redevient utilisable
   socket.timeout(5000).emit('map:move_token', { operationId: newOperationId(), roomId: CURRENT_ROOM, tokenId: token.id, ...target }, (lost, response) => {
     stepPending = false;
-    if (lost) return notify('Le serveur ne répond pas.');
-    if (!response?.success) return notify(response?.error || 'Déplacement impossible.');
+    if (lost) return notify(tr('Le serveur ne répond pas.'));
+    if (!response?.success) return notify(response?.error || tr('Déplacement impossible.'));
     const index = tacticalMapState.tokens.findIndex((t) => t.id === token.id);
     if (index !== -1) tacticalMapState.tokens[index] = response.token;
     keepInView(response.token);

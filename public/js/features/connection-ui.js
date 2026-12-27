@@ -5,13 +5,13 @@
   const { el, button, field, selectField, dialog, emit, run } = window.VttUI;
 
   // --- Invitation ----------------------------------------------------------------
-  const KINDS = [['player', 'Un joueur'], ['mj', 'Un co-MJ, avec tous les droits de jeu'], ['observer', 'Un observateur, qui regarde et écrit'], ['screen', 'Un écran de table']];
+  const KINDS = [['player', tr('Un joueur')], ['mj', tr('Un co-MJ, avec tous les droits de jeu')], ['observer', tr('Un observateur, qui regarde et écrit')], ['screen', tr('Un écran de table')]];
   const onLocalhost = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 
   /** Adresse à mettre dans un lien : celle de la page, ou sur le PC du serveur celles du réseau. */
   const addressPicker = onChange => {
-    const { wrapper, control } = selectField('Adresse du serveur', []);
-    const none = el('p', 'Aucune adresse réseau détectée : ce lien ne fonctionne que sur cet ordinateur.', 'hint hidden');
+    const { wrapper, control } = selectField(tr('Adresse du serveur'), []);
+    const none = el('p', tr('Aucune adresse réseau détectée : ce lien ne fonctionne que sur cet ordinateur.'), 'hint hidden');
     wrapper.classList.add('hidden');
     const picker = {
       wrapper, none,
@@ -39,11 +39,11 @@
   window.VttUI.addressPicker = addressPicker;
 
   window.inviteUI = (kind = 'player') => {
-    const d = dialog('Invitation');
+    const d = dialog(tr('Invitation'));
     let code = '';
-    const role = selectField('Pour', KINDS.filter(([value]) => value !== 'mj' || amOwner));
+    const role = selectField(tr('Pour'), KINDS.filter(([value]) => value !== 'mj' || amOwner));
     role.control.value = kind;
-    const link = field('Lien d’invitation'), codeField = field('Code d’invitation');
+    const link = field(tr('Lien d’invitation')), codeField = field(tr('Code d’invitation'));
     link.control.readOnly = codeField.control.readOnly = true;
     const address = addressPicker(() => { verdict.textContent = ''; draw(); });
     const verdict = el('p', '', 'verdict');
@@ -65,34 +65,34 @@
     role.control.addEventListener('change', invite);
 
     const say = result => {
-      verdict.textContent = `${result.reachable ? 'Adresse valable' : 'Adresse inutilisable'}. ${result.message}`;
+      verdict.textContent = `${result.reachable ? tr('Adresse valable') : tr('Adresse inutilisable')}. ${tr.server(result.message)}`;
       verdict.classList.toggle('is-error', !result.reachable);
     };
     const check = value => run(d.status, async () => {
       verdict.classList.remove('is-error');
-      verdict.textContent = `Test de ${value()}`;
+      verdict.textContent = tr`Test de ${value()}`;
       const { result } = await emit('room:check_link', { address: value() });
       say(result);
       if (result.reachable) { address.offer(result.origin); draw(); }
     });
-    const other = field('Autre adresse : tunnel ou nom de domaine');
+    const other = field(tr('Autre adresse : tunnel ou nom de domaine'));
     other.control.placeholder = 'https://ma-table.exemple.fr';
     other.control.inputMode = 'url';
     const otherRow = el('div', null, 'line-form');
-    otherRow.append(other.wrapper, button('Tester', () => { if (other.control.value.trim()) check(() => other.control.value.trim())(); }));
+    otherRow.append(other.wrapper, button(tr('Tester'), () => { if (other.control.value.trim()) check(() => other.control.value.trim())(); }));
 
     const actions = el('div', null, 'actions');
-    actions.append(button('Copier le lien', async () => {
+    actions.append(button(tr('Copier le lien'), async () => {
       link.control.select();
       // navigator.clipboard est absent en HTTP hors localhost.
       let copied = false;
       try { await navigator.clipboard.writeText(link.control.value); copied = true; } catch { copied = document.execCommand('copy'); }
-      d.status.textContent = copied ? 'Lien copié.' : 'Copie impossible : sélectionnez le lien et copiez-le.';
-    }), button('Tester ce lien', check(() => address.value)));
+      d.status.textContent = copied ? tr('Lien copié.') : tr('Copie impossible : sélectionnez le lien et copiez-le.');
+    }), button(tr('Tester ce lien'), check(() => address.value)));
     actions.firstChild.classList.add('btn-primary');
-    const content = [role.wrapper, el('p', 'Transmettez ce lien par un canal privé. Il sert une seule fois et expire dans 24 heures.'),
-      address.wrapper, address.none, link.wrapper, actions, codeField.wrapper, el('h3', 'Jouer par Internet'), otherRow, verdict,
-      el('p', 'Le test part du serveur : il confirme que l’adresse mène à votre table, pas que le réseau de l’invité l’y autorise.', 'hint')];
+    const content = [role.wrapper, el('p', tr('Transmettez ce lien par un canal privé. Il sert une seule fois et expire dans 24 heures.')),
+      address.wrapper, address.none, link.wrapper, actions, codeField.wrapper, el('h3', tr('Jouer par Internet')), otherRow, verdict,
+      el('p', tr('Le test part du serveur : il confirme que l’adresse mène à votre table, pas que le réseau de l’invité l’y autorise.'), 'hint')];
     invite();
   };
 
@@ -107,62 +107,62 @@
   const tryLive = transports => new Promise(resolve => {
     const probe = io({ transports, forceNew: true, reconnection: false, timeout: 8000 });
     const end = error => { clearTimeout(timer); probe.disconnect(); resolve(error); };
-    const timer = setTimeout(() => end(new Error('délai dépassé')), 9000);
+    const timer = setTimeout(() => end(new Error(tr('délai dépassé'))), 9000);
     probe.once('connect', () => end(null));
     probe.once('connect_error', end);
   });
   /** Chaque étape rend sa réussite, ou lève une erreur dont le message dit quoi faire. */
   const STEPS = [
-    ['Serveur', async () => {
+    [tr('Serveur'), async () => {
       let result;
       try { result = await timed('/api/health'); }
       catch (error) {
-        if (!navigator.onLine) throw new Error('Cet appareil n’a pas de réseau.');
-        throw new Error(error.name === 'TimeoutError' ? 'Aucune réponse. Le serveur est arrêté, ou un pare-feu bloque le passage.' : 'Injoignable. Demandez au MJ si le serveur tourne et si le lien est toujours le bon.');
+        if (!navigator.onLine) throw new Error(tr('Cet appareil n’a pas de réseau.'));
+        throw new Error(error.name === 'TimeoutError' ? tr('Aucune réponse. Le serveur est arrêté, ou un pare-feu bloque le passage.') : tr('Injoignable. Demandez au MJ si le serveur tourne et si le lien est toujours le bon.'));
       }
-      if (result.body?.status !== 'ok') throw new Error('Cette adresse répond, mais ce n’est pas une table Bleu Donjon.');
+      if (result.body?.status !== 'ok') throw new Error(tr('Cette adresse répond, mais ce n’est pas une table Bleu Donjon.'));
       const times = [];
       for (let i = 0; i < 4; i++) { times.push((await timed('/api/health')).ms); await pause(60); }
       const ms = times.sort((a, b) => a - b)[1];
-      return `Joint en ${ms} ms${ms > 250 ? ' : les déplacements paraîtront lents' : ''}.`;
+      return tr`Joint en ${ms} ms${ms > 250 ? tr(' : les déplacements paraîtront lents') : ''}.`;
     }],
-    ['Adresse', async () => {
+    [tr('Adresse'), async () => {
       const { response, body } = await timed('/api/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
-      if (response.status === 403) throw new Error(`Le serveur refuse cette adresse. Le MJ doit ajouter ${location.origin} à ALLOWED_ORIGINS, puis redémarrer.`);
-      if (response.status === 429) throw new Error('Trop d’essais. Patientez une minute.');
-      if (!body?.success) throw new Error('Le serveur a rencontré une erreur. Prévenez le MJ.');
-      return 'Acceptée par le serveur.';
+      if (response.status === 403) throw new Error(tr`Le serveur refuse cette adresse. Le MJ doit ajouter ${location.origin} à ALLOWED_ORIGINS, puis redémarrer.`);
+      if (response.status === 429) throw new Error(tr('Trop d’essais. Patientez une minute.'));
+      if (!body?.success) throw new Error(tr('Le serveur a rencontré une erreur. Prévenez le MJ.'));
+      return tr('Acceptée par le serveur.');
     }],
-    ['Identité', async () => {
+    [tr('Identité'), async () => {
       const { body } = await timed('/api/session');
-      if (!body?.authenticated) throw new Error(location.protocol === 'http:' && !onLocalhost ? 'Le navigateur ne garde pas le cookie. Autorisez les cookies ; si le MJ a mis SECURE_COOKIES=true, il faut une adresse en https://.' : 'Le navigateur ne garde pas le cookie de cette page. Autorisez les cookies pour ce site.');
-      return 'Reconnue.';
+      if (!body?.authenticated) throw new Error(location.protocol === 'http:' && !onLocalhost ? tr('Le navigateur ne garde pas le cookie. Autorisez les cookies ; si le MJ a mis SECURE_COOKIES=true, il faut une adresse en https://.') : tr('Le navigateur ne garde pas le cookie de cette page. Autorisez les cookies pour ce site.'));
+      return tr('Reconnue.');
     }],
-    ['Temps réel', async () => {
-      if (!await tryLive(['websocket'])) return 'Connexion directe ouverte.';
+    [tr('Temps réel'), async () => {
+      if (!await tryLive(['websocket'])) return tr('Connexion directe ouverte.');
       const error = await tryLive(['polling']);
-      if (!error) return 'WebSocket bloqué par le réseau ou le relais : la table fonctionne, mais moins vite.';
-      throw new Error('La page s’affiche, mais la connexion en direct est coupée. Un antivirus, un proxy ou le tunnel bloque sans doute /socket.io.');
+      if (!error) return tr('WebSocket bloqué par le réseau ou le relais : la table fonctionne, mais moins vite.');
+      throw new Error(tr('La page s’affiche, mais la connexion en direct est coupée. Un antivirus, un proxy ou le tunnel bloque sans doute /socket.io.'));
     }]
   ];
   document.getElementById('btn-test-connection').addEventListener('click', () => {
-    const d = dialog('Test de connexion');
+    const d = dialog(tr('Test de connexion'));
     const list = el('ul', null, 'dialog-list checks');
     d.body.append(list);
     (async () => {
       for (const [name, step] of STEPS) {
-        const row = el('li'), text = el('span', 'En cours');
+        const row = el('li'), text = el('span', tr('En cours'));
         row.append(el('b', name), text);
         list.append(row);
         try { text.textContent = await step(); row.className = 'is-ok'; }
         catch (error) {
           text.textContent = error.message;
           row.className = 'is-error';
-          d.status.textContent = 'Connexion impossible en l’état.';
+          d.status.textContent = tr('Connexion impossible en l’état.');
           return;
         }
       }
-      d.status.textContent = 'Tout fonctionne : vous pouvez rejoindre la table.';
+      d.status.textContent = tr('Tout fonctionne : vous pouvez rejoindre la table.');
     })();
   });
 })();

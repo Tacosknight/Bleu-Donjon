@@ -71,6 +71,13 @@ La table est sur `http://localhost:3000`, et sur `http://<adresse de la machine>
 - **Limites.** 40 modèles, 150 champs par modèle et 500 PNJ par campagne.
 - **Revenir à la v1.11.** Aucune commande. Elle ignore modèles, valeurs et PNJ ; un héros créé avec un autre modèle y apparaît sans race ni classe. Une archive exportée depuis la v1.11 perd modèles et PNJ. Sauvegardez avant.
 
+## Langue (v2.5)
+
+- **L'interface s'ouvre en anglais.** Le navigateur ne demande pas le français en premier. Accueil, « Français », ou bouton « Aa », « Language ».
+- **Ajouter ou corriger un texte.** Écrivez le français dans le code avec `tr('…')` ou `` tr`… ${valeur}` ``, puis sa traduction dans `public/js/i18n/en.js`. `npm test` nomme les textes oubliés.
+- **Journaux du serveur.** Ils restent en français.
+- **Revenir à la v2.4.** Aucune commande.
+
 ## Tables aléatoires et groupes de pions (v2.4)
 
 - **« Ce tirage n'est plus en mémoire. »** Les 20 derniers tirages s'effacent au redémarrage du serveur. Refaites-en un.

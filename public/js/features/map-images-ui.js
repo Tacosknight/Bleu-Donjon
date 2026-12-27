@@ -97,18 +97,18 @@
   bar.setAttribute('role', 'toolbar');
   const icon = (name, label, action) => { const b = button('', action); b.className = 'btn-icon'; b.innerHTML = Icons.html(name); b.setAttribute('aria-label', label); b.title = label; return b; };
   const hide = button('', () => { const item = selected(); if (item) change(item, { hidden: !item.hidden }); });
-  const remove = button('Supprimer', () => { const item = selected(); if (item) erase(item); });
+  const remove = button(tr('Supprimer'), () => { const item = selected(); if (item) erase(item); });
   const resize = factor => () => { const item = selected(); if (item) change(item, sized(item, item.w * factor)); };
-  bar.append(icon('minus', 'Réduire l’image', resize(1 / 1.15)), icon('plus', 'Agrandir l’image', resize(1.15)),
-    button('Pivoter', () => { const item = selected(); if (item) change(item, { rotation: (item.rotation + 15) % 360 }); }), hide, remove, icon('close', 'Terminer', () => select(null)));
+  bar.append(icon('minus', tr('Réduire l’image'), resize(1 / 1.15)), icon('plus', tr('Agrandir l’image'), resize(1.15)),
+    button(tr('Pivoter'), () => { const item = selected(); if (item) change(item, { rotation: (item.rotation + 15) % 360 }); }), hide, remove, icon('close', tr('Terminer'), () => select(null)));
   frame.append(bar);
   function refresh() {
     const item = selected();
     if (chosen && !item) chosen = null;
     bar.classList.toggle('hidden', !item);
     if (!item) return;
-    bar.setAttribute('aria-label', `Image ${item.name}`);
-    hide.textContent = item.hidden ? 'Montrer aux joueurs' : 'Cacher aux joueurs';
+    bar.setAttribute('aria-label', tr`Image ${item.name}`);
+    hide.textContent = item.hidden ? tr('Montrer aux joueurs') : tr('Cacher aux joueurs');
   }
   function select(id) {
     if (chosen === id) return;
@@ -142,7 +142,7 @@
     try {
       await emit('image:remove', { imageId: item.id });
       select(null);
-      notify('Image supprimée. « Annuler ma dernière action » la rétablit.');
+      notify(tr('Image supprimée. « Annuler ma dernière action » la rétablit.'));
     } catch (error) { notify(error.message); }
   }
   /** Envoie une image et la pose là, à une taille raisonnable pour la vue du MJ. */
@@ -162,18 +162,18 @@
   }
   async function placeAll(files, point) {
     const pictures = [...files].filter(file => file.type.startsWith('image/'));
-    if (!pictures.length) return notify('Déposez un fichier image : PNG, JPEG ou WebP.');
+    if (!pictures.length) return notify(tr('Déposez un fichier image : PNG, JPEG ou WebP.'));
     const sceneId = tacticalMapState.id;
     for (const [index, file] of pictures.entries()) {
-      if (tacticalMapState.id !== sceneId) return notify('La scène a changé : les images restantes n’ont pas été posées.');
-      try { await place(file, { x: point.x + index * 40, y: point.y + index * 40 }); } catch (error) { notify(`${file.name} : ${error.message}`); }
+      if (tacticalMapState.id !== sceneId) return notify(tr('La scène a changé : les images restantes n’ont pas été posées.'));
+      try { await place(file, { x: point.x + index * 40, y: point.y + index * 40 }); } catch (error) { notify(tr`${file.name} : ${error.message}`); }
     }
   }
 
   // Bouton « Ajouter une image » : au milieu de la vue.
   const picker = el('input', null, 'hidden');
   Object.assign(picker, { type: 'file', accept: 'image/png,image/jpeg,image/webp', multiple: true, id: 'map-image-input' });
-  picker.setAttribute('aria-label', 'Image à poser sur la carte');
+  picker.setAttribute('aria-label', tr('Image à poser sur la carte'));
   document.body.append(picker);
   picker.addEventListener('change', async () => {
     const files = [...picker.files];

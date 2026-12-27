@@ -25,7 +25,7 @@
       if (!CURRENT_ROOM) return;
       window.soundMoment('critical');
       if (CURRENT_ROLE !== 'screen' || in3d) return; // le dé et son verdict sont déjà à l'écran
-      show('critical', name, 'Réussite critique');
+      show('critical', name, tr('Réussite critique'));
       if (window.motionAllowed() && typeof confetti === 'function') confetti({ particleCount: 140, spread: 100, startVelocity: 42, origin: { y: 0.5 }, colors: ['#1f5f8b', '#dce9ef', '#ffffff'], shapes: ['square'], disableForReducedMotion: true });
     }, window.motionAllowed() ? 2000 : 0);
   });
@@ -44,8 +44,8 @@
       if (!seen && CURRENT_ROLE !== 'mj' && !mySlots.includes(hero.slot)) continue;
       window.soundMoment('fall');
       if (CURRENT_ROLE === 'mj') continue;
-      show('fall', hero.name, 'tombe');
-      window.announce(`${hero.name} tombe.`);
+      show('fall', hero.name, tr('tombe'));
+      window.announce(tr`${hero.name} tombe.`);
     }
   };
 })();

@@ -18,14 +18,14 @@ const MAP_THEME = {
 };
 
 const ZONE_STYLES = {
-  swamp: { name: 'Marais', icon: 'swamp', fill: 'rgba(196, 214, 170, 0.8)', line: '#34502a' },
-  water: { name: 'Eau profonde', icon: 'water', fill: 'rgba(150, 200, 226, 0.8)', line: '#17496c' },
-  rubble: { name: 'Gravats', icon: 'rubble', fill: 'rgba(208, 212, 212, 0.8)', line: '#3f4d54' },
-  web: { name: 'Toiles d\'araignée', icon: 'web', fill: 'rgba(255, 255, 255, 0.6)', line: '#4d626e' },
-  fire: { name: 'Flammes', icon: 'fire', fill: 'rgba(246, 190, 170, 0.85)', line: '#b3282d' },
-  poison: { name: 'Poison', icon: 'poison', fill: 'rgba(214, 196, 226, 0.85)', line: '#5b2c78' },
-  acid: { name: 'Acide', icon: 'acid', fill: 'rgba(222, 226, 150, 0.85)', line: '#56590f' },
-  trigger: { name: 'Déclencheur', icon: 'lever', fill: 'rgba(227, 176, 33, 0.28)', line: MAP_THEME.gm } // vu du MJ seul
+  swamp: { name: tr('Marais'), icon: 'swamp', fill: 'rgba(196, 214, 170, 0.8)', line: '#34502a' },
+  water: { name: tr('Eau profonde'), icon: 'water', fill: 'rgba(150, 200, 226, 0.8)', line: '#17496c' },
+  rubble: { name: tr('Gravats'), icon: 'rubble', fill: 'rgba(208, 212, 212, 0.8)', line: '#3f4d54' },
+  web: { name: tr('Toiles d\'araignée'), icon: 'web', fill: 'rgba(255, 255, 255, 0.6)', line: '#4d626e' },
+  fire: { name: tr('Flammes'), icon: 'fire', fill: 'rgba(246, 190, 170, 0.85)', line: '#b3282d' },
+  poison: { name: tr('Poison'), icon: 'poison', fill: 'rgba(214, 196, 226, 0.85)', line: '#5b2c78' },
+  acid: { name: tr('Acide'), icon: 'acid', fill: 'rgba(222, 226, 150, 0.85)', line: '#56590f' },
+  trigger: { name: tr('Déclencheur'), icon: 'lever', fill: 'rgba(227, 176, 33, 0.28)', line: MAP_THEME.gm } // vu du MJ seul
 };
 
 const TRAP_ICONS = { pit: 'pit', snare: 'trap', poison_dart: 'dart', secret_passage: 'secret' };
@@ -222,7 +222,7 @@ function renderTacticalMap() {
       mapCtx.strokeStyle = color;
       mapCtx.stroke();
     });
-    const label = { chasm: 'Gouffre', door: 'Porte', window: 'Fenêtre' }[wallDrawState.toolType] || 'Mur';
+    const label = { chasm: tr('Gouffre'), door: tr('Porte'), window: tr('Fenêtre') }[wallDrawState.toolType] || tr('Mur');
     drawMapBadge(mapCtx, (startX + currentX) / 2, (startY + currentY) / 2 - 24, `${label}, ${formatDistance(Math.hypot(currentX - startX, currentY - startY))}`);
     mapCtx.restore();
   }
@@ -280,7 +280,7 @@ function renderTacticalMap() {
       points: chalkState.currentPoints,
       color: chalkState.color,
       width: chalkState.width,
-      author: CURRENT_USER_NAME || (CURRENT_ROLE === 'mj' ? 'MJ' : 'Joueur')
+      author: CURRENT_USER_NAME || (CURRENT_ROLE === 'mj' ? tr('MJ') : tr('Joueur'))
     }, true, 0.9);
   }
 
@@ -353,7 +353,7 @@ function drawChalkStroke(ctx, stroke, isPreview = false, alphaOverride = null) {
   // Si survolé en mode gomme, afficher indicateur de gommage
   if (isHovered && points.length > 0) {
     const midPoint = points[Math.floor(points.length / 2)];
-    drawMapBadge(ctx, midPoint.x, midPoint.y - 12, `Gommer le trait de ${stroke.author || 'la table'}`);
+    drawMapBadge(ctx, midPoint.x, midPoint.y - 12, tr`Gommer le trait de ${stroke.author || tr('la table')}`);
   }
 
   ctx.restore();
@@ -452,7 +452,7 @@ function drawAnimatedPings(ctx, now) {
     ctx.restore();
 
     // 4. Pastille nominative avec l'auteur du signal
-    const authorLabel = ping.author || 'Signal';
+    const authorLabel = ping.author || tr('Signal');
     drawMapBadge(ctx, 0, -diamondSize - rayLen - 8, authorLabel);
 
     ctx.restore();
@@ -464,7 +464,7 @@ function drawAnimatedPings(ctx, now) {
  */
 function sendMapPing(worldX, worldY) {
   if (!CURRENT_ROOM) return;
-  const authorName = CURRENT_USER_NAME || (CURRENT_ROLE === 'mj' ? 'Maître du Jeu' : 'Aventurier');
+  const authorName = CURRENT_USER_NAME || (CURRENT_ROLE === 'mj' ? tr('Maître du Jeu') : tr('Aventurier'));
   const pingColor = chalkState.color || (MAP_THEME.line);
 
   // Affichage immédiat local
@@ -716,7 +716,7 @@ function drawMovementHalo(ctx, token, isHover, isDrag, dragStart) {
     ctx.setLineDash([8, 6]);
     ctx.stroke();
     ctx.setLineDash([]);
-    drawMapBadge(ctx, token.x, token.y - speed.standardPx - 15, `${formatDistance(speed.standardPx)}, ${speed.standardPx / Grid.CELL} cases`);
+    drawMapBadge(ctx, token.x, token.y - speed.standardPx - 15, tr`${formatDistance(speed.standardPx)}, ${speed.standardPx / Grid.CELL} cases`);
   } else if (isDrag && dragStart) {
     const tokenRadius = (token.size || 40) / 2;
 
@@ -810,14 +810,14 @@ function drawMovementHalo(ctx, token, isHover, isDrag, dragStart) {
 
     // D. Badge récapitulatif global au-dessus du point d'arrivée
     const travelled = mapDistance(p1, p2);
-    let label = Number.isFinite(speed.standardPx) ? `${formatDistance(travelled)} sur ${formatDistance(speed.standardPx)}` : formatDistance(travelled);
+    let label = Number.isFinite(speed.standardPx) ? tr`${formatDistance(travelled)} sur ${formatDistance(speed.standardPx)}` : formatDistance(travelled);
     if (anyCollision) {
       const isChasm = blockingWall?.wallType === 'chasm';
-      label = isChasm ? 'Gouffre infranchissable' : 'Passage bloqué';
+      label = isChasm ? tr('Gouffre infranchissable') : tr('Passage bloqué');
     } else if (travelled >= speed.standardPx - 1) {
-      label += ', déplacement maximal';
+      label += tr(', déplacement maximal');
     } else if (speed.isSlowed) {
-      label += ', ralenti';
+      label += tr(', ralenti');
     }
     drawMapBadge(ctx, token.x, token.y - tokenRadius - 24, label, anyCollision ? 'danger' : 'ink');
   }
@@ -855,8 +855,8 @@ function drawMeasureLine(ctx, startX, startY, endX, endY, isRemote = false, send
   });
   ctx.restore();
 
-  const author = isRemote && senderName ? `${senderName} : ` : '';
-  drawMapBadge(ctx, (startX + endX) / 2, (startY + endY) / 2 - 28, `${author}${formatDistance(measured)}, ${(measured / Grid.CELL).toFixed(1)} cases`);
+  const author = isRemote && senderName ? tr`${senderName} : ` : '';
+  drawMapBadge(ctx, (startX + endX) / 2, (startY + endY) / 2 - 28, tr`${author}${formatDistance(measured)}, ${(measured / Grid.CELL).toFixed(1)} cases`);
 }
 
 /**
@@ -937,17 +937,17 @@ function drawAoETemplate(ctx, type, startX, startY, endX, endY, isRemote = false
   const beamWidth = 50; // une case
   const shapes = {
     'aoe-circle': {
-      label: 'Rayon', x: startX, y: startY - distPx - 18,
+      label: tr('Rayon'), x: startX, y: startY - distPx - 18,
       hits: (t) => isTokenInCircle(t, startX, startY, distPx),
       path: () => ctx.arc(startX, startY, distPx, 0, Math.PI * 2)
     },
     'aoe-cone': {
-      label: 'Cône', x: endX, y: endY - 24,
+      label: tr('Cône'), x: endX, y: endY - 24,
       hits: (t) => isTokenInCone(t, startX, startY, endX, endY),
       path: () => { ctx.moveTo(startX, startY); ctx.arc(startX, startY, distPx, angle - 0.4636, angle + 0.4636); ctx.closePath(); }
     },
     'aoe-line': {
-      label: 'Ligne', x: (startX + endX) / 2, y: (startY + endY) / 2 - 44,
+      label: tr('Ligne'), x: (startX + endX) / 2, y: (startY + endY) / 2 - 44,
       hits: (t) => isTokenInBeam(t, startX, startY, endX, endY, beamWidth),
       path: () => {
         const nx = -Math.sin(angle) * beamWidth / 2;
@@ -979,8 +979,8 @@ function drawAoETemplate(ctx, type, startX, startY, endX, endY, isRemote = false
   const targets = (tacticalMapState.tokens || []).filter((t) => isTokenVisibleToCurrentClient(t) && shape.hits(t));
   targets.forEach((token) => drawAoETargetReticle(ctx, token));
 
-  const author = isRemote && senderName ? `${senderName} : ` : '';
-  const count = targets.length ? `, ${targets.length} cible${targets.length > 1 ? 's' : ''}` : '';
+  const author = isRemote && senderName ? tr`${senderName} : ` : '';
+  const count = targets.length ? tr`, ${targets.length} cible${targets.length > 1 ? 's' : ''}` : '';
   drawMapBadge(ctx, shape.x, shape.y, `${author}${shape.label} ${formatDistance(distPx)}${count}`, targets.length ? 'danger' : 'ink');
 }
 
@@ -1130,7 +1130,7 @@ function drawToken(ctx, token, isHovered, isDragged) {
 
   const scale = Math.min(1.8, Math.max(0.7, 1 / mapCamera.zoom));
   const hasHpBar = campaignSettings.hpBars && token.maxHp > 0 && typeof token.hp === 'number';
-  const label = token.name || (isMonster ? 'Monstre' : 'Joueur');
+  const label = token.name || (isMonster ? tr('Monstre') : tr('Joueur'));
   ctx.font = MAP_THEME.font;
   const box = { x: token.x, y: token.y + radius + (isCurrentTurn ? 14 : 8) + 11 * scale, w: (ctx.measureText(label).width + 14) * scale, h: (hasHpBar ? 30 : 22) * scale };
   const overlap = (o) => Math.abs(o.x - box.x) < (o.w + box.w) / 2 && Math.abs(o.y - box.y) < box.h;
@@ -1385,10 +1385,10 @@ function drawWalls(ctx, walls, isGM) {
     ctx.restore();
 
     if (hovered) {
-      const state = isOpen ? 'Porte ouverte' : isLocked ? 'Porte verrouillée' : 'Porte fermée';
+      const state = isOpen ? tr('Porte ouverte') : isLocked ? tr('Porte verrouillée') : tr('Porte fermée');
       const help = isGM
-        ? `. Clic : ${isOpen ? 'fermer' : 'ouvrir'}. Clic droit : serrure`
-        : (isLocked && !isOpen ? (w.canPick ? '. Clic : crocheter' : '') : `. Clic : ${isOpen ? 'fermer' : 'ouvrir'}`);
+        ? tr`. Clic : ${isOpen ? tr('fermer') : tr('ouvrir')}. Clic droit : serrure`
+        : (isLocked && !isOpen ? (w.canPick ? tr('. Clic : crocheter') : '') : tr`. Clic : ${isOpen ? tr('fermer') : tr('ouvrir')}`);
       drawMapBadge(ctx, midX, midY - 26, state + help);
     }
   });
@@ -1407,7 +1407,7 @@ function drawWalls(ctx, walls, isGM) {
     ctx.lineWidth = 5;
     ctx.strokeStyle = MAP_THEME.danger;
     ctx.stroke();
-    drawMapBadge(ctx, x, y - 26, wallCollisionActive.isDoor ? 'Porte fermée' : (wallCollisionActive.isChasm ? 'Gouffre' : 'Mur'), 'danger');
+    drawMapBadge(ctx, x, y - 26, wallCollisionActive.isDoor ? tr('Porte fermée') : (wallCollisionActive.isChasm ? tr('Gouffre') : tr('Mur')), 'danger');
   }
 
   ctx.restore();
@@ -1483,7 +1483,7 @@ function drawZones(ctx, zones) {
     }
     ctx.restore();
 
-    if (isHovered || z.trigger) drawMapBadge(ctx, minX + w / 2, minY + h / 2, z.name || style.name, isHazard ? 'danger' : 'ink');
+    if (isHovered || z.trigger) drawMapBadge(ctx, minX + w / 2, minY + h / 2, tr.given(z.name) || style.name, isHazard ? 'danger' : 'ink');
   });
 }
 
@@ -1549,8 +1549,8 @@ function drawTraps(ctx, traps, isGM) {
     }
     ctx.restore();
 
-    const state = t.triggered ? 'déclenché' : t.disarmed ? 'désamorcé' : isHidden ? `caché, DD ${t.dc}` : `DD ${t.dc}`;
-    if (isHovered || !isHidden) drawMapBadge(ctx, t.x, t.y - r - 14, `${t.name}, ${state}`, t.triggered ? 'danger' : 'ink');
+    const state = t.triggered ? tr('déclenché') : t.disarmed ? tr('désamorcé') : isHidden ? tr`caché, DD ${t.dc}` : tr`DD ${t.dc}`;
+    if (isHovered || !isHidden) drawMapBadge(ctx, t.x, t.y - r - 14, `${tr.given(t.name)}, ${state}`, t.triggered ? 'danger' : 'ink');
   });
 }
 
@@ -1587,9 +1587,9 @@ function drawTeleporters(ctx, teleporters, isGM) {
     }
     ctx.restore();
 
-    drawMapBadge(ctx, tp.x, tp.y - r - 14, tp.name || 'Passage');
+    drawMapBadge(ctx, tp.x, tp.y - r - 14, tr.given(tp.name) || tr('Passage'));
     if (isGM && isHovered && tp.targetSceneId) {
-      drawMapBadge(ctx, tp.x, tp.y + r + 26, `Arrivée en ${tp.targetX ?? 500}, ${tp.targetY ?? 500}`);
+      drawMapBadge(ctx, tp.x, tp.y + r + 26, tr`Arrivée en ${tp.targetX ?? 500}, ${tp.targetY ?? 500}`);
     }
   });
 }
@@ -1672,7 +1672,7 @@ function drawProps(ctx, props, isGM) {
     ctx.restore();
 
     if (isActive) {
-      drawMapBadge(ctx, x, y - half - 18, `${prop.name || 'Objet'}${prop.stateLabel ? `, ${prop.stateLabel}` : ''}`);
+      drawMapBadge(ctx, x, y - half - 18, `${tr.given(prop.name) || tr('Objet')}${prop.stateLabel ? `, ${tr.given(prop.stateLabel)}` : ''}`);
     }
   });
 }

@@ -23,9 +23,17 @@
     voleur: { fast: true, perception: 2 },
     clerc: { perception: 2 }
   };
+  // Les mêmes, saisis depuis l'interface anglaise.
+  const ENGLISH = {
+    human: 'humain', elf: 'elfe', 'half-elf': 'demi-elfe', dwarf: 'nain', halfling: 'halfelin', 'half-orc': 'demi-orc', dragonborn: 'drakeide', tiefling: 'tieffelin', goblin: 'gobelin',
+    fighter: 'guerrier', ranger: 'rodeur', rogue: 'voleur', cleric: 'clerc'
+  };
   const key = (text) => String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/\s+/g, '-');
   /** Identifiant porté exactement par ce nom : « Rôdeur » → rodeur. */
-  const named = (table, text) => (Object.hasOwn(table, key(text)) ? key(text) : null);
+  const named = (table, text) => {
+    const id = Object.hasOwn(ENGLISH, key(text)) ? ENGLISH[key(text)] : key(text);
+    return Object.hasOwn(table, id) ? id : null;
+  };
   /** À défaut d'identifiant : un nom connu contenu dans le texte, comme avant la v1.9 (« Elfe des bois »). */
   const guess = (table, text) => Object.keys(table).sort((a, b) => b.length - a.length).find((id) => key(text).includes(id)) || null;
   const idOf = (table, id, text) => (typeof id === 'string' && Object.hasOwn(table, id) ? id : guess(table, text));

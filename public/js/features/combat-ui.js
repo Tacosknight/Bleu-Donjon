@@ -4,7 +4,7 @@
 // et sur l'état global de la carte (app.js).
 (() => {
   const { el, button, field, selectField, dialog, emit, run } = window.VttUI;
-  const SIZES = window.VttUI.TOKEN_SIZES = [[25, 'Petite'], [40, 'Moyenne'], [90, 'Grande (2 cases)'], [140, 'Énorme (3 cases)'], [190, 'Gigantesque (4 cases)']];
+  const SIZES = window.VttUI.TOKEN_SIZES = [[25, tr('Petite')], [40, tr('Moyenne')], [90, tr('Grande (2 cases)')], [140, tr('Énorme (3 cases)')], [190, tr('Gigantesque (4 cases)')]];
 
   const panel = document.getElementById('initiative-panel');
   const send = (event, data) => emit(event, data).catch(error => notify(error.message));
@@ -41,13 +41,13 @@
       // Ouvre sa fiche rapide : un appui par mégarde ne change plus le tour.
       const give = el('button', entry.name, 'initiative-name');
       give.type = 'button';
-      give.title = `PV, états et tour de ${entry.name}`;
+      give.title = tr`PV, états et tour de ${entry.name}`;
       give.addEventListener('click', () => window.openCombatant(id));
       const roll = document.createElement('input');
       roll.type = 'number';
       roll.value = entry.roll;
       roll.className = 'input input-s';
-      roll.setAttribute('aria-label', `Initiative de ${entry.name}`);
+      roll.setAttribute('aria-label', tr`Initiative de ${entry.name}`);
       roll.addEventListener('change', () => { if (roll.value !== '') send('turn:edit', { id, roll: Number(roll.value) }); });
       row.append(give, roll);
     } else row.append(el('strong', entry.name, 'initiative-name'), el('b', String(entry.roll), 'initiative-roll'));
@@ -58,13 +58,13 @@
     if (vitals?.maxHp > 0 && typeof vitals.hp === 'number') {
       const gauge = el('div', null, 'gauge');
       gauge.setAttribute('role', 'img');
-      gauge.setAttribute('aria-label', `PV de ${entry.name} : ${vitals.hp} sur ${vitals.maxHp}`);
+      gauge.setAttribute('aria-label', tr`PV de ${entry.name} : ${vitals.hp} sur ${vitals.maxHp}`);
       const bar = el('div');
       bar.style.width = `${Math.max(0, Math.min(100, vitals.hp / vitals.maxHp * 100))}%`;
       gauge.append(bar);
       line.append(gauge, el('span', `${vitals.hp} / ${vitals.maxHp}`));
     } else line.append(el('span', null, 'push'));
-    if (token) line.append(small('locate', `Centrer la vue sur ${entry.name}`, () => {
+    if (token) line.append(small('locate', tr`Centrer la vue sur ${entry.name}`, () => {
       switchView('map');
       const rect = mapCanvas.getBoundingClientRect();
       mapCamera.x = rect.width / 2 - token.x * mapCamera.zoom;
@@ -72,9 +72,9 @@
       requestMapRender();
     }));
     if (isGM) line.append(
-      small('up', `Avancer ${entry.name} dans l’ordre`, () => send('turn:edit', { id, move: -1 })),
-      small('down', `Reculer ${entry.name} dans l’ordre`, () => send('turn:edit', { id, move: 1 })),
-      small('close', `Retirer ${entry.name} de l’initiative`, () => send('turn:edit', { id, remove: true })));
+      small('up', tr`Avancer ${entry.name} dans l’ordre`, () => send('turn:edit', { id, move: -1 })),
+      small('down', tr`Reculer ${entry.name} dans l’ordre`, () => send('turn:edit', { id, move: 1 })),
+      small('close', tr`Retirer ${entry.name} de l’initiative`, () => send('turn:edit', { id, remove: true })));
     row.append(line);
     return row;
   }
@@ -99,9 +99,9 @@
     panel.append(list);
     if (isGM) {
       const foot = el('div', null, 'initiative-foot');
-      foot.append(link('Relancer l’initiative', () => document.getElementById('btn-roll-initiative').click()),
-        link('Terminer le combat', () => {
-          if (confirm('Terminer le combat ? L’ordre d’initiative sera effacé.')) send('turn:end_combat');
+      foot.append(link(tr('Relancer l’initiative'), () => document.getElementById('btn-roll-initiative').click()),
+        link(tr('Terminer le combat'), () => {
+          if (confirm(tr('Terminer le combat ? L’ordre d’initiative sera effacé.'))) send('turn:end_combat');
         }));
       panel.append(foot);
     }
@@ -115,61 +115,61 @@
     if (!token || CURRENT_ROLE !== 'mj') return;
     hideMapTooltip();
     const isPlayer = token.type === 'player';
-    const d = dialog(`Modifier ${token.name || 'le pion'}`);
+    const d = dialog(tr`Modifier ${token.name || tr('le pion')}`);
     const inputs = {};
     const number = (key, label, value, parent = d.body) => {
       inputs[key] = field(label, 'number');
       inputs[key].control.value = value;
       parent.append(inputs[key].wrapper);
     };
-    if (isPlayer) d.body.append(el('p', 'Le nom et les PV de ce héros se modifient depuis sa fiche.', 'hint'));
+    if (isPlayer) d.body.append(el('p', tr('Le nom et les PV de ce héros se modifient depuis sa fiche.'), 'hint'));
     else {
-      inputs.name = field('Nom');
+      inputs.name = field(tr('Nom'));
       inputs.name.control.maxLength = 80;
       inputs.name.control.value = token.name || '';
       d.body.append(inputs.name.wrapper);
       const vitals = el('div', null, 'cols');
       d.body.append(vitals);
-      number('hp', 'PV actuels', token.hp ?? 0, vitals);
-      number('maxHp', 'PV maximum', token.maxHp ?? 0, vitals);
+      number('hp', tr('PV actuels'), token.hp ?? 0, vitals);
+      number('maxHp', tr('PV maximum'), token.maxHp ?? 0, vitals);
       const quick = el('div', null, 'segments');
       quick.setAttribute('role', 'group');
-      quick.setAttribute('aria-label', 'Ajuster les PV');
+      quick.setAttribute('aria-label', tr('Ajuster les PV'));
       for (const delta of [-10, -5, -1, 1, 5, 10]) quick.append(button(delta > 0 ? `+${delta}` : String(delta), () => {
         const max = Number(inputs.maxHp.control.value) || 0;
         inputs.hp.control.value = Math.max(0, Math.min(max, (Number(inputs.hp.control.value) || 0) + delta));
       }));
       d.body.append(quick);
-      number('initiativeMod', 'Modificateur d’initiative', token.initiativeMod || 0);
+      number('initiativeMod', tr('Modificateur d’initiative'), token.initiativeMod || 0);
     }
     // Ce que cette fenêtre affiche : le serveur refuse d'écraser un changement survenu depuis.
     const expect = Object.fromEntries((isPlayer ? ['size', 'locked'] : ['name', 'hp', 'maxHp', 'size', 'locked'])
       .filter(key => token[key] !== undefined).map(key => [key, token[key]]));
     const size = token.size || 40;
-    const choices = SIZES.some(([value]) => value === size) ? SIZES : [...SIZES, [size, `Actuelle (${size} px)`]];
-    const sizeField = selectField('Taille', choices);
+    const choices = SIZES.some(([value]) => value === size) ? SIZES : [...SIZES, [size, tr`Actuelle (${size} px)`]];
+    const sizeField = selectField(tr('Taille'), choices);
     sizeField.control.value = size;
-    const image = field('Nouvelle illustration', 'file');
+    const image = field(tr('Nouvelle illustration'), 'file');
     image.control.accept = 'image/png,image/jpeg,image/webp';
-    d.body.append(sizeField.wrapper, image.wrapper, button('Recadrer une image pour ce pion', () => { d.box.close(); window.tokenMakerUI({ tokenId }); }));
+    d.body.append(sizeField.wrapper, image.wrapper, button(tr('Recadrer une image pour ce pion'), () => { d.box.close(); window.tokenMakerUI({ tokenId }); }));
     let clearImage;
     if (token.imageUrl) {
       const label = el('label', null, 'check');
       clearImage = document.createElement('input');
       clearImage.type = 'checkbox';
-      label.append(clearImage, el('span', 'Retirer l’illustration actuelle'));
+      label.append(clearImage, el('span', tr('Retirer l’illustration actuelle')));
       d.body.append(label);
     }
     const lockLabel = el('label', null, 'check');
     const lock = document.createElement('input');
     lock.type = 'checkbox';
     lock.checked = Boolean(token.locked);
-    lockLabel.append(lock, el('span', 'Verrouiller la position'));
+    lockLabel.append(lock, el('span', tr('Verrouiller la position')));
     d.body.append(lockLabel);
     // Qui voit ce pion, en plus du MJ
-    const audience = selectField('Visible par', [['all', 'Tous ceux qui voient cet endroit'], ['some', 'Certains joueurs seulement'], ['gm', 'Vous seul']]);
+    const audience = selectField(tr('Visible par'), [['all', tr('Tous ceux qui voient cet endroit')], ['some', tr('Certains joueurs seulement')], ['gm', tr('Vous seul')]]);
     const chosen = el('fieldset', null, 'dialog-set hidden');
-    chosen.append(el('legend', 'Joueurs'));
+    chosen.append(el('legend', tr('Joueurs')));
     if (!isPlayer) {
       const picked = new Set(token.visibleTo || []);
       audience.control.value = !token.visibleTo ? 'all' : picked.size ? 'some' : 'gm';
@@ -186,20 +186,20 @@
           label.append(box, el('span', player.name));
           chosen.append(label);
         }
-        if (!players.length) chosen.append(el('p', 'Aucun joueur n’a encore rejoint la table.', 'hint'));
+        if (!players.length) chosen.append(el('p', tr('Aucun joueur n’a encore rejoint la table.'), 'hint'));
       }).catch(error => { d.status.textContent = error.message; });
     }
     const visibleTo = () => ({ all: null, gm: [], some: [...chosen.querySelectorAll('input:checked')].map(box => box.value) })[audience.control.value];
     const npc = token.npcId && window.sheetState().npcs.some(item => item.id === token.npcId);
-    if (isPlayer || npc) d.body.append(button('Ouvrir la fiche', () => { d.box.close(); window.openSheet(isPlayer ? { slot: token.slot } : { npcId: token.npcId }); }));
-    if (window.hasPages(tokenId)) d.body.append(button('Ouvrir ses pages du journal', () => { d.box.close(); window.openTokenPages(tokenId); }));
+    if (isPlayer || npc) d.body.append(button(tr('Ouvrir la fiche'), () => { d.box.close(); window.openSheet(isPlayer ? { slot: token.slot } : { npcId: token.npcId }); }));
+    if (window.hasPages(tokenId)) d.body.append(button(tr('Ouvrir ses pages du journal'), () => { d.box.close(); window.openTokenPages(tokenId); }));
     const actions = el('div', null, 'actions');
-    actions.append(button('Enregistrer', run(d.status, async () => {
+    actions.append(button(tr('Enregistrer'), run(d.status, async () => {
       const fields = { size: Number(sizeField.control.value), locked: lock.checked };
       if (!isPlayer) {
         fields.name = inputs.name.control.value;
         fields.visibleTo = visibleTo();
-        if (audience.control.value === 'some' && !fields.visibleTo.length) throw new Error('Cochez au moins un joueur.');
+        if (audience.control.value === 'some' && !fields.visibleTo.length) throw new Error(tr('Cochez au moins un joueur.'));
         for (const key of ['hp', 'maxHp', 'initiativeMod']) fields[key] = inputs[key].control.value === '' ? null : Number(inputs[key].control.value);
       }
       if (image.control.files[0]) fields.imageUrl = await uploadImage(image.control.files[0]);
@@ -207,8 +207,8 @@
       try { await emit('map:update_token', { tokenId, fields, expect }); }
       catch (error) { Object.assign(expect, error.response?.current); throw error; }
       d.box.close();
-    })), button('Retirer de la carte', run(d.status, async () => {
-      if (!confirm(`Retirer « ${token.name} » de la carte ?`)) return;
+    })), button(tr('Retirer de la carte'), run(d.status, async () => {
+      if (!confirm(tr`Retirer « ${token.name} » de la carte ?`)) return;
       await emit('map:remove_token', { tokenId });
       d.box.close();
     })));
@@ -216,13 +216,13 @@
     actions.lastChild.classList.add('btn-danger');
     if (!isPlayer) {
       const copies = el('div', null, 'dialog-copies');
-      const count = field('Copies', 'number');
+      const count = field(tr('Copies'), 'number');
       count.control.min = 1;
       count.control.max = 20;
       count.control.value = 1;
-      copies.append(count.wrapper, button('Dupliquer', run(d.status, async () => {
+      copies.append(count.wrapper, button(tr('Dupliquer'), run(d.status, async () => {
         const { tokens } = await emit('map:duplicate_token', { tokenId, count: Number(count.control.value) });
-        d.status.textContent = `${tokens.length} copie(s) ajoutée(s), PV au maximum.`;
+        d.status.textContent = tr`${tokens.length} copie(s) ajoutée(s), PV au maximum.`;
       })));
       d.body.append(copies);
     }

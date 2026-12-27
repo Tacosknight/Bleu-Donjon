@@ -4,12 +4,12 @@
 (() => {
   const { el, button, dialog, emit, run } = window.VttUI;
   const box = el('section', null, 'shown-image hidden');
-  box.setAttribute('aria-label', 'Image montrée par le MJ');
+  box.setAttribute('aria-label', tr('Image montrée par le MJ'));
   const picture = el('img'), caption = el('p'), bar = el('div', null, 'actions');
-  const again = button('Revoir l’image', () => fold(false));
+  const again = button(tr('Revoir l’image'), () => fold(false));
   again.classList.add('shown-again', 'hidden');
-  const hide = button('Masquer', () => fold(true));
-  const stop = button('Ne plus montrer', () => emit('image:hide').catch(error => notify(error.message)));
+  const hide = button(tr('Masquer'), () => fold(true));
+  const stop = button(tr('Ne plus montrer'), () => emit('image:hide').catch(error => notify(error.message)));
   stop.classList.add('btn-primary');
   bar.append(stop, hide);
   box.append(picture, caption, bar);
@@ -26,7 +26,7 @@
     shown = image;
     if (image && changed) {
       picture.src = image.url;
-      picture.alt = image.title || 'Image montrée par le MJ';
+      picture.alt = image.title || tr('Image montrée par le MJ');
       document.querySelector('.stage').scrollTop = 0;
       if (CURRENT_ROLE !== 'mj') window.showTable(false); // sur un téléphone, le panneau de table la cacherait
       caption.textContent = image.title;
@@ -39,14 +39,14 @@
 
   /** Demande à qui montrer l'image. Rend true si elle est montrée. */
   window.showImageToAll = ({ url, title = '' }) => new Promise(resolve => {
-    const d = dialog('Montrer une image');
+    const d = dialog(tr('Montrer une image'));
     let done = false;
     d.box.addEventListener('close', () => resolve(done));
     const send = to => run(d.status, async () => { await emit('image:show', { url, title: title.slice(0, 120), to: to() }); done = true; d.box.close(); });
-    const all = button('À toute la table', send(() => null));
+    const all = button(tr('À toute la table'), send(() => null));
     all.classList.add('btn-primary');
     const some = el('fieldset', null, 'dialog-set');
-    some.append(el('legend', 'Ou à quelques participants'));
+    some.append(el('legend', tr('Ou à quelques participants')));
     d.body.append(all, some);
     window.VttUI.participants(['player', 'observer']).then(members => {
       for (const member of members) {
@@ -56,8 +56,8 @@
         label.append(pick, el('span', member.name));
         some.append(label);
       }
-      if (members.length) some.append(button('Montrer aux participants cochés', send(() => [...some.querySelectorAll('input:checked')].map(input => input.value))));
-      else some.append(el('p', 'Aucun joueur n’a encore rejoint la table.', 'hint'));
+      if (members.length) some.append(button(tr('Montrer aux participants cochés'), send(() => [...some.querySelectorAll('input:checked')].map(input => input.value))));
+      else some.append(el('p', tr('Aucun joueur n’a encore rejoint la table.'), 'hint'));
     }).catch(error => { d.status.textContent = error.message; });
   });
 })();

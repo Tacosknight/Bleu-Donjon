@@ -4,7 +4,7 @@
 // Le résultat vient toujours du serveur ; ici, on ne fait que le montrer.
 (() => {
   const { el, button, selectField, dialog } = window.VttUI;
-  const NAMES = { stone: 'Pierre', ember: 'Braise', frost: 'Glace', storm: 'Foudre', thorn: 'Ronces' };
+  const NAMES = { stone: tr('Pierre'), ember: tr('Braise'), frost: tr('Glace'), storm: tr('Foudre'), thorn: tr('Ronces') };
   const KEY = 'vtt-dice';
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { /* Stockage indisponible : réglages d'origine. */ }
@@ -25,15 +25,15 @@
   const total = el('strong'), verdict = el('span', null, 'dice-verdict'), detail = el('span');
   const hand = el('div', null, 'dice-hand'), advice = el('p'), meter = el('progress');
   meter.max = 100;
-  meter.setAttribute('aria-label', 'Charge du lancer');
-  const letGo = button('Lancer', () => release()), giveUp = button('Annuler', () => stage.close());
+  meter.setAttribute('aria-label', tr('Charge du lancer'));
+  const letGo = button(tr('Lancer'), () => release()), giveUp = button(tr('Annuler'), () => stage.close());
   letGo.classList.add('btn-primary');
   const choices = el('div', null, 'actions');
   choices.append(letGo, giveUp);
   hand.append(advice, meter, choices);
   shown.append(total, verdict, detail);
   canvas.setAttribute('aria-hidden', 'true'); // le résultat est annoncé et inscrit au journal
-  stage.setAttribute('aria-label', 'Lancer de dés');
+  stage.setAttribute('aria-label', tr('Lancer de dés'));
   stage.append(canvas, who, shown, hand);
   document.body.append(stage);
 
@@ -153,7 +153,7 @@
     const { result, dice } = roll;
     try { roll.sim = DicePhysics.simulate(dice, result.cast); } catch (error) { console.error(error); settle(roll); return; }
     roll.element = Object.hasOwn(NAMES, result.cast.element) ? result.cast.element : 'stone';
-    who.textContent = `${result.isMJ ? 'Le MJ' : result.sender} lance ${result.formula}${result.label ? ` : ${result.label}` : ''}${result.target ? `, pour ${result.target.name}` : ''}`;
+    who.textContent = tr`${result.isMJ ? tr('Le MJ') : result.sender} lance ${result.formula}${result.label ? tr` : ${tr.server(result.label, 10)}` : ''}${result.target ? tr`, pour ${result.target.name}` : ''}`;
     total.textContent = verdict.textContent = detail.textContent = '';
     stage.className = 'dice-stage';
     document.body.classList.add('dice-rolling');
@@ -171,7 +171,7 @@
     const { result } = roll;
     settle(roll);
     total.textContent = result.total;
-    verdict.textContent = result.isCriticalSuccess ? 'Réussite critique' : result.isCriticalFailure ? 'Échec critique' : '';
+    verdict.textContent = result.isCriticalSuccess ? tr('Réussite critique') : result.isCriticalFailure ? tr('Échec critique') : '';
     const plain = result.terms.length === 1 && result.terms[0].dice?.length === 1;
     const words = el('span');
     words.innerHTML = diceDetailHTML(result.terms); // nombres seulement
@@ -247,7 +247,7 @@
       const free = event.acceleration, full = event.accelerationIncludingGravity;
       const values = free && free.x !== null ? [free.x, free.y, free.z] : full && full.x !== null ? settleGravity([full.x, full.y, full.z]) : null;
       if (!values || scene?.mode !== 'hand') return;
-      if (!scene.felt) { scene.felt = true; advice.textContent = 'Secouez, puis arrêtez-vous pour lancer.'; }
+      if (!scene.felt) { scene.felt = true; advice.textContent = tr('Secouez, puis arrêtez-vous pour lancer.'); }
       scene.jolt = [values[0], values[1]].map(v => Math.max(-25, Math.min(25, v)));
       charge.motion(values, performance.now());
     };
@@ -271,15 +271,15 @@
       if (scene) { const old = scene; scene = null; settle(old); }
       sparks = [];
       scene = { mode: 'hand', dice: dice.map((die, i) => ({ ...die, form: DicePhysics.shape(die.kind), p: [0, 0, 3], q: DicePhysics.normalized([Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5, 0.4]), axis: [Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5], turn: i * 2.4 })), element, gauge, resolve, started: performance.now(), jolt: [0, 0], sway: [0, 0], swing: [0, 0], step: 0, radius: DicePhysics.arena(dice.length) };
-      who.textContent = `Vous lancez ${String(formula).trim()}`;
+      who.textContent = tr`Vous lancez ${String(formula).trim()}`;
       total.textContent = verdict.textContent = detail.textContent = '';
-      advice.textContent = shake ? 'Secouez le téléphone, ou frottez les dés du doigt.' : 'Frottez les dés, puis relâchez pour lancer.';
+      advice.textContent = shake ? tr('Secouez le téléphone, ou frottez les dés du doigt.') : tr('Frottez les dés, puis relâchez pour lancer.');
       stage.className = 'dice-stage';
       stage.style.opacity = 1;
       meter.value = 0;
       openStage(true);
       letGo.focus({ preventScroll: true });
-      if (shake) { const mine = scene; askMotion().then(ok => { if (scene === mine && !ok) advice.textContent = 'Mouvement refusé par le téléphone : frottez les dés du doigt.'; }); listen(gauge); }
+      if (shake) { const mine = scene; askMotion().then(ok => { if (scene === mine && !ok) advice.textContent = tr('Mouvement refusé par le téléphone : frottez les dés du doigt.'); }); listen(gauge); }
       start();
     });
   };
@@ -350,12 +350,12 @@
 
   // --- Réglages « Mes dés » ----------------------------------------------------------------------------------
   window.diceSettings = () => {
-    const d = dialog('Mes dés'), current = prefs();
+    const d = dialog(tr('Mes dés')), current = prefs();
     const sample = el('canvas', null, 'dice-sample');
     sample.setAttribute('aria-hidden', 'true');
     const group = el('div', null, 'segments');
     group.setAttribute('role', 'group');
-    group.setAttribute('aria-label', 'Matière des dés');
+    group.setAttribute('aria-label', tr('Matière des dés'));
     const picks = Object.entries(NAMES).map(([element, name]) => {
       const pick = button(name, () => { save({ element }); picks.forEach(other => { const on = other === pick; other.classList.toggle('is-active', on); other.setAttribute('aria-pressed', on); }); still(); });
       pick.classList.toggle('is-active', element === current.element);
@@ -363,30 +363,30 @@
       return pick;
     });
     group.append(...picks);
-    const show = selectField('Dés 3D sur cet appareil', [['all', 'Tous les jets'], ['mine', 'Mes jets seulement'], ['off', 'Coupés']]);
+    const show = selectField(tr('Dés 3D sur cet appareil'), [['all', tr('Tous les jets')], ['mine', tr('Mes jets seulement')], ['off', tr('Coupés')]]);
     show.control.value = current.show;
     show.control.addEventListener('change', () => save({ show: show.control.value }));
     const charge = el('label', null, 'check'), box = el('input');
     box.type = 'checkbox';
     box.checked = current.charge;
     const phone = matchMedia('(pointer: coarse)').matches;
-    charge.append(box, el('span', phone ? 'Charger le lancer en secouant le téléphone' : 'Charger le lancer en frottant les dés'));
+    charge.append(box, el('span', phone ? tr('Charger le lancer en secouant le téléphone') : tr('Charger le lancer en frottant les dés')));
     const hint = el('p', null, 'hint');
     const explain = () => {
-      hint.textContent = !box.checked ? 'Un appui lance aussitôt.'
-        : !phone ? 'Frottez les dés à la souris, puis relâchez.'
-          : canShake() ? 'Secouez, puis arrêtez-vous : les dés partent. Le doigt fonctionne aussi.'
-            : 'Cette adresse n’est pas en https:// : le téléphone refuse d’y lire ses mouvements. Frottez les dés du doigt, puis relâchez.';
-      hint.textContent += ' La force change l’élan des dés, jamais le résultat.';
+      hint.textContent = !box.checked ? tr('Un appui lance aussitôt.')
+        : !phone ? tr('Frottez les dés à la souris, puis relâchez.')
+          : canShake() ? tr('Secouez, puis arrêtez-vous : les dés partent. Le doigt fonctionne aussi.')
+            : tr('Cette adresse n’est pas en https:// : le téléphone refuse d’y lire ses mouvements. Frottez les dés du doigt, puis relâchez.');
+      hint.textContent += tr(' La force change l’élan des dés, jamais le résultat.');
     };
     box.addEventListener('change', async () => {
       save({ charge: box.checked });
       explain();
-      if (box.checked && canShake() && !await askMotion()) hint.textContent = 'Le téléphone a refusé l’accès au mouvement. Autorisez-le dans les réglages du navigateur, ou frottez les dés du doigt.';
+      if (box.checked && canShake() && !await askMotion()) hint.textContent = tr('Le téléphone a refusé l’accès au mouvement. Autorisez-le dans les réglages du navigateur, ou frottez les dés du doigt.');
     });
     explain();
     d.body.append(sample, group, show.wrapper, charge, hint);
-    if (!window.motionAllowed()) d.body.append(el('p', 'Les animations sont coupées sur cet appareil : les dés 3D ne s’affichent pas.', 'hint'));
+    if (!window.motionAllowed()) d.body.append(el('p', tr('Les animations sont coupées sur cet appareil : les dés 3D ne s’affichent pas.'), 'hint'));
 
     let preview = null, q = [0.3, 0.2, 0.1, 0.92], last = performance.now(), ticking = 0;
     try { preview = window.createDiceView(sample); } catch (_) { /* Sans aperçu. */ }
