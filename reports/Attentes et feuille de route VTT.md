@@ -13,7 +13,8 @@ Les utilisateurs attendent d'un VTT gratuit et léger six choses : **rejoindre p
 | **v1.8** | Téléphone et tablette | Gestes tactiles, vue fiche/dés/chat, accessibilité de base | 5-9 | 36-63 |
 | **v1.9** | Préparer et réutiliser | Bibliothèque commune, dossiers, journal, déclencheurs simples, appairage du téléphone du MJ par QR code | 7-11 | 43-74 |
 | **v1.10** | Second écran du MJ | Téléphone du MJ en télécommande : tour, PV, secrets, cadrage de la TV, journal | 3-6 | 46-80 |
-| **v2.0** | N'importe quel jeu simple | Fiches à champs personnalisés reliées aux dés, PNJ réutilisables | 7-12 | 53-92 |
+| **v1.11** | Sons et musiques | Bruitages en un appui, une musique en boucle, volume, sortie table ou écran | 1-2 | 47-82 |
+| **v2.0** | N'importe quel jeu simple | Fiches à champs personnalisés reliées aux dés, PNJ réutilisables | 7-12 | 54-94 |
 
 *Portée des preuves.* La plupart des forums et sites officiels étaient bloqués : ils n'ont été lus qu'à travers des extraits de moteur de recherche, donc leurs chiffres sont à revérifier (signalés **†**). Les pages GitHub ont été ouvertes. Aucun fil Reddit n'a été lu pour les attentes générales ou les concurrents. Les votes sont petits, non représentatifs et non comparables entre plateformes. Aucune source ne mesure l'usage réel de chaque fonction. La répartition par version est mon jugement, pas un résultat de sondage.
 
@@ -49,7 +50,7 @@ Constats sur la v1.1.0 (commit 8dd1c26), par lecture du code et, pour la plupart
 
 **Deux limites bloquent la suite.** L'état complet est renvoyé à chaque joueur après chaque commande (`src/sockets/index.js:35-52`), et le brouillard exploré grossit sans fin (`RM:925`). Dans un essai synthétique, un déplacement passe d'environ 23 ms à 903 ms et de 14 à 797 Ko par joueur entre 0 et 100 zones explorées. Ajouter des joueurs avant de corriger cela multiplierait le problème. Le client tient en outre dans un seul fichier de 12 304 lignes, sans test unitaire : **chaque version doit en extraire la partie qu'elle modifie**, sans réécriture générale. Owlbear est reparti de zéro pour sa 2.0, sortie environ un an et demi plus tard ([post-mortem](https://github.com/owlbear-rodeo/owlbear-rodeo-legacy)).
 
-## Dix versions courtes mènent à la v2.0
+## Onze versions courtes mènent à la v2.0
 
 Chaque version contient au plus un gros chantier (L). Échelle d'effort, tests compris, pour une personne à temps partiel : **S** ≤ 2 jours ; **M** 1-2 semaines ; **L** 3-6 semaines ; **XL** ≥ 2 mois. Les durées incluent environ une semaine de recette et d'extraction de code (deux à trois pour la v2.0, avec bêta).
 
@@ -120,13 +121,21 @@ Chaque version contient au plus un gros chantier (L). Échelle d'effort, tests c
 **Terminé quand.** Sur un vrai téléphone lié par QR code, le MJ mène une rencontre de trois manches sans toucher au PC : tours, PV, un état, un jet caché, une réponse privée et un cadrage de la TV. La liste ne compte aucun participant de plus. Un test prouve que rien de secret ne s'affiche sur le PC quand les panneaux y sont masqués.
 **État.** Développée le 27 décembre 2026. La rencontre de trois manches et le masquage sont vérifiés avec un téléphone simulé ; l'essai sur un vrai téléphone reste à faire.
 
+### v1.11 : sons et musiques (1-2 semaines)
+*Ajoutée le 27 décembre 2026 à la demande du propriétaire du projet.* Le MJ ajoute ses sons avant la partie et les lance depuis l'onglet « Diriger ».
+
+**Contenu.** Bruitages en un appui, une musique en boucle, volume, sortie vers toute la table ou l'écran de table seul, réglage du son par appareil, sons dans l'archive ZIP (M).
+**Hors périmètre.** Listes de lecture et fondus.
+**Terminé quand.** Une musique lancée du téléphone s'entend chez un joueur qui arrive en cours de route, au même endroit ; en sortie « écran », aucun joueur ne la reçoit ; un joueur coupe le son sans effet sur les autres.
+**État.** Développée le 27 décembre 2026 et vérifiée dans Chromium ; l'essai sur un vrai iPhone reste à faire.
+
 ### v2.0 : n'importe quel jeu simple (7-12 semaines)
 **Contenu.** Gros chantier unique : modèle commun pour personnages et PNJ, avec champs texte, nombre, compteur, case, liste et portrait, et des jets reliés à ces champs ; plusieurs modèles peuvent coexister dans une campagne. Livré avec **un modèle générique et un modèle 5E minimal**. Puis recueil de PNJ maison, fiche modifiable par son joueur, montrable et imprimable, et export du modèle en JSON documenté.
 **Prérequis.** Dés v1.3, migrations v1.5, bibliothèque et identifiants v1.9.
 **Terminé quand.** Deux jeux différents se jouent sans toucher au code ; les personnages v1.x migrent sans perte ; une bêta d'au moins trois groupes ne laisse aucun défaut bloquant.
 
 ### Pourquoi deux estimations différentes circulaient
-**9-15 mois** supposait une version toutes les 4 à 8 semaines, sans interruption, avec un découpage plus court. **12-24 mois** s'inspirait de projets comparables à deux à quatre versions par an ; [PlanarAlly](https://github.com/Kruptein/PlanarAlly/releases) en a livré trois principales par an de 2023 à 2025. La somme présente donne 12-21 mois de travail ; avec 25 % d'interruptions, **15-26 mois, soit environ avril 2028 à mars 2029 en partant de janvier 2027**. La v1.10, ajoutée après coup, compte pour 3-6 semaines, et l'appairage avancé en v1.9 pour une. L'historique du dépôt (v1.0 en deux jours, v1.1 après 25 jours, puis 46 jours sans commit) ne permet pas de mieux calibrer. Mesurez le temps réel de la v1.2, puis corrigez toutes les durées par ce rapport. En cas de retard, reportez dans l'ordre : Docker, annulation, déclencheurs, écran TV. Ne coupez ni la v1.4 ni la v1.5.
+**9-15 mois** supposait une version toutes les 4 à 8 semaines, sans interruption, avec un découpage plus court. **12-24 mois** s'inspirait de projets comparables à deux à quatre versions par an ; [PlanarAlly](https://github.com/Kruptein/PlanarAlly/releases) en a livré trois principales par an de 2023 à 2025. La somme présente donne 12-21 mois de travail ; avec 25 % d'interruptions, **15-26 mois, soit environ avril 2028 à mars 2029 en partant de janvier 2027**. La v1.10, ajoutée après coup, compte pour 3-6 semaines, et l'appairage avancé en v1.9 pour une. L'historique du dépôt (v1.0 en deux jours, v1.1 après 25 jours, puis 46 jours sans commit) ne permet pas de mieux calibrer. Mesurez le temps réel de la v1.2, puis corrigez toutes les durées par ce rapport. En cas de retard, reportez dans l'ordre : Docker, annulation, déclencheurs, écran TV. Ne coupez ni la v1.4 ni la v1.5. La v1.11 ajoute 1 à 2 semaines à ce total.
 
 ## Les conflits de priorité se résolvent ainsi
 
@@ -137,7 +146,7 @@ Chaque version contient au plus un gros chantier (L). Échelle d'effort, tests c
 | Fiches ou SRD tôt ? | Après le modèle commun, sinon le contenu serait à refaire. |
 | Vision dynamique : très demandée ou trop lourde ? | Elle existe déjà ; brouillard manuel en v1.4 et vision désactivable dès la v1.3. |
 | Déclencheurs : demande forte, automatisation clivante ? | Déclencheurs simples et facultatifs en v1.9 ; pas de moteur de règles. |
-| Musique : 395 votes sur [Fantasy Grounds](http://fgapp.idea.informer.com/?page=6) †, ambiances sonores : 72 voix sur 1 724 chez [Foundry](https://www.patreon.com/foundryvtt/posts/version-12-vote-84671200) † | Après v2.0 : signaux contradictoires, outils externes disponibles. |
+| Musique : 395 votes sur [Fantasy Grounds](http://fgapp.idea.informer.com/?page=6) †, ambiances sonores : 72 voix sur 1 724 chez [Foundry](https://www.patreon.com/foundryvtt/posts/version-12-vote-84671200) † | Essentiel avancé en v1.11 à la demande du propriétaire ; listes de lecture et fondus après v2.0. |
 | Dés 3D : module n° 3 de Foundry, mais plus lourds | Dés cliquables en v1.3 ; 3D facultative après v2.0. |
 | Interface anglaise en v1.7 ? | Après v2.0 : peu de preuves d'une demande pour ce projet ; identifiants et textes préparés avant. |
 
@@ -347,7 +356,7 @@ Le contrat de Foundry consulté ([copie de la version 11](https://github.com/amu
 | Thème clair, personnalisation | Faible | Absent | S-M | Après |
 | Interface anglaise | Moyenne | Absent | M-L | Après |
 | Traduction du contenu | Moyenne | Absent | M | Après |
-| Musique, ambiances et effets sonores | Forte à faible selon la source | Absent, carillon de tour présent | M | Après |
+| Musique, ambiances et effets sonores | Forte à faible selon la source | Absent, carillon de tour présent | M | v1.11 ; listes de lecture et fondus : Après |
 | Pont Kenku FM | Faible | Absent | S | Après, facultatif |
 | Météo, transitions et effets visuels | Moyenne | Absent | M | Après, facultatif |
 | Animations de sorts | Moyenne | Absent | M-L | Après, facultatif |
@@ -365,7 +374,7 @@ Le contrat de Foundry consulté ([copie de la version 11](https://github.com/amu
 
 ## Après la v2.0, laissez l'usage choisir
 
-Le meilleur ordre de départ serait tables aléatoires, sélection multiple, musique et dés 3D facultatifs, puis interface anglaise. Le SRD vient ensuite, avec l'attribution exacte demandée par Wizards († [SRD 5.2.1](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf)). Les systèmes déclaratifs et l'API demandent chacun un cycle propre.
+Le meilleur ordre de départ serait tables aléatoires, sélection multiple, listes de lecture et fondus, dés 3D facultatifs, puis interface anglaise. Le SRD vient ensuite, avec l'attribution exacte demandée par Wizards († [SRD 5.2.1](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf)). Les systèmes déclaratifs et l'API demandent chacun un cycle propre.
 
 ## Conclusion
 

@@ -74,7 +74,8 @@ class AssetService {
     catch (error) { if (error.code === 'ENOENT') throw fail(404, 'Asset introuvable'); throw error; }
   }
   used(room) {
-    return Object.values(room.assets || {}).reduce((total, asset) => total + (Number.isSafeInteger(asset?.size) && asset.size >= 0 ? asset.size : this.quota), 0);
+    // Images et sons partagent l'espace de la campagne.
+    return [...Object.values(room.assets || {}), ...(room.sounds?.list || [])].reduce((total, asset) => total + (Number.isSafeInteger(asset?.size) && asset.size >= 0 ? asset.size : this.quota), 0);
   }
   fileOf(id) { if (!validId(id)) throw new Error('Identifiant invalide'); return path.join(this.directory, `${id}.webp`); }
   /** Copie dans la campagne une image déjà vérifiée ; la campagne reste à enregistrer. Rend null si le fichier manque. */

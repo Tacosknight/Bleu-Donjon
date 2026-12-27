@@ -27,7 +27,7 @@
     input.control.accept = '.zip,.json,application/zip,application/json';
     return input;
   };
-  const missingText = count => count ? ` ${count} image${count > 1 ? 's' : ''} absente${count > 1 ? 's' : ''} de l’archive.` : '';
+  const missingText = count => count ? ` ${count} fichier${count > 1 ? 's' : ''} absent${count > 1 ? 's' : ''} de l’archive.` : '';
 
   // --- Accueil ---------------------------------------------------------------
   const home = document.getElementById('my-campaigns');
@@ -228,7 +228,7 @@
         row.append(el('span', `${pendingInvites} invitation${pendingInvites > 1 ? 's' : ''} en attente`), button('Annuler', run(d.status, async () => draw(await emit('room:revoke', { invitations: true })))));
         foot.append(row);
       }
-      if (media) foot.append(el('p', `Images de la campagne : ${megabytes(media.used)} sur ${megabytes(media.quota)}.`, 'hint'));
+      if (media) foot.append(el('p', `Images et sons de la campagne : ${megabytes(media.used)} sur ${megabytes(media.quota)}.`, 'hint'));
     };
     d.body.append(list, foot, el('h3', 'Héros'), heroList);
     run(d.status, async () => draw(await emit('room:members:list')))();

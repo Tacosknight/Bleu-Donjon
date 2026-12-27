@@ -118,14 +118,14 @@ function createCampaignTools(roomManager) {
     snapshots(r).push(item);
     return item;
   }
-  /** `extra` : images d'une archive, annulées avec le reste en cas d'échec. */
+  /** `extra` : images et sons d'une archive, annulées avec le reste en cas d'échec. */
   async function applyGame(r, input, extra = {}) {
     const game = validateGame(input);
     if (r._restoring) throw new Error('Restauration en cours');
     r._restoring = true;
     const before = { scenes: r.scenes, activeSceneId: r.activeSceneId, map: r.map,
       characters: r.characters, investigation: r.investigation, generation: r.generation,
-      revision: r.revision, epoch: r.epoch, snapshots: r.snapshots, settings: r.settings, customConditions: r.customConditions, journal: r.journal, assets: r.assets };
+      revision: r.revision, epoch: r.epoch, snapshots: r.snapshots, settings: r.settings, customConditions: r.customConditions, journal: r.journal, assets: r.assets, sounds: r.sounds };
     try {
       // Drain previously queued writes before changing the room; block incoming mutations.
       if (roomManager.repository?.queue) await roomManager.repository.queue;
@@ -141,6 +141,7 @@ function createCampaignTools(roomManager) {
         r.snapshots = [...(r.snapshots || []).filter(s => !automatic.includes(s)), backup];
       }
       if (extra.assets) r.assets = { ...r.assets, ...extra.assets };
+      if (extra.sounds) r.sounds = extra.sounds;
       r.scenes = game.scenes; r.activeSceneId = game.activeSceneId;
       r.map = r.scenes.find(s => s.id === r.activeSceneId);
       r.characters = repairSlots(game.characters); r.characters.forEach(stableIds); r.investigation = game.investigation;

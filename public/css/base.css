@@ -44,6 +44,7 @@ img { max-width: 100%; }
 }
 
 /* Rôles : posés sur <body> par applyRolePermissions(). */
+body:not(.is-joined) .table-only,
 body:not(.is-gm) .gm-only,
 body:not(.is-in-combat) .in-combat,
 body.is-in-combat .out-of-combat,

@@ -22,6 +22,8 @@ const { createSessionRouter } = require('./routes/sessionRoutes');
 const { createLibraryRouter } = require('./routes/libraryRoutes');
 const { LibraryService } = require('./services/libraryService');
 const { ImageCleaner } = require('./services/imageCleaner');
+const { SoundService } = require('./services/soundService');
+const { createSoundRouter } = require('./routes/soundRoutes');
 const { ShownImages } = require('./services/shownImages');
 const { PairingService } = require('./services/pairingService');
 const { createLinkCheck } = require('./services/linkCheck');
@@ -37,7 +39,12 @@ async function createServer({ dataDirectory, allowedOrigins = ['http://localhost
   const shown = new ShownImages();
   const assetService = new AssetService({ shown, directory: path.join(directory, 'assets'), roomManager, roomService, ...(mediaQuota && { quota: mediaQuota }) });
   await assetService.init();
-  for (const { room } of await roomManager.repository.purgeTrash()) await assetService.removeFiles(Object.keys(room.assets || {}));
+  const sounds = new SoundService({ directory: path.join(directory, 'sounds'), roomManager, assetService });
+  await sounds.init();
+  for (const { room } of await roomManager.repository.purgeTrash()) {
+    await assetService.removeFiles(Object.keys(room.assets || {}));
+    await sounds.removeFiles(room.sounds?.list);
+  }
   const library = new LibraryService({ directory: path.join(directory, 'library'), roomManager, assetService, ...(mediaQuota && { quota: mediaQuota }) });
   await library.init();
   const incoming = path.join(directory, 'incoming'); // archives en cours de réception
@@ -45,9 +52,9 @@ async function createServer({ dataDirectory, allowedOrigins = ['http://localhost
   await fs.mkdir(incoming, { mode: 0o700 });
   const tools = createCampaignTools(roomManager);
   const chatLog = new ChatLog(roomManager.repository);
-  const archives = new ArchiveService({ roomManager, roomService, assetService, tools, library });
+  const archives = new ArchiveService({ roomManager, roomService, assetService, tools, library, sounds });
   const undo = new UndoService(roomManager);
-  const services = { roomManager, roomService, sessions, pairing: new PairingService(sessions), assetService, tools, archives, chatLog, undo, library, images: new ImageCleaner({ roomManager, assetService, undo, shown }), shown, openChats: new Map(), screenFrames: new Map() };
+  const services = { roomManager, roomService, sessions, pairing: new PairingService(sessions), assetService, tools, archives, chatLog, undo, library, images: new ImageCleaner({ roomManager, assetService, undo, shown }), shown, sounds, openChats: new Map(), screenFrames: new Map() };
   const isAllowedOrigin = createOriginCheck({ allowedOrigins, allowLan });
   const instanceId = randomUUID(); // reconnaître ce serveur derrière une adresse à partager
   const app = express();
@@ -64,6 +71,7 @@ async function createServer({ dataDirectory, allowedOrigins = ['http://localhost
   app.use(express.json({ limit: '6mb' }));
   app.use('/api/session', createSessionRouter(services));
   app.use('/api/library', createLibraryRouter(services, { incoming }));
+  app.use('/api/sounds', createSoundRouter(services, { incoming }));
   app.use('/api', createCampaignRouter(services, { incoming, updateCheck: createUpdateCheck({ enabled: updateCheck }) }));
   app.use('/api', createUploadRouter(services));
   app.get('/api/health', (_req, res) => res.set('Cache-Control', 'no-store').json({ status: 'ok', instance: instanceId }));

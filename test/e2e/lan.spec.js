@@ -122,6 +122,9 @@ test('une rencontre complète se joue sur le réseau local, sans Internet', asyn
   await panel.getByLabel('Initiative de Ogre borgne').fill('50');
   await panel.getByLabel('Initiative de Ogre borgne').blur();
   await expect(panel.locator('.initiative-entry').first()).toContainText('Ogre borgne');
+  // Les dés ont pu désigner l'ogre : Ada joue d'abord, pour que « Donner le tour » ait un sens.
+  if ((await gm.locator('#turn-active-name').textContent()).includes('Ogre')) await gm.locator('#btn-next-turn').click();
+  await expect(gm.locator('#turn-active-name')).toContainText('Ada');
   await panel.getByRole('button', { name: /Ogre borgne$/ }).first().click();
   await gm.getByRole('button', { name: 'Donner le tour' }).click();
   await expect(gm.locator('#turn-active-name')).toContainText('Ogre borgne');

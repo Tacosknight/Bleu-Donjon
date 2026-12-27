@@ -62,6 +62,15 @@ La table est sur `http://localhost:3000`, et sur `http://<adresse de la machine>
 - **Téléphone éteint ou perdu.** Sur l'ordinateur, « Réafficher ici » rend tout, historique compris.
 - **Revenir à la v1.9.** Aucune commande, mais les secrets réapparaissent sur l'ordinateur.
 
+## Sons et musiques (v1.11)
+
+- **Formats.** MP3 de préférence : tous les navigateurs le lisent. OGG n'est pas lu par tous les iPhone. 30 Mo et 200 sons au plus ; ils comptent dans `MEDIA_QUOTA_MB`, comme les images.
+- **Rien ne s'entend.** Vérifiez dans l'ordre : la sortie choisie dans Diriger, Sons ; le bouton « Activer le son » ; l'icône de haut-parleur de l'appareil ; sur iPhone, l'interrupteur silencieux. Le téléphone lié du MJ est muet par défaut.
+- **Deux appareils dans la même pièce.** Choisissez la sortie « Écran de table », sinon chaque appareil joue et le léger décalage s'entend.
+- **Confidentialité.** Les joueurs ne reçoivent ni la liste ni les noms des sons, et ne peuvent lire un fichier qu'après l'avoir entendu.
+- **Débit.** À distance, chaque participant télécharge la musique depuis votre machine : un MP3 de 5 Mo pour 5 joueurs représente 25 Mo d'envoi la première fois.
+- **Revenir à la v1.10.** Aucune commande. Les sons restent sur le disque, sans être joués ; une archive exportée depuis la v1.10 ne les contient pas.
+
 ## Bibliothèque et journal (v1.9)
 
 - **Bibliothèque.** Elle appartient à l'identité du MJ, pas à la campagne : perdre cette identité sans code de récupération la rend inaccessible. Son export est séparé de celui des campagnes.
@@ -97,7 +106,7 @@ L'application utilise une identité sans compte traditionnel : une session est c
 ## Sauvegarde, export et migration
 
 - Arrêtez proprement le serveur et sauvegardez ensemble tout `DATA_DIRECTORY`, y compris les identités, les fichiers de campagne, leurs sauvegardes et les médias. Vérifiez les permissions et testez une restauration dans un répertoire isolé. Les sauvegardes locales ne protègent pas d'une perte de la machine.
-- L'archive ZIP (Campagne, Exporter) est autonome : `campagne.json` et `images/`. Elle ne contient ni le chat, ni les participants, ni les identités, ni les sauvegardes. Pour déplacer toute une installation, copiez plutôt `DATA_DIRECTORY`, serveur arrêté.
+- L'archive ZIP (Campagne, Exporter) est autonome : `campagne.json`, `images/` et `sons/`. Elle ne contient ni le chat, ni les participants, ni les identités, ni les sauvegardes. Pour déplacer toute une installation, copiez plutôt `DATA_DIRECTORY`, serveur arrêté.
 - Les anciens médias sous `/uploads` sont bloqués. L'outil de migration ci-dessous ne modifie pas les originaux ; conservez une sauvegarde indépendante.
 - Les données legacy ambiguës ou limitées à la présence peuvent être refusées. Faites une copie avant migration et traitez les erreurs explicitement, sans remplacer un fichier illisible par une campagne vide.
 
@@ -111,6 +120,7 @@ data/
     backups/           copies automatiques compressées (<heure>.json.gz)
   trash/               campagnes supprimées, effacées après 30 jours avec leurs images
   assets/              images de toutes les campagnes
+  sounds/              musiques et bruitages (v1.11)
   library/             bibliothèque de chaque MJ et ses images (v1.9)
   identities.json      identités et sessions (sensible)
 ```
@@ -126,7 +136,7 @@ npm run campaign:rollback -- --data-directory /chemin/prive/vers/donnees
 
 - **Avis de version.** Une fois par jour au plus, quand une page est ouverte, le serveur demande à `api.github.com` la dernière version publiée. Rien n'est envoyé sur les campagnes. `UPDATE_CHECK=false` coupe cette demande.
 - **Cartes importées (v1.6).** Un fichier Universal VTT peut peser 96 Mo, compter 320 cases de côté, 5 000 murs et 500 lumières. Son image est réduite à 6 144 pixels de côté et compte dans l'espace de la campagne. Les données restent au même format : revenir à la v1.5 ne demande aucune commande, mais l'échelle des images calées et la grille y sont ignorées, donc murs et image ne coïncident plus.
-- **Espace d'images.** `MEDIA_QUOTA_MB` fixe la limite par campagne (200 par défaut). L'espace utilisé s'affiche dans Campagne, Participants.
+- **Espace d'images et de sons.** `MEDIA_QUOTA_MB` fixe la limite par campagne (200 par défaut). L'espace utilisé s'affiche dans Campagne, Participants.
 
 ## Migration hors ligne des médias legacy
 
