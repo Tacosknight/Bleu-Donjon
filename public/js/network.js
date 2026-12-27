@@ -116,7 +116,8 @@ socket.on('room:saved', ({ roomId, timestamp }) => {
 });
 
 // Réception des messages de chat
-socket.on('chat:broadcast', appendChatMessage);
+// Un tirage montré s'inscrit quand les rouleaux sont arrêtés, pas avant.
+socket.on('chat:broadcast', (message) => window.afterSpin(message.spin, () => appendChatMessage(message)));
 
 // Réception du renommage d'un aventurier : mise à jour instantanée de tous ses anciens messages dans le chat
 socket.on('chat:rename_sender', ({ oldName, newName, color }) => {
@@ -825,6 +826,7 @@ function replaceCampaignState(state, { resetView = false } = {}) {
       if (!hoveredToken) hideMapTooltip();
     }
     updateTacticalMapState(state.map);
+    window.groupUI.sync();
     if (!cameraInitialized && !state.map.backgroundUrl) openSceneView();
   }
   if (state.journal) window.onJournal(state.journal);

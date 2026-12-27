@@ -6,9 +6,12 @@ const { CELL } = require('../../public/js/shared/grid');
 const { landing } = require('./sceneSetup');
 const { readTrigger, TARGETS } = require('../rules/triggers');
 const { pagesOf } = require('./journal');
+const { heroOfToken } = require('../rules/party');
+const { shiftOf } = require('../rules/groups');
+const { assetIds } = require('../services/imageUrls');
 
 const VISIBILITIES = ['public', 'private', 'blind'];
-const MAX_SAVED_ROLLS = 40, MAX_CONDITIONS = 40, MAX_NOTES = 200, MAX_COPIES = 20;
+const MAX_SAVED_ROLLS = 40, MAX_CONDITIONS = 40, MAX_NOTES = 200, MAX_COPIES = 20, MAX_GROUP = 200;
 const has = (fields, key) => fields[key] !== undefined;
 
 function string(value, label, max, { required = true } = {}) {
@@ -122,6 +125,63 @@ const tableOptionMethods = {
     room.map.tokens.push(...copies);
     this._touch(room);
     return copies;
+  },
+
+  /** Pions visés par une action de groupe, dans l'ordre de la carte. */
+  groupOf(roomId, tokenIds) {
+    if (!Array.isArray(tokenIds) || !tokenIds.length || tokenIds.length > MAX_GROUP) throw new Error(`Choisissez de 1 à ${MAX_GROUP} pions.`);
+    const wanted = new Set(tokenIds), tokens = this.getMapState(roomId).tokens.filter(t => wanted.has(t.id));
+    if (!tokens.length) throw new Error('Ces pions ne sont plus sur la carte.');
+    return tokens;
+  },
+  /** PV de tout un groupe. Ceux d'un héros viennent de sa fiche. */
+  adjustGroup(roomId, tokenIds, change) {
+    if (!Number.isInteger(change) || !change || Math.abs(change) > 9999) throw new Error('Changement de PV invalide.');
+    const room = this.getRoom(roomId), tokens = this.groupOf(roomId, tokenIds);
+    for (const token of tokens) {
+      if (token.type !== 'player') this.updateToken(roomId, token.id, { hp: Math.max(0, Math.min(token.maxHp > 0 ? token.maxHp : 9999, (Number(token.hp) || 0) + change)) });
+      else if (heroOfToken(room, token)) this.updateCharacterVitals(roomId, token.slot, { hpChange: change });
+    }
+    return tokens.length;
+  },
+  hideGroup(roomId, tokenIds, hidden) {
+    const tokens = this.groupOf(roomId, tokenIds);
+    for (const token of tokens) this.updateToken(roomId, token.id, { visibleTo: hidden ? [] : null });
+    return tokens.length;
+  },
+  markGroup(roomId, tokenIds, conditionId, duration) {
+    const tokens = this.groupOf(roomId, tokenIds);
+    if (duration !== undefined && !this.getConditionsList(roomId).some(c => c.id === conditionId)) throw new Error('État inconnu.');
+    for (const token of tokens) duration === undefined ? this.removeTokenCondition(roomId, token.id, conditionId) : this.setTokenCondition(roomId, token.id, conditionId, duration);
+    return tokens.length;
+  },
+  removeGroup(roomId, tokenIds) {
+    const tokens = this.groupOf(roomId, tokenIds);
+    for (const token of tokens) this.removeToken(roomId, token.id);
+    return tokens.length;
+  },
+  /** Copies d'un groupe, prêtes à coller dans une autre scène. Un héros n'existe qu'une fois : il n'en fait pas partie. */
+  copyGroup(roomId, tokenIds) {
+    const tokens = this.groupOf(roomId, tokenIds).filter(t => t.type !== 'player');
+    if (!tokens.length) throw new Error('Le pion d’un héros ne se copie pas.');
+    return structuredClone(tokens);
+  },
+  pasteGroup(roomId, copied, center) {
+    if (![center?.x, center?.y].every(Number.isFinite)) throw new Error('Position invalide.');
+    const room = this.getRoom(roomId), names = new Set(room.map.tokens.map(t => t.name));
+    const middle = axis => { const all = copied.map(t => t[axis]); return (Math.min(...all) + Math.max(...all)) / 2; };
+    const by = shiftOf(room.map, { x: center.x - middle('x'), y: center.y - middle('y') });
+    const tokens = copied.map(source => {
+      const base = source.name.replace(/\s+\d+$/, '');
+      let name = source.name;
+      for (let number = 2; names.has(name); number++) name = `${base} ${number}`;
+      names.add(name);
+      const [asset] = assetIds(source.imageUrl), kept = asset && Object.hasOwn(room.assets || {}, asset);
+      return { ...structuredClone(source), id: `token_monster_${randomUUID()}`, name, locked: false, imageUrl: kept ? source.imageUrl : null, ...landing(room.map, source.x + by.x, source.y + by.y, source.size) };
+    });
+    room.map.tokens.push(...tokens);
+    this._touch(room);
+    return tokens;
   },
 
   updateTrap(roomId, trapId, fields = {}) {

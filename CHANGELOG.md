@@ -4,6 +4,29 @@ Toutes les modifications notables apportées à Bleu Donjon sont consignées dan
 
 ---
 
+## [v2.4.0] - 2026-12-27
+
+Tables aléatoires, machine à sous et sélection de plusieurs pions.
+
+### Ajouté
+- Tables aléatoires dans la bibliothèque : une ligne par résultat, chances égales ou plages (« 1-3 : rien »), jusqu'à 300 lignes. Une erreur indique la ligne à corriger.
+- Une ligne peut lancer des dés (« 2d6 pièces d'or ») et tirer dans une autre table (« [Butin] »).
+- Tirage secret du MJ, sur PC ou téléphone, puis « Montrer à la table » : une machine à sous s'anime chez tous les participants et sur l'écran de table, et imprime le résultat sur un ticket.
+- Sélection de plusieurs pions par le MJ : cadre à la souris, appuis au doigt ou liste à cocher. Déplacer, blesser, soigner, ajouter ou retirer un état, cacher, montrer, supprimer.
+- Copier et coller un groupe de pions, y compris dans une autre scène. Chaque action de groupe s'annule en une fois.
+- Raccourcis du MJ : `Shift + S`, `Shift + glisser`, `Ctrl + C`, `Ctrl + V`, `Suppr`.
+
+### Compatibilité
+- Rien à migrer. Une archive qui contient des tables demande la v2.4 ou plus récente.
+
+### Confidentialité
+- Un joueur ne reçoit rien d'un tirage tant que le MJ ne le montre pas. La machine à sous n'affiche que des nombres et des symboles, jamais les autres résultats. Le nom de la table peut rester caché.
+- Si le MJ garde ses secrets sur son téléphone, l'ordinateur ne reçoit pas le résultat secret.
+
+### Limites
+- Les 20 derniers tirages restent en mémoire et s'effacent au redémarrage du serveur ; ceux qui ont été montrés restent dans le journal.
+- Le pion d'un héros ne se copie pas.
+
 ## [v2.3.0] - 2026-12-27
 
 Sorts composables et crochetage.

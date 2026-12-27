@@ -76,6 +76,9 @@ async function recordCommand({ event, data = {}, result, before, socket, service
       if (!before?.token || !result.token) return;
       details = { sceneId: before.sceneId, tokenId: before.tokenId, before: before.token, after: tokenState(result.token) };
       break;
+    case 'group:adjust_hp':
+      details = { count: number(result.count), change: number(result.change) };
+      break;
     case 'map:toggle_door':
     case 'map:lock_door':
     case 'prop:trigger_door':

@@ -318,6 +318,27 @@
     const closing = CLOSINGS[ending];
     if (closing) synth({ ...closing, start: window.SpellFx.beforeEnd(cast), volume: closing.volume * loud });
   };
+  /** Machine à sous : le levier, les rouleaux qui défilent, puis chacun qui s'arrête. */
+  window.soundSlots = ({ reels, duration }) => {
+    if (!canSynth()) return;
+    const loud = level(state.effectVolume ?? 80), lead = 0.35; // le meuble monte d'abord
+    audio.effects.gain.value = level(device().volume);
+    synth({ noise: [900, 2600], start: lead, length: 0.3, volume: 0.6 * loud, q: 3, rise: 0.1 });
+    synth({ tone: [150, 90], type: 'triangle', start: lead + 0.32, length: 0.16, volume: 0.6 * loud, rise: 0.004 });
+    reels.forEach((reel, i) => {
+      // Un cliquet par case qui passe, au plus une vingtaine par seconde.
+      let last = Math.floor(reel.position(0)), free = 0;
+      if (i === reels.length - 1) for (let time = 0.4; time < reel.stop; time += 0.01) {
+        const cell = Math.floor(reel.position(time));
+        if (cell === last || time < free) continue;
+        last = cell; free = time + 0.055;
+        synth({ noise: [2600, 1900], start: lead + time, length: 0.03, volume: 0.3 * loud, q: 4, rise: 0.002 });
+      }
+      synth({ noise: [700, 220], start: lead + reel.stop - 0.3, length: 0.14, volume: 1.1 * loud, q: 1, rise: 0.003 });
+      synth({ tone: [330 + i * 110, 320 + i * 110], type: 'triangle', start: lead + reel.stop - 0.28, length: 0.25, volume: 0.3 * loud, rise: 0.004 });
+    });
+    [523, 659, 784, 1047, 784, 1047].forEach((hertz, i) => synth({ tone: [hertz, hertz], type: 'triangle', start: lead + duration + 0.05 + i * 0.09, length: 0.35, volume: 0.32 * loud, rise: 0.004 }));
+  };
   /** Mécanisme d'une serrure. `strain` : usure du crochet, de 0 à 1. */
   window.soundLock = (kind, strain = 0) => {
     if (!canSynth()) return;

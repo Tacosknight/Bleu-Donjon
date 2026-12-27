@@ -1,5 +1,5 @@
 'use strict';
-// Bibliothèque du MJ, commune à toutes ses campagnes : cartes, pions, rencontres et images.
+// Bibliothèque du MJ, commune à toutes ses campagnes : cartes, pions, rencontres, images et tables aléatoires.
 // Elle suit son identité, pas la campagne. Les images y sont copiées : effacer une campagne ne l'abîme pas.
 const nodeFs = require('node:fs/promises');
 const path = require('node:path');
@@ -10,8 +10,9 @@ const { assetIds, mapUrls } = require('./imageUrls');
 const { DEFAULT_QUOTA, fail, urlFor, validId } = require('./assetService');
 const { packNpc, validPack, unpackNpc } = require('../state/sheets');
 const { CELL } = require('../../public/js/shared/grid');
+const RandomTables = require('../../public/js/shared/random-tables');
 
-const TYPES = ['map', 'token', 'encounter', 'image', 'npc'];
+const TYPES = ['map', 'token', 'encounter', 'image', 'npc', 'table'];
 const MAX_ENTRIES = 2000, MAX_TAGS = 12;
 const text = (value, max, label) => {
   if (value === undefined || value === null) return '';
@@ -25,9 +26,10 @@ const tagsOf = value => {
   return [...new Map(value.map(tag => text(tag, 30, 'Étiquette')).filter(Boolean).map(tag => [tag.toLocaleLowerCase('fr'), tag])).values()].slice(0, MAX_TAGS);
 };
 const libraryUrl = id => `/api/library/images/${id}`;
+const validTable = data => { try { return Boolean(RandomTables.parse(data.source)); } catch { return false; } };
 const validData = (type, data) => Boolean(data) && typeof data === 'object' && (type === 'encounter'
   ? Array.isArray(data) && data.length > 0 && data.every(t => t && typeof t === 'object' && !Array.isArray(t) && t.type !== 'player')
-  : type === 'npc' ? validPack(data) : !Array.isArray(data) && !(type === 'token' && data.type === 'player') && !(type === 'image' && !assetIds(data.url).size));
+  : type === 'npc' ? validPack(data) : type === 'table' ? validTable(data) : !Array.isArray(data) && !(type === 'token' && data.type === 'player') && !(type === 'image' && !assetIds(data.url).size));
 
 class LibraryService {
   constructor({ directory, roomManager, assetService, quota = DEFAULT_QUOTA, fs = nodeFs }) {
@@ -187,7 +189,19 @@ class LibraryService {
   summary({ data, ...entry }) {
     const tokens = entry.type === 'encounter' ? data : entry.type === 'map' ? (data.tokens || []).filter(t => t.type !== 'player') : [];
     const image = { map: data.backgroundUrl, token: data.imageUrl, image: data.url, npc: data.npc?.portraitUrl, encounter: tokens.find(t => t.imageUrl)?.imageUrl }[entry.type] || null;
+    if (entry.type === 'table') return { ...entry, image: null, ...this.outline(data) };
     return { ...entry, image, ...(entry.type === 'npc' ? { icon: data.npc.icon || null, color: data.npc.color } : entry.type === 'token' ? { icon: data.icon || null, color: data.color || null } : tokens.length && { tokens: tokens.map(t => String(t.name || 'Pion')).slice(0, 30) }) };
+  }
+  /** Une table en bref : son dé et le nombre de résultats. */
+  outline({ source }) { const rows = RandomTables.parse(source), { first, last } = RandomTables.span(rows); return { first, last, rows: rows.length }; }
+  /** Toutes les tables aléatoires, texte compris. */
+  tables(identityId) {
+    return this.of(identityId).entries.filter(entry => entry.type === 'table').map(({ id, name, folder, data }) => ({ id, name, folder, source: data.source, ...this.outline(data) }));
+  }
+  table(identityId, entryId) {
+    const table = this.tables(identityId).find(entry => entry.id === entryId);
+    if (!table) throw fail(404, 'Table introuvable.');
+    return table;
   }
   list(identityId) {
     const library = this.of(identityId);
@@ -199,6 +213,7 @@ class LibraryService {
     if (type === 'map' && data === undefined) data = requireEntry(room.scenes, sceneId || room.activeSceneId);
     if (type === 'image') data = { url };
     if (type === 'npc') data = packNpc(room, npcId);
+    if (type === 'table') { RandomTables.parse(data?.source); data = { source: data.source }; } // dit quelle ligne corriger
     if (type === 'encounter' || (type === 'token' && data === undefined)) {
       const scene = requireEntry(room.scenes, sceneId || room.activeSceneId);
       if (!Array.isArray(tokenIds) || !tokenIds.length || new Set(tokenIds).size !== tokenIds.length) throw fail(400, 'Choisissez au moins un pion.');
@@ -228,6 +243,11 @@ class LibraryService {
       if (fields.name !== undefined) next.name = nameOf(fields.name);
       if (fields.folder !== undefined) next.folder = text(fields.folder, 60, 'Dossier');
       if (fields.tags !== undefined) next.tags = tagsOf(fields.tags);
+      if (fields.source !== undefined) {
+        if (entry.type !== 'table') throw fail(400, 'Ce modèle n’est pas une table.');
+        RandomTables.parse(fields.source);
+        next.data = { source: fields.source };
+      }
       library.entries[library.entries.indexOf(entry)] = next;
       return this.summary(next);
     });
@@ -239,6 +259,7 @@ class LibraryService {
   async instantiate(identityId, room, entryId, { sceneId, center } = {}) {
     if (center && ![center.x, center.y].every(Number.isFinite)) throw fail(400, 'Position invalide');
     const library = this.of(identityId), entry = requireEntry(library.entries, entryId);
+    if (entry.type === 'table') throw fail(400, 'Une table se tire, elle ne se pose pas.');
     const scene = ['token', 'encounter'].includes(entry.type) ? requireEntry(room.scenes, sceneId || room.activeSceneId) : null;
     const before = { ...room.assets }, sheets = room.sheets;
     const data = await this.giveImages(library, room, entry.data);

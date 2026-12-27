@@ -9,6 +9,8 @@ const { isUserMJ, ownHero } = require('./context');
 const { heroAt, heroOfToken } = require('../rules/party');
 const { entered } = require('../rules/triggers');
 const { addImage, updateImage, removeImage } = require('../rules/sceneImages');
+const { shiftOf } = require('../rules/groups');
+const { landing } = require('../state/sceneSetup');
 const { changeMood, sceneSummary } = require('../rules/scene');
 const movements = new WeakMap();
 const operations = new WeakMap();
@@ -236,6 +238,35 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
         callback({ success: false, error: err.message });
       }
     }
+  });
+
+  /**
+   * Déplacement d'un groupe par le MJ (group:move). Tous avancent d'autant, ou aucun.
+   */
+  socket.on('group:move', (data, callback) => {
+    try {
+      const { roomId } = socket.data, { tokenIds, dx, dy, ignoreWalls } = data || {};
+      if (!isUserMJ(socket, roomId)) throw new Error('Action réservée au Maître du Jeu.');
+      if (!Number.isFinite(dx) || !Number.isFinite(dy)) throw new Error('Déplacement invalide.');
+      const all = roomManager.groupOf(roomId, tokenIds), tokens = all.filter((t) => !t.locked);
+      if (!tokens.length) throw new Error('Ces pions sont verrouillés.');
+      const map = roomManager.getRoom(roomId).map, by = shiftOf(map, { x: dx, y: dy });
+      const moves = tokens.map((token) => {
+        const from = { x: token.x, y: token.y }, to = landing(map, token.x + by.x, token.y + by.y, token.size);
+        try { tactical.validateMove({ map, token, ...to, free: true, ignoreWalls: ignoreWalls === true }); }
+        catch { throw new Error(`${token.name} est arrêté par un mur : le groupe n’a pas bougé.`); }
+        return { token, from, to };
+      });
+      for (const { token, to } of moves) roomManager.moveToken(roomId, token.id, to.x, to.y);
+      for (const { token, from, to } of moves) {
+        const teleported = runTriggers(roomId, map, token, from, to);
+        if (token.type !== 'player') continue;
+        if (!teleported) enterTeleporter(roomId, map, token.id, from, token);
+        if (roomManager.getRoom(roomId).map !== map) break; // un passage a emmené la table ailleurs
+        exploreFrom(roomId, token.id);
+      }
+      callback?.({ success: true, count: tokens.length, locked: all.length - tokens.length });
+    } catch (err) { callback?.({ success: false, error: err.message }); }
   });
 
   /**

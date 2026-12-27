@@ -7,7 +7,7 @@ const { isDiscreet, isPrivate, isPrivateEntry, maskSecrets } = require('./discre
 const pick = (o, keys) => Object.fromEntries(keys.filter(k => o && Object.hasOwn(o, k)).map(k => [k, structuredClone(o[k])]));
 const CHARACTER = ['id','slot','name','title','created','raceId','race','raceIcon','classId','class','classIcon','hp','maxHp','energy','maxEnergy','attributes','stats','color','inventory','portraitUrl','imageUrl','movementSpeed','speed','perception'];
 const CLUE = ['id','type','title','content','author','authorRole','color','x','y','image','status','isSealed','sealedBy','unsealedBy','unsealedAt','deductions','createdAt','updatedAt'];
-const SCREEN_EVENTS = new Set(['campaign:authoritative', 'map:token_dragged', 'map:ping', 'map:measured', 'map:measure_cleared', 'scene:switched', 'room:restored', 'campaign:settings_updated', 'screen:framed', 'sound:effect', 'sound:hush', 'table:moment', 'dice:result', 'spell:cast']);
+const SCREEN_EVENTS = new Set(['campaign:authoritative', 'map:token_dragged', 'map:ping', 'map:measured', 'map:measure_cleared', 'scene:switched', 'room:restored', 'campaign:settings_updated', 'screen:framed', 'sound:effect', 'sound:hush', 'table:moment', 'dice:result', 'spell:cast', 'table:spin']);
 function safeClue(c) {
   if (!c || c.hidden) return null;
   const out = pick(c, CLUE);

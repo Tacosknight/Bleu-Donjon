@@ -3,7 +3,7 @@ const { isUserMJ } = require('./context');
 const { isDiscreet } = require('../security/discreet');
 
 /** Réglages de campagne et outils de préparation du MJ. */
-function registerTableHandlers(io, socket, { roomManager, undo }) {
+function registerTableHandlers(io, socket, { roomManager, undo, copied }) {
   function on(event, handler, { gm = true } = {}) {
     socket.on(event, (data, callback) => {
       try {
@@ -33,6 +33,23 @@ function registerTableHandlers(io, socket, { roomManager, undo }) {
     if (!token) throw new Error('Pion introuvable.');
     if (!Number.isInteger(change) || Math.abs(change) > 9999) throw new Error('Changement de PV invalide.');
     return { token: roomManager.updateToken(roomId, tokenId, { hp: Math.max(0, Math.min(token.maxHp > 0 ? token.maxHp : 9999, (Number(token.hp) || 0) + change)) }) };
+  });
+  // Actions sur plusieurs pions : une seule commande, donc une seule annulation.
+  on('group:adjust_hp', (roomId, { tokenIds, change }) => ({ count: roomManager.adjustGroup(roomId, tokenIds, change), change }));
+  on('group:hide', (roomId, { tokenIds, hidden }) => ({ count: roomManager.hideGroup(roomId, tokenIds, hidden === true) }));
+  on('group:set_condition', (roomId, { tokenIds, conditionId, duration = 3 }) => ({ count: roomManager.markGroup(roomId, tokenIds, conditionId, duration) }));
+  on('group:remove_condition', (roomId, { tokenIds, conditionId }) => ({ count: roomManager.markGroup(roomId, tokenIds, conditionId) }));
+  on('group:remove', (roomId, { tokenIds }) => ({ count: roomManager.removeGroup(roomId, tokenIds) }));
+  on('group:copy', (roomId, { tokenIds }) => {
+    const tokens = roomManager.copyGroup(roomId, tokenIds);
+    if (!copied.has(roomId)) copied.set(roomId, new Map());
+    copied.get(roomId).set(socket.data.identityId, tokens);
+    return { count: tokens.length };
+  });
+  on('group:paste', (roomId, { center }) => {
+    const tokens = copied.get(roomId)?.get(socket.data.identityId);
+    if (!tokens) throw new Error('Copiez d’abord des pions.');
+    return { tokenIds: roomManager.pasteGroup(roomId, tokens, center).map(t => t.id) };
   });
   // La carte complète suit chaque commande : aucun événement propre n'est diffusé,
   // et une note du MJ ne quitte donc jamais sa projection.

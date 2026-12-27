@@ -257,7 +257,7 @@
     keep.classList.toggle('hidden', open || !secrets.linked);
     scroll.scrollTop = 0;
   }
-  more.append(...boards.map(({ tab }) => tab), big('Notes', notesUI), big('Écran', () => window.screenUI()), big('Journal', () => switchView('journal')));
+  more.append(...boards.map(({ tab }) => tab), big('Tables', () => window.tablesUI()), big('Notes', notesUI), big('Écran', () => window.screenUI()), big('Journal', () => switchView('journal')));
   more.lastChild.addEventListener('click', () => window.showTable(false));
   thumb.append(previous, pause, next, start);
   const foot = el('div', null, 'lead-foot');

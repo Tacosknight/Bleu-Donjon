@@ -57,7 +57,7 @@ async function createServer({ dataDirectory, allowedOrigins = ['http://localhost
   const chatLog = new ChatLog(roomManager.repository);
   const archives = new ArchiveService({ roomManager, roomService, assetService, tools, library, sounds });
   const undo = new UndoService(roomManager);
-  const services = { roomManager, roomService, sessions, pairing: new PairingService(sessions), assetService, tools, archives, chatLog, undo, library, images: new ImageCleaner({ roomManager, assetService, undo, shown }), shown, sounds, casts, locks: new LockService({ roomManager }), openChats: new Map(), screenFrames: new Map() };
+  const services = { roomManager, roomService, sessions, pairing: new PairingService(sessions), assetService, tools, archives, chatLog, undo, library, images: new ImageCleaner({ roomManager, assetService, undo, shown }), shown, sounds, casts, locks: new LockService({ roomManager }), openChats: new Map(), screenFrames: new Map(), draws: new Map(), copied: new Map() };
   sounds.onAdvance = roomId => services.live?.refresh(roomId);
   const isAllowedOrigin = createOriginCheck({ allowedOrigins, allowLan });
   const instanceId = randomUUID(); // reconnaître ce serveur derrière une adresse à partager

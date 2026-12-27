@@ -338,9 +338,12 @@ function pressMap(e) {
       return;
     }
 
+    if (mapActiveTool === 'group') return void window.groupUI.press(worldX, worldY, e);
+
     // Outil Sélection / Déplacement de pions et Interaction avec les Portes
     if (mapActiveTool === 'select') {
       if (window.mapImages.pressHandle(worldX, worldY)) return;
+      if (window.groupUI.press(worldX, worldY, e)) return;
       const clickedToken = tokenAt(worldX, worldY);
 
       if (clickedToken) {
@@ -481,6 +484,7 @@ function moveMap(e) {
   }
 
   // 1c. Déplacement d'un objet interactif en cours (MJ)
+  if (window.groupUI.move(worldX, worldY)) return;
   if (window.mapImages.move(worldX, worldY)) return;
   if (draggedProp && CURRENT_ROLE === 'mj') {
     draggedProp.x = Math.round(worldX - dragPropOffset.x);
@@ -750,7 +754,12 @@ function moveMap(e) {
 }
 
 /** Fin d'un geste : c'est ici que le résultat part au serveur. */
-function releaseMap() {
+function releaseMap(e) {
+  const still = draggedToken && Math.hypot(draggedToken.x - dragTokenInitialPos.x, draggedToken.y - dragTokenInitialPos.y) * mapCamera.zoom < 5;
+  if (window.groupUI.release(still, Boolean(e?.shiftKey)) && draggedToken) {
+    Object.assign(draggedToken, dragTokenInitialPos);
+    draggedToken = null;
+  }
   window.gridFitGesture.release();
   window.spellAim.release();
   if (isMapPanning) {
@@ -956,6 +965,7 @@ function cancelMapGesture() {
   window.spellAim.release();
   isMapPanning = false;
   window.mapImages.cancel();
+  window.groupUI.cancel();
   if (draggedToken) {
     Object.assign(draggedToken, dragTokenInitialPos);
     socket.emit('map:drag_token', { tokenId: draggedToken.id, end: true });
@@ -1037,7 +1047,7 @@ function beginTouchDrag() {
   const start = touchStart;
   forgetTouchStart();
   const { x, y } = screenToWorld(start.clientX, start.clientY);
-  let grabs = isTracingTool(mapActiveTool);
+  let grabs = isTracingTool(mapActiveTool) || mapActiveTool === 'group';
   if (mapActiveTool === 'select' && !isSpectator()) {
     if (window.mapImages.handleAt(x, y)) return pressMap(start);
     const token = tokenAt(x, y);
@@ -1067,7 +1077,7 @@ function touchMove(e) {
     if (Math.hypot(e.clientX - touchStart.clientX, e.clientY - touchStart.clientY) < TOUCH_SLOP) return;
     beginTouchDrag();
   }
-  if (isMapPanning || draggedToken || draggedProp || window.mapImages.busy() || isTracingTool(mapActiveTool)) moveMap(fingerAt(e));
+  if (isMapPanning || draggedToken || draggedProp || window.groupUI.busy() || window.mapImages.busy() || isTracingTool(mapActiveTool)) moveMap(fingerAt(e));
 }
 
 function touchUp(e) {
@@ -1161,6 +1171,7 @@ function handleMapArrows(e) {
   if (document.activeElement !== document.body && document.activeElement !== mapCanvas) return;
   e.preventDefault();
   if (window.spellAim.active()) return window.spellAim.step(step);
+  if (!e.shiftKey && window.groupUI.step(step)) return;
   const token = !e.shiftKey && !isSpectator() && keyboardToken();
   if (token) return stepToken(token, step);
   mapCamera.x -= step[0] * 80;
@@ -1182,7 +1193,7 @@ function initMapInput() {
   });
   window.addEventListener('pointerup', (e) => {
     if (e.pointerType === 'touch') return touchUp(e);
-    releaseMap();
+    releaseMap(e);
   });
   window.addEventListener('pointercancel', (e) => {
     if (!mapTouches.delete(e.pointerId)) return;

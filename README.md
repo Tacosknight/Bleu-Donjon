@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/Tacosknight/FoundryLite/actions/workflows/ci.yml"><img src="https://github.com/Tacosknight/FoundryLite/actions/workflows/ci.yml/badge.svg?branch=main" alt="État des tests"></a>
-  <img src="https://img.shields.io/badge/version-2.3.0-1f5f8b" alt="Version 2.3.0">
+  <img src="https://img.shields.io/badge/version-2.4.0-1f5f8b" alt="Version 2.4.0">
   <img src="https://img.shields.io/badge/Node.js-20.9%2B-1f5f8b" alt="Node.js 20.9 ou plus récent">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-ISC-1f5f8b" alt="Licence ISC"></a>
 </p>
@@ -72,9 +72,9 @@ Des dés de pierre gravée qui roulent, rebondissent et s'entrechoquent. Chacun 
 | **Explorer** | Murs, portes, fenêtres, lumières, torches, brouillard, pièges, téléporteurs, import de cartes Universal VTT |
 | **Combattre** | Initiative commune, états, portée de déplacement, zones de danger, pions qui réagissent aux coups |
 | **Incarner** | Fiches classiques ou à composer sans code, jets reliés à la fiche, sorts en briques |
-| **Mettre en scène** | Musiques, bruitages, météo animée, transitions, écran de table pour la télévision |
+| **Mettre en scène** | Musiques, bruitages, météo animée, transitions, machine à sous pour les tirages, écran de table pour la télévision |
 | **Enquêter** | Journal partagé, mur d'indices, images montrées, coffres et serrures à crocheter |
-| **Préparer** | Bibliothèque commune aux campagnes, recueil de PNJ, déclencheurs, annulation, copies automatiques |
+| **Préparer** | Bibliothèque commune aux campagnes, tables aléatoires, recueil de PNJ, déclencheurs, actions sur plusieurs pions, annulation, copies automatiques |
 
 Le détail de chaque fonction et tous les raccourcis sont dans le [guide complet](docs/GUIDE.md).
 

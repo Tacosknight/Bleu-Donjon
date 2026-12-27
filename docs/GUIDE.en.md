@@ -27,6 +27,8 @@
 * **Scene Mood:** Each scene can carry a playlist, a light setting and animated weather. The GM switches scenes from a phone and the table screen follows, with a fade to black and the place name. Everyone can turn animations off.
 * **Brick-Built Spells & Living Tokens:** Combine a shape, a matter and an ending, aim by finger, mouse or keyboard, and the whole table sees it. Purely visual: never changes rules or results. Tokens flinch, glow, and fall at 0 HP.
 * **Lockpicking:** Angle the pick, hold to turn, let go before it snaps. Three tries, five difficulties, doors or chests, and a dice alternative. The right angle never leaves the server.
+* **Random Tables & Slot Machine:** One result per line, equal odds or ranges (`1-3: nothing`), dice in the text, and links to other tables. The GM draws in secret, then shows the result: a slot machine spins on every screen and prints it on a ticket. Players never receive the other results.
+* **Multi-Token Actions:** The GM frames, taps or ticks several tokens to move, damage, heal, mark, hide, delete or copy them, even into another scene. One undo reverts the whole action. `Shift + S`, `Shift + drag`, `Ctrl + C`, `Ctrl + V`, `Delete`.
 * **3D Rune Dice:** Carved stone dice with real physics, in five materials. Players can shake their phone to charge a throw (HTTPS required; rubbing the dice works everywhere). The server always draws the result.
 * **Images on the Map:** The GM drops an image on the scene, then moves, resizes, rotates, hides or deletes it in place.
 * **Investigation Board (Detective Wall):** Shared conspiracy pinboard with clue cards, evidence linking red strings, and PC image uploads.

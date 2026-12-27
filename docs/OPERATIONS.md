@@ -71,6 +71,14 @@ La table est sur `http://localhost:3000`, et sur `http://<adresse de la machine>
 - **Limites.** 40 modèles, 150 champs par modèle et 500 PNJ par campagne.
 - **Revenir à la v1.11.** Aucune commande. Elle ignore modèles, valeurs et PNJ ; un héros créé avec un autre modèle y apparaît sans race ni classe. Une archive exportée depuis la v1.11 perd modèles et PNJ. Sauvegardez avant.
 
+## Tables aléatoires et groupes de pions (v2.4)
+
+- **« Ce tirage n'est plus en mémoire. »** Les 20 derniers tirages s'effacent au redémarrage du serveur. Refaites-en un.
+- **Un nom reste entre crochets dans le résultat.** Aucune de vos tables ne porte ce nom. Majuscules et accents ne comptent pas.
+- **« Ces tables se renvoient l'une à l'autre. »** Retirez l'une des citations entre crochets.
+- **Un écran n'a pas montré la machine à sous.** Il était en veille ou dans un autre onglet : le résultat est dans son journal.
+- **Revenir à la v2.3.** Exportez d'abord la bibliothèque : la v2.3 refuse une archive qui contient des tables.
+
 ## Sorts et crochetage (v2.3)
 
 - **« N'a pas de pion sur cette scène. »** Un sort part d'un pion : placez le héros ou le PNJ sur la carte.

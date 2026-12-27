@@ -16,6 +16,7 @@ function registerTools(io, socket, { roomManager, tools, library, images }) {
     'history:list': [false, (r, d, gm) => tools.listHistory(r, { offset: d.offset, limit: d.limit, isGM: gm })],
     'scene:duplicate': [true, (r, d) => tools.duplicateScene(r, d.sceneId, d.name)],
     'library:list': [true, () => library.list(me())],
+    'library:table': [true, (_r, d) => library.table(me(), d.id)],
     'library:create': [true, (r, d) => library.create(me(), room(r), d)],
     'library:update': [true, (_r, d) => library.update(me(), d.id, d.fields)],
     'library:delete': [true, (_r, d) => library.remove(me(), d.id)],
