@@ -108,7 +108,7 @@
         if (!navigator.onLine) throw new Error('Cet appareil n’a pas de réseau.');
         throw new Error(error.name === 'TimeoutError' ? 'Aucune réponse. Le serveur est arrêté, ou un pare-feu bloque le passage.' : 'Injoignable. Demandez au MJ si le serveur tourne et si le lien est toujours le bon.');
       }
-      if (result.body?.status !== 'ok') throw new Error('Cette adresse répond, mais ce n’est pas une table Foundry Lite.');
+      if (result.body?.status !== 'ok') throw new Error('Cette adresse répond, mais ce n’est pas une table Bleu Donjon.');
       const times = [];
       for (let i = 0; i < 4; i++) { times.push((await timed('/api/health')).ms); await pause(60); }
       const ms = times.sort((a, b) => a - b)[1];

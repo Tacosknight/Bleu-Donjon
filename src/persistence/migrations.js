@@ -14,7 +14,7 @@ const SCHEMA_VERSION = 1 + Object.keys(MIGRATIONS).length;
 
 function migrate(room, from) {
   if (!Number.isSafeInteger(from) || from < 1) throw new Error('Version de campagne invalide.');
-  if (from > SCHEMA_VERSION) throw new Error('Campagne enregistrée par une version plus récente de Foundry Lite.');
+  if (from > SCHEMA_VERSION) throw new Error('Campagne enregistrée par une version plus récente de Bleu Donjon.');
   for (let version = from; version < SCHEMA_VERSION; version++) room = MIGRATIONS[version](room);
   return room;
 }

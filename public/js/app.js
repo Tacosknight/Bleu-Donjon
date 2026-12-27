@@ -1,5 +1,5 @@
 /**
- * Foundry Lite - Application Client SPA Temps Réel
+ * Bleu Donjon - Application Client SPA Temps Réel
  */
 
 // Initialisation du client Socket.io (reste ouvert en permanence entre les vues SPA)

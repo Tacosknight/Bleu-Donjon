@@ -1,4 +1,4 @@
-# Foundry Lite - Table Ronde Virtuelle Old-School / Virtual Tabletop
+# Bleu Donjon - Table Ronde Virtuelle Old-School / Virtual Tabletop
 
 > FR : avant déploiement ou migration, consultez le [guide d'exploitation et de sécurité](docs/OPERATIONS.md). Les indications historiques ci-dessous peuvent ne pas refléter les changements en cours.
 >
@@ -46,7 +46,9 @@
 ## Version Française
 
 ### Présentation
-Foundry Lite est une application web auto-hébergée de table virtuelle de jeu de rôle (Virtual Tabletop / VTT) axée sur l'immersion dark fantasy, l'exploration de donjons et le jeu sur table traditionnel (dans l'esprit des cRPG classiques tels que *Baldur's Gate*, *Diablo II* et des modules immersifs de *Foundry VTT*).
+Bleu Donjon est une application web auto-hébergée de table virtuelle de jeu de rôle (Virtual Tabletop / VTT) axée sur l'immersion dark fantasy, l'exploration de donjons et le jeu sur table traditionnel (dans l'esprit des cRPG classiques tels que *Baldur's Gate*, *Diablo II* et des modules immersifs de *Foundry VTT*).
+
+Le projet s'appelait Foundry Lite jusqu'à la v1.8. Il n'a aucun lien avec Foundry VTT.
 
 L'application assure une synchronisation multijoueur en temps réel via WebSockets avec une séparation stricte des rôles : un Maître du Jeu (MJ) et ses co-MJ, jusqu'à douze joueurs, des observateurs et un écran de table pour télévision ou projecteur.
 
@@ -395,7 +397,9 @@ Accès par défaut : `http://localhost:3000`
 ## English Version
 
 ### Overview
-Foundry Lite is a self-hosted Virtual Tabletop (VTT) web application designed for dark fantasy immersion, dungeon exploration, and traditional tabletop roleplaying (in the spirit of classic cRPGs like *Baldur's Gate*, *Diablo II*, and immersive modules of *Foundry VTT*).
+Bleu Donjon is a self-hosted Virtual Tabletop (VTT) web application designed for dark fantasy immersion, dungeon exploration, and traditional tabletop roleplaying (in the spirit of classic cRPGs like *Baldur's Gate*, *Diablo II*, and immersive modules of *Foundry VTT*).
+
+The project was called Foundry Lite up to v1.8. It is not affiliated with Foundry VTT.
 
 The application delivers real-time multiplayer synchronization via WebSockets with strict role separation: one Game Master (GM) with optional co-GMs, up to twelve players, observers, and a read-only table screen for a TV or projector.
 

@@ -1,7 +1,9 @@
 services:
+  # Ancien nom du projet, gardé exprès : le changer laisserait tourner l'ancien conteneur
+  # sur le même port et les mêmes campagnes.
   foundry-lite:
     build: .
-    image: foundry-lite
+    image: bleu-donjon
     restart: unless-stopped
     ports:
       - "3000:3000"

@@ -18,7 +18,7 @@ async function main() {
     updateCheck: process.env.UPDATE_CHECK !== 'false'
   });
   instance.server.listen(port, () => {
-    console.log(`Foundry Lite : http://localhost:${port}`);
+    console.log(`Bleu Donjon : http://localhost:${port}`);
     for (const origin of instance.services.shareableOrigins()) console.log(`  Adresse à partager : ${origin}`);
   });
   let stopping = false;

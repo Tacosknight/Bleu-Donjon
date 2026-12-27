@@ -31,6 +31,8 @@ La table est sur `http://localhost:3000`, et sur `http://<adresse de la machine>
 - **Adresse à partager.** Dans un conteneur, le serveur ne connaît pas l'adresse de votre machine. Le MJ ouvre la table par cette adresse, puis invite : le lien la reprend.
 - **Réglages.** `ALLOWED_ORIGINS` et `SECURE_COOKIES` se lisent dans un fichier `.env` placé à côté de `compose.yaml`.
 - **Sauvegarde.** Conteneur arrêté : `docker run --rm -v foundrylite_campagnes:/data -v "$PWD":/copie node:24-slim tar czf /copie/campagnes.tgz -C /data .` Le nom exact du volume s'affiche avec `docker volume ls`.
+- **Nom du dossier.** Docker Compose nomme le volume d'après le dossier du projet : `FoundryLite` donne `foundrylite_campagnes`. Si vous renommez ce dossier, ajoutez `COMPOSE_PROJECT_NAME=foundrylite` au fichier `.env`, sinon la table s'ouvre sur un volume vide. Les campagnes restent dans l'ancien.
+- **Ancien nom.** Le projet s'appelait Foundry Lite jusqu'à la v1.8. L'image se nomme maintenant `bleu-donjon` ; le service garde le nom `foundry-lite` dans `compose.yaml`, pour que la mise à jour remplace le conteneur existant. L'ancienne image s'efface avec `docker image rm foundry-lite`.
 - **Données existantes.** Elles doivent être copiées dans le volume avant de créer une campagne.
 
 ## Rôles (v1.7)
@@ -63,7 +65,7 @@ Ces commandes viennent de la documentation des outils et n'ont pas été testée
 **Adresse publique (Cloudflare Tunnel)** — les joueurs n'installent rien.
 
 1. Lancez `cloudflared tunnel --url http://localhost:3000` et notez l'adresse `https://….trycloudflare.com`.
-2. Dans `.env`, mettez `ALLOWED_ORIGINS=https://….trycloudflare.com` et `SECURE_COOKIES=true`, puis redémarrez Foundry Lite.
+2. Dans `.env`, mettez `ALLOWED_ORIGINS=https://….trycloudflare.com` et `SECURE_COOKIES=true`, puis redémarrez Bleu Donjon.
 3. Le MJ ouvre lui aussi cette adresse, puis invite ses joueurs.
 
 L'adresse gratuite change à chaque lancement du tunnel, et l'identité de chacun est liée à l'adresse : conservez les codes de récupération, ou utilisez un tunnel nommé avec votre domaine. L'adresse étant publique, arrêtez le tunnel après la partie.

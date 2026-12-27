@@ -15,7 +15,7 @@ function createUpdateCheck({ enabled = false, fetch = globalThis.fetch, current 
   let checkedAt = -Infinity, pending = null, latest = null;
   async function refresh() {
     try {
-      const response = await fetch(LATEST, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'foundry-lite' }, signal: AbortSignal.timeout(5000) });
+      const response = await fetch(LATEST, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'bleu-donjon' }, signal: AbortSignal.timeout(5000) });
       if (!response.ok) return;
       const { tag_name: tag, html_url: url } = await response.json();
       latest = isNewer(tag, current) && /^https:\/\/github\.com\//.test(url) ? { version: tag.replace(/^v/, ''), url } : null;

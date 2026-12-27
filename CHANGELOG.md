@@ -1,6 +1,13 @@
-# Changelog - Foundry Lite
+# Changelog - Bleu Donjon
 
-Toutes les modifications notables apportées à la plateforme Foundry Lite sont consignées dans ce document.
+Toutes les modifications notables apportées à Bleu Donjon sont consignées dans ce document. Le projet s'appelait Foundry Lite jusqu'à la v1.8.
+
+---
+
+## [Non publié]
+
+### Modifié
+- Foundry Lite s'appelle maintenant Bleu Donjon. Campagnes, sauvegardes, archives, sessions et volume Docker restent valables sans rien faire.
 
 ---
 

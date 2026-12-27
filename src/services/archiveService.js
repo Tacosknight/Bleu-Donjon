@@ -68,6 +68,7 @@ class ArchiveService {
     const room = this.roomManager.getRoom(roomId);
     const content = { game: this.tools.gameOf(room), library: clean(room.library || []) };
     const zip = new yazl.ZipFile();
+    // « foundry-lite » est l'ancien nom du projet. Il reste l'identifiant du format, déjà présent dans les archives.
     zip.addBuffer(Buffer.from(JSON.stringify({ format: 'foundry-lite', schemaVersion: ARCHIVE_VERSION, appVersion: version, name: room.id, exportedAt: new Date().toISOString(), ...content })), 'campagne.json');
     for (const id of assetIds(content)) {
       if (!validId(id) || !Object.hasOwn(room.assets || {}, id)) continue;
@@ -95,7 +96,7 @@ class ArchiveService {
       let data;
       try { data = JSON.parse(text.toString('utf8')); } catch { throw fail(400, 'Ce fichier n’est pas une archive de campagne.'); }
       if (!data || typeof data !== 'object' || !data.game || !Number.isSafeInteger(data.schemaVersion) || data.schemaVersion < 1) throw fail(400, 'Ce fichier n’est pas une archive de campagne.');
-      if (data.schemaVersion > ARCHIVE_VERSION) throw fail(400, 'Archive créée par une version plus récente de Foundry Lite.');
+      if (data.schemaVersion > ARCHIVE_VERSION) throw fail(400, 'Archive créée par une version plus récente de Bleu Donjon.');
       return { ...archive, data };
     } catch (error) { archive.zip?.close(); throw error.status ? error : fail(400, `Archive illisible : ${error.message}`); }
   }
