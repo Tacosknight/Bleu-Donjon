@@ -11,7 +11,7 @@ Toutes les modifications notables apportées à Bleu Donjon sont consignées dan
 - Le navigateur ne se connecte au serveur qu'une fois tous ses scripts chargés.
 
 ### Corrigé
-- La règle et les gabarits de sort ne provoquent plus d'erreur pendant le tracé.
+- La règle et les gabarits de sort s'affichent enfin en direct chez les autres participants et sur l'écran de table. Chacun ne les voit que s'il en voit les deux bouts : une mesure du MJ ne révèle pas une zone cachée.
 
 ---
 

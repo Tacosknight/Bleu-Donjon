@@ -448,6 +448,16 @@ function pressMap(e) {
   }
 }
 
+/** Montre la mesure en cours aux autres, 25 fois par seconde au plus ; la dernière position part toujours. */
+function shareMeasure() {
+  measureTimer ??= setTimeout(() => {
+    measureTimer = null;
+    if (!measureState.isMeasuring || !CURRENT_ROOM) return;
+    const { type, startX, startY, currentX, currentY } = measureState;
+    socket.emit('map:measure', { type, startX, startY, currentX, currentY });
+  }, 40);
+}
+
 /** Déplacement du pointeur, bouton enfoncé ou non. */
 function moveMap(e) {
   window.gridFitGesture.move(e);
@@ -568,22 +578,7 @@ function moveMap(e) {
     measureState.currentX = worldX;
     measureState.currentY = worldY;
 
-    // Émission throttled à ~35ms pour le suivi en direct chez les autres joueurs
-    const now = Date.now();
-    if (now - lastMeasureEmitTime > 35 && CURRENT_ROOM) {
-      lastMeasureEmitTime = now;
-      socket.emit('map:measure', {
-        roomId: CURRENT_ROOM,
-        type: measureState.type,
-        startX: measureState.startX,
-        startY: measureState.startY,
-        currentX: measureState.currentX,
-        currentY: measureState.currentY,
-        sender: CURRENT_USER_NAME || (CURRENT_ROLE === 'mj' ? tr('Maître du Jeu') : tr('Joueur')),
-        isMJ: CURRENT_ROLE === 'mj'
-      });
-    }
-
+    shareMeasure();
     requestMapRender();
     return;
   }
@@ -821,7 +816,7 @@ function releaseMap(e) {
   if (measureState.isMeasuring) {
     measureState.isMeasuring = false;
     if (CURRENT_ROOM) {
-      socket.emit('map:clear_measure', { roomId: CURRENT_ROOM });
+      socket.emit('map:clear_measure', {});
     }
     requestMapRender();
   }
@@ -978,7 +973,7 @@ function cancelMapGesture() {
   }
   if (measureState.isMeasuring) {
     measureState.isMeasuring = false;
-    socket.emit('map:clear_measure', { roomId: CURRENT_ROOM });
+    socket.emit('map:clear_measure', {});
   }
   chalkState.isDrawing = false;
   chalkState.currentPoints = [];

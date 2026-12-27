@@ -64,7 +64,7 @@ let lastLightRadius = 400; // portée reprise de la dernière lumière réglée
 const isWallTool = (tool) => ['wall', 'door', 'window', 'chasm'].includes(tool);
 
 const remoteMeasurements = new Map();
-let lastMeasureEmitTime = 0;
+let measureTimer = null; // prochain envoi de la mesure en cours
 
 // Variables pour le tracé et la gestion des Murs manuels
 let wallDrawState = {

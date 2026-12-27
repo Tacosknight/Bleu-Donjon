@@ -226,7 +226,7 @@ Sur l'accueil, « Essayer une partie d'exemple » crée « Le Donjon bleu », do
 | `T` | Joueur | Allumer / Éteindre sa torche portative (12 m) |
 | `E` | Joueur | Actionner la porte la plus proche (< 2 m) |
 | `P` | Joueur | Confirmer et terminer son tour de jeu |
-| `M` | Tous | Réglette tactique de mesure de distance |
+| `M` | Tous | Réglette tactique de mesure de distance ; les autres la voient en direct s'ils en voient les deux bouts |
 | `Q` | Tous | Craie tactique (dessin libre éphémère ou permanent) |
 | `Shift + Q` | Tous | Gomme à craie (ses propres traits ; tous pour le MJ) |
 | Clic droit sur un pion, une porte, un piège, une zone ou une note | MJ | Modifier l'élément |
