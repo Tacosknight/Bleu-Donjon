@@ -4,6 +4,27 @@ Toutes les modifications notables apportées à Bleu Donjon sont consignées dan
 
 ---
 
+## [v2.9.0] - 2026-12-27
+
+Préparation de rencontre : choisir des créatures, estimer la difficulté, tout poser d'un coup.
+
+### Ajouté
+- « Préparer une rencontre », dans le menu Campagne et dans « Diriger » sur téléphone. On compose un groupe parmi les 330 créatures du SRD.
+- Difficulté estimée en direct avec le budget de PX du SRD 5.2.1 : faible, modérée, élevée, ou au-delà. Le niveau de chaque héros vient de sa fiche quand elle en a un, et se corrige.
+- Conseils quand une créature dépasse le niveau du groupe, quand elles sont trop nombreuses ou trop variées.
+- « Poser sur la carte » : les pions arrivent serrés autour du centre de la vue, sans se chevaucher ni passer derrière un mur, cachés aux joueurs si on le souhaite. Une seule annulation retire tout.
+- Une rencontre se garde dans la bibliothèque et ressert dans toutes les campagnes.
+- « Ajouter à une rencontre » depuis la page d'une créature, dans « Contenu 5E ».
+
+### Compatibilité
+- Rien à migrer. Une version plus ancienne ne sait pas importer une bibliothèque qui contient une rencontre préparée.
+
+### Limites
+- Créatures du SRD seulement : un PNJ écrit à la main se pose toujours depuis les PNJ de la campagne.
+- La difficulté est une estimation : elle ignore le terrain, l'équipement et l'état des héros.
+
+---
+
 ## [v2.8.0] - 2026-12-27
 
 Fiches 5E reliées au SRD : un sort ou une arme arrive sur la fiche avec ses jets prêts à lancer.

@@ -184,3 +184,71 @@ test('fiche 5E : une arme et un sort glissés ou touchés arrivent avec leurs je
     await fs.rm(directory, { recursive: true, force: true });
   }
 });
+
+test('rencontre : le MJ l’estime, la garde et la pose d’un coup', async ({ browser }) => {
+  test.setTimeout(60000);
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'foundry-rencontre-')), origins = [], errors = [], contexts = [];
+  const app = await createServer({ dataDirectory: directory, allowedOrigins: origins });
+  await new Promise(resolve => app.server.listen(0, '127.0.0.1', resolve));
+  const url = `http://127.0.0.1:${app.server.address().port}`;
+  origins.push(url);
+  const open = async (name, options) => {
+    const context = await browser.newContext(options);
+    contexts.push(context);
+    const page = await context.newPage();
+    page.on('pageerror', error => errors.push(error.message));
+    await page.goto(url);
+    await page.fill('#roomId', 'Table 5E');
+    await page.fill('#username', name);
+    return page;
+  };
+  try {
+    const gm = await open('Meneur', { viewport: { width: 1280, height: 860 } });
+    await gm.check('#campaign-create');
+    await gm.click('#btn-join');
+    await expect(gm.locator('#view-map')).toBeVisible();
+    await gm.getByRole('button', { name: 'Campagne', exact: true }).click();
+    await gm.locator('#campaign-menu-items').getByRole('button', { name: 'Préparer une rencontre' }).click();
+    const plan = gm.locator('dialog.encounter'), note = plan.getByRole('status').first(), verdict = plan.locator('.encounter-verdict');
+    await expect(plan.getByText('330 créatures')).toBeVisible();
+    await expect(plan.getByText('Budget du groupe : faible 200, modérée 300, élevée 400 PX.')).toBeVisible();
+    const pick = async (text, name) => { await plan.getByLabel('Rechercher').fill(text); await plan.getByRole('button', { name: `Ajouter ${name}`, exact: true }).click(); };
+    await pick('giant rat', 'Rat géant');
+    await expect(verdict).toContainText('Difficulté faible, 25 PX.');
+    for (let i = 0; i < 5; i++) await plan.getByRole('button', { name: 'Rat géant : une de plus' }).click();
+    await expect(verdict).toContainText('Difficulté faible, 150 PX.');
+    await pick('ogre', 'Ogre');
+    await expect(verdict).toContainText('Au-delà du budget « élevée », 600 PX.');
+    await expect(plan.getByText(/supérieur au niveau du groupe : Ogre/)).toBeVisible();
+    await plan.getByLabel('Personnage 1, niveau').fill('5');
+    await expect(verdict).toContainText('Difficulté faible, 600 PX.');
+    expect(await flaws(gm)).toEqual([]);
+    if (process.env.SHOTS) await gm.screenshot({ path: `${process.env.SHOTS}/r.png` });
+
+    // Gardée, fermée, rouverte, puis posée cachée.
+    await plan.getByLabel('Nom de la rencontre').fill('Le pont');
+    await plan.getByRole('button', { name: 'Garder', exact: true }).click();
+    await expect(note).toHaveText('« Le pont » est gardée, pour toutes vos campagnes.');
+    await plan.getByRole('button', { name: 'Nouvelle rencontre' }).click();
+    await expect(plan.getByRole('button', { name: 'Poser sur la carte' })).toBeDisabled();
+    await plan.getByText('Rencontres gardées (1)').click();
+    await plan.getByRole('button', { name: 'Ouvrir : Le pont' }).click();
+    await plan.getByRole('button', { name: 'Poser sur la carte' }).click();
+    await expect(note).toContainText('7 pions au centre de la carte, invisibles');
+    const tokens = () => gm.evaluate(() => tacticalMapState.tokens.map(({ name, x, y, visibleTo }) => ({ name, at: `${x},${y}`, hidden: visibleTo?.length === 0 })));
+    await expect.poll(async () => (await tokens()).length).toBe(7);
+    expect((await tokens()).every(token => token.hidden)).toBe(true);
+    expect(new Set((await tokens()).map(token => token.at)).size).toBe(7);
+    if (process.env.SHOTS) { await plan.getByRole('button', { name: 'Fermer', exact: true }).click(); await gm.screenshot({ path: `${process.env.SHOTS}/r2.png` }); await gm.evaluate(() => window.encounterUI()); }
+
+    // Sur un écran de téléphone, rien ne déborde.
+    await gm.setViewportSize({ width: 390, height: 780 });
+    expect(await plan.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+    if (process.env.SHOTS) await gm.screenshot({ path: `${process.env.SHOTS}/r3.png` });
+    expect(errors).toEqual([]);
+  } finally {
+    await Promise.all(contexts.map(context => context.close()));
+    await app.close();
+    await fs.rm(directory, { recursive: true, force: true });
+  }
+});

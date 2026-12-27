@@ -219,6 +219,13 @@ Sur l'accueil, « Essayer une partie d'exemple » crée « Le Donjon bleu », do
 - **Jets d'une arme :** « toucher », dégâts, et une ligne à deux mains si elle est polyvalente. Ils suivent le niveau, la Force ou la Dextérité. L'arme va aussi dans le sac.
 - **Jets d'un sort :** l'attaque s'il en demande une, puis son premier jet de dégâts ou de soins. Ajustez-le pour un niveau supérieur. Si le DD des sorts est à 0, la fiche propose de le remplir.
 
+### 27. Préparer une rencontre 5E
+- **Ouvrir :** menu Campagne, « Préparer une rencontre » (sur téléphone : Diriger, « Rencontre »).
+- **Les héros :** leur niveau vient de leur fiche. Corrigez-le, retirez un absent ou ajoutez un personnage.
+- **Choisir :** touchez + à droite d'une créature, puis réglez leur nombre. La difficulté se met à jour aussitôt.
+- **Poser :** centrez la vue, puis « Poser sur la carte ». « Poser cachée aux joueurs » laisse les pions invisibles : sélectionnez le groupe pour les montrer.
+- **Garder :** donnez un nom, puis « Garder ». La rencontre se retrouve ici et dans la bibliothèque, pour toutes vos campagnes.
+
 ## Raccourcis clavier
 | Raccourci | Rôle | Action |
 | :--- | :--- | :--- |

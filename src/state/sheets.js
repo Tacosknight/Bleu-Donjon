@@ -3,6 +3,7 @@
 // Les PV, l'énergie et les attributs restent à leur place d'avant la v2.0 ; le reste est dans `values`.
 const { randomUUID } = require('node:crypto');
 const { isDeepStrictEqual } = require('node:util');
+const { formation } = require('../rules/formation');
 const Rules = require('../../public/js/shared/sheet-rules');
 const { parseFormula } = require('../rules/dice');
 const { heroAt } = require('../rules/party');
@@ -341,6 +342,18 @@ const sheetMethods = {
       hp: actor.hp ?? 0, maxHp: actor.maxHp ?? 0, initiativeMod: Rules.amount(templateFor(room, actor), actor, 'initiative') ?? Math.floor(((actor.attributes.dexterite ?? 10) - 10) / 2) });
     token.npcId = actor.id;
     return [token, ...(count > 1 ? this.duplicateToken(roomId, token.id, count - 1) : [])];
+  },
+  /** Pose toute une rencontre, ou rien. `group` : [{ ready, count }], des PNJ prêts à ranger. */
+  placeEncounter(roomId, group, { x, y, hidden = false }) {
+    for (const { count } of group) this.checkPlace({ x, y, count });
+    const room = this.getRoom(roomId), { npcs } = this._sheets(room);
+    const fresh = group.filter(({ ready }) => !npcs.some(npc => npc.templateId === ready.templateId && npc.name === ready.name)).length;
+    if (npcs.length + fresh > MAX_NPCS) throw new Error(`${MAX_NPCS} PNJ maximum par campagne.`);
+    const places = formation(room.map, group.flatMap(({ ready, count }) => Array(count).fill(ready.size)), { x, y });
+    const tokens = group.flatMap(({ ready, count }) => this.placeNpc(roomId, this.recruitNpc(roomId, ready).npc.id, { x, y, count }));
+    tokens.forEach((token, at) => Object.assign(token, places[at], hidden && { visibleTo: [] }));
+    this._touch(room);
+    return tokens;
   }
 };
 /** PNJ à ranger dans la bibliothèque, avec son modèle s'il est propre à la campagne. */

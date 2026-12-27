@@ -198,8 +198,9 @@
         } finally { place.disabled = false; }
       }));
       const keep = button(tr('Ajouter aux PNJ'), run(d.status, async () => { await send('srd:recruit'); d.status.textContent = tr`${entry.name} est dans les PNJ de la campagne.`; }));
+      const plan = button(tr('Ajouter à une rencontre'), run(d.status, () => { d.status.textContent = window.encounterAdd(entry, Number(how.control.value)); }));
       place.classList.add('btn-primary');
-      actions.append(how.wrapper, place, keep, sheet);
+      actions.append(how.wrapper, place, keep, plan, sheet);
       window.addEventListener('sheets', sync);
       d.box.addEventListener('close', () => window.removeEventListener('sheets', sync));
       sync();
@@ -241,6 +242,29 @@
     })();
   };
 
+  /** Ligne à deux gestes : le nom déplie le texte, le bouton + ajoute. */
+  function pickRow(entry, shelf, title, add) {
+    const more = el('div', null, 'srd-more hidden');
+    const open = entryButton(entry, shelf, () => {
+      const shut = more.classList.toggle('hidden');
+      open.setAttribute('aria-expanded', String(!shut));
+      if (!shut && !more.children.length) more.append(...BLOCKS[shelf](entry));
+    });
+    open.setAttribute('aria-expanded', 'false');
+    const plus = button('', add);
+    plus.innerHTML = Icons.html('plus');
+    plus.className = 'btn btn-icon srd-add';
+    plus.title = title;
+    plus.setAttribute('aria-label', tr`Ajouter ${entry.name}`);
+    return [open, plus, more];
+  }
+  /** Créatures à choisir, pour la préparation d'une rencontre. */
+  window.srdCreatures = async add => {
+    const data = await content(), state = freshState('creatures'), node = el('div', null, 'srd srd-picker');
+    const shown = catalogue(data, [['creatures', SHELVES.creatures]], state, 20, entry => pickRow(entry, 'creatures', tr('Ajouter à la rencontre'), () => add(entry)));
+    node.append(...shown.nodes, creditLine());
+    return { node, byId: new Map(data.creatures.map(entry => [entry.id, entry])) };
+  };
   /** Suit la souris depuis une ligne. Le doigt fait défiler la liste : il a le bouton « Ajouter ». */
   function draggable(item, name, box, zone, drop) {
     item.addEventListener('pointerdown', start => {
@@ -283,26 +307,15 @@
     node.setAttribute('aria-label', tr('Sorts et objets 5E'));
     node.append(el('p', tr('Chargement…'), 'hint'));
     const row = (entry, item) => {
-      const kind = state.shelf, more = el('div', null, 'srd-more hidden');
+      const kind = state.shelf;
       let busy = false;
       const send = run(status, async () => {
         if (busy) return;
         busy = true;
         try { const text = await giveTo(slot, kind, entry); status.textContent = text; added(entry.name); } finally { busy = false; }
       });
-      const open = entryButton(entry, kind, () => {
-        const shut = more.classList.toggle('hidden');
-        open.setAttribute('aria-expanded', String(!shut));
-        if (!shut && !more.children.length) more.append(...BLOCKS[kind](entry));
-      });
-      open.setAttribute('aria-expanded', 'false');
-      const add = button('', send);
-      add.innerHTML = Icons.html('plus');
-      add.className = 'btn btn-icon srd-add';
-      add.title = tr('Ajouter à la fiche');
-      add.setAttribute('aria-label', tr`Ajouter ${entry.name}`);
       draggable(item, entry.name, box, zone, send);
-      return [open, add, more];
+      return pickRow(entry, kind, tr('Ajouter à la fiche'), send);
     };
     run(status, async () => {
       let data;

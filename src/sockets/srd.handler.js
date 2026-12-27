@@ -2,6 +2,7 @@
 const srd = require('../rules/srd');
 const { heroesOf, heroAt } = require('../rules/party');
 const Rules = require('../../public/js/shared/sheet-rules');
+const Encounters = require('../../public/js/shared/encounters');
 
 // Listes de la fiche 5E, présentes aussi dans les modèles qui en sont copiés.
 const SPELLS = 'sorts', ATTACKS = 'attaques';
@@ -23,6 +24,12 @@ function registerSrdHandlers(_io, socket, { roomManager }) {
     roomManager.checkPlace({ x, y, count });
     const { npc } = await recruit(roomId, data);
     return { npc: { id: npc.id, name: npc.name }, tokens: roomManager.placeNpc(roomId, npc.id, { x, y, count }) };
+  });
+  on('encounter:place', async (roomId, { creatures, x, y, hidden, language }) => {
+    if (socket.data.user?.role !== 'mj') throw new Error('Action réservée au MJ.');
+    const lang = srd.languageOf(language);
+    const group = await Promise.all(Encounters.read(creatures).map(async ({ id, count }) => ({ ready: srd.creatureNpc(await srd.find('creatures', id, lang), lang), count })));
+    return { tokens: roomManager.placeEncounter(roomId, group, { x, y, hidden: hidden === true }) };
   });
   on('srd:give', async (roomId, { slot, kind, id, language }) => {
     if (!['spells', 'items'].includes(kind)) throw new Error('Contenu 5E introuvable.');
