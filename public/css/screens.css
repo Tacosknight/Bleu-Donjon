@@ -879,3 +879,27 @@ body:not(.is-joined) :is(.shown-image, .shown-again), body.is-screen .shown-imag
 .image-bar { position: absolute; z-index: 30; top: 10px; left: 50%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; width: max-content; max-width: calc(100% - 16px); padding: 6px; border: var(--line-strong); background: var(--paper); transform: translateX(-50%); }
 .image-bar.hidden { display: none; }
 .image-bar :is(.btn, .btn-icon) { min-width: 44px; min-height: 44px; }
+
+/* Dés 3D -------------------------------------------------------------------- */
+.dice-stage { position: fixed; z-index: 100; inset: 0; width: 100vw; max-width: none; height: 100vh; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; background: rgb(13 24 31 / 0.84); color: var(--paper); text-align: center; overflow: hidden; }
+.dice-stage:not(.is-hand) { pointer-events: none; }
+.dice-stage::backdrop { background: none; }
+.dice-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.dice-stage.is-hand canvas { touch-action: none; cursor: grab; }
+.dice-who { position: absolute; top: max(5vh, env(safe-area-inset-top)); left: 50%; width: min(34ch, 90vw); font-size: var(--text-l); font-weight: 600; overflow-wrap: anywhere; transform: translateX(-50%); }
+.dice-shown, .dice-hand { position: absolute; bottom: max(5vh, env(safe-area-inset-bottom)); left: 50%; display: grid; justify-items: center; gap: 6px; width: min(420px, 90vw); font-size: var(--text-l); transform: translateX(-50%); }
+.dice-stage.is-hand .dice-shown, .dice-stage:not(.is-hand) .dice-hand, .dice-stage:not(.is-landed) .dice-shown { display: none; }
+.dice-shown strong { font: 400 min(6.5rem, 24vw, 18vh) / 1 var(--font-title); }
+.dice-verdict { font: 400 var(--title-l) / 1.2 var(--font-title); }
+.dice-stage.is-crit .dice-verdict { padding: 2px 16px; background: var(--plan); }
+.dice-stage.is-fumble .dice-verdict { padding: 2px 16px; background: var(--blood); }
+.dice-hand progress { width: 100%; height: 12px; border: 1px solid var(--paper); border-radius: 0; background: transparent; appearance: none; }
+.dice-hand progress::-webkit-progress-bar { background: transparent; }
+.dice-hand progress::-webkit-progress-value { background: var(--paper); }
+.dice-hand progress::-moz-progress-bar { background: var(--paper); }
+.dice-hand .btn { min-width: 120px; min-height: 48px; }
+.dice-hand :focus-visible { outline-color: var(--paper); }
+.dice-sample { width: 100%; height: 190px; background: var(--ink); }
+#btn-my-dice { width: 36px; height: 42px; }
+/* Le journal ne donne pas le résultat avant le dé. */
+.dice-rolling #table-log { opacity: 0.15; filter: blur(5px); }

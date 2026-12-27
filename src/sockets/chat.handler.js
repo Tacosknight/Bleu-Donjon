@@ -1,5 +1,6 @@
 const { heroesOfSocket } = require('./context');
 const { rollFormula } = require('../rules/dice');
+const { readCast } = require('../rules/diceCast');
 const { VISIBILITIES } = require('../state/tableOptions');
 const { isDiscreet, isPrivateEntry } = require('../security/discreet');
 
@@ -133,6 +134,8 @@ function registerChatHandlers(io, socket, { roomManager, roomService, chatLog })
         visibility,
         label,
         ...rollResult,
+        by: socket.data?.user?.memberId, // identifiant public : chacun reconnaît ses propres jets
+        cast: readCast(data?.cast),
         timestamp: new Date().toISOString()
       };
 

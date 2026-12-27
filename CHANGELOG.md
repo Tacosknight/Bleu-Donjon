@@ -4,6 +4,34 @@ Toutes les modifications notables apportées à Bleu Donjon sont consignées dan
 
 ---
 
+## [v2.2.0] - 2026-12-27
+
+Dés runiques en 3D.
+
+### Ajouté
+- Dés 3D en pierre gravée (d4 à d20 et d100), avec poids, rebonds, frottement et chocs entre dés. Toute la table voit le même lancer.
+- « Mes dés », à côté des dés rapides : cinq matières au choix de chacun (Pierre, Braise, Glace, Foudre, Ronces).
+- Charger le lancer, au choix de chaque joueur : secouez le téléphone, arrêtez-vous, les dés partent. On peut aussi frotter les dés du doigt ou à la souris.
+- Runes qui s'embrasent sur un 20 naturel ; dé qui se fissure et s'éteint sur un 1.
+- Bruit de choc selon la matière et la vitesse, soumis au volume des bruitages.
+- L'écran de table montre les jets publics.
+
+### Modifié
+- Le journal, le bandeau et la fiche ne donnent plus le résultat avant que les dés 3D soient posés.
+- Par défaut, le MJ ne voit en 3D que ses propres jets, pour garder la carte dégagée. Il peut choisir de tous les voir.
+
+### Compatibilité
+- Rien à migrer. L'ancienne animation sert encore quand les dés 3D sont coupés, quand l'appareil n'a pas WebGL 2, et pour les jets sans dé réel (d3, d1000) ou de plus de douze dés.
+
+### Confidentialité
+- Un jet privé n'est envoyé qu'au lanceur et au MJ, jamais à l'écran de table. Pour un jet caché, le lanceur ne voit pas de dés.
+
+### Limites
+- Secouer le téléphone demande une adresse en `https://` : les navigateurs ferment le capteur sur une adresse locale en `http://`. Le doigt fonctionne partout.
+- La force et la matière changent le mouvement et l'aspect, jamais le résultat, toujours tiré par le serveur.
+
+---
+
 ## [v2.1.0] - 2026-12-27
 
 Immersion et musique.

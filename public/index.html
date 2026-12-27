@@ -413,7 +413,7 @@
           <label for="dice-target-select">Jet pour</label>
           <select id="dice-target-select" class="input"><option value="all">Toute la table</option></select>
         </div>
-        <div class="dice" id="quick-dice-bar"><button type="button" class="die" data-quick-dice="1d4" aria-label="Lancer un dé à 4 faces"><svg viewBox="0 0 42 42" aria-hidden="true"><path d="M21 3L40 37H2z"/></svg><span aria-hidden="true">4</span></button><button type="button" class="die" data-quick-dice="1d6" aria-label="Lancer un dé à 6 faces"><svg viewBox="0 0 42 42" aria-hidden="true"><path d="M5 5h32v32H5z"/></svg><span aria-hidden="true">6</span></button><button type="button" class="die" data-quick-dice="1d8" aria-label="Lancer un dé à 8 faces"><svg viewBox="0 0 42 42" aria-hidden="true"><path d="M21 1l18 20-18 20L3 21z"/></svg><span aria-hidden="true">8</span></button><button type="button" class="die" data-quick-dice="1d10" aria-label="Lancer un dé à 10 faces"><svg viewBox="0 0 42 42" aria-hidden="true"><path d="M21 1l19 15v9L21 41 2 25v-9z"/></svg><span aria-hidden="true">10</span></button><button type="button" class="die" data-quick-dice="1d12" aria-label="Lancer un dé à 12 faces"><svg viewBox="0 0 42 42" aria-hidden="true"><path d="M21 1l12 4 8 11v10l-8 11-12 4-12-4L1 26V16L9 5z"/></svg><span aria-hidden="true">12</span></button><button type="button" class="die" data-quick-dice="1d20" aria-label="Lancer un dé à 20 faces"><svg viewBox="0 0 42 42" aria-hidden="true"><path d="M21 1l18 10v20L21 41 3 31V11z"/></svg><span aria-hidden="true">20</span></button><button type="button" class="die" data-quick-dice="1d100" aria-label="Lancer un d100"><svg viewBox="0 0 42 42" aria-hidden="true"><path d="M21 2a19 19 0 1 0 .1 0z"/></svg><span aria-hidden="true">%</span></button></div>
+        <div class="dice" id="quick-dice-bar"><button type="button" class="die" data-quick-dice="1d4" aria-label="Lancer un dé à 4 faces"><svg viewBox="0 0 42 42" aria-hidden="true"><path d="M21 3L40 37H2z"/></svg><span aria-hidden="true">4</span></button><button type="button" class="die" data-quick-dice="1d6" aria-label="Lancer un dé à 6 faces"><svg viewBox="0 0 42 42" aria-hidden="true"><path d="M5 5h32v32H5z"/></svg><span aria-hidden="true">6</span></button><button type="button" class="die" data-quick-dice="1d8" aria-label="Lancer un dé à 8 faces"><svg viewBox="0 0 42 42" aria-hidden="true"><path d="M21 1l18 20-18 20L3 21z"/></svg><span aria-hidden="true">8</span></button><button type="button" class="die" data-quick-dice="1d10" aria-label="Lancer un dé à 10 faces"><svg viewBox="0 0 42 42" aria-hidden="true"><path d="M21 1l19 15v9L21 41 2 25v-9z"/></svg><span aria-hidden="true">10</span></button><button type="button" class="die" data-quick-dice="1d12" aria-label="Lancer un dé à 12 faces"><svg viewBox="0 0 42 42" aria-hidden="true"><path d="M21 1l12 4 8 11v10l-8 11-12 4-12-4L1 26V16L9 5z"/></svg><span aria-hidden="true">12</span></button><button type="button" class="die" data-quick-dice="1d20" aria-label="Lancer un dé à 20 faces"><svg viewBox="0 0 42 42" aria-hidden="true"><path d="M21 1l18 10v20L21 41 3 31V11z"/></svg><span aria-hidden="true">20</span></button><button type="button" class="die" data-quick-dice="1d100" aria-label="Lancer un d100"><svg viewBox="0 0 42 42" aria-hidden="true"><path d="M21 2a19 19 0 1 0 .1 0z"/></svg><span aria-hidden="true">%</span></button><button type="button" id="btn-my-dice" class="btn-icon" aria-label="Mes dés" title="Mes dés : matière et façon de lancer"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-dice"/></svg></button></div>
         <input type="hidden" id="chat-sender" value="Maître du Jeu">
         <div class="compose-line">
           <button type="button" id="btn-dice-tray" class="link" aria-expanded="false" aria-controls="dice-tray">Composer un jet</button>
@@ -620,6 +620,8 @@
   <script src="/js/shared/grid.js"></script>
   <script src="/js/shared/hero-traits.js"></script>
   <script src="/js/shared/sheet-rules.js"></script>
+  <script src="/js/shared/dice-physics.js"></script>
+  <script src="/js/shared/dice-charge.js"></script>
   <script src="/js/app.js"></script>
   <script src="/js/map-input.js"></script>
   <script src="/js/network.js"></script>
@@ -638,6 +640,8 @@
   <script src="/js/features/journal-ui.js"></script>
   <script src="/js/features/shown-ui.js"></script>
   <script src="/js/features/sound-ui.js"></script>
+  <script src="/js/features/dice-gl.js"></script>
+  <script src="/js/features/dice-ui.js"></script>
   <script src="/js/features/scene-ui.js"></script>
   <script src="/js/features/weather-ui.js"></script>
   <script src="/js/features/moments-ui.js"></script>

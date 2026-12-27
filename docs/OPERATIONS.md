@@ -71,6 +71,15 @@ La table est sur `http://localhost:3000`, et sur `http://<adresse de la machine>
 - **Limites.** 40 modèles, 150 champs par modèle et 500 PNJ par campagne.
 - **Revenir à la v1.11.** Aucune commande. Elle ignore modèles, valeurs et PNJ ; un héros créé avec un autre modèle y apparaît sans race ni classe. Une archive exportée depuis la v1.11 perd modèles et PNJ. Sauvegardez avant.
 
+## Dés 3D (v2.2)
+
+- **Secouer ne fait rien.** Le navigateur n'ouvre le capteur de mouvement qu'à une adresse en `https://` (Tailscale ou Cloudflare, voir « Jouer à distance »). Sur `http://192.168…`, frottez les dés du doigt.
+- **iPhone.** Il demande l'accès au mouvement à la première utilisation. En cas de refus, fermez l'onglet, rouvrez la partie et acceptez.
+- **Pas de dés 3D.** Vérifiez « Mes dés », puis le bouton « Aa », Animations, et le réglage « réduire les animations » du téléphone. Un appareil sans WebGL 2 garde l'animation simple.
+- **Dés saccadés.** Le rendu baisse seul sa finesse. Sinon : « Mes dés », « Mes jets seulement » ou « Coupés ».
+- **Écran de table muet.** Les chocs suivent le volume des bruitages et la sortie choisie dans Diriger, Sons.
+- **Revenir à la v2.1.** Aucune commande.
+
 ## Immersion : listes, scènes, météo, images (v2.1)
 
 - **Préparer.** Campagne, Sons, « Nouvelle liste de lecture ». Puis Diriger, Scènes, « Régler » (téléphone), ou Gérer les scènes, « Ambiance » (ordinateur).

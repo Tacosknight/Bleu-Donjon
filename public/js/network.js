@@ -143,9 +143,9 @@ socket.on('chat:rename_sender', ({ oldName, newName, color }) => {
 // Réception des résultats de dés
 socket.on('dice:result', (result) => {
   appendDiceResult(result);
-  window.showDiceToast?.(result);
-  // Déclenche l'animation centrale cinématographique
-  triggerDiceSuspenseAnimation(result);
+  // Dés 3D, sinon l'animation simple. Le bandeau ne doit pas devancer les dés.
+  if (!window.showThrow(result)) triggerDiceSuspenseAnimation(result);
+  if (!window.inThrow()) window.showDiceToast?.(result);
 });
 
 // Réception des mises à jour de l'inventaire en temps réel
