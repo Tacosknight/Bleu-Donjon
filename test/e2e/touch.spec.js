@@ -161,29 +161,41 @@ test('au doigt : rejoindre, lancer un dé, déplacer son pion, zoomer et lever l
   expect(problems).toEqual([]);
 });
 
-test('MJ sur tablette : tracer un mur, déplacer une créature, appui long pour la modifier', async ({ browser }) => {
+test('MJ sur tablette : tracer un mur, déplacer une créature, appui long pour la modifier', async ({ browser }, info) => {
+  let step = 'arrivée';
+  const watchdog = setTimeout(() => console.error(`[tablette] figé à l’étape : ${step}`), info.timeout - 5000);
   const problems = [];
   const { defaultBrowserType: _tablet, ...ipad } = devices['iPad Mini landscape'];
   const gm = await host(browser, problems, 'Tablette', ipad);
   await ask(gm, 'map:add_token', { token: { name: 'Orc', type: 'monster', x: 300, y: 300, hp: 9, maxHp: 9 } });
   await gm.evaluate(() => { mapCamera.zoom = 1; mapCamera.x = 0; mapCamera.y = 0; requestMapRender(); });
+  step = 'glisser le pion';
   const hand = await fingers(gm);
   const orc = () => room('Tablette').map.tokens.find(t => t.name === 'Orc');
   await hand.slide(await at(gm, 300, 300), await at(gm, 400, 350));
   await expect.poll(() => [Math.round(orc().x), Math.round(orc().y)]).toEqual([400, 350]);
 
+  step = 'ouvrir le menu des murs';
   await gm.getByRole('button', { name: 'Murs et portes' }).tap();
+  step = 'choisir le mur';
   await gm.locator('#map-tool-wall').tap();
+  step = 'tracer le mur';
   await hand.slide(await at(gm, 200, 450), await at(gm, 400, 450));
   await expect.poll(() => room('Tablette').map.walls.length).toBe(1);
   // Un pincement pendant un tracé ne laisse pas de mur.
+  step = 'pincer';
   await hand.pinch({ x: 500, y: 400 }, 40, 80);
+  step = 'après le pincement';
   await gm.waitForTimeout(200);
   expect(room('Tablette').map.walls.length).toBe(1);
 
+  step = 'reprendre la sélection';
   await gm.locator('#map-tool-select').tap();
+  step = 'appui long';
   await hand.hold(await at(gm, orc().x, orc().y));
+  step = 'fenêtre du pion';
   await expect(gm.getByRole('dialog', { name: 'Modifier Orc' })).toBeVisible();
+  clearTimeout(watchdog);
   await shot(gm, 'tablette-mj');
   expect(problems).toEqual([]);
 });
