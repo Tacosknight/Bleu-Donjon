@@ -1,0 +1,177 @@
+<p align="center">
+  <img src="docs/images/cover-en.webp" alt="Bleu Donjon: your roleplaying table, on your own computer. A blue and white dungeon plan with three heroes, a chest and a spider." width="100%">
+</p>
+
+<p align="center">
+  <a href="https://github.com/Tacosknight/FoundryLite/actions/workflows/ci.yml"><img src="https://github.com/Tacosknight/FoundryLite/actions/workflows/ci.yml/badge.svg?branch=main" alt="Test status"></a>
+  <img src="https://img.shields.io/badge/version-2.3.0-1f5f8b" alt="Version 2.3.0">
+  <img src="https://img.shields.io/badge/Node.js-20.9%2B-1f5f8b" alt="Node.js 20.9 or later">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-ISC-1f5f8b" alt="ISC license"></a>
+</p>
+
+<p align="center">
+  <a href="README.md">Français</a> · <b>English</b>
+</p>
+
+<h3 align="center">A free, lightweight virtual tabletop that you host yourself.</h3>
+
+<p align="center">
+  The game master (GM) starts the server and sends a link.<br>
+  Players open it in their browser, on a phone or a computer. They install nothing.<br>
+  <i>The interface is in French only for now.</i>
+</p>
+
+<p align="center">
+  <a href="#play-in-three-steps"><b>Play in three steps</b></a> · <a href="#what-you-can-do"><b>Features</b></a> · <a href="docs/GUIDE.en.md"><b>Full guide</b></a> · <a href="CHANGELOG.md"><b>Changelog (French)</b></a>
+</p>
+
+<br>
+
+<p align="center">
+  <img src="docs/images/sort.webp" alt="On the map, the mage Ysolde casts a fireball. It crosses the room and explodes on a skeleton, which falls." width="100%">
+</p>
+
+<p align="center"><i>A spell built by a player, seen by the whole table.</i></p>
+
+## Everyone sees only what they should
+
+The server sends each player only what their hero can discover. Here, a giant spider waits behind the wall: it appears on the GM's screen alone.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/vue-mj.webp" alt="GM screen: the whole map, the turn order and a giant spider hidden behind a wall."></td>
+    <td width="50%"><img src="docs/images/vue-joueur.webp" alt="A player's screen at the same moment: only lit rooms appear, with no spider."></td>
+  </tr>
+  <tr>
+    <td align="center"><b>The GM</b> sees the whole dungeon</td>
+    <td align="center"><b>The player</b> sees what is lit and in view</td>
+  </tr>
+</table>
+
+## A phone is a real seat at the table
+
+Move your token, roll dice, aim a spell, pick a lock: everything works by touch. The GM can also run the game from a phone and keep secrets off the shared screen.
+
+<p align="center">
+  <img src="docs/images/telephones.webp" alt="Three phones: turn order and dice, a spell being aimed by touch, a lock to pick." width="92%">
+</p>
+
+## Dice you want to roll
+
+Carved stone dice that roll, bounce and knock together. Everyone picks a material, and can shake their phone to charge the throw. The server always draws the result.
+
+<p align="center">
+  <img src="docs/images/des.webp" alt="Five 3D dice rolls: stone, ember, ice, lightning and brambles." width="100%">
+</p>
+
+<p align="center"><i>Stone, Ember, Ice, Lightning, Brambles.</i></p>
+
+## What you can do
+
+| To | Your tools |
+| :--- | :--- |
+| **Explore** | Walls, doors, windows, lights, torches, fog, traps, teleporters, Universal VTT map import |
+| **Fight** | Shared initiative, conditions, movement range, hazard zones, tokens that react to hits |
+| **Play a role** | Built-in sheets or your own without code, rolls linked to the sheet, brick-built spells |
+| **Set the scene** | Music, sound effects, animated weather, transitions, a table screen for the TV |
+| **Investigate** | Shared journal, clue board, images to show, chests and locks to pick |
+| **Prepare** | One library for all campaigns, NPC roster, triggers, undo, automatic backups |
+
+Every feature is described in the [full guide](docs/GUIDE.en.md).
+
+## Play in three steps
+
+You need [Node.js](https://nodejs.org/) 20.9 or later on the GM's computer.
+
+**1. Download the project**
+
+```bash
+git clone https://github.com/Tacosknight/FoundryLite.git
+```
+
+Without Git: green **Code** button, then **Download ZIP**, and unzip it.
+
+**2. Start it**
+
+- **Windows:** double-click `start.bat`.
+- **Linux and macOS:** in the project folder, run:
+
+```bash
+bash start.sh
+```
+
+The table opens at `http://localhost:3000`. Tick **Créer cette table et en être le MJ** (create this table and be its GM).
+
+**3. Invite your players**
+
+Click **Campagne**, then **Inviter**, and send the link. It works once and expires after 24 hours.
+
+- **Same Wi-Fi:** it works right away. Allow Node.js through the firewall if asked.
+- **Remote play:** follow the [remote play guide (French)](docs/OPERATIONS.md#jouer-à-distance-tunnel).
+
+<details>
+<summary><b>With Docker</b></summary>
+<br>
+
+```bash
+docker compose up -d --build
+```
+
+The table is at `http://localhost:3000` and your campaigns live in a volume.
+
+</details>
+
+<details>
+<summary><b>By hand, for development</b></summary>
+<br>
+
+```bash
+npm install
+```
+
+```bash
+npm run dev
+```
+
+Server tests:
+
+```bash
+npm test
+```
+
+Browser tests:
+
+```bash
+npm run test:e2e
+```
+
+Settings (port, data folder, allowed addresses) are in [`.env.example`](.env.example).
+
+</details>
+
+## Made for every table
+
+- **At home:** campaigns, images and sounds stay on your computer. A local table works without Internet.
+- **Up to twelve players,** plus co-GMs, observers and a table screen.
+- **Touch, mouse or keyboard,** with larger text, stronger contrast, screen-reader announcements and animations you can turn off.
+- **X-Card:** anyone can ask for a pause or a change of subject without being named.
+
+**Good to know:** wall outlines are sent to players' browsers to compute vision. A very technical player could recover the floor plan, but not hidden creatures or GM notes.
+
+## Documentation
+
+| Document | What for |
+| :--- | :--- |
+| [Full guide](docs/GUIDE.en.md) | Every feature, and the architecture |
+| [Operations and security](docs/OPERATIONS.md#english) | Hosting, backups, migration |
+| [Sheet templates (French)](docs/MODELES-DE-FICHE.md) | Build your game's sheet |
+
+A bug, an idea? [Open an issue](https://github.com/Tacosknight/FoundryLite/issues).
+
+---
+
+<p align="center">
+  <a href="LICENSE">ISC</a> license. Icons from <a href="https://game-icons.net">Game-icons.net</a>, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>.<br>
+  Federo and Hanken Grotesk fonts, <a href="public/fonts/LICENSES.txt">SIL OFL 1.1</a>.<br>
+  <sub>The project was called Foundry Lite until v1.8. It is not affiliated with Foundry VTT.</sub>
+</p>

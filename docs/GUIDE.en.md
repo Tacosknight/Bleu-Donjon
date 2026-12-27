@@ -1,0 +1,54 @@
+# Full guide
+
+[Home](../README.en.md) · [Français](GUIDE.md) · [Operations and security](OPERATIONS.md#english)
+
+## Features
+
+* **Old-School Module Look:** The interface borrows from the blue dungeon plans printed inside 1980s adventure modules: plan blue, white and ink, flat colours, Federo and Hanken Grotesk. Mustard marks the GM and the active turn, nothing else. Styles, fonts and icons are served locally, with no build step.
+* **Hero Forge & Party Ledger:** 10 ancestries, 6 classes, 20-point buy or server-rolled valid spread, origin titles, custom color signatures, and real-time vital tracking.
+* **Tavern Chat & Polyhedral Dice:** Real-time roleplay ledger, polyhedral runic dice (d4 to d100), rolls for players and GM alike, cinematic critical animations, compound formulas (`/roll 2d20kh1+5`, `1d20+1d4+2`), saved rolls, public, private or blind rolls, and whispers (`/w name message`).
+* **Shared Initiative:** Heroes and creatures (own modifier) share one persistent order; the GM can edit, reorder, step back, or end combat. Right-click a token to edit HP, name, size, or art, lock it, or duplicate it.
+* **Campaign Settings & GM Notes:** The GM can switch off speed limits, traps, damage, and vision separately, pause player movement, hide creature HP, and pin notes that never reach players.
+* **Tactical Battlemap Canvas:** Free exploration outside combat, unrestricted GM moves (hold `Shift` to cross walls), per-scene grid (free or snapped, custom unit, three diagonal rules, calibrated on the image), GM undo (`Ctrl + Z`), direct trajectory ghost pathing, bounded movement radius, manual turn confirmation, and cursor-centered zoom.
+* **Dynamic Lighting & Fog of War:** Day/Night cycle, hero torches (12 m), adjustable light sources, raycasted obstacle shadows, and persistent fog exploration.
+* **Walls, Chasms & Doors:** Stone walls (blocking line of sight and movement), chasms and windows (blocking movement, open sight), and interactable doors with key locking.
+* **Difficult Terrains & Hazards:** Mud, deep water, webs (-50% speed), fire, poison, and corrosive acid surfaces with one-click clearing.
+* **Traps & Secrets:** Pit traps, bear snares, poison darts, secret passages, passive perception checks, and trigger warnings.
+* **Conditions Tracker:** Blinded (blackout vision), Restrained, Asleep, Prone, Burning, Poisoned, and Invisible (client-side transparency) with round tracking.
+* **Multi-Level Scenes & Teleporters:** 100% local map loading from PC, Universal VTT import (`.dd2vtt`, `.uvtt`: image, walls, doors, lights), starting view, instant scene preloading, and interactable teleporters/stairs connecting dungeon floors.
+* **Anchored Keyboard Shortcuts Panel:** Collapsible right-hand panel with dedicated Player and GM tabs, on-screen trigger feedback, and full battlemap keybindings.
+* **Phone, Tablet & Keyboard:** Drag your token, pan, pinch to zoom, long-press to ping or edit. On phones, a bottom tab gathers hero, turn, dice and chat. Arrow keys move a token, and a text list describes the map. Text size, contrast and screen-reader announcements are built in.
+* **X-Card:** Anyone can ask the table to stop or change the subject, anonymously.
+* **Shared Library & Journal:** One GM library across campaigns (creatures, props, notes, maps, images) with folders, tags and search; journal pages with per-player rights, links between pages and tokens, and private GM notes; show an image to all or some; tokens visible to chosen players only.
+* **Simple Triggers:** Entering a zone sends a message, moves a door, teleports the token, or reveals something. No code, invisible to players.
+* **GM's Second Device:** Pair a phone by QR code under the same identity; one-time code, removable device.
+* **Sheets for Any Simple Game:** Built-in classic, generic and minimal 5E templates, or build your own without code: text, numbers, counters, checkboxes, lists, computed values, portrait, and rolls that read the sheet. Players edit their own sheet, share it or print it. NPC roster with tokens. Templates export as documented JSON.
+* **Sounds & Music:** The GM uploads music and sound effects, then plays them from a phone, to the whole table or the table screen only. Everyone sets their own volume or mutes. Playlists loop or shuffle, with adjustable crossfades.
+* **Scene Mood:** Each scene can carry a playlist, a light setting and animated weather. The GM switches scenes from a phone and the table screen follows, with a fade to black and the place name. Everyone can turn animations off.
+* **Brick-Built Spells & Living Tokens:** Combine a shape, a matter and an ending, aim by finger, mouse or keyboard, and the whole table sees it. Purely visual: never changes rules or results. Tokens flinch, glow, and fall at 0 HP.
+* **Lockpicking:** Angle the pick, hold to turn, let go before it snaps. Three tries, five difficulties, doors or chests, and a dice alternative. The right angle never leaves the server.
+* **3D Rune Dice:** Carved stone dice with real physics, in five materials. Players can shake their phone to charge a throw (HTTPS required; rubbing the dice works everywhere). The server always draws the result.
+* **Images on the Map:** The GM drops an image on the scene, then moves, resizes, rotates, hides or deletes it in place.
+* **Investigation Board (Detective Wall):** Shared conspiracy pinboard with clue cards, evidence linking red strings, and PC image uploads.
+* **Chalk Drawing & Animated Pings:** Freehand drawing with 7 colors, 3 stroke widths, ephemeral (5s fade) or permanent mode, eraser tool, and animated pings (`Alt + Click` or `I`).
+* **Sandbox Freeform Props & NPCs:** Deposit chests, altars, levers, corpses, or books with PC images; 2m range check; revealable secret documents; linked door toggles; and direct chat improvisation.
+
+## Security and Anti-Tamper
+- **Server Authority:** All vitals, inventory items, dice math, and fog exploration are verified on Node.js.
+- **Role Verification:** GM-exclusive actions check session memory on every socket event.
+- **Debounced Persistence:** Disk writes are debounced and limited to the campaign that changed, with automatic backups, a trash folder and ZIP archives including images.
+
+## Architecture
+
+A Node.js server (Express 5, Socket.io) is authoritative. The browser only receives what its role may see. Plain JavaScript and CSS, no build step.
+
+| Folder | Contents |
+| :--- | :--- |
+| `src/sockets/` | Live commands: map, dice, sheets, sounds, spells, locks |
+| `src/rules/` | Pure rules: dice, fog, movement, triggers, locks |
+| `src/security/` | Permissions, and the filter on everything sent to each device |
+| `src/state/`, `src/persistence/` | Campaign state, disk writes, migrations |
+| `src/services/`, `src/routes/` | Images, sounds, archives, library, sign-in |
+| `public/js/` | Map, network, tools; `features/` by feature; `shared/` used by both sides |
+| `public/css/` | Colours, components, screens |
+| `data/` | Campaigns, images, sounds, library, trash |
