@@ -2258,7 +2258,7 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
       door.blocksLight = !door.isOpen;
       door.blocksMovement = !door.isOpen;
       door.isLocked = false; // Le mécanisme déverrouille aussi la porte
-      roomManager.triggerAutoSave();
+      roomManager.triggerAutoSave(roomId);
 
       io.to(roomId).emit('map:door_updated', { doorId: door.id, door });
       if (typeof callback === 'function') callback({ success: true, door, isOpen: door.isOpen });

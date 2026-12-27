@@ -19,7 +19,16 @@ function initSocketServer(httpServer, services, { isAllowedOrigin = origin => !o
     maxHttpBufferSize: 6 * 1024 * 1024,
     allowRequest: (req, callback) => callback(null, isAllowedOrigin(req.headers.origin, req.headers.host))
   });
-  const outbound = createOutbound(io, services.roomManager, services.roomService, services.sessions);
+  // Tout message ou jet diffusé est conservé avec ses destinataires. Le journal est ouvert dès l'arrivée à la table.
+  const record = (roomId, event, payload, identities) => {
+    const log = services.openChats.get(roomId);
+    if (!log || (event !== 'chat:broadcast' && event !== 'dice:result')) return payload;
+    // Une annonce sans identifiant ne concerne que le MJ (voir project()).
+    const masters = () => Object.entries(services.roomManager.rooms.get(roomId).access.members).filter(([, m]) => m.role === 'mj').map(([id]) => id);
+    const to = identities || (event === 'chat:broadcast' && !payload.id ? masters() : null);
+    return { ...payload, seq: services.chatLog.append(log, roomId, event, payload, to) };
+  };
+  const outbound = createOutbound(io, services.roomManager, services.roomService, services.sessions, record);
   io.use((socket, next) => {
     const identityId = services.sessions.fromRequest(socket.request);
     if (!identityId) return next(new Error('Session requise. Rechargez la page.'));
@@ -54,8 +63,31 @@ function initSocketServer(httpServer, services, { isAllowedOrigin = origin => !o
     guarded.on('campaign:sync', () => {});
     socket.on('error', error => console.error('[Socket error]', error.message));
   });
-  services.roomManager.onPersistenceError = () => {
-    for (const socket of io.sockets.sockets.values()) if (socket.data.user?.role === 'mj') socket.emit('room:save_error', { error: 'Échec de sauvegarde disque. Les dernières modifications ne sont pas garanties.' });
+  /** Fait quitter la table à un participant, ou à tous. */
+  async function dismiss(roomId, message, concerns = () => true) {
+    for (const socket of io.sockets.sockets.values()) {
+      if (socket.data.roomId !== roomId || !concerns(socket)) continue;
+      socket.data.roomId = null;
+      socket.data.user = null;
+      await socket.leave(roomId);
+      await services.roomService.removeUser(socket.id);
+      socket.emit('room:closed_by_mj', { message });
+    }
+  }
+  services.live = {
+    restored(roomId, result) {
+      outbound.to(roomId).emit('room:restored', { roomId, ...result });
+      sync.push(services.roomManager.rooms.get(roomId));
+    },
+    async close(roomId, message) {
+      services.openChats.delete(roomId);
+      await dismiss(roomId, message);
+      await services.roomService.deleteRoom(roomId);
+    },
+    dismiss: (roomId, identityId, message) => dismiss(roomId, message, socket => socket.data.identityId === identityId)
+  };
+  services.roomManager.onPersistenceError = (_error, roomId) => {
+    for (const socket of io.sockets.sockets.values()) if (socket.data.user?.role === 'mj' && (!roomId || socket.data.roomId === roomId)) socket.emit('room:save_error', { error: 'Échec de sauvegarde disque. Les dernières modifications ne sont pas garanties.' });
   };
   io.stopLatency = startLatencyMonitor(io, latency);
   return io;

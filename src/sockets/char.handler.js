@@ -94,7 +94,7 @@ function registerCharHandlers(io, socket, { roomManager, roomService, tools }) {
         desc: item.type === 'spell' ? 'Capacité innée de classe' : 'Équipement de départ',
         imgUrl: null
       }));
-      roomManager.triggerAutoSave();
+      roomManager.triggerAutoSave(roomId);
 
       const allCharacters = roomManager.getCharacters(roomId);
 
@@ -145,7 +145,7 @@ function registerCharHandlers(io, socket, { roomManager, roomService, tools }) {
       const oldName = character.name;
       character.name = newName;
       roomObj.updatedAt = new Date().toISOString();
-      roomManager.triggerAutoSave();
+      roomManager.triggerAutoSave(roomId);
 
       const allCharacters = roomManager.getCharacters(roomId);
 

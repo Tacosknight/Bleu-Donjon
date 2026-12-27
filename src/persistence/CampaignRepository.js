@@ -3,6 +3,10 @@
 const defaultFs = require('fs/promises');
 const path = require('path');
 const { randomUUID } = require('crypto');
+const { syncDir, writeExclusive } = require('./files');
+
+// Format d'avant la v1.5 : toutes les campagnes dans rooms.json. Encore utilisé pour lire
+// ce fichier, le migrer, et y revenir (scripts/campaign-rollback.js).
 
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const has = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
@@ -62,27 +66,8 @@ class CampaignRepository {
     this.lastLoadMetadata = null;
   }
 
-  async syncDir(dir) {
-    const handle = await this.fs.open(dir, 'r');
-    try { await handle.sync(); } finally { await handle.close(); }
-  }
-
-  async writeExclusive(file, content) {
-    let handle;
-    let created = false;
-    try {
-      handle = await this.fs.open(file, 'wx', 0o600);
-      created = true;
-      await handle.writeFile(content);
-      await handle.sync();
-      await handle.close();
-      handle = null;
-    } catch (error) {
-      if (handle) await handle.close().catch(() => {});
-      if (created) await this.fs.unlink(file).catch(() => {});
-      throw error;
-    }
-  }
+  syncDir(dir) { return syncDir(this.fs, dir); }
+  writeExclusive(file, content) { return writeExclusive(this.fs, file, content); }
 
   async load() {
     this.lastLoadMetadata = null;
@@ -174,3 +159,4 @@ class CampaignRepository {
 
 module.exports = CampaignRepository;
 module.exports.parseDocument = parseDocument;
+module.exports.validateRooms = validateRooms;

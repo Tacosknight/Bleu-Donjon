@@ -90,7 +90,7 @@ function project(value, socket, roomManager, event = '') {
   if (value.clue?.hidden) return null;
   return walk(value);
 }
-function createOutbound(io, roomManager, roomService, sessions) {
+function createOutbound(io, roomManager, roomService, sessions, record = (_target, _event, payload) => payload) {
   function send(target, excluded, event, payload, identities = null) {
     for (const socket of io.sockets.sockets.values()) {
       if (excluded === socket.id || (target && !socket.rooms.has(target) && target !== socket.id)) continue;
@@ -104,9 +104,9 @@ function createOutbound(io, roomManager, roomService, sessions) {
     }
   }
   return {
-    to: target => ({ emit: (event, payload) => send(target, null, event, payload) }),
+    to: target => ({ emit: (event, payload) => send(target, null, event, record(target, event, payload, null)) }),
     // Destinataires choisis par le serveur : messages et jets privés.
-    toIdentities: (target, ids) => ({ emit: (event, payload) => send(target, null, event, payload, new Set(ids)) }),
+    toIdentities: (target, ids) => ({ emit: (event, payload) => send(target, null, event, record(target, event, payload, [...new Set(ids)]), new Set(ids)) }),
     in: target => ({ fetchSockets: () => io.in(target).fetchSockets() }),
     emit: () => { throw new Error('Global broadcasts are forbidden'); },
     socketFor(socket) {

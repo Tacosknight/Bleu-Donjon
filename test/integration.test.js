@@ -45,10 +45,10 @@ test('session, campaign isolation, invitations, privacy and restart persistence'
   assert.equal((await call(player.socket, 'map:add_token', { role: 'mj', token: { name: 'bad' } })).success, false);
   assert.equal((await call(player.socket, 'map:get_state', { roomId: 'different' })).success, false);
   assert.equal((await call(gm.socket, 'room:save')).success, true);
-  const disk = JSON.parse(await fs.readFile(path.join(app.directory, 'rooms.json'), 'utf8'));
-  assert.equal(disk.schemaVersion, 1);
-  assert.equal(disk.rooms.alpha.map, undefined);
-  assert.equal(disk.rooms.alpha.scenes[0].props[0].secretNotes, 'SENTINEL');
+  const disk = JSON.parse(await fs.readFile(app.services.roomManager.repository.file('alpha'), 'utf8'));
+  assert.equal(disk.schemaVersion, 2);
+  assert.equal(disk.room.map, undefined);
+  assert.equal(disk.room.scenes[0].props[0].secretNotes, 'SENTINEL');
   const { RoomManager } = require('../src/state/RoomManager');
   const reload = new RoomManager(path.join(app.directory, 'rooms.json'));
   await reload.init();
@@ -90,7 +90,7 @@ test('authoritative replacements, ownership, movement budget and revocation', as
   const deduction = await call(player.socket, 'investigation:add_deduction', { clueId: 'public', deduction: { text: 'test', author: 'forged', authorRole: 'mj' } });
   assert.equal(deduction.deduction.author, 'Hero');
   assert.equal(deduction.deduction.authorRole, 'player');
-  await call(gm.socket, 'room:revoke', { identityId: player.identity });
+  await call(gm.socket, 'room:revoke', { memberId: app.services.roomService.getRoom('movement').users.find(u => u.identityId === player.identity).memberId });
   assert.equal((await call(player.socket, 'map:get_state')).success, false);
 });
 

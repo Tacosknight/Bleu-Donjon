@@ -24,7 +24,8 @@ async function table(t, options) {
   t.after(async () => { sockets.forEach(s => s.disconnect()); await app.close(); await fs.rm(directory, { recursive: true, force: true }); });
   const client = async () => {
     const response = await fetch(`${url}/api/session`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
-    const socket = io(url, { extraHeaders: { Cookie: response.headers.get('set-cookie').split(';')[0] }, transports: ['websocket'], reconnection: false });
+    const cookie = response.headers.get('set-cookie').split(';')[0];
+    const socket = Object.assign(io(url, { extraHeaders: { Cookie: cookie }, transports: ['websocket'], reconnection: false }), { cookie, url });
     sockets.push(socket);
     socket.received = [];
     socket.view = follow(socket);

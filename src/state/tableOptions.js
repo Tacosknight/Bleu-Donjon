@@ -31,7 +31,7 @@ const resolveDamage = value => typeof value === 'string' ? Math.max(0, rollFormu
 // Ajoutées au prototype de RoomManager : réglages de campagne, états personnalisés,
 // jets enregistrés, notes du MJ, copie de pions, pièges et zones réglables.
 const tableOptionMethods = {
-  _touch(room) { room.updatedAt = new Date().toISOString(); this.triggerAutoSave(); },
+  _touch(room) { room.updatedAt = new Date().toISOString(); this.triggerAutoSave(room.id); },
 
   getSettings(roomId) { return settingsOf(this.getRoom(roomId)); },
   updateSettings(roomId, changes) {

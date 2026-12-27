@@ -1,7 +1,7 @@
 'use strict';
 const { captureBefore } = require('./commandJournal');
 const MEMBER_EVENTS = new Set([
-  'char:create', 'char:rename', 'char:roll_stats', 'char:get_all', 'chat:message',
+  'char:create', 'char:rename', 'char:roll_stats', 'char:get_all', 'chat:message', 'chat:history',
   'inv:add_item', 'inv:remove_item', 'inv:update_qty', 'map:get_state', 'map:move_token', 'map:explore_fog', 'map:drag_token', 'campaign:sync',
   'turn:finish', 'map:measure', 'map:clear_measure', 'map:toggle_door', 'map:toggle_torch',
   'token:get_conditions_catalogue', 'scene:list', 'scene:trigger_teleporter', 'investigation:get',
@@ -90,4 +90,11 @@ function installGuard(socket, services, project = value => value, afterCommand =
     });
   };
 }
-module.exports = { authorize, installGuard, MEMBER_EVENTS, drainCommands: services => commandQueues.get(services) || Promise.resolve() };
+/** Pour les requêtes HTTP : même file que les commandes de jeu, jamais au milieu de l'une d'elles. */
+function runExclusive(services, action) {
+  const previous = commandQueues.get(services) || Promise.resolve();
+  const pending = previous.then(action, action);
+  commandQueues.set(services, pending.catch(() => {}));
+  return pending;
+}
+module.exports = { authorize, installGuard, runExclusive, MEMBER_EVENTS, drainCommands: services => commandQueues.get(services) || Promise.resolve() };

@@ -11,7 +11,7 @@ const { VISIBILITIES } = require('../state/tableOptions');
  * @param {import('socket.io').Server} io
  * @param {import('socket.io').Socket} socket
  */
-function registerChatHandlers(io, socket, { roomManager, roomService }) {
+function registerChatHandlers(io, socket, { roomManager, roomService, chatLog }) {
   const usersOf = roomId => roomService?.getRoom(roomId)?.users || [];
   const gameMasters = roomId => usersOf(roomId).filter(u => u.role === 'mj').map(u => u.identityId);
   const me = () => socket.data.identityId;
@@ -79,6 +79,19 @@ function registerChatHandlers(io, socket, { roomManager, roomService }) {
         callback({ success: false, error: error.message });
       }
     }
+  });
+
+  /** Relecture page par page : chacun ne retrouve que ce qu'il avait reçu. */
+  socket.on('chat:history', async (data, callback) => {
+    try { callback?.({ success: true, ...await chatLog.page(socket.data.roomId, me(), { before: data?.before, limit: data?.limit }) }); }
+    catch (error) { callback?.({ success: false, error: error.message }); }
+  });
+  socket.on('chat:clear', async (_data, callback) => {
+    try {
+      await chatLog.clear(socket.data.roomId);
+      io.to(socket.data.roomId).emit('chat:cleared', {});
+      callback?.({ success: true });
+    } catch (error) { callback?.({ success: false, error: error.message }); }
   });
 
   /**

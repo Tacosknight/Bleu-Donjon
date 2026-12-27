@@ -61,7 +61,7 @@ const methods = {
       startX: token ? token.x : 0, startY: token ? token.y : 0, timestamp: new Date().toISOString()
     };
     room.updatedAt = new Date().toISOString();
-    this.triggerAutoSave();
+    this.triggerAutoSave(room.id);
     return room.map.currentTurn;
   },
 
@@ -175,7 +175,7 @@ const methods = {
     room.map.currentTurn = null;
     room.map.turnSystem = { round: 1, turnOrder: [], currentIndex: 0, active: false };
     room.updatedAt = new Date().toISOString();
-    this.triggerAutoSave();
+    this.triggerAutoSave(room.id);
     return this._turnResult(room);
   },
 
@@ -214,7 +214,7 @@ const methods = {
       Object.assign(turn, { roll, name, icon, color, orderIndex: index, totalPlayers: system.turnOrder.length });
     }
     room.updatedAt = new Date().toISOString();
-    this.triggerAutoSave();
+    this.triggerAutoSave(room.id);
   },
   _dropFromInitiative(room, id) {
     const system = turnSystemOf(room.map);

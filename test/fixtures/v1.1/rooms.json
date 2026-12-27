@@ -1,0 +1,672 @@
+{
+  "schemaVersion": 1,
+  "revision": 19,
+  "rooms": {
+    "Été à Brême": {
+      "id": "Été à Brême",
+      "password": null,
+      "createdAt": "2026-12-27T13:16:22.528Z",
+      "updatedAt": "2026-12-27T13:16:22.648Z",
+      "characters": [
+        {
+          "slot": 0,
+          "socketId": "IYu2urfjqghr7o6nAAAB",
+          "name": "Ada",
+          "title": "",
+          "color": "#ef4444",
+          "attributes": {
+            "force": 18,
+            "dexterite": 18,
+            "intelligence": 8,
+            "charisme": 8
+          },
+          "race": "Humain",
+          "raceId": "humain",
+          "raceIcon": "👤",
+          "class": "Guerrier",
+          "classId": "guerrier",
+          "classIcon": "🛡️",
+          "role": "Tank / Dégâts Physiques",
+          "hp": 30,
+          "maxHp": 30,
+          "energy": 12,
+          "maxEnergy": 12,
+          "passive": {
+            "name": "Volonté Indomptable & Second Souffle",
+            "description": "Équilibré en toutes circonstances (+2 PV Max, +2 Énergie Max). Associé au savoir de la classe Guerrier : Second Souffle (Tenacité au corps-à-corps)."
+          },
+          "inventory": [
+            {
+              "id": "start_guerrier_1798377382563_0",
+              "name": "Épée longue d'acier trempé",
+              "type": "item",
+              "icon": "🗡️",
+              "qty": 1,
+              "desc": "Équipement de départ",
+              "imgUrl": null
+            },
+            {
+              "id": "start_guerrier_1798377382563_1",
+              "name": "Potion de soin mineure",
+              "type": "item",
+              "icon": "🧪",
+              "qty": 1,
+              "desc": "Équipement de départ",
+              "imgUrl": null
+            },
+            {
+              "id": "start_guerrier_1798377382563_2",
+              "name": "Second Souffle",
+              "type": "spell",
+              "icon": "🛡️",
+              "qty": 1,
+              "desc": "Capacité innée de classe",
+              "imgUrl": null
+            }
+          ],
+          "created": true,
+          "id": "9e93c8ea-4313-439c-b617-47da5487a2fa",
+          "ownerId": "91268fe3-1cd1-4285-8c18-7e186dc8d66d"
+        }
+      ],
+      "activeSceneId": "scene_1798377382528_1",
+      "scenes": [
+        {
+          "id": "scene_1798377382528_1",
+          "name": "Rez-de-chaussée",
+          "backgroundUrl": "/api/assets/eb6e9552-99a4-4b0f-a474-3d3bc0749227?roomId=%C3%89t%C3%A9%20%C3%A0%20Br%C3%AAme",
+          "gridSize": 0,
+          "snapToGrid": false,
+          "fogEnabled": true,
+          "lightingMode": "day",
+          "lights": [],
+          "tokens": [
+            {
+              "id": "token_monster_1798377382605_408",
+              "type": "monster",
+              "name": "Orc",
+              "imageUrl": null,
+              "icon": "👹",
+              "color": "#dc2626",
+              "x": 400,
+              "y": 300,
+              "size": 40,
+              "hp": 7,
+              "maxHp": 10,
+              "conditions": []
+            }
+          ],
+          "revealedAreas": [
+            {
+              "id": "fog_1798377382608_111",
+              "type": "rect",
+              "x": 0,
+              "y": 0,
+              "w": 300,
+              "h": 300,
+              "r": 0,
+              "points": null
+            }
+          ],
+          "walls": [
+            {
+              "id": "wall_1798377382602_15",
+              "x1": 100,
+              "y1": 100,
+              "x2": 300,
+              "y2": 100,
+              "wallType": "wall",
+              "isOpen": false,
+              "isLocked": false,
+              "blocksMovement": true,
+              "blocksLight": true
+            }
+          ],
+          "zones": [],
+          "traps": [],
+          "teleporters": [],
+          "drawings": [],
+          "props": [],
+          "currentTurn": null,
+          "turnSystem": {
+            "round": 1,
+            "turnOrder": [],
+            "currentIndex": 0,
+            "active": false
+          }
+        }
+      ],
+      "investigation": {
+        "clues": [],
+        "links": []
+      },
+      "isSaved": true,
+      "epoch": "1e92e326-7845-45db-9577-8ce10397a4b4",
+      "access": {
+        "ownerId": "692c14e9-91f6-46d8-a44e-25aa250de29c",
+        "members": {
+          "692c14e9-91f6-46d8-a44e-25aa250de29c": {
+            "role": "mj"
+          },
+          "91268fe3-1cd1-4285-8c18-7e186dc8d66d": {
+            "role": "player"
+          }
+        },
+        "invitations": {}
+      },
+      "assets": {
+        "eb6e9552-99a4-4b0f-a474-3d3bc0749227": {
+          "id": "eb6e9552-99a4-4b0f-a474-3d3bc0749227",
+          "size": 84,
+          "contentType": "image/webp",
+          "createdAt": "2026-12-27T13:16:22.589Z"
+        }
+      },
+      "snapshots": [
+        {
+          "id": "e46fae17-9436-481a-abb7-da4811f65330",
+          "name": "Debut",
+          "createdAt": "2026-12-27T13:16:22.610Z",
+          "game": {
+            "scenes": [
+              {
+                "id": "scene_1798377382528_1",
+                "name": "Rez-de-chaussée",
+                "backgroundUrl": "/api/assets/eb6e9552-99a4-4b0f-a474-3d3bc0749227?roomId=%C3%89t%C3%A9%20%C3%A0%20Br%C3%AAme",
+                "gridSize": 0,
+                "snapToGrid": false,
+                "fogEnabled": true,
+                "lightingMode": "day",
+                "lights": [],
+                "tokens": [
+                  {
+                    "id": "token_monster_1798377382605_408",
+                    "type": "monster",
+                    "name": "Orc",
+                    "imageUrl": null,
+                    "icon": "👹",
+                    "color": "#dc2626",
+                    "x": 400,
+                    "y": 300,
+                    "size": 40,
+                    "hp": 7,
+                    "maxHp": 10,
+                    "conditions": []
+                  }
+                ],
+                "revealedAreas": [
+                  {
+                    "id": "fog_1798377382608_111",
+                    "type": "rect",
+                    "x": 0,
+                    "y": 0,
+                    "w": 300,
+                    "h": 300,
+                    "r": 0,
+                    "points": null
+                  }
+                ],
+                "walls": [
+                  {
+                    "id": "wall_1798377382602_15",
+                    "x1": 100,
+                    "y1": 100,
+                    "x2": 300,
+                    "y2": 100,
+                    "wallType": "wall",
+                    "isOpen": false,
+                    "isLocked": false,
+                    "blocksMovement": true,
+                    "blocksLight": true
+                  }
+                ],
+                "zones": [],
+                "traps": [],
+                "teleporters": [],
+                "drawings": [],
+                "props": [],
+                "currentTurn": null,
+                "turnSystem": {
+                  "round": 1,
+                  "turnOrder": [],
+                  "currentIndex": 0,
+                  "active": false
+                }
+              }
+            ],
+            "activeSceneId": "scene_1798377382528_1",
+            "characters": [
+              {
+                "slot": 0,
+                "name": "Ada",
+                "title": "",
+                "color": "#ef4444",
+                "attributes": {
+                  "force": 18,
+                  "dexterite": 18,
+                  "intelligence": 8,
+                  "charisme": 8
+                },
+                "race": "Humain",
+                "raceId": "humain",
+                "raceIcon": "👤",
+                "class": "Guerrier",
+                "classId": "guerrier",
+                "classIcon": "🛡️",
+                "role": "Tank / Dégâts Physiques",
+                "hp": 30,
+                "maxHp": 30,
+                "energy": 12,
+                "maxEnergy": 12,
+                "passive": {
+                  "name": "Volonté Indomptable & Second Souffle",
+                  "description": "Équilibré en toutes circonstances (+2 PV Max, +2 Énergie Max). Associé au savoir de la classe Guerrier : Second Souffle (Tenacité au corps-à-corps)."
+                },
+                "inventory": [
+                  {
+                    "id": "start_guerrier_1798377382563_0",
+                    "name": "Épée longue d'acier trempé",
+                    "type": "item",
+                    "icon": "🗡️",
+                    "qty": 1,
+                    "desc": "Équipement de départ",
+                    "imgUrl": null
+                  },
+                  {
+                    "id": "start_guerrier_1798377382563_1",
+                    "name": "Potion de soin mineure",
+                    "type": "item",
+                    "icon": "🧪",
+                    "qty": 1,
+                    "desc": "Équipement de départ",
+                    "imgUrl": null
+                  },
+                  {
+                    "id": "start_guerrier_1798377382563_2",
+                    "name": "Second Souffle",
+                    "type": "spell",
+                    "icon": "🛡️",
+                    "qty": 1,
+                    "desc": "Capacité innée de classe",
+                    "imgUrl": null
+                  }
+                ],
+                "created": true,
+                "id": "9e93c8ea-4313-439c-b617-47da5487a2fa"
+              }
+            ],
+            "investigation": {
+              "clues": [],
+              "links": []
+            }
+          }
+        }
+      ],
+      "history": [
+        {
+          "id": "333580af-4aae-49b9-8ad6-4674978f51a9",
+          "timestamp": "2026-12-27T13:16:22.619Z",
+          "actor": "MJ",
+          "audience": "gm",
+          "action": "room:snapshot:create",
+          "details": null
+        },
+        {
+          "id": "ef9ffe85-5981-4015-a218-62143232f829",
+          "timestamp": "2026-12-27T13:16:22.637Z",
+          "actor": "MJ",
+          "audience": "gm",
+          "action": "library:create",
+          "details": null
+        }
+      ],
+      "library": [
+        {
+          "id": "c7fee4fe-fcd4-44fa-8b20-d2ff0bf13367",
+          "type": "token",
+          "name": "Orc type",
+          "data": {
+            "name": "Orc",
+            "type": "monster",
+            "hp": 7,
+            "maxHp": 10,
+            "imageUrl": "/api/assets/eb6e9552-99a4-4b0f-a474-3d3bc0749227?roomId=%C3%89t%C3%A9%20%C3%A0%20Br%C3%AAme"
+          }
+        }
+      ]
+    },
+    "table-ronde": {
+      "id": "table-ronde",
+      "password": null,
+      "createdAt": "2026-12-27T13:16:22.661Z",
+      "updatedAt": "2026-12-27T13:16:22.765Z",
+      "characters": [
+        {
+          "slot": 0,
+          "socketId": "IYu2urfjqghr7o6nAAAB",
+          "name": "Ada",
+          "title": "",
+          "color": "#ef4444",
+          "attributes": {
+            "force": 18,
+            "dexterite": 18,
+            "intelligence": 8,
+            "charisme": 8
+          },
+          "race": "Humain",
+          "raceId": "humain",
+          "raceIcon": "👤",
+          "class": "Guerrier",
+          "classId": "guerrier",
+          "classIcon": "🛡️",
+          "role": "Tank / Dégâts Physiques",
+          "hp": 30,
+          "maxHp": 30,
+          "energy": 12,
+          "maxEnergy": 12,
+          "passive": {
+            "name": "Volonté Indomptable & Second Souffle",
+            "description": "Équilibré en toutes circonstances (+2 PV Max, +2 Énergie Max). Associé au savoir de la classe Guerrier : Second Souffle (Tenacité au corps-à-corps)."
+          },
+          "inventory": [
+            {
+              "id": "start_guerrier_1798377382694_0",
+              "name": "Épée longue d'acier trempé",
+              "type": "item",
+              "icon": "🗡️",
+              "qty": 1,
+              "desc": "Équipement de départ",
+              "imgUrl": null
+            },
+            {
+              "id": "start_guerrier_1798377382694_1",
+              "name": "Potion de soin mineure",
+              "type": "item",
+              "icon": "🧪",
+              "qty": 1,
+              "desc": "Équipement de départ",
+              "imgUrl": null
+            },
+            {
+              "id": "start_guerrier_1798377382694_2",
+              "name": "Second Souffle",
+              "type": "spell",
+              "icon": "🛡️",
+              "qty": 1,
+              "desc": "Capacité innée de classe",
+              "imgUrl": null
+            }
+          ],
+          "created": true,
+          "id": "337208e0-6aaa-4d99-8f8b-2118f8d7470c",
+          "ownerId": "91268fe3-1cd1-4285-8c18-7e186dc8d66d"
+        }
+      ],
+      "activeSceneId": "scene_1798377382661_1",
+      "scenes": [
+        {
+          "id": "scene_1798377382661_1",
+          "name": "Rez-de-chaussée",
+          "backgroundUrl": "/api/assets/4eb811fa-5b68-4a56-8b6a-0161e3aef784?roomId=table-ronde",
+          "gridSize": 0,
+          "snapToGrid": false,
+          "fogEnabled": true,
+          "lightingMode": "day",
+          "lights": [],
+          "tokens": [
+            {
+              "id": "token_monster_1798377382722_888",
+              "type": "monster",
+              "name": "Orc",
+              "imageUrl": null,
+              "icon": "👹",
+              "color": "#dc2626",
+              "x": 400,
+              "y": 300,
+              "size": 40,
+              "hp": 7,
+              "maxHp": 10,
+              "conditions": []
+            }
+          ],
+          "revealedAreas": [
+            {
+              "id": "fog_1798377382723_321",
+              "type": "rect",
+              "x": 0,
+              "y": 0,
+              "w": 300,
+              "h": 300,
+              "r": 0,
+              "points": null
+            }
+          ],
+          "walls": [
+            {
+              "id": "wall_1798377382721_490",
+              "x1": 100,
+              "y1": 100,
+              "x2": 300,
+              "y2": 100,
+              "wallType": "wall",
+              "isOpen": false,
+              "isLocked": false,
+              "blocksMovement": true,
+              "blocksLight": true
+            }
+          ],
+          "zones": [],
+          "traps": [],
+          "teleporters": [],
+          "drawings": [],
+          "props": [],
+          "currentTurn": null,
+          "turnSystem": {
+            "round": 1,
+            "turnOrder": [],
+            "currentIndex": 0,
+            "active": false
+          }
+        }
+      ],
+      "investigation": {
+        "clues": [],
+        "links": []
+      },
+      "isSaved": true,
+      "epoch": "cc3e963c-534c-4ad8-819e-eee3ffca546f",
+      "access": {
+        "ownerId": "692c14e9-91f6-46d8-a44e-25aa250de29c",
+        "members": {
+          "692c14e9-91f6-46d8-a44e-25aa250de29c": {
+            "role": "mj"
+          },
+          "91268fe3-1cd1-4285-8c18-7e186dc8d66d": {
+            "role": "player"
+          }
+        },
+        "invitations": {}
+      },
+      "assets": {
+        "4eb811fa-5b68-4a56-8b6a-0161e3aef784": {
+          "id": "4eb811fa-5b68-4a56-8b6a-0161e3aef784",
+          "size": 84,
+          "contentType": "image/webp",
+          "createdAt": "2026-12-27T13:16:22.706Z"
+        }
+      },
+      "snapshots": [
+        {
+          "id": "e6e51fa6-074f-4571-b56f-bdc1b8793deb",
+          "name": "Debut",
+          "createdAt": "2026-12-27T13:16:22.724Z",
+          "game": {
+            "scenes": [
+              {
+                "id": "scene_1798377382661_1",
+                "name": "Rez-de-chaussée",
+                "backgroundUrl": "/api/assets/4eb811fa-5b68-4a56-8b6a-0161e3aef784?roomId=table-ronde",
+                "gridSize": 0,
+                "snapToGrid": false,
+                "fogEnabled": true,
+                "lightingMode": "day",
+                "lights": [],
+                "tokens": [
+                  {
+                    "id": "token_monster_1798377382722_888",
+                    "type": "monster",
+                    "name": "Orc",
+                    "imageUrl": null,
+                    "icon": "👹",
+                    "color": "#dc2626",
+                    "x": 400,
+                    "y": 300,
+                    "size": 40,
+                    "hp": 7,
+                    "maxHp": 10,
+                    "conditions": []
+                  }
+                ],
+                "revealedAreas": [
+                  {
+                    "id": "fog_1798377382723_321",
+                    "type": "rect",
+                    "x": 0,
+                    "y": 0,
+                    "w": 300,
+                    "h": 300,
+                    "r": 0,
+                    "points": null
+                  }
+                ],
+                "walls": [
+                  {
+                    "id": "wall_1798377382721_490",
+                    "x1": 100,
+                    "y1": 100,
+                    "x2": 300,
+                    "y2": 100,
+                    "wallType": "wall",
+                    "isOpen": false,
+                    "isLocked": false,
+                    "blocksMovement": true,
+                    "blocksLight": true
+                  }
+                ],
+                "zones": [],
+                "traps": [],
+                "teleporters": [],
+                "drawings": [],
+                "props": [],
+                "currentTurn": null,
+                "turnSystem": {
+                  "round": 1,
+                  "turnOrder": [],
+                  "currentIndex": 0,
+                  "active": false
+                }
+              }
+            ],
+            "activeSceneId": "scene_1798377382661_1",
+            "characters": [
+              {
+                "slot": 0,
+                "name": "Ada",
+                "title": "",
+                "color": "#ef4444",
+                "attributes": {
+                  "force": 18,
+                  "dexterite": 18,
+                  "intelligence": 8,
+                  "charisme": 8
+                },
+                "race": "Humain",
+                "raceId": "humain",
+                "raceIcon": "👤",
+                "class": "Guerrier",
+                "classId": "guerrier",
+                "classIcon": "🛡️",
+                "role": "Tank / Dégâts Physiques",
+                "hp": 30,
+                "maxHp": 30,
+                "energy": 12,
+                "maxEnergy": 12,
+                "passive": {
+                  "name": "Volonté Indomptable & Second Souffle",
+                  "description": "Équilibré en toutes circonstances (+2 PV Max, +2 Énergie Max). Associé au savoir de la classe Guerrier : Second Souffle (Tenacité au corps-à-corps)."
+                },
+                "inventory": [
+                  {
+                    "id": "start_guerrier_1798377382694_0",
+                    "name": "Épée longue d'acier trempé",
+                    "type": "item",
+                    "icon": "🗡️",
+                    "qty": 1,
+                    "desc": "Équipement de départ",
+                    "imgUrl": null
+                  },
+                  {
+                    "id": "start_guerrier_1798377382694_1",
+                    "name": "Potion de soin mineure",
+                    "type": "item",
+                    "icon": "🧪",
+                    "qty": 1,
+                    "desc": "Équipement de départ",
+                    "imgUrl": null
+                  },
+                  {
+                    "id": "start_guerrier_1798377382694_2",
+                    "name": "Second Souffle",
+                    "type": "spell",
+                    "icon": "🛡️",
+                    "qty": 1,
+                    "desc": "Capacité innée de classe",
+                    "imgUrl": null
+                  }
+                ],
+                "created": true,
+                "id": "337208e0-6aaa-4d99-8f8b-2118f8d7470c"
+              }
+            ],
+            "investigation": {
+              "clues": [],
+              "links": []
+            }
+          }
+        }
+      ],
+      "history": [
+        {
+          "id": "c5a1849b-e468-485b-9eb9-10d8f6880690",
+          "timestamp": "2026-12-27T13:16:22.734Z",
+          "actor": "MJ",
+          "audience": "gm",
+          "action": "room:snapshot:create",
+          "details": null
+        },
+        {
+          "id": "fd418f61-06e1-4d19-8d79-ef9883596bd1",
+          "timestamp": "2026-12-27T13:16:22.753Z",
+          "actor": "MJ",
+          "audience": "gm",
+          "action": "library:create",
+          "details": null
+        }
+      ],
+      "library": [
+        {
+          "id": "b37e1117-5820-4f8b-b0e9-fbee2952dce2",
+          "type": "token",
+          "name": "Orc type",
+          "data": {
+            "name": "Orc",
+            "type": "monster",
+            "hp": 7,
+            "maxHp": 10,
+            "imageUrl": "/api/assets/4eb811fa-5b68-4a56-8b6a-0161e3aef784?roomId=table-ronde"
+          }
+        }
+      ]
+    }
+  }
+}

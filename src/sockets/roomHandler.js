@@ -1,5 +1,6 @@
 'use strict';
-function registerRoomHandlers(io, socket, { roomManager, roomService, shareableOrigins = () => [] }) {
+function registerRoomHandlers(io, socket, services) {
+  const { roomManager, roomService, chatLog, assetService, shareableOrigins = () => [] } = services;
   socket.on('room:create', async (data, callback) => {
     try {
       const roomId = String(data?.roomId || '').trim();
@@ -16,6 +17,7 @@ function registerRoomHandlers(io, socket, { roomManager, roomService, shareableO
       if (!roomService.membership(roomId, socket.data.identityId)) throw new Error('Invitation requise, ou campagne historique à rattacher localement.');
       if (socket.data.roomId) { await socket.leave(socket.data.roomId); await roomService.removeUser(socket.id); }
       const { user } = await roomService.joinRoom(roomId, { socketId: socket.id, identityId: socket.data.identityId, username });
+      services.openChats.set(roomId, await chatLog.open(roomId));
       await socket.join(roomId);
       socket.data.roomId = roomId;
       socket.data.user = user;
@@ -41,16 +43,27 @@ function registerRoomHandlers(io, socket, { roomManager, roomService, shareableO
     try { callback?.({ success: true, code: await roomService.invite(socket.data.roomId, socket.data.identityId, data?.characterId), origins: shareableOrigins() }); }
     catch (error) { callback?.({ success: false, error: error.message }); }
   });
-  socket.on('room:revoke', async (data, callback) => {
-    try {
-      const room = roomManager.rooms.get(socket.data.roomId);
-      if (data.identityId === room.access.ownerId) throw new Error('Impossible de révoquer le propriétaire.');
-      if (data.identityId) delete room.access.members[data.identityId];
-      if (data.invitations) room.access.invitations = {};
-      await roomManager.persist();
-      callback?.({ success: true });
-    } catch (error) { callback?.({ success: false, error: error.message }); }
-  });
+  const answer = action => async (data, callback) => {
+    try { callback?.({ success: true, ...await action(data || {}, socket.data.roomId) }); }
+    catch (error) { callback?.({ success: false, error: error.message }); }
+  };
+  socket.on('room:members:list', answer((_data, roomId) => ({
+    ...roomService.members(roomId),
+    media: { used: assetService.used(roomManager.rooms.get(roomId)), quota: assetService.quota }
+  })));
+  socket.on('room:assign', answer(async ({ memberId, characterId }, roomId) => {
+    await roomService.assign(roomId, memberId, characterId || null);
+    return roomService.members(roomId);
+  }));
+  socket.on('room:revoke', answer(async ({ memberId, invitations }, roomId) => {
+    if (invitations) await roomService.cancelInvitations(roomId);
+    if (memberId) {
+      const identityId = await roomService.revoke(roomId, memberId);
+      await services.live.dismiss(roomId, identityId, 'Le MJ vous a retiré de cette table.');
+      io.to(roomId).emit('room:user_left', { room: { id: roomId, users: roomService.getRoom(roomId).users }, characters: roomManager.getCharacters(roomId) });
+    }
+    return roomService.members(roomId);
+  }));
   socket.on('disconnect', async () => {
     const result = await roomService.removeUser(socket.id);
     if (!result) return;

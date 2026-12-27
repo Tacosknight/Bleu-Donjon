@@ -9,6 +9,8 @@ function registerTools(io, socket, { roomManager, tools }) {
     'room:snapshot:create': [true, (r, d) => tools.createSnapshot(r, d.name)],
     'room:snapshot:delete': [true, (r, d) => tools.deleteSnapshot(r, d.snapshotId)],
     'room:snapshot:restore': [true, (r, d) => tools.restoreSnapshot(r, d.snapshotId)],
+    'room:backup:list': [true, r => tools.listBackups(r)],
+    'room:backup:restore': [true, (r, d) => tools.restoreBackup(r, d.backupId)],
     'history:list': [false, (r, d, gm) => tools.listHistory(r, { offset: d.offset, limit: d.limit, isGM: gm })],
     'scene:duplicate': [true, (r, d) => tools.duplicateScene(r, d.sceneId, d.name)],
     'library:list': [true, r => tools.listLibrary(r)],
@@ -19,7 +21,7 @@ function registerTools(io, socket, { roomManager, tools }) {
     'room:export': [true, r => tools.exportGame(r)],
     'room:import': [true, (r, d) => tools.importGame(r, d.archive)]
   };
-  const mutations = new Set(['room:snapshot:create', 'room:snapshot:delete', 'room:snapshot:restore', 'scene:duplicate', 'library:create', 'library:update', 'library:delete', 'library:instantiate', 'room:import']);
+  const mutations = new Set(['room:snapshot:create', 'room:snapshot:delete', 'room:snapshot:restore', 'room:backup:restore', 'scene:duplicate', 'library:create', 'library:update', 'library:delete', 'library:instantiate', 'room:import']);
   for (const [event, [requiresGM, run]] of Object.entries(events)) {
     socket.on(event, async (data, callback) => {
       try {
@@ -29,7 +31,7 @@ function registerTools(io, socket, { roomManager, tools }) {
         const gm = ['mj', 'gm'].includes(socket.data?.user?.role);
         if (requiresGM && !gm) throw new Error('Action réservée au MJ');
         const result = await run(roomId, d, gm);
-        if (event === 'room:snapshot:restore' || event === 'room:import') {
+        if (event === 'room:snapshot:restore' || event === 'room:backup:restore' || event === 'room:import') {
           io.to(roomId).emit('room:restored', { roomId, ...result });
         }
         if (mutations.has(event)) {

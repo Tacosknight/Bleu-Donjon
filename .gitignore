@@ -1,9 +1,7 @@
 node_modules/
 public/uploads/*
 !public/uploads/.gitkeep
-data/*.json
-data/backups/
-data/assets/
+data/*
 **/backups/
 test-results/
 playwright-report/
