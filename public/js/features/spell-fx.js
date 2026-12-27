@@ -470,7 +470,7 @@ window.SpellFx = (() => {
       clear() { effects = []; wake(); paint(performance.now(), 0); },
       /** Immobiles, ils suivent quand même la carte qu'on déplace. */
       redraw() { if (effects.length && !window.motionAllowed()) paint(performance.now(), 0); },
-      status: () => ({ casts: effects.map(({ id, form, matter, ending, from, to, name }) => ({ id, form, matter, ending, from, to, name })), grains: effects.reduce((sum, item) => sum + item.grains.length, 0), moving: Boolean(loop), density })
+      status: () => ({ casts: effects.map(({ id, form, matter, ending, from, to, name }) => ({ id, form, matter, ending, from, to, name })), grains: effects.reduce((sum, item) => sum + item.grains.length, 0), moving: Boolean(loop) && window.motionAllowed(), density })
     };
   }
   return { stage, lasts: spell => lasts(prepare(spell)), beforeEnd: spell => { const { gather, deploy, hold } = prepare(spell); return gather + deploy + hold; } };

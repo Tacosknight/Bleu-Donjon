@@ -159,10 +159,17 @@ test('au PC, souris et clavier ; Échap annule ; une aura part sans viser', asyn
 test('animations coupées : le sort se montre sans bouger, le pion prend la pose', async ({ browser }) => {
   const { pc, ada, problems, hero } = await tableOf(browser, { player: { viewport: { width: 1280, height: 860 }, reducedMotion: 'reduce' } });
   await ask(ada, 'spell:save', { target: { slot: hero.slot }, spell: { name: 'Onde', form: 'circle', matter: 'water', ending: 'wave', duration: 1 } });
+  await expect.poll(() => ada.evaluate(slot => charactersCache.get(slot).spells?.length, hero.slot)).toBe(1);
   await ada.evaluate(slot => castSpell({ slot }, charactersCache.get(slot).spells[0]), hero.slot);
   await ada.keyboard.press('Enter');
   await expect.poll(async () => (await spells(ada)).casts.length).toBe(1);
   expect(await spells(ada)).toMatchObject({ grains: 0, moving: false });
+  // Dessiné, puis identique au pixel près un moment plus tard.
+  const picture = () => ada.locator('canvas.spells').evaluate(canvas => canvas.toDataURL());
+  await expect(ada.locator('canvas.spells')).toHaveAttribute('data-casts', '1');
+  const first = await picture();
+  await ada.waitForTimeout(500);
+  expect((await picture()) === first).toBe(true);
   await shot(ada, 'fige');
   await expect.poll(async () => (await spells(ada)).casts.length, { timeout: 5000 }).toBe(0);
   await ask(pc, 'char:update_vitals', { slot: hero.slot, hpChange: -999 });
