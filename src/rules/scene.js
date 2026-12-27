@@ -1,0 +1,73 @@
+'use strict';
+// Cadre d'une scène : grille, placement de l'image, vue de départ.
+const { MEASURES, DEFAULT_GRID } = require('../../public/js/shared/grid');
+const { rescale } = require('../../public/js/shared/fog-mask');
+const { normalizeFog } = require('./fog');
+
+const DEFAULT_BACKGROUND = Object.freeze({ x: 0, y: 0, scale: 1 }); // pixels du monde par pixel d'image
+const within = (value, min, max) => typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
+
+const CHECKS = {
+  grid: {
+    show: value => typeof value === 'boolean',
+    snap: value => typeof value === 'boolean',
+    unit: value => within(value, 0.01, 10000),
+    label: value => typeof value === 'string' && value.length <= 8 && !/[<>]/.test(value),
+    measure: value => MEASURES.includes(value)
+  },
+  background: { x: value => within(value, 0, 16000), y: value => within(value, 0, 16000), scale: value => within(value, 0.01, 50) }
+};
+const DEFAULTS = { grid: DEFAULT_GRID, background: DEFAULT_BACKGROUND };
+
+/** Valeurs lues d'un fichier : ce qui est absent ou illisible reprend la valeur par défaut. */
+function readFrame(kind, input) {
+  return Object.fromEntries(Object.entries(CHECKS[kind]).map(([key, valid]) => [key, valid(input?.[key]) ? input[key] : DEFAULTS[kind][key]]));
+}
+/** Modification demandée par le MJ : une valeur invalide est refusée. */
+function changeFrame(kind, current, input) {
+  if (!input || typeof input !== 'object') throw new Error('Réglage de scène invalide.');
+  const next = { ...current };
+  for (const [key, valid] of Object.entries(CHECKS[kind])) {
+    if (input[key] === undefined) continue;
+    if (!valid(input[key])) throw new Error(`Réglage de scène invalide : ${key}.`);
+    next[key] = input[key];
+  }
+  return next;
+}
+const isStart = start => within(start?.x, 0, 16000) && within(start?.y, 0, 16000) && within(start?.zoom, 0.05, 10);
+
+/** Garantit brouillard et cadre, quelle que soit la version qui a enregistré la scène. */
+function normalizeScene(scene) {
+  normalizeFog(scene);
+  scene.grid = readFrame('grid', scene.grid);
+  scene.background = readFrame('background', scene.background);
+  scene.start = isStart(scene.start) ? { x: scene.start.x, y: scene.start.y, zoom: scene.start.zoom } : null;
+  scene.showWalls = scene.showWalls !== false;
+  // Champs d'avant la v1.6, enregistrés mais jamais utilisés.
+  delete scene.gridSize;
+  delete scene.snapToGrid;
+  return scene;
+}
+
+/** Déplace tout le contenu d'une scène comme son image, d'un placement à un autre. */
+function moveWithBackground(scene, from, to, portals = []) {
+  const k = to.scale / from.scale;
+  const x = value => Math.round((value - from.x) * k + to.x);
+  const y = value => Math.round((value - from.y) * k + to.y);
+  const move = item => { if (Number.isFinite(item?.x) && Number.isFinite(item?.y)) { item.x = x(item.x); item.y = y(item.y); } };
+  for (const key of ['tokens', 'lights', 'traps', 'teleporters', 'props', 'notes']) (scene[key] || []).forEach(move);
+  for (const wall of scene.walls || []) Object.assign(wall, { x1: x(wall.x1), y1: y(wall.y1), x2: x(wall.x2), y2: y(wall.y2) });
+  for (const zone of scene.zones || []) {
+    move(zone);
+    for (const side of ['w', 'h', 'r']) if (Number.isFinite(zone[side])) zone[side] = Math.round(zone[side] * k);
+  }
+  for (const drawing of scene.drawings || []) (drawing.points || []).forEach(move);
+  move(scene.start);
+  for (const portal of portals) if (Number.isFinite(portal.targetX) && Number.isFinite(portal.targetY)) {
+    portal.targetX = x(portal.targetX);
+    portal.targetY = y(portal.targetY);
+  }
+  scene.fog = { tiles: rescale(scene.fog.tiles, k, to.x - from.x * k, to.y - from.y * k) };
+}
+
+module.exports = { DEFAULT_BACKGROUND, DEFAULT_GRID, normalizeScene, changeFrame, isStart, moveWithBackground };

@@ -73,9 +73,12 @@ function installGuard(socket, services, project = value => value, afterCommand =
             data[key].author = data.author; data[key].authorRole = data.authorRole;
           }
         }
-        const before = captureBefore(event, data, services.roomManager.rooms.get(socket.data.roomId));
+        const room = services.roomManager.rooms.get(socket.data.roomId);
+        const before = captureBefore(event, data, room);
+        const undoable = services.undo?.capture(event, data, room, socket.data.identityId);
         if (args.length === 0) await handler(reply);
         else await handler(data, reply);
+        if (undoable) services.undo.commit(undoable, result, room, socket.data.identityId);
         try { await afterCommand({ event, data, result, before }); }
         catch (error) {
           services.roomManager.lastPersistenceError = error;

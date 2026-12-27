@@ -2,7 +2,7 @@
 const { isUserMJ } = require('./context');
 
 /** Réglages de campagne et outils de préparation du MJ. */
-function registerTableHandlers(io, socket, { roomManager }) {
+function registerTableHandlers(io, socket, { roomManager, undo }) {
   function on(event, handler, { gm = true } = {}) {
     socket.on(event, (data, callback) => {
       try {
@@ -30,6 +30,12 @@ function registerTableHandlers(io, socket, { roomManager }) {
   // et une note du MJ ne quitte donc jamais sa projection.
   on('map:update_trap', (roomId, { trapId, fields }) => ({ trap: roomManager.updateTrap(roomId, trapId, fields) }));
   on('map:update_zone', (roomId, { zoneId, fields }) => ({ zone: roomManager.updateZone(roomId, zoneId, fields) }));
+  on('map:update_light', (roomId, { lightId, fields }) => ({ light: roomManager.updateLight(roomId, lightId, fields) }));
+  on('scene:configure', (roomId, { sceneId, ...changes }) => {
+    const { grid, background, start, showWalls } = roomManager.configureScene(roomId, sceneId || roomManager.getRoom(roomId).activeSceneId, changes);
+    return { grid, background, start, showWalls };
+  });
+  on('map:undo', roomId => undo.undo(roomId, socket.data.identityId));
   on('note:add', (roomId, { note }) => ({ note: roomManager.addNote(roomId, note) }));
   on('note:update', (roomId, { noteId, fields }) => ({ note: roomManager.updateNote(roomId, noteId, fields) }));
   on('note:remove', (roomId, { noteId }) => { roomManager.removeNote(roomId, noteId); });

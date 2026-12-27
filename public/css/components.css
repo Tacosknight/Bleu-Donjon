@@ -208,6 +208,7 @@ input[type='color'].input { width: 5rem; padding: 3px; }
 .push { flex: 1; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.cols > .btn { align-self: end; }
 .cols-qty { grid-template-columns: 1fr 7rem; }
 .sub-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
 .inline { display: flex; align-items: center; gap: 6px; font-size: var(--text-s); white-space: nowrap; }

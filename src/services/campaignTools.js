@@ -2,7 +2,7 @@
 
 const { randomUUID } = require('crypto');
 const { normalizeSettings, settingsOf } = require('../rules/settings');
-const { normalizeFog } = require('../rules/fog');
+const { normalizeScene } = require('../rules/scene');
 const MAX_BYTES = 5 * 1024 * 1024;
 const MAX_GAME_BYTES = 20 * 1024 * 1024;
 const MAX_AUTO_SNAPSHOTS = 5;
@@ -51,7 +51,7 @@ function validateGame(input) {
     }
   }
   if (!ids.has(game.activeSceneId)) throw new Error('Scène active invalide');
-  game.scenes.forEach(normalizeFog);
+  game.scenes.forEach(normalizeScene);
   // Absents des archives antérieures à la v1.3.
   if (game.settings !== undefined) game.settings = normalizeSettings(game.settings);
   if (game.customConditions !== undefined) {

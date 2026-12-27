@@ -2,6 +2,8 @@
 const { randomUUID } = require('node:crypto');
 const { parseFormula, rollFormula } = require('../rules/dice');
 const { DEFAULT_SETTINGS, normalizeSettings, settingsOf } = require('../rules/settings');
+const { CELL } = require('../../public/js/shared/grid');
+const { landing } = require('./sceneSetup');
 
 const VISIBILITIES = ['public', 'private', 'blind'];
 const MAX_SAVED_ROLLS = 40, MAX_CONDITIONS = 40, MAX_NOTES = 200, MAX_COPIES = 20;
@@ -105,14 +107,15 @@ const tableOptionMethods = {
     integer(count, 'Nombre de copies', 1, MAX_COPIES);
     const base = source.name.replace(/\s+\d+$/, '');
     const names = new Set(room.map.tokens.map(t => t.name));
-    const step = (Number(source.size) || 40) + 10;
+    const size = Number(source.size) || 40;
+    const step = room.map.grid?.snap ? Math.max(1, Math.round(size / CELL)) * CELL : size + 10;
     let number = 2;
     const copies = Array.from({ length: count }, (_, index) => {
       while (names.has(`${base} ${number}`)) number++;
       const name = `${base} ${number}`;
       names.add(name);
       return { ...structuredClone(source), id: `token_monster_${randomUUID()}`, name, hp: source.maxHp, conditions: [], locked: false,
-        x: source.x + step * ((index + 1) % 5), y: source.y + step * Math.floor((index + 1) / 5) };
+        ...landing(room.map, source.x + step * ((index + 1) % 5), source.y + step * Math.floor((index + 1) / 5), source.size) };
     });
     room.map.tokens.push(...copies);
     this._touch(room);

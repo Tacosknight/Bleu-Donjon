@@ -374,7 +374,7 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
   });
 
   /**
-   * Mise à jour des paramètres de carte (grille, aimantation, activation brouillard) (map:update_settings)
+   * Mise à jour des paramètres de carte (activation du brouillard) (map:update_settings)
    */
   socket.on('map:update_settings', (data, callback) => {
     try {
@@ -389,8 +389,6 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
 
       io.to(roomId).emit('map:settings_updated', {
         roomId,
-        gridSize: updatedMap.gridSize,
-        snapToGrid: updatedMap.snapToGrid,
         fogEnabled: updatedMap.fogEnabled
       });
 

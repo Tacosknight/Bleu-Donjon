@@ -69,6 +69,18 @@ function focusOwnTokenOnce() {
   centerCameraOnToken(token);
 }
 
+/** Grille par-dessus l'image : trait sombre doublé de clair, lisible sur tout fond. */
+function drawGridLines(ctx, w, h) {
+  ctx.beginPath();
+  for (let x = Grid.CELL; x < w; x += Grid.CELL) { ctx.moveTo(x, 0); ctx.lineTo(x, h); }
+  for (let y = Grid.CELL; y < h; y += Grid.CELL) { ctx.moveTo(0, y); ctx.lineTo(w, y); }
+  [[2.5, 'rgba(255, 255, 255, 0.28)'], [1, 'rgba(20, 36, 46, 0.6)']].forEach(([width, color]) => {
+    ctx.lineWidth = width / mapCamera.zoom;
+    ctx.strokeStyle = color;
+    ctx.stroke();
+  });
+}
+
 // Noms déjà posés sur l'image en cours, pour éviter les chevauchements
 const tokenLabelBoxes = [];
 
@@ -99,9 +111,12 @@ function renderTacticalMap() {
   mapCtx.translate(mapCamera.x, mapCamera.y);
   mapCtx.scale(mapCamera.zoom, mapCamera.zoom);
 
-  // 1. Fond : image du MJ, sinon plan bleu quadrillé (1 case = 50 px = 1,5 m)
+  // 1. Fond : image du MJ, sinon plan bleu quadrillé (1 case = 50 px)
   if (bgImage && bgImage.complete && bgImage.naturalWidth > 0) {
-    mapCtx.drawImage(bgImage, 0, 0, worldW, worldH);
+    const { x, y, scale } = mapBackground();
+    if (x || y) { mapCtx.fillStyle = MAP_THEME.ground; mapCtx.fillRect(0, 0, worldW, worldH); }
+    mapCtx.drawImage(bgImage, x, y, bgImage.naturalWidth * scale, bgImage.naturalHeight * scale);
+    if (mapGrid().show) drawGridLines(mapCtx, worldW, worldH);
   } else {
     mapCtx.fillStyle = MAP_THEME.ground;
     mapCtx.fillRect(0, 0, worldW, worldH);
@@ -199,9 +214,8 @@ function renderTacticalMap() {
       mapCtx.strokeStyle = color;
       mapCtx.stroke();
     });
-    const label = { chasm: 'Gouffre', door: 'Porte' }[wallDrawState.toolType] || 'Mur';
-    const metres = ((Math.hypot(currentX - startX, currentY - startY) / 50) * 1.5).toFixed(1);
-    drawMapBadge(mapCtx, (startX + currentX) / 2, (startY + currentY) / 2 - 24, `${label}, ${metres} m`);
+    const label = { chasm: 'Gouffre', door: 'Porte', window: 'Fenêtre' }[wallDrawState.toolType] || 'Mur';
+    drawMapBadge(mapCtx, (startX + currentX) / 2, (startY + currentY) / 2 - 24, `${label}, ${formatDistance(Math.hypot(currentX - startX, currentY - startY))}`);
     mapCtx.restore();
   }
 
@@ -209,6 +223,9 @@ function renderTacticalMap() {
   if (zoneDrawState.isDrawing && CURRENT_ROLE === 'mj') {
     drawZonePreview(mapCtx, zoneDrawState);
   }
+
+  // 6d. Cadre de calage de la grille
+  if (mapActiveTool === 'grid-fit') window.drawGridFit(mapCtx);
 
   // 7. Mesures et Gabarits de Sorts de Zone (AoE) - Visibilité tactique intégrale au premier plan
   // A. Mesures distantes synchronisées des autres participants
@@ -601,11 +618,11 @@ function findTriggeredTrapAlongPath(path, tokenRadius = 20) {
 }
 
 /**
- * Calcule la vitesse tactique d'un pion en pixels, mètres et cases
+ * Calcule la vitesse tactique d'un pion en pixels
  * Intègre la réduction automatique de 50% si le pion démarre ou traverse un terrain difficile (Feature 3)
  */
 function getTokenSpeed(token, checkPath = null) {
-  if (!token) return { standardPx: 300, dashPx: 600, standardM: 9.0, dashM: 18.0, cases: 6, isSlowed: false };
+  if (!token) return { standardPx: 300, isSlowed: false };
   let standardPx = 300; // 9m (6 cases) par défaut
   if (token.type === 'player') {
     const char = [...charactersCache.values()].find(
@@ -647,11 +664,7 @@ function getTokenSpeed(token, checkPath = null) {
   // Limite coupée par le MJ : les états bloquants gardent leur effet.
   if (!campaignSettings.speedLimit && standardPx > 0) standardPx = Infinity;
 
-  const standardM = (standardPx / 50) * 1.5;
-  const dashPx = standardPx * 2;
-  const dashM = standardM * 2;
-  const cases = standardPx / 50;
-  return { standardPx, dashPx, standardM, dashM, cases, isSlowed };
+  return { standardPx, isSlowed };
 }
 
 /**
@@ -674,6 +687,14 @@ function drawMapBadge(ctx, x, y, text, tone = 'ink') {
   ctx.restore();
 }
 
+/** Contour de ce qui est à portée : cercle, carré ou octogone selon la règle de mesure. */
+function traceReach(ctx, center, radius) {
+  const outline = Grid.outline(radius, mapGrid().measure);
+  if (outline) return tracePolygon(ctx, outline.map((p) => ({ x: center.x + p.x, y: center.y + p.y })));
+  ctx.beginPath();
+  ctx.arc(center.x, center.y, radius, 0, Math.PI * 2);
+}
+
 /**
  * Dessine le halo de portée de déplacement (au survol ou lors du glisser-déposer)
  */
@@ -685,12 +706,7 @@ function drawMovementHalo(ctx, token, isHover, isDrag, dragStart) {
 
   if (isHover && !isDrag) {
     if (!Number.isFinite(speed.standardPx)) { ctx.restore(); return; }
-    const pulse = Math.sin(Date.now() / 300) * 3;
-    const r = speed.standardPx + pulse;
-
-    // Disque semi-transparent arcanique au sol
-    ctx.beginPath();
-    ctx.arc(token.x, token.y, speed.standardPx, 0, Math.PI * 2);
+    traceReach(ctx, token, speed.standardPx);
     ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
     ctx.fill();
     ctx.strokeStyle = MAP_THEME.line;
@@ -698,7 +714,7 @@ function drawMovementHalo(ctx, token, isHover, isDrag, dragStart) {
     ctx.setLineDash([8, 6]);
     ctx.stroke();
     ctx.setLineDash([]);
-    drawMapBadge(ctx, token.x, token.y - speed.standardPx - 15, `${speed.standardM.toFixed(1)} m, ${speed.cases} cases`);
+    drawMapBadge(ctx, token.x, token.y - speed.standardPx - 15, `${formatDistance(speed.standardPx)}, ${speed.standardPx / Grid.CELL} cases`);
   } else if (isDrag && dragStart) {
     const tokenRadius = (token.size || 40) / 2;
 
@@ -713,8 +729,7 @@ function drawMovementHalo(ctx, token, isHover, isDrag, dragStart) {
 
     // 2. Périmètre de déplacement autorisé (Zone Bleue délimitée)
     if (Number.isFinite(speed.standardPx)) {
-      ctx.beginPath();
-      ctx.arc(dragStart.x, dragStart.y, speed.standardPx, 0, Math.PI * 2);
+      traceReach(ctx, dragStart, speed.standardPx);
       ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
       ctx.fill();
       ctx.strokeStyle = MAP_THEME.line;
@@ -726,7 +741,7 @@ function drawMovementHalo(ctx, token, isHover, isDrag, dragStart) {
 
     // 3. Tracé du Chemin direct de déplacement
     const p1 = dragStart;
-    const p2 = { x: token.x, y: token.y };
+    const p2 = tokenLanding(token, dragStart, token.x, token.y, dragFree);
     const segDist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
     let anyCollision = false;
     let blockingWall = null;
@@ -759,7 +774,7 @@ function drawMovementHalo(ctx, token, isHover, isDrag, dragStart) {
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // Graduations tactiques case par case (1 case = 50px = 1.5m)
+      // Graduations tactiques case par case (1 case = 50 px)
       if (segDist >= 25) {
         const ux = (p2.x - p1.x) / segDist;
         const uy = (p2.y - p1.y) / segDist;
@@ -782,7 +797,7 @@ function drawMovementHalo(ctx, token, isHover, isDrag, dragStart) {
     // C. Silhouette du Pion Fantôme (Ghost Token) au point de destination
     ctx.save();
     ctx.beginPath();
-    ctx.arc(token.x, token.y, tokenRadius + 2, 0, Math.PI * 2);
+    ctx.arc(p2.x, p2.y, tokenRadius + 2, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
     ctx.fill();
     ctx.strokeStyle = anyCollision ? MAP_THEME.danger : MAP_THEME.line;
@@ -792,13 +807,12 @@ function drawMovementHalo(ctx, token, isHover, isDrag, dragStart) {
     ctx.restore();
 
     // D. Badge récapitulatif global au-dessus du point d'arrivée
-    const totalDistM = (segDist / 50) * 1.5;
-
-    let label = Number.isFinite(speed.standardPx) ? `${totalDistM.toFixed(1)} / ${speed.standardM.toFixed(1)} m` : `${totalDistM.toFixed(1)} m`;
+    const travelled = mapDistance(p1, p2);
+    let label = Number.isFinite(speed.standardPx) ? `${formatDistance(travelled)} sur ${formatDistance(speed.standardPx)}` : formatDistance(travelled);
     if (anyCollision) {
-      const isChasm = blockingWall?.wallType === 'chasm' || blockingWall?.blocksLight === false;
+      const isChasm = blockingWall?.wallType === 'chasm';
       label = isChasm ? 'Gouffre infranchissable' : 'Passage bloqué';
-    } else if (segDist >= speed.standardPx - 1) {
+    } else if (travelled >= speed.standardPx - 1) {
       label += ', déplacement maximal';
     } else if (speed.isSlowed) {
       label += ', ralenti';
@@ -816,8 +830,7 @@ function drawMeasureLine(ctx, startX, startY, endX, endY, isRemote = false, send
   const distPx = Math.hypot(endX - startX, endY - startY);
   if (distPx < 3) return;
 
-  const cases = distPx / 50;
-  const metres = cases * 1.5;
+  const measured = mapDistance({ x: startX, y: startY }, { x: endX, y: endY });
   const ux = (endX - startX) / distPx;
   const uy = (endY - startY) / distPx;
 
@@ -841,7 +854,7 @@ function drawMeasureLine(ctx, startX, startY, endX, endY, isRemote = false, send
   ctx.restore();
 
   const author = isRemote && senderName ? `${senderName} : ` : '';
-  drawMapBadge(ctx, (startX + endX) / 2, (startY + endY) / 2 - 28, `${author}${metres.toFixed(1)} m, ${cases.toFixed(1)} cases`);
+  drawMapBadge(ctx, (startX + endX) / 2, (startY + endY) / 2 - 28, `${author}${formatDistance(measured)}, ${(measured / Grid.CELL).toFixed(1)} cases`);
 }
 
 /**
@@ -919,7 +932,7 @@ function drawAoETemplate(ctx, type, startX, startY, endX, endY, isRemote = false
   if (distPx < 5) return;
 
   const angle = Math.atan2(endY - startY, endX - startX);
-  const beamWidth = 50; // 1 case = 1,5 m
+  const beamWidth = 50; // une case
   const shapes = {
     'aoe-circle': {
       label: 'Rayon', x: startX, y: startY - distPx - 18,
@@ -966,7 +979,7 @@ function drawAoETemplate(ctx, type, startX, startY, endX, endY, isRemote = false
 
   const author = isRemote && senderName ? `${senderName} : ` : '';
   const count = targets.length ? `, ${targets.length} cible${targets.length > 1 ? 's' : ''}` : '';
-  drawMapBadge(ctx, shape.x, shape.y, `${author}${shape.label} ${((distPx / 50) * 1.5).toFixed(1)} m${count}`, targets.length ? 'danger' : 'ink');
+  drawMapBadge(ctx, shape.x, shape.y, `${author}${shape.label} ${formatDistance(distPx)}${count}`, targets.length ? 'danger' : 'ink');
 }
 
 /**
@@ -1171,7 +1184,8 @@ function checkWallCollision(fromX, fromY, toX, toY, tokenRadius = 20) {
 /**
  * Recherche une extrémité de mur existante pour l'aimantation magnétique (snap)
  */
-function findSnapEndpoint(x, y, threshold = 18) {
+function findSnapEndpoint(x, y, free = false) {
+  const threshold = 18;
   const walls = tacticalMapState.walls || [];
   let best = null;
   let minDist = threshold;
@@ -1193,6 +1207,7 @@ function findSnapEndpoint(x, y, threshold = 18) {
   if (best) {
     return { x: best.x, y: best.y, snapped: true };
   }
+  if (mapGrid().snap && !free) return { ...Grid.snapCorner({ x, y }), snapped: true };
   return { x: Math.round(x), y: Math.round(y), snapped: false };
 }
 
@@ -1251,9 +1266,14 @@ function drawWalls(ctx, walls, isGM) {
     ctx.setLineDash([]);
   };
 
-  const isChasm = (w) => w.wallType !== 'door' && (w.wallType === 'chasm' || w.blocksLight === false);
+  const isWindow = (w) => w.wallType === 'window';
+  const isChasm = (w) => w.wallType !== 'door' && !isWindow(w) && (w.wallType === 'chasm' || w.blocksLight === false);
   const isHovered = (w) => Boolean(hoveredWall && hoveredWall.id === w.id);
-  const solid = walls.filter((w) => w.wallType !== 'door' && !isChasm(w));
+  // Murs déjà peints sur l'image : tracé fin pour le MJ, rien pour les joueurs. Les portes restent visibles.
+  const discreet = tacticalMapState.showWalls === false;
+  if (discreet && !isGM) walls = walls.filter((w) => w.wallType === 'door');
+  const thick = discreet ? 0.5 : 1;
+  const solid = walls.filter((w) => w.wallType !== 'door' && !isWindow(w) && !isChasm(w));
 
   ctx.save();
   ctx.lineCap = 'round';
@@ -1281,8 +1301,15 @@ function drawWalls(ctx, walls, isGM) {
   });
 
   // Murs : tous les contours d'abord, pour que les angles se rejoignent sans couture
-  solid.forEach((w) => segment(w, 12, MAP_THEME.ink));
-  solid.forEach((w) => segment(w, 7, isHovered(w) ? MAP_THEME.danger : MAP_THEME.line));
+  solid.forEach((w) => segment(w, 12 * thick, MAP_THEME.ink));
+  solid.forEach((w) => segment(w, 7 * thick, isHovered(w) ? MAP_THEME.danger : MAP_THEME.line));
+
+  // Fenêtres : double trait, comme sur un plan d'architecte
+  walls.filter(isWindow).forEach((w) => {
+    segment(w, 14 * thick, MAP_THEME.ink);
+    segment(w, 9 * thick, isHovered(w) ? MAP_THEME.danger : MAP_THEME.line);
+    segment(w, 3 * thick, MAP_THEME.ink);
+  });
 
   walls.filter((w) => w.wallType === 'door').forEach((w) => {
     const hovered = isHovered(w);
@@ -1364,10 +1391,12 @@ function drawLights(ctx, lights) {
   if (!lights || !lights.length) return;
 
   lights.forEach((l) => {
-    if (l.enabled === false) return;
+    const off = l.enabled === false;
+    if (off && CURRENT_ROLE !== 'mj') return;
     ctx.save();
+    if (off) ctx.globalAlpha = 0.45; // éteinte : le MJ la voit encore, pour la rallumer
     ctx.beginPath();
-    ctx.arc(l.x, l.y, l.radius || 400, 0, Math.PI * 2);
+    ctx.arc(l.x, l.y, off ? 0 : l.radius || 400, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(255, 255, 255, 0.07)';
     ctx.fill();
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
@@ -1450,8 +1479,7 @@ function drawZonePreview(ctx, state) {
   ctx.strokeRect(minX, minY, w, h);
   ctx.restore();
 
-  const metres = (px) => ((px / 50) * 1.5).toFixed(1);
-  drawMapBadge(ctx, minX + w / 2, minY + h / 2, `${style.name}, ${metres(w)} × ${metres(h)} m`);
+  drawMapBadge(ctx, minX + w / 2, minY + h / 2, `${style.name}, ${formatDistance(w)} × ${formatDistance(h)}`);
 }
 
 /**

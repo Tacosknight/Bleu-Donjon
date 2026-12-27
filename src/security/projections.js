@@ -10,18 +10,25 @@ function own(room,viewer) {
   const c=(room.characters||[]).find(c=>viewer?.identityId && c.ownerId===viewer.identityId);
   return (room.map?.tokens||[]).find(t=>t.type==='player' && c && t.slot===c.slot);
 }
+function isLit(point,map) {
+  const lights=[...(map.lights||[]).filter(l=>l.enabled!==false),...(map.tokens||[]).filter(t=>t.hasTorch).map(t=>({x:t.x,y:t.y,radius:t.torchRadius}))];
+  return lights.some(l=>distance(l,point)<=(l.radius||400) && lineOfSight(l,point,map.walls||[]));
+}
 function visible(room,viewer,object) {
   // Vision désactivée : le MJ montre toute la carte, hors éléments cachés.
   if(!settingsOf(room).vision) return Number.isFinite(object?.x) && Number.isFinite(object?.y);
   const t=own(room,viewer), map=room.map||{};
   if(!t || !Number.isFinite(object?.x) || !Number.isFinite(object?.y)) return false;
-  const c=(room.characters||[]).find(c=>c.slot===t.slot);
-  return distance(t,object)<=visionRadius(t,c,map) && lineOfSight(t,object,map.walls||[]);
+  const c=(room.characters||[]).find(c=>c.slot===t.slot), walls=map.walls||[], radius=visionRadius(t,c,map);
+  if(!lineOfSight(t,object,walls)) return false;
+  if(distance(t,object)<=radius) return true;
+  // La nuit, ce qu'éclaire un brasero ou la torche d'un allié se voit de loin.
+  return map.lightingMode==='night' && radius>0 && isLit(object,map);
 }
 function projectMap(room,viewer) {
   const map=room?.map||{};
   if(viewer?.role==='mj'||viewer?.role==='gm') return structuredClone(map);
-  const out=pick(map,['id','name','backgroundUrl','lightingMode','fogEnabled','gridSize','snapToGrid','activeSceneId']);
+  const out=pick(map,['id','name','backgroundUrl','lightingMode','fogEnabled','activeSceneId','grid','background','start','showWalls']);
   const settings=settingsOf(room);
   if(!settings.vision) out.fogEnabled=false;
   const mine=own(room,viewer);

@@ -204,6 +204,7 @@
               <p class="menu-title">Murs et portes</p>
               <button type="button" id="map-tool-wall" data-map-tool="wall" class="menu-item map-tool-btn"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-wall"></use></svg><span>Mur<small>Bloque le passage et la vue</small></span><kbd data-shortcut="mj.0.0"></kbd></button>
               <button type="button" id="map-tool-door" data-map-tool="door" class="menu-item map-tool-btn"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-door"></use></svg><span>Porte<small>S’ouvre et se verrouille</small></span><kbd data-shortcut="mj.0.1"></kbd></button>
+              <button type="button" id="map-tool-window" data-map-tool="window" class="menu-item map-tool-btn"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-window"></use></svg><span>Fenêtre<small>Bloque le passage, pas la vue</small></span><kbd data-shortcut="mj.0.4"></kbd></button>
               <button type="button" id="map-tool-chasm" data-map-tool="chasm" class="menu-item map-tool-btn"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-chasm"></use></svg><span>Gouffre<small>Bloque le passage, pas la vue</small></span><kbd data-shortcut="mj.0.2"></kbd></button>
               <hr>
               <button type="button" id="map-tool-wall-delete" data-map-tool="wall-delete" class="menu-item map-tool-btn"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-broken"></use></svg><span>Retirer un segment</span><kbd data-shortcut="mj.0.3"></kbd></button>
@@ -273,6 +274,8 @@
             <div class="menu">
               <p class="menu-title">Scènes et passages</p>
               <button type="button" id="btn-open-scene-manager" class="menu-item"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-map"></use></svg><span>Gérer les scènes</span><kbd data-shortcut="mj.4.0"></kbd></button>
+              <button type="button" id="btn-scene-setup" class="menu-item"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-rect"></use></svg><span>Grille et départ<small>Échelle, aimantation, vue de départ</small></span></button>
+              <button type="button" id="btn-import-map" class="menu-item"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-map"></use></svg><span>Importer une carte<small>Fichier .dd2vtt ou .uvtt, avec murs et lumières</small></span></button>
               <button type="button" id="map-tool-teleport" data-map-tool="teleport" class="menu-item map-tool-btn"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-stairs"></use></svg><span>Poser un passage<small>Escalier, trappe ou portail vers une scène</small></span><kbd data-shortcut="mj.4.1"></kbd></button>
               <button type="button" id="map-tool-teleport-delete" data-map-tool="teleport-delete" class="menu-item map-tool-btn"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-eraser"></use></svg><span>Retirer un passage</span><kbd data-shortcut="mj.4.2"></kbd></button>
             </div>
@@ -283,6 +286,7 @@
               <p class="menu-title">Pions et fond de carte</p>
               <button type="button" id="btn-open-player-tokens-modal" class="menu-item"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-pawn"></use></svg><span>Placer un héros</span><kbd data-shortcut="mj.4.4"></kbd></button>
               <button type="button" id="btn-open-monster-modal" class="menu-item"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-imp"></use></svg><span>Ajouter un monstre ou un PNJ</span><kbd data-shortcut="mj.4.3"></kbd></button>
+              <button type="button" id="btn-undo" class="menu-item"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-undo"></use></svg><span>Annuler ma dernière action</span><kbd>Ctrl Z</kbd></button>
               <hr>
               <button type="button" id="btn-open-bg-modal" class="menu-item"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-map"></use></svg><span>Changer le fond de carte</span></button>
             </div>
@@ -590,6 +594,7 @@
 
   <script src="/js/shared/state-patch.js"></script>
   <script src="/js/shared/fog-mask.js"></script>
+  <script src="/js/shared/grid.js"></script>
   <script src="/js/app.js"></script>
   <script src="/js/network.js"></script>
   <script src="/js/map-vision.js"></script>
@@ -598,5 +603,6 @@
   <script src="/js/features/campaigns-ui.js"></script>
   <script src="/js/features/combat-ui.js"></script>
   <script src="/js/features/table-ui.js"></script>
+  <script src="/js/features/map-setup-ui.js"></script>
 </body>
 </html>

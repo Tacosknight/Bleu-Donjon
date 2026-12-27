@@ -136,6 +136,26 @@
     return changed;
   }
 
+  /** Grille déplacée et mise à l'échelle avec l'image : x → x × k + dx, y → y × k + dy. */
+  function rescale(tiles, k, dx, dy) {
+    const result = {};
+    const known = (x, y, w, h) => paint(result, { type: 'rect', x: x * k + dx, y: y * k + dy, w: w * k, h: h * k });
+    for (const [key, tile] of Object.entries(tiles)) {
+      const [tx, ty] = key.split(',').map(Number);
+      if (tile === FULL) { known(tx * SPAN, ty * SPAN, SPAN, SPAN); continue; }
+      const bytes = decode(tile);
+      for (let row = 0; row < SIDE; row++) {
+        let start = -1;
+        for (let column = 0; column <= SIDE; column++) {
+          const lit = column < SIDE && bytes[row * ROW_BYTES + (column >> 3)] & (128 >> (column % 8));
+          if (lit && start < 0) start = column;
+          if (!lit && start >= 0) { known(tx * SPAN + start * CELL, ty * SPAN + row * CELL, (column - start) * CELL, CELL); start = -1; }
+        }
+      }
+    }
+    return result;
+  }
+
   function isKnown(tiles, x, y) {
     if (!(x >= 0 && y >= 0 && x < MAX && y < MAX)) return false;
     const tile = tiles[`${Math.floor(x / SPAN)},${Math.floor(y / SPAN)}`];
@@ -148,5 +168,5 @@
   const isValid = tiles => Boolean(tiles) && typeof tiles === 'object' && !Array.isArray(tiles) &&
     Object.entries(tiles).every(([key, tile]) => KEY.test(key) && typeof tile === 'string' && TILE.test(tile));
 
-  return { CELL, SIDE, SPAN, MAX, ROW_BYTES, FULL, decode, paint, isKnown, isValid, normalizeArea };
+  return { CELL, SIDE, SPAN, MAX, ROW_BYTES, FULL, decode, paint, rescale, isKnown, isValid, normalizeArea };
 });

@@ -5,12 +5,26 @@ const multer = require('multer');
 const { pipeline } = require('node:stream/promises');
 const { runExclusive } = require('../security/authorization');
 const { fail } = require('../services/assetService');
+const { parseUvtt } = require('../services/uvttImport');
+const { CELL } = require('../../public/js/shared/grid');
+
+const MAP_FILE_BYTES = 96 * 1024 * 1024;
+const MAP_IMAGE = { maxBytes: 64 * 1024 * 1024, maxPixels: 120e6, maxSide: 6144 };
 
 /** Campagnes hors partie : liste, archive, corbeille. Même identité que la connexion en direct. */
 function createCampaignRouter(services, { incoming, updateCheck }) {
   const { roomManager, roomService, sessions, assetService, archives, chatLog, tools } = services;
   const router = express.Router();
-  const upload = multer({ dest: incoming, limits: { fileSize: assetService.quota + 64 * 1024 * 1024, files: 1, fields: 0, parts: 1 } }).single('file');
+  const receiver = fileSize => multer({ dest: incoming, limits: { fileSize, files: 1, fields: 0, parts: 1 } }).single('file');
+  const upload = receiver(assetService.quota + 64 * 1024 * 1024);
+  const uploadMap = receiver(MAP_FILE_BYTES);
+  /** Reçoit le fichier, le confie à `action`, puis l'efface. */
+  const withFile = async (receive, req, res, action) => {
+    await new Promise((resolve, reject) => receive(req, res, error => error ? reject(error) : resolve()));
+    if (!req.file) throw fail(400, 'Fichier manquant.');
+    try { return await action(req.file.path); }
+    finally { await fs.rm(req.file.path, { force: true }); }
+  };
 
   const handle = action => async (req, res) => {
     try {
@@ -33,7 +47,7 @@ function createCampaignRouter(services, { incoming, updateCheck }) {
   const asGM = req => member(req, room => room.access.members[req.identityId].role === 'mj', 'Action réservée au MJ.');
   const asOwner = req => member(req, room => room.access.ownerId === req.identityId, 'Action réservée au propriétaire de la campagne.');
 
-  router.use(['/campaigns', '/version'], (req, res, next) => {
+  router.use(['/campaigns', '/scenes', '/version'], (req, res, next) => {
     res.set('Cache-Control', 'private, no-store');
     req.identityId = sessions.fromRequest(req);
     if (!req.identityId) return res.status(401).json({ success: false, error: 'Authentification requise' });
@@ -59,18 +73,37 @@ function createCampaignRouter(services, { incoming, updateCheck }) {
   router.post('/campaigns/import', handle(async (req, res) => {
     const replacing = req.query.roomId !== undefined;
     if (replacing) asGM(req); // avant de recevoir le fichier
-    await new Promise((resolve, reject) => upload(req, res, error => error ? reject(error) : resolve()));
-    if (!req.file) throw fail(400, 'Fichier manquant.');
-    try {
-      return await runExclusive(services, async () => {
-        if (!replacing) { const { name, missing } = await archives.create(req.query.name, req.identityId, req.file.path); return { name, missing }; }
+    return withFile(upload, req, res, file => runExclusive(services, async () => {
+      if (!replacing) { const { name, missing } = await archives.create(req.query.name, req.identityId, file); return { name, missing }; }
+      const room = asGM(req);
+      const { result, missing } = await archives.replace(room.id, file);
+      services.live.restored(room.id, result);
+      await tools.appendHistory(room.id, { actor: room.access.members[req.identityId].name || 'MJ', action: 'room:import' });
+      return { name: room.id, missing };
+    }));
+  }));
+
+  // Carte Universal VTT : une nouvelle scène, sans toucher à celle qui est en cours.
+  router.post('/scenes/import', handle(async (req, res) => {
+    asGM(req); // avant de recevoir le fichier
+    const name = String(req.query.name || '').trim().slice(0, 80) || 'Carte importée';
+    return withFile(uploadMap, req, res, async file => {
+      const map = parseUvtt(await fs.readFile(file), { objects: req.query.objects !== '0' });
+      return runExclusive(services, async () => {
         const room = asGM(req);
-        const { result, missing } = await archives.replace(room.id, req.file.path);
-        services.live.restored(room.id, result);
-        await tools.appendHistory(room.id, { actor: room.access.members[req.identityId].name || 'MJ', action: 'room:import' });
-        return { name: room.id, missing };
+        const image = await assetService.store(room.id, req.identityId, map.image, MAP_IMAGE);
+        const scale = map.cells.w * CELL / image.width;
+        const warnings = [...map.warnings];
+        if (image.reduced) warnings.push(`Image réduite à ${image.width} × ${image.height} pixels pour rester fluide.`);
+        if (Math.abs(image.height * scale - map.cells.h * CELL) > CELL / 2) warnings.push('Les proportions de l’image ne correspondent pas à la grille annoncée : vérifiez le calage.');
+        const scene = roomManager.addImportedScene(room.id, { ...map, name, backgroundUrl: image.url, background: { x: 0, y: 0, scale },
+          lightingMode: req.query.night === '1' ? 'night' : 'day', start: null });
+        await roomManager.persist(room.id);
+        services.live.sceneAdded(room.id, scene);
+        await tools.appendHistory(room.id, { actor: room.access.members[req.identityId].name || 'MJ', action: 'scene:import' });
+        return { sceneId: scene.id, name, counts: map.counts, cells: map.cells, warnings };
       });
-    } finally { await fs.rm(req.file.path, { force: true }); }
+    });
   }));
 
   router.delete('/campaigns', handle(async req => {

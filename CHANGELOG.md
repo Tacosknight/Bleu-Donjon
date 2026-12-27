@@ -4,6 +4,30 @@ Toutes les modifications notables apportées à la plateforme Foundry Lite sont 
 
 ---
 
+## [v1.6.0] - 2026-12-27
+
+Carte prête en cinq minutes.
+
+### Ajouté
+- Import Universal VTT (`.dd2vtt`, `.uvtt`, `.df2vtt`) : image à l'échelle, murs, portes et lumières dans une nouvelle scène, sans toucher à celle en cours.
+- Grille par scène : affichage, aimantation des pions et des murs, valeur et unité d'une case, trois règles de diagonale. La vitesse suit la règle choisie.
+- Calage de la grille sur l'image en encadrant quelques cases, ou au pixel près. Murs, pions, lumières et brouillard suivent l'image.
+- Fenêtres : elles arrêtent les pions, pas le regard.
+- Lumières réglables au clic droit : portée, allumée ou éteinte, retrait.
+- Vue de départ : position et zoom à l'ouverture d'une scène. Le groupe arrive à cet endroit.
+- Annulation des trente dernières actions du MJ (`Ctrl + Z`) : pions, états, murs, lumières, zones, pièges, objets, notes, passages, PV et fiches. Une action modifiée depuis par quelqu'un d'autre n'est jamais écrasée.
+- Murs masquables aux joueurs quand l'image les montre déjà. Les portes restent visibles.
+
+### Corrigé
+- La nuit, un joueur voit les pions éclairés par une lumière lointaine s'il n'y a pas de mur entre eux. Ils restaient cachés.
+- Une carte plus grande que l'écran s'affiche en entier : le zoom descend à 15 %.
+
+### À savoir
+- L'annulation ne couvre pas le brouillard, le calage ni les réglages de scène, et s'efface au redémarrage du serveur.
+- L'import est testé avec des fichiers construits selon le format, pas encore avec des exports réels de Dungeondraft, DungeonFog ou Arkenforge.
+
+---
+
 ## [v1.5.0] - 2026-12-27
 
 Données en sécurité.

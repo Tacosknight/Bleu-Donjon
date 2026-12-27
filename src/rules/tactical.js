@@ -1,4 +1,5 @@
 'use strict';
+const { distance: measured } = require('../../public/js/shared/grid');
 
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 function distanceToSegment(p, a, b) {
@@ -65,10 +66,11 @@ function validateMove({map,token,character,x,y,spent=0,previouslySlowed=false,fr
     const [c,d]=ends(w);
     if(intersects(a,b,c,d) || distanceToSegment(b,c,d)<radius || distanceToSegment(c,a,b)<radius || distanceToSegment(d,a,b)<radius) throw new Error('Mur infranchissable.');
   }
-  if(free) return {x,y,length:distance(a,b),limit:Infinity,slowed:false,trap:null};
+  if(free) return {x,y,length:measured(a,b,map.grid?.measure),limit:Infinity,slowed:false,trap:null};
   const slowed=previouslySlowed || (map.zones||[]).some(z=>z.type==='difficult' && segmentInZone(a,b,z));
-  const length=distance(a,b), limit=speedLimit ? speed(token,character,slowed) : Infinity;
-  if(spent+length>limit+1e-6) throw new Error('Vitesse de déplacement dépassée.');
+  // Le trajet est droit, mais son coût suit la règle de mesure de la scène.
+  const length=distance(a,b), cost=measured(a,b,map.grid?.measure), limit=speedLimit ? speed(token,character,slowed) : Infinity;
+  if(spent+cost>limit+1e-6) throw new Error('Vitesse de déplacement dépassée.');
   const traps=(useTraps ? map.traps||[] : []).filter(t=>!t.triggered&&!t.disarmed && distanceToSegment(t,a,b)<=(t.r||25)+radius*0.4).map(t=>{
     const dx=b.x-a.x, dy=b.y-a.y, r=(t.r||25)+radius*0.4;
     const projection=length ? ((t.x-a.x)*dx+(t.y-a.y)*dy)/length : 0;
@@ -76,12 +78,12 @@ function validateMove({map,token,character,x,y,spent=0,previouslySlowed=false,fr
     return {trap:t, at:Math.max(0, projection-Math.sqrt(Math.max(0,r*r-perpendicular*perpendicular)))};
   }).sort((t,u)=>t.at-u.at);
   const stop=traps.length ? Math.min(length,traps[0].at) : length;
-  return {x:length ? a.x+(b.x-a.x)*stop/length : x,y:length ? a.y+(b.y-a.y)*stop/length : y,length:stop,limit,slowed,trap:traps[0]?.trap||null};
+  return {x:length ? a.x+(b.x-a.x)*stop/length : x,y:length ? a.y+(b.y-a.y)*stop/length : y,length:length ? cost*stop/length : 0,limit,slowed,trap:traps[0]?.trap||null};
 }
 function explorationPolygon(token, character, map) {
   const radius = visionRadius(token, character, map);
   if (radius <= 30) return null;
-  const walls = (map.walls || []).filter(w => w.blocksLight !== false && !w.isOpen);
+  const walls = (map.walls || []).filter(w => w.blocksLight !== false && !w.isOpen && distanceToSegment(token, ...ends(w)) <= radius);
   const angles = Array.from({ length: 64 }, (_, i) => i * Math.PI / 32);
   for (const wall of walls) for (const end of ends(wall)) {
     const angle = Math.atan2(end.y - token.y, end.x - token.x);

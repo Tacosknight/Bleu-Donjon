@@ -33,16 +33,22 @@ class AssetService {
     return task;
   }
   async uploadInternal(roomId, identityId, file) {
+    const { assetId, url } = await this.store(roomId, identityId, file?.buffer);
+    return { assetId, url };
+  }
+  /** `maxSide` : au-delà, l'image est réduite. Rend aussi ses dimensions finales. */
+  async store(roomId, identityId, buffer, { maxBytes = this.maxBytes, maxPixels = this.maxPixels, maxSide } = {}) {
     const { room } = this.authorize(roomId, identityId);
-    const buffer = file?.buffer;
     if (!Buffer.isBuffer(buffer) || !buffer.length) throw fail(400, 'Image manquante');
-    if (buffer.length > this.maxBytes) throw fail(413, 'Image trop volumineuse');
-    let output;
+    if (buffer.length > maxBytes) throw fail(413, 'Image trop volumineuse');
+    let output, info, reduced = false;
     try {
-      const image = sharp(buffer, { limitInputPixels: this.maxPixels, animated: true, failOn: 'warning' });
+      const image = sharp(buffer, { limitInputPixels: maxPixels, animated: true, failOn: 'warning' });
       const meta = await image.metadata();
-      if (!['png', 'jpeg', 'webp'].includes(meta.format) || (meta.pages || 1) !== 1 || !meta.width || !meta.height || meta.width * meta.height > this.maxPixels) throw new Error('unsupported');
-      output = await image.rotate().webp().toBuffer();
+      if (!['png', 'jpeg', 'webp'].includes(meta.format) || (meta.pages || 1) !== 1 || !meta.width || !meta.height || meta.width * meta.height > maxPixels) throw new Error('unsupported');
+      reduced = Boolean(maxSide) && Math.max(meta.width, meta.height) > maxSide;
+      const oriented = reduced ? image.rotate().resize({ width: maxSide, height: maxSide, fit: 'inside' }) : image.rotate();
+      ({ data: output, info } = await oriented.webp().toBuffer({ resolveWithObject: true }));
     } catch (_) { throw fail(400, 'Image invalide, animée ou non prise en charge'); }
     // Check again after decoding in case membership changed during the await.
     this.authorize(roomId, identityId);
@@ -55,7 +61,7 @@ class AssetService {
     assets[id] = { id, size: output.length, contentType: 'image/webp', createdAt: new Date().toISOString() };
     try { await this.roomManager.persist(roomId); }
     catch (error) { delete assets[id]; await fs.rm(target, { force: true }); throw error; }
-    return { assetId: id, url: urlFor(roomId, id) };
+    return { assetId: id, url: urlFor(roomId, id), width: info.width, height: info.height, reduced };
   }
   async get(roomId, identityId, id) {
     const { room, member } = this.authorize(roomId, identityId);
