@@ -45,7 +45,7 @@ function validateGame(input) {
   for (const scene of game.scenes) {
     if (!scene || !validId(scene.id) || ids.has(scene.id)) throw new Error('Identifiant de scène invalide ou dupliqué');
     ids.add(scene.id);
-    for (const key of ['tokens', 'walls', 'lights', 'zones', 'traps', 'teleporters', 'drawings', 'props', 'notes', 'revealedAreas']) {
+    for (const key of ['tokens', 'walls', 'lights', 'zones', 'traps', 'teleporters', 'drawings', 'props', 'notes', 'images', 'revealedAreas']) {
       if (scene[key] !== undefined && !Array.isArray(scene[key])) throw new Error('Contenu de scène invalide');
       const seen = new Set();
       for (const item of scene[key] || []) {
@@ -87,7 +87,7 @@ function duplicateScene(source, name) {
   scene.id = id();
   scene.name = name || `${scene.name || 'Scène'} (copie)`;
   const remaps = {};
-  for (const key of ['tokens', 'walls', 'lights', 'zones', 'traps', 'teleporters', 'drawings', 'props', 'notes']) {
+  for (const key of ['tokens', 'walls', 'lights', 'zones', 'traps', 'teleporters', 'drawings', 'props', 'notes', 'images']) {
     scene[key] = (scene[key] || []).filter(item => key !== 'tokens' || item.type !== 'player');
     remaps[key] = new Map();
     for (const item of scene[key]) {

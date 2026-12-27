@@ -111,11 +111,14 @@
     const current = window.vttDisplay.get();
     const text = selectField('Taille du texte', [['normal', 'Normale'], ['large', 'Grande'], ['huge', 'Très grande']]);
     const contrast = selectField('Contraste', [['auto', 'Comme cet appareil'], ['normal', 'Normal'], ['more', 'Renforcé']]);
+    const motion = selectField('Animations', [['auto', 'Comme cet appareil'], ['off', 'Coupées']]);
+    motion.control.value = current.motion;
+    motion.control.addEventListener('change', () => window.vttDisplay.set({ motion: motion.control.value }));
     text.control.value = current.text;
     contrast.control.value = current.contrast;
     text.control.addEventListener('change', () => window.vttDisplay.set({ text: text.control.value }));
     contrast.control.addEventListener('change', () => window.vttDisplay.set({ contrast: contrast.control.value }));
-    d.body.append(text.wrapper, contrast.wrapper, el('p', 'Ces réglages ne concernent que cet appareil.', 'hint'));
+    d.body.append(text.wrapper, contrast.wrapper, motion.wrapper, el('p', 'Animations coupées : météo immobile, scènes et dés sans mouvement. Ces réglages ne concernent que cet appareil.', 'hint'));
   }
   document.querySelectorAll('[data-open-display]').forEach(node => node.addEventListener('click', displayUI));
 

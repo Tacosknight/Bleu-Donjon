@@ -144,6 +144,8 @@
     ['hpBars', 'Afficher les barres de PV'],
     ['monsterHp', 'Montrer aux joueurs les PV des créatures'],
     ['severalHeroes', 'Autoriser chaque joueur à créer plusieurs héros'],
+    ['sceneAmbience', 'Lancer la musique et la lumière prévues en changeant de scène'],
+    ['moments', 'Souligner les réussites critiques et la chute d’un héros'],
     ['movementPaused', 'Suspendre les déplacements des joueurs']
   ];
   const settingsUI = () => {

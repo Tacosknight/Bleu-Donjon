@@ -47,7 +47,7 @@ let myMemberId = null;
 let amOwner = false;            // propriétaire de la campagne, et non co-MJ
 let tableMembers = [];
 // Réglages décidés par le MJ et appliqués par le serveur ; le client s'y aligne pour l'affichage.
-let campaignSettings = { speedLimit: true, traps: true, damage: true, vision: true, hpBars: true, monsterHp: true, severalHeroes: false, movementPaused: false };
+let campaignSettings = { speedLimit: true, traps: true, damage: true, vision: true, hpBars: true, monsterHp: true, severalHeroes: false, movementPaused: false, sceneAmbience: true, moments: true };
 let customConditions = [];
 
 function applyCampaignOptions(state) {
@@ -1106,7 +1106,8 @@ function triggerDiceSuspenseAnimation(dice) {
   overlaySub.textContent = '';
   overlayVal.textContent = '';
   suspenseOverlay.className = `throw is-rolling is-d${sides}`;
-  slotMachineInterval = setInterval(() => { overlayVal.textContent = Math.floor(Math.random() * sides) + 1; }, 65);
+  const moving = window.motionAllowed();
+  if (moving) slotMachineInterval = setInterval(() => { overlayVal.textContent = Math.floor(Math.random() * sides) + 1; }, 65);
 
   suspenseTimeout = setTimeout(() => {
     clearInterval(slotMachineInterval);
@@ -1120,11 +1121,11 @@ function triggerDiceSuspenseAnimation(dice) {
     } else if (dice.rolls?.length > 1) {
       overlaySub.textContent = dice.rolls.join(' + ');
     }
-    if (isD20 && natural === 20 && typeof confetti === 'function') {
+    if (isD20 && natural === 20 && moving && typeof confetti === 'function') {
       confetti({ particleCount: 140, spread: 100, startVelocity: 42, origin: { y: 0.5 }, colors: ['#1f5f8b', '#dce9ef', '#ffffff'], shapes: ['square'], disableForReducedMotion: true });
     }
     suspenseTimeout = setTimeout(() => suspenseOverlay.classList.add('hidden'), 3200);
-  }, 2000);
+  }, moving ? 2000 : 0);
 }
 
 function emitDiceRoll(formula, { visibility = window.diceVisibility?.() || 'public', label } = {}) {
@@ -1959,6 +1960,7 @@ function updateTacticalMapState(newMap) {
   if (newMap.activeSceneId) tacticalMapState.activeSceneId = newMap.activeSceneId;
   if (newMap.sceneName || newMap.name) tacticalMapState.sceneName = newMap.sceneName || newMap.name;
   if (!tacticalMapState.lightingMode) tacticalMapState.lightingMode = 'day';
+  window.renderWeather?.();
 
   const hudSceneName = document.getElementById('hud-scene-name');
   if (hudSceneName && tacticalMapState.sceneName) {
@@ -4147,11 +4149,13 @@ function refreshSceneManagerModalUI() {
       row.innerHTML = `
         ${hasBg ? `<img src="${escapeHtml(s.backgroundUrl)}" alt="">` : '<span class="row-grid"></span>'}
         <div class="row-main"><b>${escapeHtml(s.name || 'Scène sans nom')}</b><small>${isActive ? 'Scène en cours, ' : ''}${facts.join(', ')}</small></div>
+        <button type="button" data-action="mood" class="btn btn-s">Ambiance</button>
         ${isActive ? '' : `<button type="button" data-action="switch" data-scene-id="${s.id}" class="btn btn-s btn-primary">Ouvrir</button>`}
         <button type="button" data-action="pick-bg" data-scene-id="${s.id}" class="btn btn-s">${hasBg ? 'Changer le fond' : 'Ajouter un fond'}</button>
         ${hasBg ? `<button type="button" data-action="clear-bg" data-scene-id="${s.id}" class="btn btn-s">Retirer le fond</button>` : ''}
         ${!isActive && scenes.length > 1 ? `<button type="button" data-action="delete" data-scene-id="${s.id}" class="btn-icon" aria-label="Supprimer cette scène" title="Supprimer">${Icons.html('trash')}</button>` : ''}`;
 
+      row.querySelector('[data-action="mood"]').addEventListener('click', () => window.sceneMoodUI(s.id));
       const btnSwitch = row.querySelector('[data-action="switch"]');
       if (btnSwitch) {
         btnSwitch.addEventListener('click', () => {

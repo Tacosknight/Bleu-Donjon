@@ -15,6 +15,7 @@ Les utilisateurs attendent d'un VTT gratuit et léger six choses : **rejoindre p
 | **v1.10** | Second écran du MJ | Téléphone du MJ en télécommande : tour, PV, secrets, cadrage de la TV, journal | 3-6 | 46-80 |
 | **v1.11** | Sons et musiques | Bruitages en un appui, une musique en boucle, volume, sortie table ou écran | 1-2 | 47-82 |
 | **v2.0** | N'importe quel jeu simple | Fiches à champs personnalisés reliées aux dés, PNJ réutilisables | 7-12 | 54-94 |
+| **v2.1** | Immersion et musique | Listes de lecture, fondus, ambiance et météo par scène, transition, moments forts, images posées sur la carte | 4-7 | 58-101 |
 
 *Portée des preuves.* La plupart des forums et sites officiels étaient bloqués : ils n'ont été lus qu'à travers des extraits de moteur de recherche, donc leurs chiffres sont à revérifier (signalés **†**). Les pages GitHub ont été ouvertes. Aucun fil Reddit n'a été lu pour les attentes générales ou les concurrents. Les votes sont petits, non représentatifs et non comparables entre plateformes. Aucune source ne mesure l'usage réel de chaque fonction. La répartition par version est mon jugement, pas un résultat de sondage.
 
@@ -134,6 +135,21 @@ Chaque version contient au plus un gros chantier (L). Échelle d'effort, tests c
 **Prérequis.** Dés v1.3, migrations v1.5, bibliothèque et identifiants v1.9.
 **Terminé quand.** Deux jeux différents se jouent sans toucher au code ; les personnages v1.x migrent sans perte ; une bêta d'au moins trois groupes ne laisse aucun défaut bloquant.
 **État.** Développée le 27 décembre 2026. Les deux premiers critères sont vérifiés par des tests automatiques ; la bêta avec trois groupes reste à faire.
+
+### v2.1 : immersion et musique (4-7 semaines)
+**Contenu, dans cet ordre.**
+1. **Listes de lecture** : le MJ regroupe ses musiques, en boucle ou en ordre aléatoire, et passe au morceau suivant.
+2. **Fondus** : une musique s'efface pendant que la suivante monte, avec une durée réglable.
+3. **Ambiance par scène** : chaque scène peut avoir sa liste de lecture et sa lumière, lancées au changement de scène. Le MJ peut désactiver cet automatisme.
+4. **Transition de scène** : fondu au noir avec le nom du lieu, sur l'écran de table et chez les joueurs.
+5. **Météo** : pluie, neige et brume animées sur la carte, réglables par scène.
+6. **Moments forts** : effet visuel et sonore sur un coup critique ou la chute d'un héros.
+7. **Images sur la carte** : le MJ dépose une image sur la scène et elle apparaît aussitôt à cet endroit. Il la déplace, la redimensionne, la fait pivoter, la cache aux joueurs ou la supprime directement sur la carte. Sur téléphone, un bouton « Ajouter une image » fait la même chose.
+
+**Contraintes.** Tout se pilote depuis le téléphone du MJ. Chacun coupe le son et les animations sur son appareil, et le réglage système « réduire les animations » est respecté. La carte reste fluide sur téléphone. Aucun effet ne révèle un secret : créature cachée, image cachée, jet privé ou scène non montrée. Aucune musique protégée n'est livrée : le MJ ajoute ses fichiers. Les campagnes v2.0 et leurs sons continuent de fonctionner.
+**Prérequis.** Sons v1.11, onglet « Diriger » v1.10, écran de table v1.7.
+**Terminé quand.** Le MJ change de scène depuis son téléphone, et la musique, la lumière et la météo suivent sur l'écran de table sans autre action.
+**État.** Développée le 27 décembre 2026. Le critère est vérifié par un test automatique avec un téléphone, un écran de table et une joueuse simulés ; l'essai sur de vrais appareils reste à faire.
 
 ### Pourquoi deux estimations différentes circulaient
 **9-15 mois** supposait une version toutes les 4 à 8 semaines, sans interruption, avec un découpage plus court. **12-24 mois** s'inspirait de projets comparables à deux à quatre versions par an ; [PlanarAlly](https://github.com/Kruptein/PlanarAlly/releases) en a livré trois principales par an de 2023 à 2025. La somme présente donne 12-21 mois de travail ; avec 25 % d'interruptions, **15-26 mois, soit environ avril 2028 à mars 2029 en partant de janvier 2027**. La v1.10, ajoutée après coup, compte pour 3-6 semaines, la v1.11 pour 1-2, et l'appairage avancé en v1.9 pour une. L'historique du dépôt (v1.0 en deux jours, v1.1 après 25 jours, puis 46 jours sans commit) ne permet pas de mieux calibrer. Mesurez le temps réel de la v1.2, puis corrigez toutes les durées par ce rapport. En cas de retard, reportez dans l'ordre : Docker, annulation, déclencheurs, écran TV. Ne coupez ni la v1.4 ni la v1.5.
@@ -357,9 +373,9 @@ Le contrat de Foundry consulté ([copie de la version 11](https://github.com/amu
 | Thème clair, personnalisation | Faible | Absent | S-M | Après |
 | Interface anglaise | Moyenne | Absent | M-L | Après |
 | Traduction du contenu | Moyenne | Absent | M | Après |
-| Musique, ambiances et effets sonores | Forte à faible selon la source | Absent, carillon de tour présent | M | v1.11 ; listes de lecture et fondus : Après |
+| Musique, ambiances et effets sonores | Forte à faible selon la source | Absent, carillon de tour présent | M | v1.11 ; listes de lecture et fondus : v2.1 |
 | Pont Kenku FM | Faible | Absent | S | Après, facultatif |
-| Météo, transitions et effets visuels | Moyenne | Absent | M | Après, facultatif |
+| Météo, transitions et effets visuels | Moyenne | Absent | M | v2.1 |
 | Animations de sorts | Moyenne | Absent | M-L | Après, facultatif |
 | Alertes de tour, jeu asynchrone | Faible | Carillon seulement | S-M | Après |
 | API, webhooks, extensions | Moyenne | Absent | XL | Après : cœur stable d'abord |
@@ -375,7 +391,7 @@ Le contrat de Foundry consulté ([copie de la version 11](https://github.com/amu
 
 ## Après la v2.0, laissez l'usage choisir
 
-Le meilleur ordre de départ serait tables aléatoires, sélection multiple, listes de lecture et fondus, dés 3D facultatifs, puis interface anglaise. Le SRD vient ensuite, avec l'attribution exacte demandée par Wizards († [SRD 5.2.1](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf)). Les systèmes déclaratifs et l'API demandent chacun un cycle propre.
+Le meilleur ordre de départ serait tables aléatoires, sélection multiple, dés 3D facultatifs, puis interface anglaise. Le SRD vient ensuite, avec l'attribution exacte demandée par Wizards († [SRD 5.2.1](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf)). Les systèmes déclaratifs et l'API demandent chacun un cycle propre.
 
 ## Conclusion
 

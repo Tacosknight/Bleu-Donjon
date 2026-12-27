@@ -9,7 +9,7 @@ const { version } = require('../../package.json');
 const { MAX_GAME_BYTES } = require('./campaignTools');
 const { assetIds, mapUrls } = require('./imageUrls');
 const { urlFor, validId, fail } = require('./assetService');
-const { MAX_SOUNDS, MAX_SOUND_BYTES } = require('./soundService');
+const { MAX_SOUNDS, MAX_SOUND_BYTES, importPlaylists } = require('./soundService');
 
 const ARCHIVE_VERSION = 2; // 1 : ancien export JSON, sans images
 const MAX_MANIFEST = 2 * MAX_GAME_BYTES;
@@ -82,8 +82,8 @@ class ArchiveService {
     for (const page of game.journal?.pages || []) { page.rights.members = {}; delete page.authorId; }
     for (const scene of game.scenes) for (const token of scene.tokens || []) if (token.visibleTo) token.visibleTo = [];
     const { list, ...settings } = this.sounds.of(room);
-    const sounds = { ...settings, list: list.map(({ id, name, kind }) => ({ id, name, kind })) };
-    return this.pack({ name: room.id, game, ...(list.length && { sounds }) }, id => Object.hasOwn(room.assets || {}, id) && this.assetService.fileOf(id),
+    const sounds = { ...settings, list: list.map(({ id, name, kind, duration }) => ({ id, name, kind, duration })) };
+    return this.pack({ name: room.id, game, ...((list.length || settings.playlists.length) && { sounds }) }, id => Object.hasOwn(room.assets || {}, id) && this.assetService.fileOf(id),
       list.map(sound => ({ file: this.sounds.fileOf(sound), name: `sons/${sound.id}.${sound.format}` })));
   }
 
@@ -116,18 +116,23 @@ class ArchiveService {
   /** Sons de l'archive ajoutés à ceux de la campagne. `added` retient les fichiers écrits, à effacer en cas d'échec. */
   async readSounds(room, archive, added, reserved) {
     const { data, zip } = archive, entries = Array.isArray(data.sounds?.list) ? data.sounds.list : [];
-    if (!entries.length) return { missing: 0 };
+    const playlists = Array.isArray(data.sounds?.playlists) ? data.sounds.playlists : [];
+    if (!entries.length && !playlists.length) return { missing: 0 };
     const current = this.sounds.of(room);
     if (current.list.length + entries.length > MAX_SOUNDS) throw fail(400, `${MAX_SOUNDS} sons maximum par campagne.`);
     let missing = 0;
+    const ids = new Map(); // identifiant dans l'archive → dans cette campagne
     for (const item of entries) {
-      if (current.list.some(sound => sound.id === item?.id)) continue; // déjà dans cette campagne
+      if (current.list.some(sound => sound.id === item?.id)) { ids.set(item.id, item.id); continue; } // déjà dans cette campagne
       if (!archive.sounds.has(item?.id)) { missing++; continue; }
       const sound = await this.sounds.store(room, await readEntry(zip, archive.sounds.get(item.id), MAX_SOUND_BYTES), item, reserved);
+      ids.set(item.id, sound.id);
       added.push(sound);
       reserved += sound.size;
     }
-    return { missing, sounds: { ...current, list: [...current.list, ...added] } };
+    const list = [...current.list, ...added];
+    // Les scènes désignent leur liste de lecture par son identifiant : il est conservé.
+    return { missing, sounds: { ...current, list, playlists: importPlaylists(current.playlists, playlists, ids, list) } };
   }
 
   async applyTo(room, identityId, file, options = {}) {

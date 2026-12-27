@@ -590,6 +590,8 @@ function frameNewScene() {
 }
 
 socket.on('scene:switched', ({ scene, scenes, activeSceneId, transportedTokens }) => {
+  // D'abord : le fondu part de la scène qu'on quitte.
+  if (scene) window.sceneTransition(scene);
   if (scene) {
     updateTacticalMapState(scene);
     tacticalMapState.activeSceneId = activeSceneId || scene.id;
@@ -831,6 +833,9 @@ function replaceCampaignState(state, { resetView = false } = {}) {
     investigationState = state.investigation;
     refreshInvestigationBoardUI();
   }
+  window.renderScenes();
+  window.mapImages.refresh();
+  window.noticeFalls();
 }
 socket.on('room:restored', state => replaceCampaignState(state, { resetView: true }));
 socket.on('campaign:settings_updated', ({ settings }) => { applyCampaignOptions({ settings }); requestMapRender(); });

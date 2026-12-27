@@ -8,6 +8,8 @@ const { assertUnchanged } = require('../rules/conflicts');
 const { isUserMJ, ownHero } = require('./context');
 const { heroAt, heroOfToken } = require('../rules/party');
 const { entered } = require('../rules/triggers');
+const { addImage, updateImage, removeImage } = require('../rules/sceneImages');
+const { changeMood, sceneSummary } = require('../rules/scene');
 const movements = new WeakMap();
 const operations = new WeakMap();
 
@@ -34,16 +36,7 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
         scene: res.scene,
         transportedTokens: res.transportedTokens,
         viaTeleporter: res.teleporter,
-        scenes: room.scenes.map((s) => ({
-          id: s.id,
-          name: s.name,
-          backgroundUrl: s.backgroundUrl,
-          lightingMode: s.lightingMode,
-          fogEnabled: s.fogEnabled,
-          tokenCount: (s.tokens || []).length,
-          wallCount: (s.walls || []).length,
-          teleporterCount: (s.teleporters || []).length
-        }))
+        scenes: room.scenes.map(sceneSummary)
       });
 
       io.to(roomId).emit('chat:broadcast', {
@@ -1485,16 +1478,7 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
       io.to(roomId).emit('scene:created', {
         scene: newScene,
         activeSceneId: room.activeSceneId,
-        scenes: room.scenes.map((s) => ({
-          id: s.id,
-          name: s.name,
-          backgroundUrl: s.backgroundUrl,
-          lightingMode: s.lightingMode,
-          fogEnabled: s.fogEnabled,
-          tokenCount: (s.tokens || []).length,
-          wallCount: (s.walls || []).length,
-          teleporterCount: (s.teleporters || []).length
-        }))
+        scenes: room.scenes.map(sceneSummary)
       });
 
       io.to(roomId).emit('chat:broadcast', {
@@ -1536,16 +1520,7 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
         activeSceneId: res.activeSceneId,
         scene: res.scene,
         transportedTokens: res.transportedTokens,
-        scenes: room.scenes.map((s) => ({
-          id: s.id,
-          name: s.name,
-          backgroundUrl: s.backgroundUrl,
-          lightingMode: s.lightingMode,
-          fogEnabled: s.fogEnabled,
-          tokenCount: (s.tokens || []).length,
-          wallCount: (s.walls || []).length,
-          teleporterCount: (s.teleporters || []).length
-        }))
+        scenes: room.scenes.map(sceneSummary)
       });
 
       io.to(roomId).emit('chat:broadcast', {
@@ -1567,6 +1542,29 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
     }
   });
 
+  /** Commande réservée au MJ, dont l'effet passe par la synchronisation d'état. */
+  const byMaster = (event, action) => socket.on(event, (data, callback) => {
+    try {
+      const { roomId } = socket.data;
+      if (!isUserMJ(socket, roomId)) throw new Error('Action réservée au Maître du Jeu.');
+      const result = action(roomManager.getRoom(roomId), data || {});
+      roomManager.triggerAutoSave(roomId);
+      callback?.({ success: true, ...result });
+    } catch (error) { callback?.({ success: false, error: error.message }); }
+  });
+  byMaster('scene:set_mood', (room, { sceneId, ambience, weather }) => {
+    const scene = room.scenes.find(s => s.id === sceneId);
+    if (!scene) throw new Error('Scène introuvable.');
+    const { music } = ambience || {};
+    if (music && !['keep', 'silence'].includes(music) && !room.sounds?.playlists?.some(p => p.id === music)) throw new Error('Liste de lecture introuvable.');
+    changeMood(scene, { ambience, weather });
+  });
+  // Images posées sur la scène en cours. La table les reçoit par la synchronisation d'état.
+  byMaster('image:add', (room, { image }) => ({ imageId: addImage(room, image || {}).id }));
+  byMaster('image:update', (room, { imageId, fields }) => { updateImage(room, imageId, fields); });
+  byMaster('image:remove', (room, { imageId }) => { removeImage(room, imageId); });
+  byMaster('scene:play_ambience', room => roomManager.enterScene(room, true));
+
   /**
    * Mise à jour des réglages d'une scène (scene:update) - Réservé au MJ
    */
@@ -1585,16 +1583,7 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
       io.to(roomId).emit('scene:updated', {
         scene: updatedScene,
         activeSceneId: room.activeSceneId,
-        scenes: room.scenes.map((s) => ({
-          id: s.id,
-          name: s.name,
-          backgroundUrl: s.backgroundUrl,
-          lightingMode: s.lightingMode,
-          fogEnabled: s.fogEnabled,
-          tokenCount: (s.tokens || []).length,
-          wallCount: (s.walls || []).length,
-          teleporterCount: (s.teleporters || []).length
-        }))
+        scenes: room.scenes.map(sceneSummary)
       });
 
       // Si c'est la scène active qui a été modifiée, re-synchroniser les clients
@@ -1631,16 +1620,7 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
       io.to(roomId).emit('scene:deleted', {
         deletedSceneId: res.deletedSceneId,
         newActiveScene: res.newActiveScene,
-        scenes: room.scenes.map((s) => ({
-          id: s.id,
-          name: s.name,
-          backgroundUrl: s.backgroundUrl,
-          lightingMode: s.lightingMode,
-          fogEnabled: s.fogEnabled,
-          tokenCount: (s.tokens || []).length,
-          wallCount: (s.walls || []).length,
-          teleporterCount: (s.teleporters || []).length
-        }))
+        scenes: room.scenes.map(sceneSummary)
       });
 
       if (res.newActiveScene) {

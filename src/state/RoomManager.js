@@ -9,10 +9,11 @@ const SheetRules = require('../../public/js/shared/sheet-rules');
 const { isMemberId } = require('../rules/members');
 const { turnMethods } = require('./turns');
 const { normalizeFog, paint } = require('../rules/fog');
-const { DEFAULT_BACKGROUND, DEFAULT_GRID, normalizeScene } = require('../rules/scene');
+const { DEFAULT_BACKGROUND, DEFAULT_GRID, normalizeScene, readMood, sceneSummary } = require('../rules/scene');
 const { MAX_HEROES, heroAt, heroOfToken, nextSlot, repairSlots, stableIds } = require('../rules/party');
 const HeroTraits = require('../../public/js/shared/hero-traits');
 const { sceneMethods, buildWall, buildLight, landing } = require('./sceneSetup');
+const { settingsOf } = require('../rules/settings');
 
 const ROOMS_FILE_PATH = path.join(__dirname, '../../data/rooms.json');
 const DEFAULT_DEBOUNCE_DELAY_MS = 1000;
@@ -567,16 +568,7 @@ class RoomManager {
     const mapState = { ...room.map };
     mapState.activeSceneId = room.activeSceneId;
     if (!Array.isArray(mapState.teleporters)) mapState.teleporters = [];
-    mapState.scenes = (room.scenes || []).map((s) => ({
-      id: s.id,
-      name: s.name,
-      backgroundUrl: s.backgroundUrl,
-      lightingMode: s.lightingMode,
-      fogEnabled: s.fogEnabled,
-      tokenCount: (s.tokens || []).length,
-      wallCount: (s.walls || []).length,
-      teleporterCount: (s.teleporters || []).length
-    }));
+    mapState.scenes = (room.scenes || []).map(sceneSummary);
     return mapState;
   }
 
@@ -1462,16 +1454,7 @@ class RoomManager {
     const room = this.getRoom(roomId);
     return {
       activeSceneId: room.activeSceneId,
-      scenes: (room.scenes || []).map((s) => ({
-        id: s.id,
-        name: s.name,
-        backgroundUrl: s.backgroundUrl,
-        lightingMode: s.lightingMode,
-        fogEnabled: s.fogEnabled,
-        tokenCount: (s.tokens || []).length,
-        wallCount: (s.walls || []).length,
-        teleporterCount: (s.teleporters || []).length
-      }))
+      scenes: (room.scenes || []).map(sceneSummary)
     };
   }
 
@@ -1540,8 +1523,10 @@ class RoomManager {
       targetScene.tokens.push(...playerTokens);
     }
 
+    const arriving = room.activeSceneId !== targetScene.id;
     room.activeSceneId = targetScene.id;
     room.map = targetScene;
+    if (arriving) this.enterScene(room);
     room.updatedAt = new Date().toISOString();
     this.triggerAutoSave(roomId);
 
@@ -1550,6 +1535,18 @@ class RoomManager {
       scene: targetScene,
       transportedTokens
     };
+  }
+
+  /** Lumière et musique prévues pour la scène en cours. `asked` : le MJ les demande, même si l'automatisme est coupé. */
+  enterScene(room, asked = false) {
+    if (!asked && !settingsOf(room).sceneAmbience) return;
+    const { music, light } = readMood('ambience', room.map.ambience);
+    if (light !== 'keep') room.map.lightingMode = light;
+    this.onSceneEntered?.(room, music);
+  }
+  /** Une liste de lecture supprimée ne reste prévue dans aucune scène. */
+  forgetPlaylist(room, id) {
+    for (const scene of room.scenes || []) if (scene.ambience?.music === id) scene.ambience.music = 'keep';
   }
 
   /**
@@ -1594,6 +1591,7 @@ class RoomManager {
       newActiveScene = room.scenes[0];
       room.activeSceneId = newActiveScene.id;
       room.map = newActiveScene;
+      this.enterScene(room);
     }
 
     room.updatedAt = new Date().toISOString();

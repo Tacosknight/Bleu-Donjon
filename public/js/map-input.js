@@ -344,6 +344,7 @@ function pressMap(e) {
 
     // Outil Sélection / Déplacement de pions et Interaction avec les Portes
     if (mapActiveTool === 'select') {
+      if (window.mapImages.pressHandle(worldX, worldY)) return;
       const clickedToken = tokenAt(worldX, worldY);
 
       if (clickedToken) {
@@ -428,6 +429,7 @@ function pressMap(e) {
         }
         return;
       }
+      window.mapImages.press(worldX, worldY);
     }
 
     // Outils Révélation du Brouillard (MJ uniquement)
@@ -480,6 +482,7 @@ function moveMap(e) {
   }
 
   // 1c. Déplacement d'un objet interactif en cours (MJ)
+  if (window.mapImages.move(worldX, worldY)) return;
   if (draggedProp && CURRENT_ROLE === 'mj') {
     draggedProp.x = Math.round(worldX - dragPropOffset.x);
     draggedProp.y = Math.round(worldY - dragPropOffset.y);
@@ -783,6 +786,8 @@ function releaseMap() {
     requestMapRender();
   }
 
+  window.mapImages.release();
+
   // Fin du déplacement d'un objet interactif par le MJ
   if (draggedProp) {
     const movedDist = Math.hypot(draggedProp.x - dragPropInitialPos.x, draggedProp.y - dragPropInitialPos.y);
@@ -949,6 +954,7 @@ function releaseMap() {
 /** Abandonne le geste en cours sans rien envoyer : second doigt posé, ou geste repris par le système. */
 function cancelMapGesture() {
   isMapPanning = false;
+  window.mapImages.cancel();
   if (draggedToken) {
     Object.assign(draggedToken, dragTokenInitialPos);
     socket.emit('map:drag_token', { tokenId: draggedToken.id, end: true });
@@ -1032,9 +1038,10 @@ function beginTouchDrag() {
   const { x, y } = screenToWorld(start.clientX, start.clientY);
   let grabs = isTracingTool(mapActiveTool);
   if (mapActiveTool === 'select' && !isSpectator()) {
+    if (window.mapImages.handleAt(x, y)) return pressMap(start);
     const token = tokenAt(x, y);
     // Mon pion bloqué : l'appui dit pourquoi, au lieu de déplacer la vue
-    grabs = token ? canUserMoveToken(token) || isMyPlayerToken(token) : CURRENT_ROLE === 'mj' && Boolean(findPropAtPoint(x, y, Math.max(12, touchReach / 2)));
+    grabs = token ? canUserMoveToken(token) || isMyPlayerToken(token) : CURRENT_ROLE === 'mj' && (Boolean(findPropAtPoint(x, y, Math.max(12, touchReach / 2))) || window.mapImages.selectedAt(x, y));
   }
   if (grabs) return pressMap(start);
   isMapPanning = true;
@@ -1059,7 +1066,7 @@ function touchMove(e) {
     if (Math.hypot(e.clientX - touchStart.clientX, e.clientY - touchStart.clientY) < TOUCH_SLOP) return;
     beginTouchDrag();
   }
-  if (isMapPanning || draggedToken || draggedProp || isTracingTool(mapActiveTool)) moveMap(fingerAt(e));
+  if (isMapPanning || draggedToken || draggedProp || window.mapImages.busy() || isTracingTool(mapActiveTool)) moveMap(fingerAt(e));
 }
 
 function touchUp(e) {

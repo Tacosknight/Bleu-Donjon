@@ -238,23 +238,31 @@
   previous.setAttribute('aria-label', 'Revenir au combattant précédent');
   const scroll = el('div', null, 'lead-scroll');
   const more = el('div', null, 'lead-more'), thumb = el('div', null, 'lead-thumb');
-  // Les sons remplacent la liste des combattants ; « Tour suivant » reste sous le pouce.
-  const board = window.soundBoard();
-  board.classList.add('hidden');
-  const soundTab = big('Sons', () => {
-    const open = board.classList.toggle('hidden') === false;
+  // Les scènes et les sons remplacent la liste des combattants ; « Tour suivant » reste sous le pouce.
+  const boards = [['Scènes', window.sceneBoard()], ['Sons', window.soundBoard()]].map(([name, board]) => {
+    board.classList.add('hidden');
+    const tab = big(name, () => show(board));
+    tab.setAttribute('aria-pressed', 'false');
+    return { board, tab };
+  });
+  function show(asked) {
+    const open = asked.classList.contains('hidden');
+    for (const { board, tab } of boards) {
+      const on = open && board === asked;
+      board.classList.toggle('hidden', !on);
+      tab.setAttribute('aria-pressed', String(on));
+      if (on) board.refresh();
+    }
     list.classList.toggle('hidden', open);
     keep.classList.toggle('hidden', open || !secrets.linked);
-    soundTab.setAttribute('aria-pressed', String(open));
     scroll.scrollTop = 0;
-  });
-  soundTab.setAttribute('aria-pressed', 'false');
-  more.append(soundTab, big('Notes', notesUI), big('Écran', () => window.screenUI()), big('Journal', () => switchView('journal')));
+  }
+  more.append(...boards.map(({ tab }) => tab), big('Notes', notesUI), big('Écran', () => window.screenUI()), big('Journal', () => switchView('journal')));
   more.lastChild.addEventListener('click', () => window.showTable(false));
   thumb.append(previous, pause, next, start);
   const foot = el('div', null, 'lead-foot');
   foot.append(more, thumb);
-  scroll.append(list, board, keep);
+  scroll.append(list, ...boards.map(({ board }) => board), keep);
   panel.append(title, secret, scroll, foot);
   window.renderLead();
 })();

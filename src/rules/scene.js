@@ -4,6 +4,7 @@ const { MEASURES, DEFAULT_GRID } = require('../../public/js/shared/grid');
 const { rescale } = require('../../public/js/shared/fog-mask');
 const { normalizeFog } = require('./fog');
 const { normalizeTriggers } = require('./triggers');
+const { readImages } = require('./sceneImages');
 
 const DEFAULT_BACKGROUND = Object.freeze({ x: 0, y: 0, scale: 1 }); // pixels du monde par pixel d'image
 const within = (value, min, max) => typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
@@ -37,6 +38,34 @@ function changeFrame(kind, current, input) {
 }
 const isStart = start => within(start?.x, 0, 16000) && within(start?.y, 0, 16000) && within(start?.zoom, 0.05, 10);
 
+// Ambiance lancée à l'arrivée dans la scène, et météo affichée tant qu'on y reste.
+const LIGHTS = ['keep', 'day', 'night'], WEATHERS = ['none', 'rain', 'snow', 'mist'];
+const isMusic = value => typeof value === 'string' && /^[\w-]{1,64}$/.test(value); // 'keep', 'silence' ou une liste de lecture
+const MOOD = {
+  ambience: { music: isMusic, light: value => LIGHTS.includes(value) },
+  weather: { kind: value => WEATHERS.includes(value), strength: value => [1, 2, 3].includes(value) }
+};
+const MOOD_DEFAULTS = { ambience: { music: 'keep', light: 'keep' }, weather: { kind: 'none', strength: 2 } };
+const readMood = (kind, input) => Object.fromEntries(Object.entries(MOOD[kind]).map(([key, valid]) => [key, valid(input?.[key]) ? input[key] : MOOD_DEFAULTS[kind][key]]));
+function changeMood(scene, changes) {
+  const next = {};
+  for (const kind of Object.keys(MOOD)) {
+    if (changes[kind] === undefined) continue;
+    next[kind] = readMood(kind, scene[kind]);
+    for (const [key, value] of Object.entries(changes[kind] || {})) {
+      if (!Object.hasOwn(MOOD[kind], key) || !MOOD[kind][key](value)) throw new Error('Ambiance de scène invalide.');
+      next[kind][key] = value;
+    }
+  }
+  return Object.assign(scene, next);
+}
+/** Une scène dans la liste du MJ. */
+const sceneSummary = scene => ({
+  id: scene.id, name: scene.name, backgroundUrl: scene.backgroundUrl, lightingMode: scene.lightingMode, fogEnabled: scene.fogEnabled,
+  tokenCount: (scene.tokens || []).length, wallCount: (scene.walls || []).length, teleporterCount: (scene.teleporters || []).length,
+  ambience: readMood('ambience', scene.ambience), weather: readMood('weather', scene.weather)
+});
+
 /** Garantit brouillard et cadre, quelle que soit la version qui a enregistré la scène. */
 function normalizeScene(scene) {
   normalizeFog(scene);
@@ -45,6 +74,9 @@ function normalizeScene(scene) {
   scene.background = readFrame('background', scene.background);
   scene.start = isStart(scene.start) ? { x: scene.start.x, y: scene.start.y, zoom: scene.start.zoom } : null;
   scene.showWalls = scene.showWalls !== false;
+  scene.images = readImages(scene.images);
+  scene.ambience = readMood('ambience', scene.ambience);
+  scene.weather = readMood('weather', scene.weather);
   // Champs d'avant la v1.6, enregistrés mais jamais utilisés.
   delete scene.gridSize;
   delete scene.snapToGrid;
@@ -57,7 +89,8 @@ function moveWithBackground(scene, from, to, portals = []) {
   const x = value => Math.round((value - from.x) * k + to.x);
   const y = value => Math.round((value - from.y) * k + to.y);
   const move = item => { if (Number.isFinite(item?.x) && Number.isFinite(item?.y)) { item.x = x(item.x); item.y = y(item.y); } };
-  for (const key of ['tokens', 'lights', 'traps', 'teleporters', 'props', 'notes']) (scene[key] || []).forEach(move);
+  for (const key of ['tokens', 'lights', 'traps', 'teleporters', 'props', 'notes', 'images']) (scene[key] || []).forEach(move);
+  for (const image of scene.images || []) for (const side of ['w', 'h']) image[side] = Math.max(10, Math.round(image[side] * k));
   for (const wall of scene.walls || []) Object.assign(wall, { x1: x(wall.x1), y1: y(wall.y1), x2: x(wall.x2), y2: y(wall.y2) });
   for (const zone of scene.zones || []) {
     move(zone);
@@ -73,4 +106,4 @@ function moveWithBackground(scene, from, to, portals = []) {
   scene.fog = { tiles: rescale(scene.fog.tiles, k, to.x - from.x * k, to.y - from.y * k) };
 }
 
-module.exports = { DEFAULT_BACKGROUND, DEFAULT_GRID, normalizeScene, changeFrame, isStart, moveWithBackground };
+module.exports = { DEFAULT_BACKGROUND, DEFAULT_GRID, normalizeScene, readMood, changeMood, sceneSummary, changeFrame, isStart, moveWithBackground };

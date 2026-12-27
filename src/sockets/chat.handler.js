@@ -141,6 +141,8 @@ function registerChatHandlers(io, socket, { roomManager, roomService, chatLog })
         const targetStr = target ? ` pour ${target.name || `Slot ${target.slot}`}` : '';
         console.log(`[Dice Roll] [${isMJ ? 'MJ' : 'Joueur'}] ${cleanSender} a lancé ${rollResult.formula}${targetStr} -> Total: ${rollResult.total}`);
         io.to(roomId).emit('dice:result', dicePayload);
+        // Un jet privé ou caché ne déclenche rien, même chez son auteur.
+        if (natural === 20 && roomManager.getSettings(roomId).moments) io.to(roomId).emit('table:moment', { kind: 'critical', who: cleanSender });
       } else {
         // Jet privé : lanceur et MJ. Jet caché : MJ seul ; le lanceur sait seulement que le jet a eu lieu.
         const masters = gameMasters(roomId);
