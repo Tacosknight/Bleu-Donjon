@@ -199,6 +199,13 @@ Aller à : [Fonctionnalités](#fonctionnalités) · [Raccourcis clavier](#raccou
 - **Choisir :** lien « English » en bas de l'accueil, ou bouton « Aa », « Langue ». La page se recharge. Le choix vaut pour cet appareil seulement.
 - **Table mixte :** chacun lit les menus, erreurs et annonces du jeu dans sa langue. Les messages et les noms écrits par la table ne changent pas.
 
+### 26. Contenu 5E
+- **Ouvrir :** menu Campagne, « Contenu 5E » (sur téléphone : Diriger). Les joueurs ont « Sorts et objets 5E » dans l'onglet Équipe, sans les créatures.
+- **Chercher :** par nom français ou anglais, puis avec les deux filtres.
+- **Poser une créature :** choisissez un nombre, puis « Poser sur la carte ». Les pions arrivent au centre de la vue, chacun avec ses points de vie. « Ajouter aux PNJ » la garde pour plus tard.
+- **Jouer la créature :** « Ouvrir la fiche ». Chaque attaque a deux lignes à lancer, le toucher et les dégâts. Tout se modifie ; la créature d'origine reste intacte dans « Contenu 5E ».
+- **Donner un sort ou un objet :** le MJ choisit le héros, un joueur l'ajoute au sien. Le jet du sort est son premier jet chiffré : ajustez-le pour un niveau supérieur.
+
 ## Raccourcis clavier
 | Raccourci | Rôle | Action |
 | :--- | :--- | :--- |

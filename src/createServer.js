@@ -24,6 +24,7 @@ const { LibraryService } = require('./services/libraryService');
 const { ImageCleaner } = require('./services/imageCleaner');
 const { SoundService } = require('./services/soundService');
 const { createSoundRouter } = require('./routes/soundRoutes');
+const { createSrdRouter } = require('./routes/srdRoutes');
 const { CastImages } = require('./services/castImages');
 const { LockService } = require('./services/lockService');
 const { ShownImages } = require('./services/shownImages');
@@ -76,6 +77,7 @@ async function createServer({ dataDirectory, allowedOrigins = ['http://localhost
   app.use('/api/session', createSessionRouter(services));
   app.use('/api/library', createLibraryRouter(services, { incoming }));
   app.use('/api/sounds', createSoundRouter(services, { incoming }));
+  app.use('/api/srd', createSrdRouter());
   app.use('/api', createCampaignRouter(services, { incoming, updateCheck: createUpdateCheck({ enabled: updateCheck }) }));
   app.use('/api', createUploadRouter(services));
   app.get('/api/health', (_req, res) => res.set('Cache-Control', 'no-store').json({ status: 'ok', instance: instanceId }));

@@ -304,6 +304,17 @@ const sheetMethods = {
     this._touch(room);
     return known || npc;
   },
+  /** Ajoute un PNJ déjà rempli, ou rend celui du même nom et du même modèle. */
+  recruitNpc(roomId, ready) {
+    const room = this.getRoom(roomId), sheets = this._sheets(room);
+    const known = sheets.npcs.find(npc => npc.templateId === ready.templateId && npc.name === ready.name);
+    if (known) return { npc: known, known: true };
+    if (sheets.npcs.length >= MAX_NPCS) throw new Error(`${MAX_NPCS} PNJ maximum par campagne.`);
+    const npc = normalizeNpc({ ...ready, id: `npc_${randomUUID()}` }, sheets.templates);
+    sheets.npcs.push(npc);
+    this._touch(room);
+    return { npc, known: false };
+  },
   duplicateNpc(roomId, npcId) {
     const room = this.getRoom(roomId), { actor } = this.findActor(room, { npcId }), sheets = this._sheets(room);
     if (sheets.npcs.length >= MAX_NPCS) throw new Error(`${MAX_NPCS} PNJ maximum par campagne.`);
@@ -318,11 +329,14 @@ const sheetMethods = {
     room.sheets.npcs = room.sheets.npcs.filter(npc => npc.id !== npcId);
     this._touch(room);
   },
+  checkPlace({ x, y, count }) {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) throw new Error('Position invalide.');
+    integer(count, 'Nombre de pions', 1, 20);
+  },
   /** Pose un ou plusieurs pions. Chacun garde ses propres PV ; la fiche reste commune. */
   placeNpc(roomId, npcId, { x, y, count = 1 }) {
     const room = this.getRoom(roomId), { actor } = this.findActor(room, { npcId });
-    if (!Number.isFinite(x) || !Number.isFinite(y)) throw new Error('Position invalide.');
-    integer(count, 'Nombre de pions', 1, 20);
+    this.checkPlace({ x, y, count });
     const token = this.addToken(roomId, { name: actor.name, imageUrl: actor.portraitUrl, icon: actor.icon || '👤', color: actor.color, size: actor.size, x, y,
       hp: actor.hp ?? 0, maxHp: actor.maxHp ?? 0, initiativeMod: Rules.amount(templateFor(room, actor), actor, 'initiative') ?? Math.floor(((actor.attributes.dexterite ?? 10) - 10) / 2) });
     token.npcId = actor.id;

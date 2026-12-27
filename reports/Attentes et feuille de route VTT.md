@@ -20,6 +20,7 @@ Les utilisateurs attendent d'un VTT gratuit et léger six choses : **rejoindre p
 | **v2.3** | Sorts composables et crochetage | Sorts en briques visés sur la carte, pions qui réagissent, serrures à crocheter | 3-5 | 63-110 |
 | **v2.4** | Tables aléatoires et groupes de pions | Tirage secret puis machine à sous pour toute la table, actions sur plusieurs pions, copie entre scènes | 2-3 | 65-113 |
 | **v2.5** | Interface anglaise | Français ou anglais au choix de chaque appareil, y compris à une même table | 1-2 | 66-115 |
+| **v2.6** | Contenu 5E | Créatures, sorts et objets du SRD 5.2.1 en français et en anglais, prêts à poser ou à donner | 2-3 | 68-118 |
 
 *Portée des preuves.* La plupart des forums et sites officiels étaient bloqués : ils n'ont été lus qu'à travers des extraits de moteur de recherche, donc leurs chiffres sont à revérifier (signalés **†**). Les pages GitHub ont été ouvertes. Aucun fil Reddit n'a été lu pour les attentes générales ou les concurrents. Les votes sont petits, non représentatifs et non comparables entre plateformes. Aucune source ne mesure l'usage réel de chaque fonction. La répartition par version est mon jugement, pas un résultat de sondage.
 
@@ -198,6 +199,13 @@ Chaque version contient au plus un gros chantier (L). Échelle d'effort, tests c
 **Prérequis.** Identifiants indépendants du français (v1.9).
 **Terminé quand.** Un MJ anglophone et une joueuse francophone jouent à la même table, chacun dans sa langue.
 **État.** Livré en v2.5.0.
+
+### v2.6 : contenu 5E (2-3 semaines)
+**Contenu.** Créatures, sorts, équipement et objets magiques du SRD 5.2.1, dans les deux langues ; modèle de fiche « Créature 5E » aux jets reliés ; pose directe sur la carte ; don à un héros.
+**Contraintes.** Attribution exacte demandée par la licence. Aucune règle appliquée d'office. Fonctionne hors ligne.
+**Prérequis.** Fiches et PNJ (v2.0), deux langues (v2.5).
+**Terminé quand.** Un MJ cherche une créature, en pose trois et lance une attaque sans rien saisir.
+**État.** Livré en v2.6.0.
 
 ### Pourquoi deux estimations différentes circulaient
 **9-15 mois** supposait une version toutes les 4 à 8 semaines, sans interruption, avec un découpage plus court. **12-24 mois** s'inspirait de projets comparables à deux à quatre versions par an ; [PlanarAlly](https://github.com/Kruptein/PlanarAlly/releases) en a livré trois principales par an de 2023 à 2025. La somme présente donne 12-21 mois de travail ; avec 25 % d'interruptions, **15-26 mois, soit environ avril 2028 à mars 2029 en partant de janvier 2027**. La v1.10, ajoutée après coup, compte pour 3-6 semaines, la v1.11 pour 1-2, et l'appairage avancé en v1.9 pour une. L'historique du dépôt (v1.0 en deux jours, v1.1 après 25 jours, puis 46 jours sans commit) ne permet pas de mieux calibrer. Mesurez le temps réel de la v1.2, puis corrigez toutes les durées par ce rapport. En cas de retard, reportez dans l'ordre : Docker, annulation, déclencheurs, écran TV. Ne coupez ni la v1.4 ni la v1.5.
@@ -384,7 +392,7 @@ Le contrat de Foundry consulté ([copie de la version 11](https://github.com/amu
 | Impression ou PDF de la fiche | Forte | Absent | S | v2.0 |
 | Recueil de PNJ maison | Forte | Partiel : pions en bibliothèque | M | v2.0 |
 | Modèle 5E minimal | Moyenne | Partiel, règles approximatives | avec fiches | v2.0 |
-| Contenu SRD 5.1/5.2.1 avec attribution | Moyenne | Absent | M-L | Après |
+| Contenu SRD 5.2.1 avec attribution | Moyenne | Présent | - | v2.6 |
 | Systèmes de jeu déclaratifs complets | Moyenne | Absent | XL | Après |
 | Sorts et objets partagés, historique de fiche | Faible | Absent | M | Après |
 | Tables aléatoires | Forte | Présent | - | v2.4 |
@@ -439,7 +447,7 @@ Le contrat de Foundry consulté ([copie de la version 11](https://github.com/amu
 
 ## Après la v2.0, laissez l'usage choisir
 
-Tables aléatoires et sélection multiple sont arrivées en v2.4 ; l'interface anglaise en v2.5 ; les dés 3D sont passés devant en v2.2, à la demande du propriétaire. La suite recommandée est le SRD, avec l'attribution exacte demandée par Wizards († [SRD 5.2.1](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf)). Les systèmes déclaratifs et l'API demandent chacun un cycle propre.
+Tables aléatoires et sélection multiple sont arrivées en v2.4 ; l'interface anglaise en v2.5 ; les dés 3D sont passés devant en v2.2, à la demande du propriétaire. Le contenu 5E est arrivé en v2.6, avec l'attribution exacte demandée par la licence († [SRD 5.2.1](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf)). Les systèmes déclaratifs et l'API demandent chacun un cycle propre.
 
 ## Conclusion
 

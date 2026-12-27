@@ -71,6 +71,13 @@ La table est sur `http://localhost:3000`, et sur `http://<adresse de la machine>
 - **Limites.** 40 modèles, 150 champs par modèle et 500 PNJ par campagne.
 - **Revenir à la v1.11.** Aucune commande. Elle ignore modèles, valeurs et PNJ ; un héros créé avec un autre modèle y apparaît sans race ni classe. Une archive exportée depuis la v1.11 perd modèles et PNJ. Sauvegardez avant.
 
+## Contenu 5E (v2.6)
+
+- **Données.** `src/data/srd/fr.json` et `en.json`, fournis avec le projet : aucun téléchargement, tout marche hors ligne. Le navigateur reçoit environ 260 Ko, à la première ouverture seulement.
+- **Attribution.** Elle s'affiche dans la fenêtre et figure dans `src/data/srd/LICENCE.md`. Gardez les deux si vous redistribuez le projet.
+- **Créatures posées.** Ce sont des PNJ ordinaires : elles comptent dans les 500 de la campagne et partent dans ses archives.
+- **Revenir à la v2.5.** Aucune commande. Les créatures 5E s'y affichent avec la fiche « Générique ».
+
 ## Langue (v2.5)
 
 - **L'interface s'ouvre en anglais.** Le navigateur ne demande pas le français en premier. Accueil, « Français », ou bouton « Aa », « Language ».

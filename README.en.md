@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/Tacosknight/FoundryLite/actions/workflows/ci.yml"><img src="https://github.com/Tacosknight/FoundryLite/actions/workflows/ci.yml/badge.svg?branch=main" alt="Test status"></a>
-  <img src="https://img.shields.io/badge/version-2.5.0-1f5f8b" alt="Version 2.5.0">
+  <img src="https://img.shields.io/badge/version-2.6.0-1f5f8b" alt="Version 2.6.0">
   <img src="https://img.shields.io/badge/Node.js-20.9%2B-1f5f8b" alt="Node.js 20.9 or later">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-ISC-1f5f8b" alt="ISC license"></a>
 </p>
@@ -18,7 +18,7 @@
 <p align="center">
   The game master (GM) starts the server and sends a link.<br>
   Players open it in their browser, on a phone or a computer. They install nothing.<br>
-  <i>The interface is in French only for now.</i>
+  <i>English or French, chosen on each device.</i>
 </p>
 
 <p align="center">
@@ -75,7 +75,7 @@ Carved stone dice that roll, bounce and knock together. Everyone picks a materia
 | **Play a role** | Built-in sheets or your own without code, rolls linked to the sheet, brick-built spells |
 | **Set the scene** | Music, sound effects, animated weather, transitions, a slot machine for table draws, a table screen for the TV |
 | **Investigate** | Shared journal, clue board, images to show, chests and locks to pick |
-| **Prepare** | One library for all campaigns, random tables, NPC roster, triggers, multi-token actions, undo, automatic backups |
+| **Prepare** | 330 creatures, 339 spells and 414 items for 5E, ready to place, one library for all campaigns, random tables, NPC roster, triggers, multi-token actions, undo, automatic backups |
 
 Every feature is described in the [full guide](docs/GUIDE.en.md).
 
@@ -167,6 +167,12 @@ Settings (port, data folder, allowed addresses) are in [`.env.example`](.env.exa
 | [Sheet templates (French)](docs/MODELES-DE-FICHE.md) | Build your game's sheet |
 
 A bug, an idea? [Open an issue](https://github.com/Tacosknight/FoundryLite/issues).
+
+## Licences
+
+The code is under the [ISC](LICENSE) license. 5E compatible.
+
+This work includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
 
 ---
 
