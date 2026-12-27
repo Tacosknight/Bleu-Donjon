@@ -4,6 +4,31 @@ Toutes les modifications notables apportées à Bleu Donjon sont consignées dan
 
 ---
 
+## [v2.6.0] - 2026-12-27
+
+Contenu 5E prêt à jouer, en français et en anglais.
+
+### Ajouté
+- Fenêtre « Contenu 5E » (menu Campagne, ou « Diriger » sur téléphone) : 330 créatures, 339 sorts et 414 pièces d'équipement et objets magiques du SRD 5.2.1. Recherche par nom français ou anglais, filtres par puissance, type, niveau, classe, catégorie et rareté.
+- « Poser sur la carte » : de 1 à 20 pions à la bonne taille, avec points de vie, initiative et fiche remplie. La créature entre aussi dans les PNJ de la campagne, une seule fois.
+- Modèle de fiche « Créature 5E » : attaques, dégâts, sauvegardes et compétences se lancent en un appui. Il sert aussi à créer ses propres créatures.
+- Les joueurs consultent sorts et objets depuis l'onglet Équipe et les ajoutent à leur héros. Un sort va dans la liste « Sorts » d'une fiche 5E, sinon dans le sac.
+- Pose, ajout et don s'annulent avec `Ctrl + Z`.
+
+### Modifié
+- Sur une fiche, un texte long s'agrandit avec son contenu, si le navigateur le permet.
+
+### Compatibilité
+- Rien à migrer. Une version plus ancienne affiche une créature 5E avec la fiche « Générique ».
+
+### Limites
+- Aucune règle n'est appliquée d'office : la fiche lance les dés, la table décide.
+- Pas d'illustrations : les pions portent un pictogramme, à remplacer par vos images.
+- Le SRD ne contient qu'une partie des créatures et des sorts publiés.
+
+### Licence
+- Le contenu du SRD 5.2.1 est sous CC BY 4.0. Texte d'attribution : `src/data/srd/LICENCE.md`, et bas de la fenêtre « Contenu 5E ».
+
 ## [v2.5.0] - 2026-12-27
 
 Interface en anglais, au choix de chaque appareil.

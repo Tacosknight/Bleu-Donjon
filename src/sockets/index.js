@@ -10,6 +10,7 @@ const registerTableHandlers = require('./table.handler');
 const registerJournalHandlers = require('./journal.handler');
 const registerSoundHandlers = require('./sound.handler');
 const registerSheetHandlers = require('./sheet.handler');
+const registerSrdHandlers = require('./srd.handler');
 const registerSpellHandlers = require('./spell.handler');
 const registerLockHandlers = require('./lock.handler');
 const registerRandomTableHandlers = require('./randomTable.handler');
@@ -66,7 +67,7 @@ function initSocketServer(httpServer, services, { isAllowedOrigin = origin => !o
       }
     });
     const guarded = outbound.socketFor(socket);
-    for (const register of [registerRoomHandlers, registerCharHandlers, registerChatHandlers, registerInvHandlers, registerMapHandlers, registerTurnHandlers, registerTableHandlers, registerJournalHandlers, registerSoundHandlers, registerSheetHandlers, registerSpellHandlers, registerLockHandlers, registerRandomTableHandlers, registerTools]) register(outbound, guarded, services);
+    for (const register of [registerRoomHandlers, registerCharHandlers, registerChatHandlers, registerInvHandlers, registerMapHandlers, registerTurnHandlers, registerTableHandlers, registerJournalHandlers, registerSoundHandlers, registerSheetHandlers, registerSrdHandlers, registerSpellHandlers, registerLockHandlers, registerRandomTableHandlers, registerTools]) register(outbound, guarded, services);
     guarded.on('campaign:sync', () => {});
     // Écran fermé : l'ordinateur qui l'affichait reprend le son.
     socket.on('disconnect', () => { if (socket.data.asScreen) services.live.refresh(socket.data.roomId); });

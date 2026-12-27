@@ -1,0 +1,91 @@
+'use strict';
+const { test, expect } = require('@playwright/test');
+const fs = require('node:fs/promises');
+const os = require('node:os');
+const path = require('node:path');
+const { createServer } = require('../../src/createServer');
+
+const ask = (page, event, data = {}) => page.evaluate(([e, d]) => new Promise(resolve => socket.emit(e, d, resolve)), [event, data]);
+const top = page => page.locator('dialog[open]').last();
+const flaws = async page => {
+  await page.evaluate(`${await fs.readFile(require.resolve('axe-core/axe.min.js'), 'utf8')};0`);
+  return page.evaluate(async () => (await window.axe.run([...document.querySelectorAll('dialog[open]')].at(-1), { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'] })).violations.map(v => `${v.id} : ${v.nodes.map(node => node.html).slice(0, 3).join(' | ')}`));
+};
+
+test('contenu 5E : le MJ pose une créature, un joueur prend un sort sur son téléphone', async ({ browser }) => {
+  test.setTimeout(60000);
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'foundry-srd-')), origins = [], errors = [], contexts = [];
+  const app = await createServer({ dataDirectory: directory, allowedOrigins: origins });
+  await new Promise(resolve => app.server.listen(0, '127.0.0.1', resolve));
+  const url = `http://127.0.0.1:${app.server.address().port}`;
+  origins.push(url);
+  const open = async (name, options) => {
+    const context = await browser.newContext(options);
+    contexts.push(context);
+    const page = await context.newPage();
+    page.on('pageerror', error => errors.push(error.message));
+    await page.goto(url);
+    await page.fill('#roomId', 'Table 5E');
+    await page.fill('#username', name);
+    return page;
+  };
+  try {
+    const gm = await open('Meneur', { viewport: { width: 1280, height: 860 } });
+    await gm.check('#campaign-create');
+    await gm.click('#btn-join');
+    await expect(gm.locator('#view-map')).toBeVisible();
+    await gm.getByRole('button', { name: 'Campagne', exact: true }).click();
+    await gm.locator('#campaign-menu-items').getByRole('button', { name: 'Contenu 5E', exact: true }).click();
+    const book = gm.locator('dialog.srd');
+    await expect(book.getByText('330 créatures')).toBeVisible();
+    await expect(book.getByText(/Creative Commons Attribution 4\.0/)).toBeVisible();
+
+    // Deux filtres, puis un nom anglais dans l'interface française.
+    await book.getByLabel('Facteur de puissance').selectOption('1/4');
+    await book.getByLabel('Type').selectOption('undead');
+    await expect(book.locator('.srd-entry')).toHaveCount(2);
+    await book.getByLabel('Facteur de puissance').selectOption('');
+    await book.getByLabel('Type').selectOption('');
+    await book.getByLabel('Rechercher').fill('giant spider');
+    await book.locator('[data-id="giant-spider"]').click();
+    await expect(book.getByRole('heading', { name: 'Araignée géante' })).toBeFocused();
+    expect(await flaws(gm)).toEqual([]);
+    await book.getByLabel('Nombre').fill('2');
+    await book.getByRole('button', { name: 'Poser sur la carte' }).click();
+    await expect(book.getByRole('status').first()).toHaveText('2 pions posés au centre de la carte.');
+    await book.getByRole('button', { name: 'Ouvrir la fiche' }).click();
+    await expect(top(gm).getByRole('button', { name: 'Lancer Morsure', exact: true })).toBeVisible();
+    await expect(top(gm).getByLabel('Classe d’armure')).toHaveValue('14');
+    await top(gm).getByRole('button', { name: 'Fermer', exact: true }).click();
+
+    // La liste revient où on l'avait laissée.
+    await book.getByRole('button', { name: 'Retour à la liste' }).click();
+    await expect(book.locator('[data-id="giant-spider"]')).toBeFocused();
+
+    const { code } = await ask(gm, 'room:invite');
+    const ada = await open('Ada', { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
+    await ada.fill('#campaign-invitation', code);
+    await ada.click('#btn-join');
+    await expect(ada.locator('body')).toHaveClass(/./);
+    await expect.poll(async () => (await ask(ada, 'char:create', { name: 'Ada', raceId: 'humain', classId: 'guerrier', color: '#3b82f6', attributes: { force: 18, dexterite: 18, intelligence: 8, charisme: 8 } })).success).toBe(true);
+    await ada.evaluate(() => switchView('team'));
+    await ada.getByRole('button', { name: 'Sorts et objets 5E' }).click();
+    const pocket = ada.locator('dialog.srd');
+    await expect(pocket.getByText('339 sorts')).toBeVisible();
+    await expect(pocket.getByRole('button', { name: 'Créatures' })).toHaveCount(0);
+    await pocket.getByLabel('Rechercher').fill('boule de feu');
+    await pocket.locator('[data-id="fireball"]').click();
+    await expect(pocket.getByText('8d6')).toBeVisible();
+    expect(await flaws(ada)).toEqual([]);
+    expect(await pocket.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+    await pocket.getByRole('button', { name: 'Ajouter à mon héros' }).click();
+    await expect(pocket.getByRole('status').first()).toHaveText('Boule de feu est dans le sac de Ada.');
+    await pocket.getByRole('button', { name: 'Fermer' }).click();
+    await expect(ada.locator('.char-inventory-grid').getByText('Boule de feu')).toBeVisible();
+    expect(errors).toEqual([]);
+  } finally {
+    await Promise.all(contexts.map(context => context.close()));
+    await app.close();
+    await fs.rm(directory, { recursive: true, force: true });
+  }
+});

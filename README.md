@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/Tacosknight/FoundryLite/actions/workflows/ci.yml"><img src="https://github.com/Tacosknight/FoundryLite/actions/workflows/ci.yml/badge.svg?branch=main" alt="État des tests"></a>
-  <img src="https://img.shields.io/badge/version-2.5.0-1f5f8b" alt="Version 2.5.0">
+  <img src="https://img.shields.io/badge/version-2.6.0-1f5f8b" alt="Version 2.6.0">
   <img src="https://img.shields.io/badge/Node.js-20.9%2B-1f5f8b" alt="Node.js 20.9 ou plus récent">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-ISC-1f5f8b" alt="Licence ISC"></a>
 </p>
@@ -74,7 +74,7 @@ Des dés de pierre gravée qui roulent, rebondissent et s'entrechoquent. Chacun 
 | **Incarner** | Fiches classiques ou à composer sans code, jets reliés à la fiche, sorts en briques |
 | **Mettre en scène** | Musiques, bruitages, météo animée, transitions, machine à sous pour les tirages, écran de table pour la télévision |
 | **Enquêter** | Journal partagé, mur d'indices, images montrées, coffres et serrures à crocheter |
-| **Préparer** | Bibliothèque commune aux campagnes, tables aléatoires, recueil de PNJ, déclencheurs, actions sur plusieurs pions, annulation, copies automatiques |
+| **Préparer** | 330 créatures, 339 sorts et 414 objets 5E prêts à poser, bibliothèque commune aux campagnes, tables aléatoires, recueil de PNJ, déclencheurs, actions sur plusieurs pions, annulation, copies automatiques |
 
 Le détail de chaque fonction et tous les raccourcis sont dans le [guide complet](docs/GUIDE.md).
 
@@ -168,6 +168,12 @@ Les réglages (port, dossier des données, adresses autorisées) sont expliqués
 | [Feuille de route](reports/Attentes%20et%20feuille%20de%20route%20VTT.md) | Ce qui vient ensuite |
 
 Une erreur, une idée ? [Ouvrez un ticket](https://github.com/Tacosknight/FoundryLite/issues).
+
+## Licences
+
+Le code est sous licence [ISC](LICENSE). Compatible avec la cinquième édition.
+
+Cette œuvre inclut du matériel issu du System Reference Document 5.2.1 (« SRD 5.2.1 ») de Wizards of the Coast LLC, disponible à l'adresse https://www.dndbeyond.com/srd. Le SRD 5.2.1 est régi par la Licence Creative Commons Attribution 4.0 International, disponible à l'adresse https://creativecommons.org/licenses/by/4.0/legalcode.
 
 ---
 

@@ -986,3 +986,33 @@ body:not(.is-joined) :is(.shown-image, .shown-again), body.is-screen .shown-imag
 .group-bar strong { padding-inline: 6px; }
 .group-bar .hidden { display: none; }
 .group-bar:not(.hidden) ~ .image-bar { top: 78px; }
+
+/* Contenu 5E ------------------------------------------------------------------ */
+.srd-entry { display: block; width: 100%; padding: 6px 8px; border: 0; background: none; color: inherit; text-align: left; }
+.srd-entry:hover { background: var(--pale-deep); }
+.srd-entry small { display: block; color: var(--ink-soft); }
+.dialog-list.srd-list > li { padding: 0; }
+/* Un texte de fiche prend la place de son contenu, là où le navigateur sait le faire. */
+.sheet-field textarea { field-sizing: content; min-height: 4.5em; max-height: 24em; }
+.srd .srd-back { justify-self: start; }
+.srd-title { font: 400 var(--title-m) / 1.15 var(--font-title); }
+.srd-title:focus { outline: none; }
+.srd-type { margin: 2px 0 0; color: var(--ink-soft); }
+.srd-actions { align-items: end; }
+.srd-actions .field { min-width: 9rem; }
+.srd-actions .srd-count { min-width: 0; width: 5rem; }
+.srd-facts { display: grid; gap: 4px; margin: 0; }
+.srd-facts > div { display: grid; grid-template-columns: 9.5rem 1fr; gap: 10px; }
+.srd-facts dt { font-weight: 600; }
+.srd-facts dd { margin: 0; }
+.srd-facts:empty { display: none; }
+.srd :is(.srd-table table, .srd-abilities) { width: 100%; border-collapse: collapse; background: var(--paper); font-size: var(--text-s); overflow-wrap: normal; }
+.srd :is(th, td) { padding: 4px 8px; border: var(--line); text-align: left; vertical-align: top; }
+.srd-abilities :is(th, td) { padding: 4px; text-align: center; }
+.srd-table { overflow-x: auto; }
+.srd-text { display: grid; gap: 8px; line-height: 1.5; overflow-wrap: anywhere; }
+.srd-text :is(p, h4, ul) { margin: 0; }
+.srd-text ul { padding-left: 1.2em; }
+.srd h3:not(.srd-title) { margin: 6px 0 0; padding-bottom: 4px; border-bottom: var(--line-strong); }
+.srd-credit { margin: 0; padding-top: 10px; border-top: var(--line); color: var(--ink-soft); font-size: var(--text-s); overflow-wrap: anywhere; }
+@media (max-width: 600px) { .srd-facts > div { grid-template-columns: 1fr; gap: 0; } }

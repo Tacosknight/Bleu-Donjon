@@ -9,7 +9,7 @@ const MEMBER_EVENTS = new Set([
   'token:get_conditions_catalogue', 'scene:list', 'scene:trigger_teleporter', 'investigation:get',
   'investigation:add_clue', 'investigation:add_deduction', 'investigation:add_link',
   'draw:stroke', 'draw:erase', 'draw:clear', 'dice:roll', 'dice:saved_list', 'dice:save', 'dice:delete', 'map:ping', 'prop:trigger_door', 'prop:export_investigation', 'history:list', 'safety:raise',
-  'journal:read', 'journal:save', 'sheet:set', 'sheet:share', 'spell:save', 'spell:delete', 'spell:cast',
+  'journal:read', 'journal:save', 'sheet:set', 'sheet:share', 'spell:save', 'spell:delete', 'spell:cast', 'srd:give',
   'lock:begin', 'lock:turn', 'lock:release', 'lock:leave', 'lock:roll'
 ]);
 // Un observateur lit et écrit dans le chat ; un écran de table ne fait que recevoir.
@@ -40,7 +40,7 @@ function authorize(event, socket, data, services) {
   if (role === 'observer' && !OBSERVER_EVENTS.has(event)) throw new Error('Un observateur ne peut pas agir sur la table.');
   if (!MEMBER_EVENTS.has(event)) throw new Error('Action réservée au MJ.');
   const heroes = heroesOf(room, identityId);
-  if (event.startsWith('inv:') && !heroes.some(c => c.slot === Number(data.slot))) throw new Error('Cet inventaire ne vous appartient pas.');
+  if ((event.startsWith('inv:') || event === 'srd:give') && !heroes.some(c => c.slot === Number(data.slot))) throw new Error(event === 'srd:give' ? 'Ce héros n’est pas le vôtre.' : 'Cet inventaire ne vous appartient pas.');
   if (event === 'char:create' && heroes.length && !heroes.some(c => !c.created) && !settingsOf(room).severalHeroes) throw new Error('Vous possédez déjà un personnage. Le MJ peut en autoriser plusieurs dans les réglages.');
   if (event === 'investigation:add_clue' && (data?.isSealed || data?.clue?.isSealed)) throw new Error('Action réservée au MJ.');
   const publicClue = id => room.investigation?.clues?.some(c => c.id === id && !c.hidden && !c.isSealed);

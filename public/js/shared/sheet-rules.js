@@ -6,7 +6,7 @@
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.SheetRules = factory();
 })(typeof self !== 'undefined' ? self : this, () => {
-  const CLASSIC = 'bd-classique', GENERIC = 'bd-generique', FIVE = 'bd-5e';
+  const CLASSIC = 'bd-classique', GENERIC = 'bd-generique', FIVE = 'bd-5e', CREATURE = 'bd-5e-creature';
   const TYPES = { text: 'Texte', number: 'Nombre', counter: 'Compteur', check: 'Case à cocher', choice: 'Choix dans une liste', list: 'Lignes à remplir', calc: 'Valeur calculée', roll: 'Jet', portrait: 'Portrait' };
   // Champs reliés au reste de l'application : pion, initiative, pièges, anciennes fiches.
   const BINDS = {
@@ -169,10 +169,24 @@
       { name: 'Compétences', fields: SKILLS.map(([label, short]) => { const key = keyFor(label); return f(key, label, 'check', { roll: `1d20+@mod_${short}+[@${key}*@maitrise]` }); }) },
       { name: 'Magie et capacités', fields: [f('dd_sorts', 'DD des sorts', 'number', { min: 0, max: 99 }), f('sorts', 'Sorts', 'list', { rolls: true }), f('capacites', 'Capacités', 'text', { multiline: true })] },
       { name: 'Notes', fields: [f('carnet', 'Notes', 'text', { multiline: true })] }
+    ] },
+    // Les nombres d'une créature sont ceux de son bloc : rien n'est recalculé.
+    { id: CREATURE, name: 'Créature 5E', builtin: true, sections: [
+      { name: 'Identité', fields: [f('portrait', 'Portrait', 'portrait'), f('genre', 'Type', 'text'), f('danger', 'Facteur de puissance', 'text')] },
+      { name: 'Combat', fields: [
+        f('pv', 'Points de vie', 'counter', { bind: 'hp', default: 10 }), f('des_de_vie', 'Dés de vie', 'text'), f('ca', 'Classe d’armure', 'number', { min: 0, max: 99, default: 10 }), f('vitesse', 'Vitesse', 'text'),
+        f('initiative', 'Initiative', 'number', { bind: 'initiative', min: -20, max: 40, roll: '1d20+@initiative' }), f('perception_passive', 'Perception passive', 'number', { bind: 'perception', min: 0, max: 99, default: 10 }),
+        f('attaques', 'Attaques et dégâts', 'list', { rolls: true })
+      ] },
+      { name: 'Caractéristiques', fields: ABILITIES.map(([key, label]) => f(key, label, 'number', { min: 1, max: 30, default: 10, roll: `1d20+${mod(key)}`, ...(BINDS[key] && { bind: key }) })) },
+      { name: 'Jets de sauvegarde', fields: ABILITIES.map(([, label, short]) => f(`sauv_${short}`, label, 'number', { min: -20, max: 40, roll: `1d20+@sauv_${short}` })) },
+      { name: 'Actions', fields: [['traits', 'Traits'], ['actions', 'Actions'], ['bonus', 'Actions Bonus'], ['reactions', 'Réactions'], ['legendaires', 'Actions Légendaires']].map(([key, label]) => f(key, label, 'text', { multiline: true })) },
+      { name: 'Détails', fields: [f('competences', 'Compétences', 'list', { rolls: true }), ...[['vulnerabilites', 'Vulnérabilités'], ['resistances', 'Résistances'], ['immunites', 'Immunités'], ['sens', 'Sens'], ['langues', 'Langues'], ['materiel', 'Matériel']].map(([key, label]) => f(key, label, 'text'))] },
+      { name: 'Notes', fields: [f('carnet', 'Notes', 'text', { multiline: true })] }
     ] }
   ];
   const templateOf = (custom, id) => BUILTIN.find(t => t.id === id) || (custom || []).find(t => t.id === id) || null;
   /** Modèle d'une fiche. Sans modèle : un héros d'avant la v2.0. */
   const templateFor = (custom, actor) => templateOf(custom, actor?.templateId || CLASSIC) || templateOf(null, GENERIC);
-  return { CLASSIC, GENERIC, FIVE, TYPES, BINDS, BUILTIN, validKey, keyFor, fieldsOf, fieldAt, boundTo, defaultOf, stored, keep, calculate, refsIn, numberOf, expand, amount, templateOf, templateFor };
+  return { CLASSIC, GENERIC, FIVE, CREATURE, TYPES, BINDS, BUILTIN, validKey, keyFor, fieldsOf, fieldAt, boundTo, defaultOf, stored, keep, calculate, refsIn, numberOf, expand, amount, templateOf, templateFor };
 });
