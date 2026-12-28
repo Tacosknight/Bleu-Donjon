@@ -59,7 +59,10 @@ async function tableOf(browser, { player = devices['Pixel 7'], screen = false } 
   await expect.poll(() => ada.evaluate(() => Boolean(getMyPlayerToken()))).toBe(true);
   const tv = screen && await pc.context().newPage();
   if (tv) { tv.on('pageerror', error => problems.push(error.message)); await tv.goto(`${url}/#ecran=Crypte`); await expect(tv.locator('body')).toHaveClass(/is-screen/); }
-  await ada.evaluate(() => { switchView('map'); showTable(false); mapCamera.zoom = 0.7; mapCamera.x = 0; mapCamera.y = 60; requestMapRender(); });
+  // La vue s'ouvre une fois sur le héros, au premier dessin : attendre ce cadrage avant de choisir le sien.
+  await ada.evaluate(() => { switchView('map'); showTable(false); requestMapRender(); });
+  await expect.poll(() => ada.evaluate(() => ownTokenFocused)).toBe(true);
+  await ada.evaluate(() => { mapCamera.zoom = 0.7; mapCamera.x = 0; mapCamera.y = 60; requestMapRender(); });
   return { pc, ada, tv, problems, hero };
 }
 /** Rien ne dépasse : ni la page, ni les onglets, ni le texte de chaque onglet. */
