@@ -86,7 +86,9 @@ body:not(.is-joined) .topbar { display: none; }
 button.campaign-open { cursor: pointer; }
 button.campaign-open:hover b { text-decoration: underline; }
 .campaigns .is-deleted b { color: var(--ink-soft); font-weight: 400; }
-.home-example { display: grid; gap: 6px; }
+.home-example, .home-example details[open] { display: grid; gap: 6px; }
+.home-example summary { color: var(--ink-soft); font-size: var(--text-s); cursor: pointer; }
+.home-example details .hint { margin-bottom: 8px; }
 .home-foot { display: grid; gap: 10px; justify-items: start; }
 .home-status { min-height: 1.45em; font-weight: 600; }
 .home-status.is-error { color: var(--blood); }

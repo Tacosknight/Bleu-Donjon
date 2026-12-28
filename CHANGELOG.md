@@ -4,6 +4,24 @@ Toutes les modifications notables apportées à Bleu Donjon sont consignées dan
 
 ---
 
+## [v2.12.0] - 2026-12-28
+
+Deux nouvelles parties d'exemple, prêtes à jouer.
+
+### Ajouté
+- « La Cloche du gué » : une enquête dans une auberge. Quatre indices à trouver, trois suspects, un tableau d'enquête déjà commencé et presque pas de combat.
+- « Le Phare des brumes » : une île puis l'intérieur du phare, en deux scènes. Embuscades, escaliers, passage d'une scène à l'autre et une harpie.
+- Chaque partie a son scénario, ses tables aléatoires et son guide en quatre étapes, en français ou en anglais.
+- Sur l'accueil, elles sont sous « Autres parties d'exemple ». « Essayer une partie d'exemple » lance toujours « Le Donjon bleu ».
+
+### Interne
+- `scripts/draw-example-maps.js` dessine les cartes et calcule leurs murs depuis le même plan.
+
+### Compatibilité
+- Rien à migrer. Les parties d'exemple déjà créées gardent leur guide.
+
+---
+
 ## [v2.11.0] - 2026-12-28
 
 La fiche 5E calcule la classe d'armure, tient les emplacements de sorts et lance les sorts à un niveau supérieur.

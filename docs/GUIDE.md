@@ -12,6 +12,7 @@ Sur l'accueil, « Essayer une partie d'exemple » crée « Le Donjon bleu », do
 - Une étape se coche quand le geste est fait, dans l'ordre que vous voulez.
 - **Fermer le guide** le range ; il se retrouve dans le menu Campagne, « Guide du MJ ».
 - Le scénario est dans le Journal, lu de vous seul. Les joueurs y trouvent « La rumeur ».
+- **Autres parties d'exemple**, sous ce bouton : « La Cloche du gué », une enquête presque sans combat, et « Le Phare des brumes », deux scènes avec embuscades. Chacune a son guide.
 - C'est une campagne ordinaire : invitez, modifiez, supprimez. Chaque clic sur le bouton en crée une nouvelle.
 
 ## Fonctionnalités

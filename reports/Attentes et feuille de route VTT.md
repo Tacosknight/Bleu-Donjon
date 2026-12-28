@@ -26,6 +26,7 @@ Les utilisateurs attendent d'un VTT gratuit et léger six choses : **rejoindre p
 | **v2.9** | Préparation de rencontre | Choix de créatures, difficulté estimée, pose de tout le groupe en une fois ; sorts et tables à partager dans un fichier | 1-2 | 71-124 |
 | **v2.10** | Jouer par Internet | Adresse publique en un clic par le relais gratuit de Cloudflare, lien personnel pour retrouver sa place | 1 | 72-125 |
 | **v2.11** | Compléments 5E | Classe d'armure calculée, emplacements de sorts, dés des niveaux supérieurs | 1 | 73-126 |
+| **v2.12** | Autres parties d'exemple | Une enquête et une aventure en deux scènes, chacune avec son guide | 1 | 74-127 |
 
 *Portée des preuves.* La plupart des forums et sites officiels étaient bloqués : ils n'ont été lus qu'à travers des extraits de moteur de recherche, donc leurs chiffres sont à revérifier (signalés **†**). Les pages GitHub ont été ouvertes. Aucun fil Reddit n'a été lu pour les attentes générales ou les concurrents. Les votes sont petits, non représentatifs et non comparables entre plateformes. Aucune source ne mesure l'usage réel de chaque fonction. La répartition par version est mon jugement, pas un résultat de sondage.
 
@@ -245,6 +246,13 @@ Chaque version contient au plus un gros chantier (L). Échelle d'effort, tests c
 **Contraintes.** Rien d'imposé : chaque valeur reste modifiable à la main, les autres modèles de fiche ne changent pas.
 **Prérequis.** Fiches 5E reliées au SRD (v2.8).
 **Terminé quand.** Un lanceur de sorts joue un combat sans ouvrir de livre pour ses dés ni ses emplacements.
+**État.** Développée ; à essayer avec un vrai groupe.
+
+### v2.12 : autres parties d'exemple (1 semaine)
+**Contenu.** « La Cloche du gué », une enquête dans une auberge ; « Le Phare des brumes », une île et son phare en deux scènes. Scénario, tables et guide pour chacune.
+**Contraintes.** Contenu original, créatures du SRD, français et anglais. Le premier clic reste « Le Donjon bleu ».
+**Prérequis.** Partie d'exemple (v2.7).
+**Terminé quand.** Un MJ joue une soirée sans rien préparer d'autre que la lecture d'une page.
 **État.** Développée ; à essayer avec un vrai groupe.
 
 ### Pourquoi deux estimations différentes circulaient

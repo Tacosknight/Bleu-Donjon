@@ -12,7 +12,7 @@ function registerRoomHandlers(io, socket, services) {
     } catch (error) { callback?.({ success: false, error: error.message }); }
   });
   socket.on('room:create_example', async (data, callback) => {
-    try { callback?.({ success: true, roomId: await createExample(services, socket.data.identityId, data?.language) }); }
+    try { callback?.({ success: true, roomId: await createExample(services, socket.data.identityId, data?.language, data?.scenario) }); }
     catch (error) { callback?.({ success: false, error: error.message }); }
   });
   socket.on('room:join', async (data, callback) => {

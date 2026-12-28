@@ -1,6 +1,6 @@
 'use strict';
-// Textes de la partie d'exemple, dans les deux langues de l'interface.
-module.exports = {
+// « Le Donjon bleu » : le donjon dessiné sur l'accueil. Première partie, avec le guide des gestes de base.
+const TEXTS = {
   fr: {
     name: 'Le Donjon bleu', scene: 'Le Donjon bleu', author: 'Bleu Donjon', guide: 'Mira', folder: 'Donjon bleu',
     statue: { name: 'Statue sans tête', stateLabel: 'Fendue', description: 'Un chevalier de pierre. Sur le socle, on lit : « L’eau garde, la toile prend. »', secretNotes: 'L’eau : le bassin et ses squelettes. La toile : l’araignée, derrière la porte verrouillée.' },
@@ -30,3 +30,27 @@ module.exports = {
     ]
   }
 };
+
+const DOORS = {
+  hall: [700, 850, 700, 900], north: [350, 700, 400, 700], columns: [600, 250, 600, 300], stairs: [900, 600, 950, 600],
+  guard: [1250, 200, 1250, 250], cellar: [1550, 750, 1600, 750], store: [750, 1200, 800, 1200], lair: [1200, 1300, 1200, 1350], back: [1550, 1150, 1600, 1150]
+};
+const CREATURES = [['skeleton', 21, 13], ['skeleton', 21, 18], ['goblin-warrior', 28, 5], ['goblin-warrior', 30, 7], ['goblin-minion', 31, 4], ['giant-spider', 31, 26]];
+
+async function fill(table, text) {
+  const { cell } = table;
+  await table.scene('dungeon', text.scene, { x: 325, y: 900, zoom: 0.9 });
+  // Les couloirs qui sortent de la carte sont fermés : personne ne quitte le plan par mégarde.
+  for (const line of [[2, 900, 2, 950], [1450, 2, 1500, 2], [1998, 300, 1998, 350]]) table.wall(line);
+  for (const [name, line] of Object.entries(DOORS)) table.door(line, name === 'lair' && 'simple');
+  table.zone({ subType: 'water', x: 790, y: 700, w: 270, h: 175 });
+  table.trap({ subType: 'pit', ...cell(25, 15) });
+  table.prop({ ...cell(8, 7), icon: '[S]', size: 60, ...text.statue });
+  table.prop({ ...cell(13, 27), icon: '[■]', ...text.chest, lock: { level: 'easy', locked: true, reveal: true } });
+  const guide = table.person(text.guide, '#2c6e49', 7, 17);
+  for (const creature of CREATURES) await table.creature(...creature);
+  const scenario = table.page(text.scenario);
+  table.page(text.rumour, true);
+  return { guide, scenario };
+}
+module.exports = { texts: TEXTS, fill };
