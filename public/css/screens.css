@@ -985,6 +985,14 @@ body:not(.is-joined) :is(.shown-image, .shown-again), body.is-screen .shown-imag
 .dice-stage.has-tray :is(.dice-who, .dice-shown, .dice-hand) { padding: 8px 14px; border-radius: 6px; background: rgb(13 24 31 / 0.86); }
 .dice-stage.has-tray .dice-shown { width: auto; min-width: min(190px, 90vw); max-width: 90vw; }
 .dice-stage.has-tray .dice-shown strong { font-size: min(4.5rem, 20vw, 13vh); }
+@media (max-height: 420px) {
+  /* Téléphone couché : tout sur une ligne, pour laisser la place aux dés. */
+  .dice-stage.has-tray :is(.dice-who, .dice-shown) { width: max-content; padding: 4px 12px; font-size: var(--text-m); }
+  .dice-stage.has-tray .dice-shown { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 14px; }
+  .dice-stage.has-tray .dice-shown strong { font-size: 2.4rem; }
+  .dice-stage.has-tray .dice-shown > * { font-size: var(--text-m); }
+  .dice-stage.has-tray:is(.is-hand, :not(.is-landed)) .dice-shown { display: none; }
+}
 .dice-choice { display: grid; gap: 6px; }
 .dice-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 6px; }
 .dice-picks .btn { min-height: 44px; padding: 4px 8px; line-height: 1.2; white-space: normal; }
