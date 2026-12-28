@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/Tacosknight/Bleu-Donjon/actions/workflows/ci.yml"><img src="https://github.com/Tacosknight/Bleu-Donjon/actions/workflows/ci.yml/badge.svg?branch=main" alt="Test status"></a>
-  <img src="https://img.shields.io/badge/version-2.26.0-1f5f8b" alt="Version 2.26.0">
+  <img src="https://img.shields.io/badge/version-2.27.0-1f5f8b" alt="Version 2.27.0">
   <img src="https://img.shields.io/badge/Node.js-20.9%2B-1f5f8b" alt="Node.js 20.9 or later">
   <img src="https://img.shields.io/badge/spells-9%2C500-a455f0" alt="9,500 spells">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-ISC-1f5f8b" alt="ISC license"></a>
@@ -132,6 +132,12 @@ The server sends each player only what their hero can discover. Here, a giant sp
   </tr>
 </table>
 
+### The GM stays in charge
+
+- **Gains are requests.** A player adds an item, a power or some healing: the GM sees the value before and after, then accepts or refuses, from their screen or phone. Spending stays free.
+- **Everyone plays on their turn.** One action, one bonus action, one reaction per round. Anything more is a request, and the GM gives an action back in one click.
+- **All of it can be turned off.** Two settings are enough to play without these checks.
+
 ## A phone is a real seat at the table
 
 Move your token, roll dice, aim a spell, pick a lock: everything works by touch. The GM can also run the game from a phone and keep secrets off the shared screen.
@@ -156,7 +162,7 @@ Carved dice that roll, bounce and knock together. Everyone picks one of ten mate
 | To | Your tools |
 | :--- | :--- |
 | **Explore** | Walls, doors, windows, lights, torches, fog, traps, teleporters, [rooms to assemble (French)](docs/SALLES.md), Universal VTT map import |
-| **Fight** | Shared initiative, conditions, movement range, hazard zones, tokens that react to hits, at least three animated attacks per monster, attacks and [bosses (French)](docs/BOSS.md) of your own |
+| **Fight** | Shared initiative, actions and reactions counted, conditions, movement range, hazard zones, tokens that react to hits, at least three animated attacks per monster, attacks and [bosses (French)](docs/BOSS.md) of your own |
 | **Play a role** | Built-in sheets or your own without code, rolls linked to the sheet, 9,500 brick-built spells, shapeshifting |
 | **Set the scene** | Music, sound effects, animated weather, transitions, a slot machine for table draws, a table screen for the TV |
 | **Investigate** | Shared journal, clue board, images to show, chests and locks to pick |

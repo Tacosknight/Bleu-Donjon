@@ -46,6 +46,7 @@ On the home page, “Try an example game” creates “The Blue Dungeon” with 
 * **Investigation Board (Detective Wall):** Shared conspiracy pinboard with clue cards, evidence linking red strings, and PC image uploads.
 * **Chalk Drawing & Animated Pings:** Freehand drawing with 7 colors, 3 stroke widths, ephemeral (5s fade) or permanent mode, eraser tool, and animated pings (`Alt + Click` or `I`).
 * **Sandbox Freeform Props & NPCs:** Deposit chests, altars, levers, corpses, or books with PC images; 2m range check; revealable secret documents; linked door toggles; and direct chat improvisation.
+* **Requests to the GM & Counted Actions:** Anything a player gains (item, power, healing, ability score, attack) waits for the GM, who sees the value before and after, then accepts or refuses, on the phone too. Spending stays free. A new sheet is filled in freely, sent to the GM, then locked; “Reopen the sheet” serves for level-ups. In combat, the first attack or spell takes the action, the next one the bonus action, and anything more is a request; outside their turn, it becomes a reaction, one per round. The GM clicks the counter to give an action back, and sets “Attacks per action” on each hero. Two campaign settings turn all of this off.
 
 ## Security and Anti-Tamper
 - **Server Authority:** All vitals, inventory items, dice math, and fog exploration are verified on Node.js.
