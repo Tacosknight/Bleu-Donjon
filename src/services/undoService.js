@@ -18,7 +18,7 @@ const TRACKED = {
   props: { 'prop:add': 'objet posé', 'prop:remove': 'objet retiré' },
   images: { 'rooms:add': 'salles ajoutées', 'image:add': 'image posée', 'image:update': 'modification de l’image', 'image:remove': 'image retirée' },
   spells: { 'spell:cast': 'sort posé', 'spell:end': 'sort retiré', 'spell:reduce': 'sort diminué', 'spell:move': 'sort déplacé', 'spell:hold': 'concentration maintenue' },
-  bosses: { 'boss:place': 'boss posé', 'boss:end': 'combat de boss terminé', 'boss:announce': 'attaque annoncée', 'boss:cancel': 'attaque annulée', 'boss:strike': 'attaque du boss', 'boss:hurt': 'dégâts au boss', 'boss:refuge': 'refuge', 'boss:sow': 'bourgeons semés', 'boss:burst': 'effet du boss', 'boss:defer': 'effet différé', 'boss:cut': 'objet retiré', 'boss:anchor': 'sablier déplacé', 'boss:arena': 'arène' },
+  bosses: { 'boss:place': 'boss posé', 'boss:end': 'combat de boss terminé', 'boss:announce': 'attaque annoncée', 'boss:cancel': 'attaque annulée', 'boss:strike': 'attaque du boss', 'boss:hurt': 'dégâts au boss', 'boss:refuge': 'refuge', 'boss:sow': 'bourgeons semés', 'boss:burst': 'effet du boss', 'boss:defer': 'effet différé', 'boss:cut': 'objet retiré', 'boss:anchor': 'sablier déplacé', 'boss:arena': 'arène', 'boss:post': 'poteau', 'boss:steady': 'état du boss', 'boss:seal': 'moignon neutralisé' },
   charges: { 'monster:attack': 'attaque du monstre', 'monster:release': 'attaque lâchée', 'monster:cancel': 'charge annulée' },
   blows: { 'monster:resolve': 'dégâts appliqués' },
   notes: { 'note:add': 'note ajoutée', 'note:update': 'note modifiée', 'note:remove': 'note retirée' },

@@ -81,6 +81,7 @@
   }
   /** Un objet touché sur la carte : sa carte s'ouvre. `only` : seulement en plein sur sa case, et sans pion dessus. */
   window.openBossMark = (x, y, only = false) => {
+    if (window.openBossHead(x, y)) return true;
     const reach = only ? Grid.CELL / 2 : Math.max(Grid.CELL / 2, touchReach), found = marks().find(({ cell }) => cell && Math.max(Math.abs(Bosses.centerOf(cell).x - x), Math.abs(Bosses.centerOf(cell).y - y)) <= reach);
     if (!found || (only && (tacticalMapState.tokens || []).some(token => Bosses.keyOf(Bosses.cellAt(token)) === Bosses.keyOf(found.cell)))) return false;
     touched = found.id;

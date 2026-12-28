@@ -4,7 +4,7 @@
 // puis se pose depuis « Combat de boss ». Le serveur contrôle tout avant de l'enregistrer.
 (() => {
   const { el, button, field, selectField, dialog, emit, run, imageField, TOKEN_SIZES, checkbox } = window.VttUI;
-  const ICONS = [['dragon', tr('Dragon')], ['statue', tr('Statue')], ['skeleton', tr('Squelette')], ['ghost', tr('Spectre')], ['imp', tr('Démon')], ['witch', tr('Sorcière')], ['lich', tr('Liche')], ['troll', tr('Troll')], ['wolf', tr('Bête')], ['spider', tr('Araignée')], ['bat', tr('Chauve-souris')], ['fire', tr('Flamme')], ['person', tr('Humanoïde')], ['cloud', tr('Nuage')]];
+  const ICONS = [['dragon', tr('Dragon')], ['statue', tr('Statue')], ['skeleton', tr('Squelette')], ['ghost', tr('Spectre')], ['imp', tr('Démon')], ['witch', tr('Sorcière')], ['lich', tr('Liche')], ['minotaur', tr('Minotaure')], ['hydra', tr('Hydre')], ['troll', tr('Troll')], ['wolf', tr('Bête')], ['spider', tr('Araignée')], ['bat', tr('Chauve-souris')], ['fire', tr('Flamme')], ['person', tr('Humanoïde')], ['cloud', tr('Nuage')]];
   const KINDS = { strike: tr('Attaque'), major: tr('Annoncée un tour avant'), legendary: tr('Légendaire') };
   const START = { name: '', title: '', icon: 'dragon', color: '#7a2f3a', size: 140, hp: 140, ac: 16, bonus: 7, dc: 15, phases: 2, attacks: [] };
   const phasesText = phases => (phases.length > 1 ? tr`phases ${new Intl.ListFormat(LANGUAGE, { type: 'conjunction' }).format(phases.map(String))}` : tr`phase ${phases[0]}`);
@@ -12,7 +12,8 @@
   const forceOf = ({ bonus }) => ({ damage: Math.max(4, bonus * 1.6), flat: Math.max(0, Math.min(6, Math.round(bonus / 2))) });
 
   /** `id` : boss de la bibliothèque à modifier. `boss` seul : point de départ d'un nouveau. */
-  window.editBoss = ({ id = null, boss = null }) => {
+  /** `note` : ce que la copie d'un boss fourni ne garde pas. */
+  window.editBoss = ({ id = null, boss = null, note = '' }) => {
     if (CURRENT_ROLE !== 'mj') return;
     const draft = structuredClone({ ...START, ...boss }), d = dialog(id ? tr`Modifier ${draft.name}` : tr('Composer un boss')), form = el('div', null, 'stack own-boss');
     d.box.classList.add('dialog-wide');
@@ -99,6 +100,7 @@
     cells.append(...Object.values(numbers).map(({ wrapper }) => wrapper));
     actions.append(save, button(tr('Annuler'), () => { d.box.close(); window.bossUI(id); }));
     form.append(cols(name, title), cols(size, icon), cols(color, picture), seen, drop, cells, phases.wrapper, guard.wrapper, el('h3', tr('Ses attaques')), list, idle, add, actions);
+    if (note) d.body.append(el('p', note, 'hint'));
     d.body.append(form);
     showPicture();
     draw();

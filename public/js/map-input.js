@@ -509,7 +509,8 @@ function moveMap(e) {
     return;
   }
 
-  if (mapAim()) return mapAim().move(worldX, worldY);
+  // La souris qui passe sur un bouton ne change pas la visée.
+  if (mapAim()) return e.target instanceof Element && e.target !== mapCanvas ? undefined : mapAim().move(worldX, worldY);
 
   // 1b. Tracé de Craie Tactique libre en cours
   if (chalkState.isDrawing) {

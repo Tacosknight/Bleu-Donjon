@@ -57,6 +57,9 @@ function project(value, socket, roomManager, event = '') {
     const seen = { type: note.type, id: boss.id, ...(note.cells && { cells: here(note.cells), safe: here(note.safe) }), ...(note.why && { why: sees ? note.why : 'lost' }), ...(sees && { key: boss.key, tokenId: boss.tokenId, attack: note.attack, ...(note.look && { look: note.look }), ...(note.phase && { phase: note.phase }), from: note.from, aim: note.aim, angle: note.angle }) };
     // Un bourgeon coupé ou un sablier brisé se voit sur sa case. D'une éclosion, chacun voit les bourgeons de son côté.
     if (note.type === 'cut') return gm || visible(room, viewer, centerOf(note.cell)) ? { type: note.type, id: boss.id, kind: note.kind, cell: note.cell, ...(note.name && { name: note.name }) } : null;
+    // Une tête coupée, neutralisée ou revenue se voit avec le boss ; un poteau brisé, sur sa case.
+    if (note.type === 'head') return sees ? { type: note.type, id: boss.id, tokenId: boss.tokenId, head: note.head, state: note.state, ...(note.name && { name: note.name }) } : null;
+    if (note.post && (gm || visible(room, viewer, centerOf(note.post)))) seen.post = note.post;
     if (note.spots) seen.spots = here(note.spots);
     // Le dé d'un héros se voit avec lui, jamais ce qu'il fallait atteindre.
     if (note.targets) seen.targets = note.targets.filter(target => gm || tokens.some(item => item.id === target.tokenId)).map(({ dc, ...target }) => target);

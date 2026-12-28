@@ -34,6 +34,9 @@ function registerBossHandlers(io, socket, { roomManager, assetService, library, 
   });
   on('boss:end', (roomId, { bossId }) => { roomManager.endBoss(roomId, bossId); });
   on('boss:refuge', (roomId, { bossId, ...data }) => { roomManager.setRefuge(roomId, bossId, data); });
+  on('boss:post', (roomId, { bossId, ...data }) => { roomManager.setPost(roomId, bossId, data); });
+  on('boss:steady', (roomId, { bossId }) => { roomManager.steadyBoss(roomId, bossId); });
+  on('boss:seal', (roomId, data) => { const { boss } = roomManager.sealHead(roomId, data); io.to(roomId).emit('boss:event', { type: 'head', boss, head: data.head, state: 'sealed' }); });
   on('boss:arena', (roomId, { bossId, at }) => { roomManager.centerArena(roomId, bossId, at); });
   on('boss:announce', (roomId, data) => { roomManager.announceBoss(roomId, data); });
   on('boss:cancel', (roomId, { bossId }) => {
@@ -41,9 +44,9 @@ function registerBossHandlers(io, socket, { roomManager, assetService, library, 
     io.to(roomId).emit('boss:event', { type: 'cancelled', boss, attack, look, pendingCells: cells, why: 'gm' });
   });
   on('boss:strike', (roomId, data) => {
-    const { boss, token, attack, cells, safe, aim, angle, targets, rolls, echo } = roomManager.strikeBoss(roomId, data);
-    io.to(roomId).emit('boss:event', { type: 'strike', boss, attack: attack.id, ...lookOf(boss, attack.id), targets: rolls, cells, safe, from: { x: token.x, y: token.y, size: token.size }, aim, angle });
-    return { touched: targets.length, ...(echo !== null && { echo }) };
+    const { boss, token, attack, cells, safe, aim, angle, targets, rolls, echo, spots, post } = roomManager.strikeBoss(roomId, data);
+    io.to(roomId).emit('boss:event', { type: 'strike', boss, attack: attack.id, ...lookOf(boss, attack.id), targets: rolls, cells, safe, from: { x: token.x, y: token.y, size: token.size }, aim, angle, ...(spots && { spots }), ...(post && { post }) });
+    return { touched: targets.length, ...(echo !== null && { echo }), ...(post && { post }) };
   });
   on('boss:sow', (roomId, data) => {
     const { boss, token, attack, cells } = roomManager.sowBoss(roomId, data);
@@ -72,6 +75,25 @@ function registerBossHandlers(io, socket, { roomManager, assetService, library, 
       callback?.({ success: true });
     } catch (error) { callback?.({ success: false, error: error.message }); }
   });
-  on('boss:hurt', (roomId, data) => roomManager.hurtBoss(roomId, data));
+  on('boss:hurt', (roomId, data) => {
+    const { boss, ...done } = roomManager.hurtBoss(roomId, data);
+    if (done.cut) io.to(roomId).emit('boss:event', { type: 'head', boss, head: done.part, state: 'cut' });
+    return done;
+  });
+  // L'hydre : un joueur choisit la partie que vise son héros, ou neutralise un moignon à côté de lui.
+  const byPlayer = (event, action) => socket.on(event, (data, callback) => {
+    try {
+      const room = roomManager.getRoom(socket.data.roomId), slot = Number(data?.slot), role = socket.data.user?.role, viewer = { role, identityId: socket.data.identityId };
+      if (!heroesOf(room, socket.data.identityId).some(hero => hero.slot === slot)) throw new Error('Ce héros n’est pas le vôtre.');
+      if (role !== 'mj' && !projectMap(room, viewer).bosses.some(({ heads }) => heads)) throw new Error('Ce boss n’a pas de têtes à viser.');
+      action(room, { bossId: room.map.bosses[0]?.id, head: data.head ?? null, slot });
+      callback?.({ success: true });
+    } catch (error) { callback?.({ success: false, error: error.message }); }
+  });
+  byPlayer('boss:aim', (room, data) => roomManager.aimHead(room.id, data));
+  byPlayer('boss:close', (room, { slot, ...data }) => {
+    const { boss, hero } = roomManager.sealHead(room.id, data, slot);
+    io.to(room.id).emit('boss:event', { type: 'head', boss, head: data.head, state: 'sealed', name: hero.name });
+  });
 }
 module.exports = registerBossHandlers;

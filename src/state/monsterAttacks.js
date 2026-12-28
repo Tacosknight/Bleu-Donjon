@@ -5,7 +5,7 @@ const Monsters = require('../rules/monsterAttacks');
 const Strikes = require('../rules/strikes');
 const Own = require('../../public/js/shared/own-attacks');
 const { CREATURE } = require('../../public/js/shared/sheet-rules');
-const { isDown } = require('../../public/js/shared/bosses');
+const { isDown, headOf } = require('../../public/js/shared/bosses');
 
 /** Attaques des monstres. Le MJ choisit l'attaque et la cible ; le serveur fait le reste. */
 const monsterMethods = {
@@ -74,10 +74,10 @@ const monsterMethods = {
     return { type: 'cancelled', tokenId: pending.tokenId, cells: pending.cells, why: 'gm' };
   },
   /** Le MJ a choisi les PV perdus par chaque héros touché : { tokenId: PV }. `effect` : héros qui reçoivent aussi l'état. */
-  resolveMonster(roomId, { blowId, lost = {}, effect = [] }) {
+  resolveMonster(roomId, { blowId, lost = {}, effect = [], part = null }) {
     const room = this.getRoom(roomId), { map } = room, blow = (map.blows || []).find(item => item.id === blowId);
     if (!blow) throw new Error('Cette attaque est déjà réglée.');
-    if (blow.slot !== undefined) return this._hurtFoes(room, blow, lost);
+    if (blow.slot !== undefined) return this._hurtFoes(room, blow, lost, part);
     const rows = blow.rows.filter(row => Strikes.tokenAt(map, row.tokenId)), marked = Array.isArray(effect) ? effect : [];
     for (const { tokenId } of rows) if (!Number.isInteger(lost?.[tokenId]) || lost[tokenId] < 0 || lost[tokenId] > 9999) throw new Error('PV perdus : entier entre 0 et 9999 attendu.');
     map.blows = map.blows.filter(item => item !== blow);
@@ -86,18 +86,22 @@ const monsterMethods = {
     this._touch(room);
   },
   /** Attaque d'un héros : le MJ peut avoir changé d'ennemi. Un boss garde sa règle de garde. */
-  _hurtFoes(room, blow, lost) {
+  _hurtFoes(room, blow, lost, part) {
     const { map } = room, hits = Object.entries(lost || {}).map(([tokenId, amount]) => ({ token: Strikes.tokenAt(map, tokenId), amount }));
     if (hits.length > 64 || hits.some(({ token, amount }) => !token || token.type === 'player' || !Number.isInteger(amount) || amount < 0 || amount > 9999)) throw new Error('PV perdus : entier entre 0 et 9999 attendu.');
+    const giant = (map.bosses || [])[0], cuts = [];
+    if (part !== null && headOf(giant || {}, part)?.state !== 'up') throw new Error('Cette tête est coupée.');
     map.blows = map.blows.filter(item => item !== blow);
     const attacker = Strikes.tokenAt(map, blow.tokenId);
     for (const { token, amount } of hits) {
       const boss = (map.bosses || []).find(item => item.tokenId === token.id);
       if (!amount) continue;
       if (!boss) this.adjustCreature(room.id, token.id, -amount);
-      else if (!isDown(token)) this.hurtBoss(room.id, { bossId: boss.id, amount, from: attacker?.id ?? null });
+      else if (!isDown(token)) { const done = this.hurtBoss(room.id, { bossId: boss.id, amount, from: attacker?.id ?? null, part }); if (done.cut) cuts.push(done); }
     }
+    if (giant?.aims) { const { [blow.slot]: _aimed, ...others } = giant.aims; giant.aims = others; }
     this._touch(room);
+    return { cuts };
   }
 };
 module.exports = { monsterMethods };

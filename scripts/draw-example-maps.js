@@ -23,6 +23,14 @@ const bramble = (x, y) => `<path d="M${x - 0.6} ${y + 0.2}q.3-.7.7-.1t.6-.3M${x 
 /** Un rayonnage plein, ses livres dessinés dessus. */
 const shelf = ([x, y, w, h]) => `<rect x="${x + 0.1}" y="${y + 0.1}" width="${w - 0.2}" height="${h - 0.2}" fill="#fff"/>` + range((w > h ? w : h) * 4 - 1).map(at => { const p = 0.25 + at * 0.25; return w > h ? `<path d="M${x + p} ${y + 0.1}V${y + (at % 3 ? 0.5 : 0.42)}M${x + p} ${y + 0.9}V${y + (at % 4 ? 0.5 : 0.6)}"/>` : `<path d="M${x + 0.1} ${y + p}H${x + (at % 3 ? 0.5 : 0.42)}M${x + 0.9} ${y + p}H${x + (at % 4 ? 0.5 : 0.6)}"/>`; }).join('') + (w > h ? `<path d="M${x + 0.1} ${y + 0.5}H${x + w - 0.1}"/>` : `<path d="M${x + 0.5} ${y + 0.1}V${y + h - 0.1}"/>`);
 
+const POSTS = [[7, 11], [19, 11], [13, 14]];
+/** Le socle d'un poteau : la carte le montre, l'application y pose le poteau et dit s'il tient encore. */
+const socket = ([x, y]) => disc(x + 0.5, y + 0.5, 0.62) + range(8).map(at => { const a = (at * TAU) / 8; return `<path d="M${x + 0.5 + Math.cos(a) * 0.62} ${y + 0.5 + Math.sin(a) * 0.62}L${x + 0.5 + Math.cos(a) * 0.8} ${y + 0.5 + Math.sin(a) * 0.8}"/>`; }).join('');
+/** De l'eau sur le sol : un bord irrégulier, et des rides au trait bleu. */
+const pool = (x, y, r) => `<path fill="#8fb6cb" fill-opacity=".35" d="M${range(24).map(at => { const a = (at * TAU) / 24, far = r + ((at * 7) % 5) * 0.12 - 0.24; return `${(x + Math.cos(a) * far).toFixed(2)} ${(y + Math.sin(a) * far).toFixed(2)}`; }).join('L')}Z"/>`;
+const ripple = (x, y) => waves(x, y).replace('#fff', PLAN);
+const COLUMNS_LEFT = [[6, 6], [17, 6], [6, 17], [17, 17]];
+
 const FLOORS = [0, 13, 26]; // trois étages du phare, côte à côte
 const PLANS = {
   // Arène de Brasecime : une cour de 18 cases sur 18, trois pans de mur contre le souffle, une porte au sud.
@@ -65,6 +73,27 @@ const PLANS = {
     art: [SHELVES.map(shelf).join(''), disc(12.5, 12.5, 2.6), disc(12.5, 12.5, 2.2), range(12).map(at => { const a = (at * TAU) / 12; return `<path d="M${12.5 + Math.cos(a) * 1.8} ${12.5 + Math.sin(a) * 1.8}L${12.5 + Math.cos(a) * 2.2} ${12.5 + Math.sin(a) * 2.2}"/>`; }).join(''),
       '<path d="M12.5 12.5L12.5 10.9M12.5 12.5L13.7 13.2"/>', box(8.6, 18.4, 1.8, 1), box(14.6, 18.4, 1.8, 1), `<path d="M9 18.7l.5.1.5-.1v.5l-.5.1-.5-.1ZM15 18.7l.5.1.5-.1v.5l-.5.1-.5-.1Z"/>`,
       stairs(11.2, 4.1, 2.6, 0.9), cracks(9.4, 9.6, 30), cracks(15.8, 15.2, -50), cracks(5.2, 12.4, 80), [[4.5, 4.5], [19.5, 4.5], [4.5, 19.5], [19.5, 19.5]].map(([x, y]) => disc(x, y, 0.3) + disc(x, y, 0.12)).join('')],
+    water: []
+  },
+  // Arène de Brise-Fer : une cour de 18 cases sur 14. Trois poteaux sur les axes, deux galeries derrière des balustrades.
+  brisefer: {
+    size: [26, 24], arena: { corner: [4, 4], boss: [13, 9], entry: [13.5, 19], refuges: [], posts: POSTS },
+    floor: [[4, 4, 18, 14], [12, 18, 3, 3]],
+    inner: [[7, 6, 11, 6], [16, 6, 20, 6], [6, 16, 10, 16], [17, 16, 21, 16]],
+    art: [POSTS.map(socket).join(''), disc(14, 10, 2.4, 'stroke-dasharray=".5 .3"'), `<path d="M5 10H11.2M16.8 10H21M5 13.5H11M16 13.5H21" stroke-dasharray=".2 .35"/>`,
+      [[8.4, 7.2], [16.4, 11.2], [11, 11.4]].map(([x, y]) => claws(x, y)).join(''), cracks(6, 8, 20), cracks(18.6, 8.4, -30), cracks(10.4, 14.8, 70), cracks(16.6, 14.6, 10),
+      box(4.3, 4.3, 1.6, 0.7), box(20.1, 4.3, 1.6, 0.7), barrel(4.7, 16.9), barrel(5.5, 17.3), barrel(21.2, 17.2), rock(8.6, 17.2, 0.25), rock(18.8, 4.8, 0.3), `<path d="M12.6 4.2v.9M14.4 4.2v.9M12.6 4.6h1.8"/>`],
+    water: []
+  },
+  // Arène de l'Hydre : un bassin de 16 cases sur 16. Le tour de l'eau reste libre, et l'eau se traverse.
+  hydre: {
+    size: [24, 26], arena: { corner: [4, 4], boss: [11, 11], entry: [12.5, 21], refuges: [] },
+    floor: [[4, 4, 16, 16], [11, 20, 3, 3]], holes: COLUMNS_LEFT.map(([x, y]) => [x, y, 1, 1]),
+    inner: [[4, 11, 5, 11], [19, 13, 20, 13]],
+    art: [pool(11.7, 11.6, 4.6), COLUMNS_LEFT.map(([x, y]) => pillar(x, y)).join(''),
+      [[8.4, 9.6], [12.6, 8.6], [9, 13.2], [13.2, 14.2], [10.8, 15], [13.6, 11.2], [8, 11.6]].map(([x, y]) => ripple(x, y)).join(''),
+      [[8.2, 7], [15.6, 7.8], [16.2, 14.6], [7.4, 15.6]].map(([x, y]) => `<path d="M${x} ${y}q-.1-.5-.35-.7M${x} ${y}q0-.6 0-.9M${x} ${y}q.1-.5.35-.7"/>`).join(''),
+      rock(9.6, 16.8, 0.4), rock(16.8, 10.6, 0.35), rock(6.4, 9.4, 0.35), rock(14.2, 5.4, 0.45), cracks(5.6, 14, 40), cracks(17.6, 18.8, -20), cracks(9.4, 5.2, 10), box(4.3, 4.3, 1.4, 0.6), box(17.9, 18.9, 1.8, 0.7, 'transform="rotate(-12 18.8 19.2)"')],
     water: []
   },
   // Une auberge au bord d'une rivière : chambres à l'ouest, écurie au nord, quai au sud, cave cachée à l'est.
@@ -124,8 +153,8 @@ async function draw(name) {
   const list = `[\n${walls.map(line => `  ${JSON.stringify(line.map(value => value * CELL))}`).join(',\n')}\n]`;
   if (!plan.arena) fs.writeFileSync(path.join(folder, `${name}.json`), `${list}\n`);
   else {
-    const { corner, boss, entry, refuges } = plan.arena, at = ([x, y]) => ({ x: x * CELL, y: y * CELL });
-    fs.writeFileSync(path.join(arenas, `${name}.json`), `{ "corner": ${JSON.stringify(corner)}, "boss": ${JSON.stringify(at(boss.map(cell => cell + 0.5)))}, "entry": ${JSON.stringify(at(entry))}, "refuges": ${JSON.stringify(refuges)}, "walls": ${list} }\n`);
+    const { corner, boss, entry, refuges, posts } = plan.arena, at = ([x, y]) => ({ x: x * CELL, y: y * CELL });
+    fs.writeFileSync(path.join(arenas, `${name}.json`), `{ "corner": ${JSON.stringify(corner)}, "boss": ${JSON.stringify(at(boss.map(cell => cell + 0.5)))}, "entry": ${JSON.stringify(at(entry))}, "refuges": ${JSON.stringify(refuges)}, ${posts ? `"posts": ${JSON.stringify(posts)}, ` : ''}"walls": ${list} }\n`);
   }
   return `${name} : ${walls.length} murs`;
 }
