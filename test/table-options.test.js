@@ -205,3 +205,25 @@ test('une note du MJ n’est jamais transmise aux joueurs', async t => {
   await ok(gm, 'note:remove', { noteId: note.id });
   assert.equal(room.map.notes.length, 0);
 });
+
+test('un piège, une zone ou un pion caché ne s’annonce pas ; révélé, le piège donne son nom sans sa difficulté', async t => {
+  const { gm, ada, hero } = await table(t);
+  await ok(gm, 'map:set_lighting_mode', { mode: 'day' });
+  await settle(ada);
+  ada.received.length = 0;
+  const { trap } = await ok(gm, 'map:add_trap', { trap: { x: 260, y: 200, r: 20, name: 'Fosse à pieux', dc: 28, damage: 1 } });
+  await ok(gm, 'map:add_zone', { zone: { x: 600, y: 600, w: 50, h: 50, subType: 'trigger', name: 'Dalle' } });
+  await settle(ada, gm);
+  assert.deepEqual(ada.received.filter(({ event }) => event.endsWith('_added')), []);
+  await ok(gm, 'map:add_zone', { zone: { x: 200, y: 200, w: 50, h: 50, subType: 'fire', name: 'Flammes' } });
+  await ok(gm, 'map:add_zone', { zone: { x: 200, y: 300, w: 50, h: 50, subType: 'swamp', name: 'Marais' } });
+  await settle(ada, gm);
+  assert.ok(ada.received.some(({ event, payload }) => event === 'map:zone_added' && payload.zone.label === 'Flammes'));
+  const said = gm.received.filter(({ event, payload }) => event === 'chat:broadcast' && payload.sender === 'Architecture Tactique').map(({ payload }) => payload.text);
+  assert.deepEqual(said, ['Nouvelle zone de danger : [Flammes].', 'Nouveau terrain difficile : [Marais].']);
+
+  await ok(gm, 'map:trigger_trap', { trapId: trap.id, tokenId: hero.id });
+  await settle(ada, gm);
+  const [seen] = ada.view.state.map.traps;
+  assert.deepEqual([seen.name, seen.triggered, 'dc' in seen], ['Fosse à pieux', true, false]);
+});

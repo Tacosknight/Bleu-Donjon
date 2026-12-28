@@ -59,7 +59,7 @@ Sur l'accueil, « Essayer une partie d'exemple » crée « Le Donjon bleu », do
 - **Navigation caméra :** Panoramique à la souris (clic molette ou clic droit) et zoom fluide centré sur le curseur.
 
 ### 5. Lumière Dynamique & Brouillard de Guerre
-- **Plein Jour vs Nuit Obscure :** Bascule en un clic de l'ambiance lumineuse du donjon.
+- **Plein Jour vs Nuit Obscure :** Bascule en un clic de l'ambiance lumineuse du donjon. La nuit, la carte du MJ s'assombrit un peu hors des lumières, sans rien cacher.
 - **Ombres portées et calcul de visibilité :** L'obscurité masque la carte aux joueurs avec opacité réglable ; les sources lumineuses percent le brouillard selon le rayon réel.
 - **Torches héroïques portatives :** Rayon lumineux de 12 m activable par chaque héros (`T` ou bouton d'interface).
 - **Foyers lumineux & Braseros fixes (MJ) :** Dépôt libre sur la carte (`L`, 12 m par défaut) ; clic droit pour régler la portée, éteindre ou retirer.
@@ -149,7 +149,7 @@ Sur l'accueil, « Essayer une partie d'exemple » crée « Le Donjon bleu », do
 - **Improvisation sans script :** Espace libre pour formuler des actions (*"Je verse de l'eau bénite sur l'autel"*) transmises directement dans le chat de taverne.
 
 ### 15. Préparer & Réutiliser
-- **Bibliothèque commune (Campagne, Bibliothèque) :** créatures, objets, notes, cartes et images du MJ, disponibles dans toutes ses campagnes. Dossiers, étiquettes, recherche, export et import.
+- **Bibliothèque commune (Campagne, Bibliothèque) :** créatures, objets, notes, cartes et images du MJ, disponibles dans toutes ses campagnes. Dossiers, étiquettes, recherche, export et import. Une créature reposée arrive avec tous ses PV et sans état.
 - **Jeton depuis une image :** cadrage au doigt ou à la souris, découpe ronde faite dans le navigateur.
 - **Journal partagé :** pages rangées par dossier, lues ou modifiées selon les droits de chacun, avec notes réservées au MJ. `[[Titre]]` mène à une autre page ; une page liée à un pion s'ouvre d'un clic droit ou d'un appui long.
 - **Image montrée :** à toute la table ou à quelques participants, écran de table compris.

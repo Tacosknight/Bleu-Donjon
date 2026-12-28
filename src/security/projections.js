@@ -7,7 +7,7 @@ const {memberIdOf} = require('../rules/members');
 const pick=(o,keys)=>Object.fromEntries(keys.filter(k=>o && Object.hasOwn(o,k)).map(k=>[k,o[k]]));
 const tokenKeys=['id','type','slot','name','x','y','size','color','image','imageUrl','hp','maxHp','conditions','hasTorch','torchRadius','visionRadius','locked','icon'];
 const wallKeys=['id','x1','y1','x2','y2','wallType','blocksLight','blocksMovement','isOpen','isLocked'];
-const trapKeys=['id','x','y','r','label','type','subType','revealed','triggered','disarmed'];
+const trapKeys=['id','name','x','y','r','label','type','subType','revealed','triggered','disarmed'];
 const zoneKeys=['id','x','y','w','h','r','shape','type','subType','color','label'];
 function isLit(point,map) {
   const lights=[...(map.lights||[]).filter(l=>l.enabled!==false),...(map.tokens||[]).filter(t=>t.hasTorch).map(t=>({x:t.x,y:t.y,radius:t.torchRadius}))];

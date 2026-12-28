@@ -106,6 +106,11 @@ function initSocketServer(httpServer, services, { isAllowedOrigin = origin => !o
       await dismiss(roomId, message);
       await services.roomService.deleteRoom(roomId);
     },
+    /** Un appareil vient d'être lié ou retiré : les autres navigateurs de cette identité l'apprennent. */
+    devicesChanged(identityId) {
+      const rooms = new Set([...io.sockets.sockets.values()].filter(s => s.data.identityId === identityId && s.data.roomId).map(s => s.data.roomId));
+      for (const roomId of rooms) services.live.refresh(roomId);
+    },
     /** Coupe aussitôt les connexions dont la session vient d'être retirée. */
     dropRevoked() {
       for (const socket of io.sockets.sockets.values()) if (!services.sessions.fromRequest(socket.request)) { socket.emit('session:revoked'); socket.disconnect(true); }

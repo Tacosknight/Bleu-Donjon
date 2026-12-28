@@ -1088,10 +1088,9 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
         zone: newZone
       });
 
-      const zoneTypeLabel = newZone.type === 'hazard' ? 'Zone de Danger' : 'Terrain Difficile';
       if (newZone.type !== 'trigger') io.to(roomId).emit('chat:broadcast', {
         sender: 'Architecture Tactique',
-        text: `Nouveau ${zoneTypeLabel} matérialisé : [${newZone.name}].`,
+        text: newZone.type === 'hazard' ? `Nouvelle zone de danger : [${newZone.name}].` : `Nouveau terrain difficile : [${newZone.name}].`,
         timestamp: new Date().toISOString(),
         color: newZone.color || '#f59e0b',
         isMJ: true

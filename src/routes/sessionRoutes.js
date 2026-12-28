@@ -69,6 +69,7 @@ function createSessionRouter(services) {
     const { identityId, token, target } = await pairing.claim(req.body?.code, device(req), sessions.tokenFromRequest(req));
     setCookie(res, token);
     services.live.tell(identityId, 'session:linked', { device: device(req) });
+    services.live.devicesChanged(identityId);
     return target;
   }));
   // --- Joueur qui revient par une nouvelle adresse : son navigateur n'y est pas encore connu ---------
@@ -91,6 +92,7 @@ function createSessionRouter(services) {
     const removed = await sessions.removeDevice(identityId, req.params.id, token);
     if (!removed) throw fail(404, 'Appareil introuvable.');
     services.live.dropRevoked();
+    services.live.devicesChanged(identityId);
     return { devices: sessions.devices(identityId, token), canManage: true };
   }));
   return router;

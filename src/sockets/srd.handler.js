@@ -23,7 +23,7 @@ function registerSrdHandlers(_io, socket, { roomManager }) {
   on('srd:place', async (roomId, { x, y, count = 1, ...data }) => {
     roomManager.checkPlace({ x, y, count });
     const { npc } = await recruit(roomId, data);
-    return { npc: { id: npc.id, name: npc.name }, tokens: roomManager.placeNpc(roomId, npc.id, { x, y, count }) };
+    return { npc: { id: npc.id, name: npc.name }, tokens: roomManager.placeNpcNear(roomId, npc.id, { x, y, count }) };
   });
   on('encounter:place', async (roomId, { creatures, x, y, hidden, language }) => {
     if (socket.data.user?.role !== 'mj') throw new Error('Action réservée au MJ.');

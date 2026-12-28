@@ -38,6 +38,6 @@ function registerSheetHandlers(_io, socket, { roomManager, assetService }) {
   on('npc:save', gm((roomId, data) => ({ npc: brief(roomManager.saveNpc(roomId, data)) })));
   on('npc:duplicate', gm((roomId, { npcId }) => ({ npc: brief(roomManager.duplicateNpc(roomId, npcId)) })));
   on('npc:delete', gm((roomId, { npcId }) => { roomManager.removeNpc(roomId, npcId); }));
-  on('npc:place', gm((roomId, { npcId, ...where }) => ({ tokens: roomManager.placeNpc(roomId, npcId, where) })));
+  on('npc:place', gm((roomId, { npcId, ...where }) => ({ tokens: roomManager.placeNpcNear(roomId, npcId, where) })));
 }
 module.exports = registerSheetHandlers;
