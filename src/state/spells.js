@@ -29,17 +29,21 @@ const spellMethods = {
     this._touch(room);
   },
   /** Prépare un lancer. Rien n'est modifié dans la partie. */
-  readCast(roomId, target, { spellId, to, tokenId }) {
+  readCast(roomId, target, { spellId, to, more, tokenId }) {
     const room = this.getRoom(roomId), { actor, npc } = this.findActor(room, target), spell = (actor.spells || []).find(item => item.id === spellId);
     if (!spell) throw new Error('Ce sort n’existe plus.');
     const tokens = npc ? (room.map.tokens || []).filter(token => token.npcId === actor.id) : [tokenOfHero(room.map, actor)].filter(Boolean);
     const token = tokens.find(item => item.id === tokenId) || tokens[0];
     if (!token) throw new Error(`${actor.name} n’a pas de pion sur cette scène.`);
     const from = { x: token.x, y: token.y }, aimed = Parts.needsAim(spell.form);
-    if (aimed && (!Number.isFinite(to?.x) || !Number.isFinite(to?.y) || Math.abs(to.x) > LIMIT || Math.abs(to.y) > LIMIT)) throw new Error('Visez un point de la carte.');
+    const outside = point => !Number.isFinite(point?.x) || !Number.isFinite(point?.y) || Math.abs(point.x) > LIMIT || Math.abs(point.y) > LIMIT, whole = ({ x, y }) => ({ x: Math.round(x), y: Math.round(y) });
+    // Seule une chaîne a plusieurs cibles.
+    const others = spell.form === 'chain' && more !== undefined ? more : [];
+    if (!Array.isArray(others) || others.length >= Parts.MAX_TARGETS) throw new Error('Une chaîne touche quatre cibles au plus.');
+    if (aimed && [to, ...others].some(outside)) throw new Error('Visez un point de la carte.');
     const { id, soundId, name, ...look } = spell;
     // Un PNJ dont la fiche est cachée ne donne pas le nom de son sort.
-    return { cast: { id: randomUUID(), seed: randomInt(0, 2 ** 32), ...look, name: !npc || actor.sheetShared ? name : null, tokenId: token.id, from, to: aimed ? { x: Math.round(to.x), y: Math.round(to.y) } : from }, soundId };
+    return { cast: { id: randomUUID(), seed: randomInt(0, 2 ** 32), ...look, name: !npc || actor.sheetShared ? name : null, tokenId: token.id, from, to: aimed ? whole(to) : from, ...(spell.form === 'chain' && { more: others.map(whole) }) }, soundId };
   }
 };
 module.exports = { spellMethods };

@@ -4,6 +4,25 @@ Toutes les modifications notables apportées à Bleu Donjon sont consignées dan
 
 ---
 
+## [v2.14.0] - 2026-12-28
+
+### Ajouté
+- Sept formes de sort : Volée, Dôme, Colonne du ciel, Arme spectrale, Carré, Gardiens, Chaîne.
+- Cinq matières : Force, Tonnerre, Esprit, Spectre, Toile. Cinq effets finaux : Bénédiction, Rupture, Cible marquée, Aspiration, Cendres.
+- « Partir d'un sort connu » : vingt modèles tirés du SRD 5.2.1 remplissent les réglages, tous modifiables.
+- Chaîne : jusqu'à quatre cibles, au doigt, à la souris ou au clavier. Gardiens : ils suivent le pion.
+
+### Modifié
+- Compositeur de sorts : choix rangés par famille, repliés sur téléphone.
+
+### Corrigé
+- Une aura lancée par un pion caché ne s'affiche plus chez les joueurs : elle montrait sa place.
+
+### Compatibilité
+- Rien à migrer : les sorts déjà composés ou exportés gardent leur image.
+
+---
+
 ## [v2.13.0] - 2026-12-28
 
 ### Ajouté

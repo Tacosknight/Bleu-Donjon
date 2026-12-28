@@ -979,7 +979,7 @@ function releaseMap(e) {
 
 /** Abandonne le geste en cours sans rien envoyer : second doigt posé, ou geste repris par le système. */
 function cancelMapGesture() {
-  window.spellAim.release();
+  window.spellAim.release(true);
   isMapPanning = false;
   window.mapImages.cancel();
   window.groupUI.cancel();
