@@ -172,6 +172,9 @@ Si E1 échoue, regarde d'abord : pare-feu, Wi-Fi « invité », lien en `localho
 | G7c | PC : au tour suivant du boss, « Résoudre », répondre pour chaque héros, appliquer. Puis 100 dégâts au boss | Flammes sur les deux écrans, PV justes ; phase 2, surplus affiché au MJ seul |
 | G7d | TÉL en MJ : même combat avec le Gardien depuis « Diriger » ; le frapper de face, puis de côté | Dégâts réduits de moitié de face, entiers sur le flanc ; le panneau se lit et se touche sans gêne |
 | G7e | À plusieurs : un combat complet en Standard, noter sa durée et les héros à terre | Difficulté ressentie notée : les chiffres ne sont pas encore éprouvés |
+| G7f | PC : « Assembler un lieu », poser trois salles, ouvrir une entrée, une porte entre deux salles, créer puis ouvrir la scène de nuit | Les héros arrivent à l'entrée ; murs et portes collent au dessin ; les feux éclairent ; aucune note sur le TÉL |
+| G7g | PC : « Ajouter à la scène ouverte », viser un mur puis un endroit libre, cliquer, `Ctrl + Z` | Refus expliqué sur le mur ; les salles arrivent sur le TÉL, puis disparaissent d'un coup |
+| G7h | TÉL en MJ : assembler deux salles, tourner la seconde, les ajouter à la carte | Tout tient dans l'écran ; le doigt place le cadre, « Ajouter ici » valide |
 | G8 | PC : verrouiller une porte avec une difficulté. TÉL : la crocheter | La serrure tourne au doigt, tremble, casse ou s'ouvre |
 | G9 | PC : exporter un sort et une table aléatoire, puis les importer | Les deux reviennent sans rien remplacer |
 

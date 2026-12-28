@@ -2,6 +2,7 @@
 const path = require('node:path');
 const { isDiscreet } = require('../security/discreet');
 const { BOSSES } = require('../../public/js/shared/bosses');
+const { memberIdOf } = require('../rules/members');
 
 /** Combat de boss. Toutes ces commandes sont réservées au MJ ; un ordinateur sans secrets ne le mène pas. */
 function registerBossHandlers(io, socket, { roomManager, assetService, live }) {
@@ -17,7 +18,7 @@ function registerBossHandlers(io, socket, { roomManager, assetService, live }) {
   on('boss:scene', async (roomId, data) => {
     if (!Object.hasOwn(BOSSES, data.key)) throw new Error('Boss inconnu.');
     const room = roomManager.getRoom(roomId), { name } = BOSSES[data.key].map;
-    const image = await assetService.addFile(room, path.join(__dirname, '../data/bosses', `${data.key}.webp`), { name, by: socket.data.identityId });
+    const image = await assetService.addFile(room, path.join(__dirname, '../data/bosses', `${data.key}.webp`), { name, by: memberIdOf(room.id, socket.data.identityId) });
     if (!image) throw new Error('La carte de l’arène est introuvable.');
     let scene;
     try { scene = roomManager.addBossScene(roomId, data, { name, backgroundUrl: assetService.urlOf(roomId, image.id) }); }

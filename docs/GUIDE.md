@@ -268,6 +268,14 @@ Sur l'accueil, « Essayer une partie d'exemple » crée « Le Donjon bleu », do
 - **Refuges :** « Refuges et arène », puis touchez les cases à l'abri de la fournaise.
 - **Règles et attaques :** dans [BOSS.md](BOSS.md).
 
+### 31. Assembler un lieu (MJ)
+
+- **Ouvrir :** « Assembler un lieu », dans le menu des scènes ou « Gérer les scènes ».
+- **Poser :** choisissez une salle, puis une case du plateau. Touchez une salle posée pour la tourner, la déplacer, la retirer ou régler ses côtés.
+- **Créer :** « Créer la scène » l'ajoute à la liste, avec murs, portes et lumières. « Ajouter à la scène ouverte » pose les salles sur la carte en cours.
+- **Refaire :** « Repartir de ce plan », dans la liste des scènes.
+- **Salles et raccords :** dans [SALLES.md](SALLES.md).
+
 ## Raccourcis clavier
 | Raccourci | Rôle | Action |
 | :--- | :--- | :--- |

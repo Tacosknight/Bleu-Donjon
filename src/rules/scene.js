@@ -9,6 +9,7 @@ const { readLasting } = require('./lastingSpells');
 const { readBosses } = require('./bosses');
 const { normalizeTokens } = require('./forms');
 const { isLevel, readLock } = require('./locks');
+const { readBoard } = require('../../public/js/shared/rooms');
 
 const DEFAULT_BACKGROUND = Object.freeze({ x: 0, y: 0, scale: 1 }); // pixels du monde par pixel d'image
 const within = (value, min, max) => typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
@@ -67,7 +68,7 @@ function changeMood(scene, changes) {
 const sceneSummary = scene => ({
   id: scene.id, name: scene.name, backgroundUrl: scene.backgroundUrl, lightingMode: scene.lightingMode, fogEnabled: scene.fogEnabled,
   tokenCount: (scene.tokens || []).length, wallCount: (scene.walls || []).length, teleporterCount: (scene.teleporters || []).length,
-  ambience: readMood('ambience', scene.ambience), weather: readMood('weather', scene.weather)
+  ambience: readMood('ambience', scene.ambience), weather: readMood('weather', scene.weather), ...(scene.layout && { layout: scene.layout })
 });
 
 /** Garantit brouillard et cadre, quelle que soit la version qui a enregistré la scène. */
@@ -82,6 +83,8 @@ function normalizeScene(scene) {
   scene.spells = readLasting(scene.spells);
   normalizeTokens(scene.tokens);
   scene.bosses = readBosses(scene.bosses);
+  // Plan des salles assemblées, pour repartir du même.
+  if (scene.layout !== undefined && !(scene.layout = readBoard(scene.layout))) delete scene.layout;
   for (const wall of scene.walls || []) if (wall.lockLevel !== undefined && !isLevel(wall.lockLevel)) delete wall.lockLevel;
   for (const prop of scene.props || []) if (prop.lock !== undefined) prop.lock = readLock(prop.lock);
   scene.ambience = readMood('ambience', scene.ambience);

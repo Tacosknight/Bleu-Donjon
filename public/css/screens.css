@@ -924,7 +924,7 @@ body:not(.is-joined) :is(.shown-image, .shown-again), body.is-screen .shown-imag
 
 /* Combat de boss ---------------------------------------------------------- */
 .boss-bar { position: absolute; z-index: 24; top: 12px; left: 50%; width: 27rem; max-width: calc(100% - 24px); padding: 7px 12px 9px; border: var(--line-strong); background: var(--paper); pointer-events: none; transform: translateX(-50%); }
-.boss-bar.hidden, .boss-bar .hidden, .boss-panel.hidden, .boss-aim.hidden, .boss-aim .hidden { display: none; }
+.boss-bar.hidden, .boss-bar .hidden, .boss-panel.hidden, .boss-aim.hidden, .boss-aim .hidden, .rooms-aim.hidden { display: none; }
 .boss-bar p { margin: 0; }
 .boss-bar-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .boss-bar-head strong { overflow: hidden; font: 400 var(--title-s) / 1.2 var(--font-title); text-overflow: ellipsis; white-space: nowrap; }
@@ -964,12 +964,57 @@ body.is-screen .boss-bar > p:last-child { font-size: var(--title-s); }
 .boss-row .segments input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .boss-row .segments label:has(:checked) { background: var(--plan); color: var(--paper); }
 .boss-row .segments label:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: -3px; }
-.boss-aim { position: absolute; z-index: 25; bottom: 12px; left: 50%; display: flex; flex-wrap: wrap; align-items: end; gap: 8px 10px; width: max-content; max-width: min(40rem, calc(100% - 24px)); padding: 10px 14px; border: var(--line-strong); background: var(--paper); transform: translateX(-50%); }
-.boss-aim p { flex: 1 1 100%; margin: 0; font-weight: 600; }
-.boss-aim .hint { font-weight: 400; }
-.boss-aim .field { flex: 1 1 10rem; }
+:is(.boss-aim, .rooms-aim) { position: absolute; z-index: 25; bottom: 12px; left: 50%; display: flex; flex-wrap: wrap; align-items: end; gap: 8px 10px; width: max-content; max-width: min(40rem, calc(100% - 24px)); padding: 10px 14px; border: var(--line-strong); background: var(--paper); transform: translateX(-50%); }
+:is(.boss-aim, .rooms-aim) p { flex: 1 1 100%; margin: 0; font-weight: 600; }
+:is(.boss-aim, .rooms-aim) .hint { font-weight: 400; }
+:is(.boss-aim, .rooms-aim) .field { flex: 1 1 10rem; }
 .boss-page { margin: 16px 0; }
 .boss-title { font: 400 var(--title-s) / 1.2 var(--font-title); }
+
+/* Assembler un lieu ------------------------------------------------------- */
+.scene-rooms { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 14px; }
+.rooms-dialog { width: min(96vw, 80rem); }
+.rooms { display: grid; grid-template-columns: minmax(0, 27rem) minmax(0, 1.1fr) minmax(0, 1fr); gap: 18px 24px; }
+.rooms-left, .rooms-right, .rooms-side, .rooms-settings, .rooms-last { display: grid; align-content: start; gap: 12px; min-width: 0; }
+.rooms-side { gap: 18px; }
+.rooms-settings { padding-bottom: 18px; border-bottom: var(--line-strong); }
+.rooms p, .rooms h3 { margin: 0; }
+.rooms [hidden] { display: none; }
+.rooms-told { min-height: 4.35em; font-weight: 600; }
+.rooms-board { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); width: 100%; aspect-ratio: 1; border: var(--line-strong); background: var(--plan); }
+.rooms-board > img { position: absolute; pointer-events: none; }
+.rooms-cell { position: relative; aspect-ratio: 1; border: 1px dashed rgb(255 255 255 / 0.55); border-radius: 0; background: none; cursor: pointer; }
+.rooms-cell.is-open { background: rgb(255 255 255 / 0.16); }
+.rooms-cell.is-full { border-style: solid; }
+.rooms-cell[aria-pressed='true'] { outline: 4px solid var(--gm); outline-offset: -4px; }
+.rooms-cell:focus-visible { outline: 4px solid var(--paper); outline-offset: -4px; box-shadow: inset 0 0 0 7px var(--ink); }
+.rooms-gates { display: grid; grid-template-columns: 1fr 1fr; align-items: end; gap: 10px; }
+.rooms-shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.6rem, 1fr)); align-content: start; gap: 10px; max-height: 31rem; padding: 4px; overflow: auto; }
+.rooms-card { display: grid; align-content: start; gap: 2px; padding: 8px; border: 1px solid #6f95a9; border-radius: var(--radius); background: var(--paper); color: var(--ink); text-align: left; cursor: pointer; }
+.rooms-card img { width: 100%; height: auto; }
+.rooms-card strong { font-size: var(--text-s); line-height: 1.25; }
+.rooms-card small { font-size: var(--text-s); }
+.rooms-card[aria-pressed='true'] { outline: 3px solid var(--ink); background: var(--gm); }
+@media (hover: hover) {
+  .rooms-cell:hover { background: rgb(255 255 255 / 0.16); }
+  .rooms-card:hover:not([aria-pressed='true']) { background: var(--pale); }
+}
+.rooms-alerts { display: grid; gap: 4px; margin: 0; padding: 0 0 0 1.2em; font-weight: 600; }
+.rooms-alerts:empty { display: none; }
+@media (max-width: 1100px) {
+  .rooms { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .rooms-side { grid-column: 1 / -1; grid-template-columns: 1fr 1fr; }
+  .rooms-settings { padding: 0; border: 0; }
+}
+@media (max-width: 760px) {
+  .rooms, .rooms-side { grid-template-columns: minmax(0, 1fr); }
+  .rooms-told { min-height: 2.9em; }
+  .rooms-board { justify-self: center; max-width: 18rem; }
+  .rooms-right > .cols { grid-template-columns: 1fr 1fr; }
+  .rooms-shelf { display: flex; max-height: none; }
+  .rooms-card { flex: 0 0 8rem; }
+  .rooms-settings { padding-bottom: 18px; border-bottom: var(--line-strong); }
+}
 
 /* Bac à sable ------------------------------------------------------------- */
 .dialog.sandbox { width: 100vw; max-width: none; height: 100dvh; max-height: none; padding: 14px 18px; border: 0; }

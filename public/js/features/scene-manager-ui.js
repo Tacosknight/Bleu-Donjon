@@ -168,12 +168,14 @@ function refreshSceneManagerModalUI() {
         ${hasBg ? `<img src="${escapeHtml(s.backgroundUrl)}" alt="">` : '<span class="row-grid"></span>'}
         <div class="row-main"><b>${escapeHtml(tr.given(s.name) || tr('Scène sans nom'))}</b><small>${isActive ? tr('Scène en cours, ') : ''}${facts.join(', ')}</small></div>
         <button type="button" data-action="mood" class="btn btn-s">${tr`Ambiance`}</button>
+        ${s.layout ? `<button type="button" data-action="rooms" class="btn btn-s">${tr`Repartir de ce plan`}</button>` : ''}
         ${isActive ? '' : `<button type="button" data-action="switch" data-scene-id="${s.id}" class="btn btn-s btn-primary">${tr`Ouvrir`}</button>`}
         <button type="button" data-action="pick-bg" data-scene-id="${s.id}" class="btn btn-s">${hasBg ? tr('Changer le fond') : tr('Ajouter un fond')}</button>
         ${hasBg ? `<button type="button" data-action="clear-bg" data-scene-id="${s.id}" class="btn btn-s">${tr`Retirer le fond`}</button>` : ''}
         ${!isActive && scenes.length > 1 ? `<button type="button" data-action="delete" data-scene-id="${s.id}" class="btn-icon" aria-label="${tr`Supprimer cette scène`}" title="${tr`Supprimer`}">${Icons.html('trash')}</button>` : ''}`;
 
       row.querySelector('[data-action="mood"]').addEventListener('click', () => window.sceneMoodUI(s.id));
+      row.querySelector('[data-action="rooms"]')?.addEventListener('click', () => window.roomsUI({ board: s.layout, name: tr`${s.name}, variante`, night: s.lightingMode === 'night' }));
       const btnSwitch = row.querySelector('[data-action="switch"]');
       if (btnSwitch) {
         btnSwitch.addEventListener('click', () => {

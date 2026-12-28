@@ -4,6 +4,25 @@ Toutes les modifications notables apportées à Bleu Donjon sont consignées dan
 
 ---
 
+## [v2.22.0] - 2026-12-28
+
+### Ajouté
+- « Assembler un lieu », pour le MJ : douze salles toutes faites à poser sur un plateau, jusqu'à seize à la fois. Vestibule, corps de garde, crypte, bibliothèque, rivière souterraine, marché…
+- Deux salles voisines se relient d'elles-mêmes. Chaque côté se règle : fermé, passage libre, porte ou porte verrouillée. Une salle se tourne, se déplace, se retire.
+- « Créer la scène » : image, murs, portes et lumières d'un coup, sans déplacer la table. « Ajouter à la scène ouverte » pose les salles sur la carte en cours, et `Ctrl + Z` les retire.
+- « Repartir de ce plan » rouvre l'assemblage d'une scène créée ainsi pour en faire une autre.
+- Une note du MJ par salle propose une idée de jeu. Les joueurs ne reçoivent ni les notes, ni le plan, ni le nom des salles.
+- Obstacles bas : tables, tombes et rivières arrêtent les pions, pas la vue.
+- Tout se fait aussi au clavier et au téléphone. [Fiche des salles](docs/SALLES.md) : raccords, règles, ajout d'une salle.
+
+### Corrigé
+- Combat de boss : poser vite plusieurs refuges n'en oublie plus aucun.
+
+### Compatibilité
+- Rien à migrer : une partie d'avant se lit telle quelle.
+
+---
+
 ## [v2.21.0] - 2026-12-28
 
 ### Ajouté

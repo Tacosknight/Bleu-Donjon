@@ -5,27 +5,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const sharp = require('sharp');
 
-const CELL = 50, INK = '#14242e', PLAN = '#1f5f8b', LINE = '#8fb6cb';
+const { INK, PLAN, range, box, disc, bed, barrel, table, stairs, boat, rock, waves, cracks, claws, pillar, paved, outline, sheet } = require('../public/js/shared/map-art');
+
+const CELL = 50;
 const folder = path.join(__dirname, '../src/data/example');
 const arenas = path.join(__dirname, '../src/data/bosses');
-const range = length => Array.from({ length }, (_, at) => at);
-
-// Mobilier, en cases.
-const box = (x, y, w, h, more = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx=".12" ${more}/>`;
-const disc = (x, y, r, more = '') => `<circle cx="${x}" cy="${y}" r="${r}" ${more}/>`;
-const bed = (x, y) => box(x, y, 1, 2) + box(x + 0.15, y + 0.15, 0.7, 0.45);
-const barrel = (x, y) => disc(x, y, 0.38) + disc(x, y, 0.22);
-const table = (x, y) => disc(x, y, 0.8) + [[-1.1, 0], [1.1, 0], [0, -1.1], [0, 1.1]].map(([dx, dy]) => disc(x + dx, y + dy, 0.2)).join('');
-const stairs = (x, y, w, h) => range(7).map(at => `<path d="M${x + (at * w) / 6} ${y + (at * h) / 16}V${y + h - (at * h) / 16}"/>`).join('');
-const boat = (x, y, w, h) => `<path fill="#fff" d="M${x} ${y + h * 0.2}Q${x + w / 2} ${y - h * 0.3} ${x + w} ${y + h * 0.2}V${y + h * 0.75}Q${x + w / 2} ${y + h * 1.15} ${x} ${y + h * 0.75}Z"/><path d="M${x} ${y + h * 0.35}H${x + w}M${x} ${y + h * 0.62}H${x + w}"/>`;
-const rock = (x, y, r) => `<path fill="${INK}" d="M${x - r} ${y + r * 0.6}L${x - r * 0.5} ${y - r * 0.7}L${x + r * 0.3} ${y - r}L${x + r} ${y + r * 0.1}L${x + r * 0.6} ${y + r * 0.8}Z"/>`;
-const waves = (x, y) => `<path fill="none" stroke="#fff" d="M${x} ${y}q.35-.25.7 0t.7 0 .7 0"/>`;
-
-const cracks = (x, y, turn = 0) => `<path transform="rotate(${turn} ${x} ${y})" d="M${x - 0.8} ${y - 0.3}l.6.25.3-.35.5.5.6-.1M${x - 0.1} ${y - 0.1}l-.1.6"/>`;
-const claws = (x, y) => [0, 0.35, 0.7].map(at => `<path d="M${x + at} ${y}q.5.7.2 1.7"/>`).join('');
-const pillar = (x, y) => `<rect x="${x + 0.14}" y="${y + 0.14}" width=".72" height=".72" fill="${INK}"/>`;
-/** Sol pavé d'un abri : il se reconnaît sans la moindre couleur. */
-const paved = cells => cells.map(([x, y]) => `<path stroke="${PLAN}" stroke-width=".05" d="M${x} ${y + 0.33}h1M${x} ${y + 0.67}h1M${x + 0.5} ${y}v.33M${x + 0.25} ${y + 0.33}v.34M${x + 0.75} ${y + 0.33}v.34M${x + 0.5} ${y + 0.67}v.33"/>`).join('');
 const block = (x, y) => [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]];
 const SHELTERS = [...block(7, 7), ...block(17, 7), ...block(12, 18)];
 
@@ -98,29 +82,13 @@ const PLANS = {
 /** Murs : le bord du sol, en segments aussi longs que possible, puis les cloisons. */
 function wallsOf({ floor, holes = [], inner, size: [COLUMNS, ROWS] = [40, 30] }) {
   const within = list => (x, y) => list.some(([a, b, w, h]) => x >= a && x < a + w && y >= b && y < b + h);
-  const isFloor = (x, y) => within(floor)(x, y) && !within(holes)(x, y), walls = [];
-  const trace = (lines, steps, edge, make) => {
-    for (const line of range(lines + 1)) for (let at = 0, from = null; at <= steps; at++) {
-      const wall = at < steps && edge(line, at);
-      if (wall && from === null) from = at;
-      if (!wall && from !== null) { walls.push(make(line, from, at)); from = null; }
-    }
-  };
-  trace(ROWS, COLUMNS, (y, x) => isFloor(x, y) !== isFloor(x, y - 1), (y, a, b) => [a, y, b, y]);
-  trace(COLUMNS, ROWS, (x, y) => isFloor(x, y) !== isFloor(x - 1, y), (x, a, b) => [x, a, x, b]);
+  const isFloor = (x, y) => within(floor)(x, y) && !within(holes)(x, y);
+  const walls = outline(COLUMNS, ROWS, (a, b) => isFloor(...a) !== isFloor(...b)).map(line => line.slice(0, 4));
   return { isFloor, walls: [...walls, ...inner] };
 }
 async function draw(name) {
   const plan = PLANS[name], [COLUMNS, ROWS] = plan.size || [40, 30], { isFloor, walls } = wallsOf(plan);
-  const cells = range(ROWS).flatMap(y => range(COLUMNS).filter(x => isFloor(x, y)).map(x => `M${x} ${y}h1v1h-1z`)).join('');
-  const lines = walls.map(([a, b, c, d]) => `M${a} ${b}L${c} ${d}`).join('');
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${COLUMNS} ${ROWS}" width="${COLUMNS * CELL}" height="${ROWS * CELL}">
-    <defs><pattern id="hatch" width=".4" height=".4" patternUnits="userSpaceOnUse"><path d="M0 .4L.4 0" stroke="${LINE}" stroke-opacity=".45" stroke-width=".04"/></pattern></defs>
-    <rect width="100%" height="100%" fill="${PLAN}"/><path d="${lines}" stroke="url(#hatch)" stroke-width="1.1" stroke-linecap="square"/>
-    <path d="${cells}" fill="#fff" stroke="${LINE}" stroke-width=".025"/>
-    <g fill="none" stroke-width=".07" stroke-linecap="round">${plan.water.map(([x, y]) => waves(x, y)).join('')}</g>
-    <g fill="none" stroke="${INK}" stroke-width=".07" stroke-linecap="round" stroke-linejoin="round">${plan.art.join('')}</g>
-    <path d="${lines}" stroke="${INK}" stroke-width=".17" stroke-linecap="square"/></svg>`;
+  const svg = sheet({ columns: COLUMNS, rows: ROWS, cell: CELL, isFloor, lines: walls, water: plan.water.map(([x, y]) => waves(x, y)).join(''), art: plan.art.join('') });
   await sharp(Buffer.from(svg)).webp({ quality: 82 }).toFile(path.join(plan.arena ? arenas : folder, `${name}.webp`));
   const list = `[\n${walls.map(line => `  ${JSON.stringify(line.map(value => value * CELL))}`).join(',\n')}\n]`;
   if (!plan.arena) fs.writeFileSync(path.join(folder, `${name}.json`), `${list}\n`);

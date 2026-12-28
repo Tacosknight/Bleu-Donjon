@@ -32,6 +32,7 @@ function setMapTool(toolName) {
 
   window.spellAim.toolChanged(toolName);
   window.bossAim.toolChanged(toolName);
+  window.roomsAim.toolChanged(toolName);
   window.groupUI.sync();
   if (!mapCanvas) return;
   if (toolName === 'pan') mapCanvas.style.cursor = 'grab';

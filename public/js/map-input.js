@@ -578,8 +578,8 @@ function moveMap(e) {
         } else {
           // Mouvement totalement bloqué par la paroi
           const isChasm = collision.wall?.wallType === 'chasm';
-          const isDoor = collision.wall?.wallType === 'door';
-          wallCollisionActive = { x: targetX, y: targetY, time: Date.now(), isChasm, isDoor };
+          const isDoor = collision.wall?.wallType === 'door', isLow = collision.wall?.wallType === 'low';
+          wallCollisionActive = { x: targetX, y: targetY, time: Date.now(), isChasm, isDoor, isLow };
         }
       }
     }
@@ -790,6 +790,7 @@ function releaseMap(e) {
   window.gridFitGesture.release();
   window.spellAim.release();
   window.bossAim.release();
+  window.roomsAim.release();
   if (isMapPanning) {
     isMapPanning = false;
     mapCanvas.style.cursor = mapActiveTool === 'pan' ? 'grab' : 'default';
@@ -992,6 +993,7 @@ function releaseMap(e) {
 function cancelMapGesture() {
   window.spellAim.release(true);
   window.bossAim.release();
+  window.roomsAim.release();
   isMapPanning = false;
   window.mapImages.cancel();
   window.groupUI.cancel();
@@ -1034,9 +1036,9 @@ let longPressTimer = null;
 let pinch = null;
 
 const fingerAt = (e) => ({ clientX: e.clientX, clientY: e.clientY, button: 0, altKey: false, shiftKey: false });
-/** Visée en cours sur la carte : un sort, ou l'attaque d'un boss. */
-function mapAim() { return [window.spellAim, window.bossAim].find((aim) => aim.active()); }
-const isTracingTool = (tool) => isWallTool(tool) || ['measure', 'chalk', 'fog-rect', 'fog-circle', 'grid-fit', 'spell', 'boss'].includes(tool)
+/** Visée en cours sur la carte : un sort, l'attaque d'un boss, ou des salles à ajouter. */
+function mapAim() { return [window.spellAim, window.bossAim, window.roomsAim].find((aim) => aim.active()); }
+const isTracingTool = (tool) => isWallTool(tool) || ['measure', 'chalk', 'fog-rect', 'fog-circle', 'grid-fit', 'spell', 'boss', 'rooms'].includes(tool)
   || tool.startsWith('aoe-') || (tool.startsWith('zone-') && tool !== 'zone-delete');
 
 function pinchShape() {
