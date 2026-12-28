@@ -21,13 +21,22 @@ const openOf = (map, slot) => (map.blows || []).find(blow => blow.slot === slot)
 function put(room, blow) { room.map.blows = [...(room.map.blows || []).filter(item => item.slot !== blow.slot), blow].slice(-MAX_BLOWS); }
 const rowsFor = (room, tokens, lost) => tokens.map(token => { const ac = armorOf(room, token); return { tokenId: token.id, lost, ...(ac !== null && { ac }) }; });
 
+/** Ligne de la fiche dont vient ce jet : son nom, et si c'est le jet d'attaque ou celui des dégâts. */
+function rowOf(hero, { formula, label }) {
+  const name = label.startsWith(`${hero.name}, `) ? label.slice(hero.name.length + 2) : label, attack = D20.test(formula);
+  if (HEALS.test(name) || CENT.test(formula)) return null;
+  for (const [key, rows] of Object.entries(hero.values || {})) {
+    if (!Array.isArray(rows) || key === 'competences' || (attack && !['attaques', 'sorts'].includes(key))) continue;
+    const row = rows.find(item => item?.name && item.roll && name.startsWith(String(item.name).trim().slice(0, 40)) && D20.test(item.roll) === attack);
+    if (row) return { name: String(row.name).trim().replace(/, (dégâts|damage)$/i, '').slice(0, 80), attack };
+  }
+  return null;
+}
 /** Ce que ce jet représente sur la fiche du héros : 'attack', 'damage', ou null. */
 function kindOf(room, hero, { formula, label }) {
   const name = label.startsWith(`${hero.name}, `) ? label.slice(hero.name.length + 2) : label, attack = D20.test(formula);
   if (HEALS.test(name) || CENT.test(formula)) return null;
-  const known = Object.entries(hero.values || {}).some(([key, rows]) => key !== 'competences' && (!attack || ['attaques', 'sorts'].includes(key)) && Array.isArray(rows)
-    && rows.some(row => row?.name && row.roll && name.startsWith(String(row.name).trim().slice(0, 40)) && D20.test(row.roll) === attack));
-  if (known) return attack ? 'attack' : 'damage';
+  if (rowOf(hero, { formula, label })) return attack ? 'attack' : 'damage';
   // Dés lancés à la main pendant son tour : des dégâts, presque toujours.
   return !attack && room.map.currentTurn && room.map.currentTurn.slot === hero.slot ? 'damage' : null;
 }
@@ -71,4 +80,9 @@ function cast(room, hero, spell) {
   put(room, { id: randomUUID(), slot: hero.slot, tokenId: token.id, name: spell.name || '', formula: '', type: null, cast: true, rows: rowsFor(room, targets, 0) });
   return true;
 }
-module.exports = { rolled, cast, armorOf };
+/** Le nom d'attaque à montrer à la table. `once` : des dégâts, que le jet d'attaque a peut-être déjà annoncés. */
+function named(room, hero, roll) {
+  const token = hero && tokenOfHero(room.map, hero), row = token && rowOf(hero, roll);
+  return row ? { tokenId: token.id, name: row.name, once: !row.attack } : null;
+}
+module.exports = { rolled, named, cast, armorOf };

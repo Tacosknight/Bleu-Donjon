@@ -177,7 +177,7 @@ function chargeFor(pending, { tokens, sees }) {
   return seen || cells.length ? { id: pending.id, ...(seen && { tokenId: pending.tokenId }), cells } : null;
 }
 /** Une annonce, réduite à ce que ce participant voit. Qui ne voit pas le monstre n'apprend ni son nom, ni d'où vient le coup. */
-function noteFor(note, { tokens, sees }) {
+function noteFor(note, { tokens, sees, veiled = false }) {
   if (note.type === 'recharged') return null;
   const token = tokens.find(item => item.id === note.tokenId), here = (note.cells || []).filter(cell => sees(Bosses.centerOf(cell)));
   if (note.type === 'cancelled') return token || here.length ? { type: note.type, ...(token && { tokenId: note.tokenId }), why: 'lost' } : null;
@@ -186,7 +186,8 @@ function noteFor(note, { tokens, sees }) {
   if (!token && !here.length && !targets.length) return null;
   const { type, act, matter, shape, charged, radius, range } = note, shared = { type, act, matter, shape, charged, radius, range, wide: note.wide, cells: here, targets };
   if (!token) return { ...shared, from: null, aim: targets[0] ? { x: targets[0].x, y: targets[0].y } : null, angle: 0 };
-  return { ...shared, tokenId: note.tokenId, from: note.from, angle: note.angle, aim: note.aim && sees(note.aim) ? note.aim : null, ...(note.missed && { missed: true }) };
+  // Le nom de l'attaque s'affiche à qui voit le monstre. Sous une forme secrète, il trahirait la vraie.
+  return { ...shared, ...(!veiled && note.name && { name: note.name }), tokenId: note.tokenId, from: note.from, angle: note.angle, aim: note.aim && sees(note.aim) ? note.aim : null, ...(note.missed && { missed: true }) };
 }
 
 module.exports = { readAim, charge, launch, release, before, after, readCharges, readBlows, readAttack, publicCharge, chargeFor, noteFor, tokenAt, stops, turnKey, isZone, CHASE, WIDE };

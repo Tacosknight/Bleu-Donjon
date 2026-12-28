@@ -46,6 +46,7 @@ test('Roncevieille : semer, couper au doigt, faire éclore, puis la griffe', asy
   await expect(bar).toContainText('1 bourgeon : à ce tour du boss.');
   await shot(master, 'eclore');
   await panel.getByRole('button', { name: 'Faire éclore' }).click();
+  await expect(ada.locator('.attack-banner.is-big')).toHaveText('RoncevieilleÉclosion venimeuse');
   await expect(master.locator('.strike-card')).toContainText('Éclosion venimeuse');
   await ada.waitForTimeout(400);
   await shot(ada, 'eclosion');

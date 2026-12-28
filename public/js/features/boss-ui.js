@@ -634,7 +634,10 @@
       if (note.excess > 0) { status.textContent = tr`Phase ${note.phase || 2}. Surplus perdu : ${note.excess} dégâts.`; notify(status.textContent); }
     }
     if (note.type === 'cut') window.announce(note.name ? (note.kind === 'seed' ? tr`${note.name} coupe un bourgeon.` : tr`${note.name} brise un sablier.`) : note.kind === 'seed' ? tr('Un bourgeon disparaît.') : tr('Un sablier disparaît.'));
-    if (note.type === 'strike' && named) window.announce(tr`${who} : ${named}.`);
+    if (note.type === 'strike' && named) {
+      window.nameAttack({ tokenId: note.tokenId, name: named, by: who, tint: (tacticalMapState.tokens || []).find(token => token.id === note.tokenId)?.color, big: true });
+      window.announce(tr`${who} : ${named}.`);
+    }
     window.bossFx?.play(note);
   });
 })();

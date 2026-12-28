@@ -10,7 +10,7 @@ const { isDiscreet, isPrivate, isPrivateEntry, maskSecrets } = require('./discre
 const pick = (o, keys) => Object.fromEntries(keys.filter(k => o && Object.hasOwn(o, k)).map(k => [k, structuredClone(o[k])]));
 const CHARACTER = ['id','slot','name','title','created','raceId','race','raceIcon','classId','class','classIcon','hp','maxHp','energy','maxEnergy','attributes','stats','color','inventory','portraitUrl','imageUrl','movementSpeed','speed','perception'];
 const CLUE = ['id','type','title','content','author','authorRole','color','x','y','image','status','isSealed','sealedBy','unsealedBy','unsealedAt','deductions','createdAt','updatedAt'];
-const SCREEN_EVENTS = new Set(['boss:event', 'monster:event', 'campaign:authoritative', 'map:token_dragged', 'map:ping', 'map:measured', 'scene:switched', 'room:restored', 'campaign:settings_updated', 'screen:framed', 'sound:effect', 'sound:hush', 'table:moment', 'dice:result', 'spell:ended', 'spell:cast', 'table:spin']);
+const SCREEN_EVENTS = new Set(['hero:attack', 'boss:event', 'monster:event', 'campaign:authoritative', 'map:token_dragged', 'map:ping', 'map:measured', 'scene:switched', 'room:restored', 'campaign:settings_updated', 'screen:framed', 'sound:effect', 'sound:hush', 'table:moment', 'dice:result', 'spell:ended', 'spell:cast', 'table:spin']);
 function safeClue(c) {
   if (!c || c.hidden) return null;
   const out = pick(c, CLUE);
@@ -64,10 +64,13 @@ function project(value, socket, roomManager, event = '') {
     if (sees) return seen;
     return (note.type === 'strike' ? seen.cells.length || seen.targets?.length : note.type === 'cancelled' && here(note.pendingCells || []).length) ? seen : null;
   }
+  // Le nom d'une attaque de héros : à qui voit son pion.
+  if (event === 'hero:attack') return viewer.role === 'mj' || projectMap(room, viewer).tokens.some(token => token.id === value.tokenId) ? value : null;
   if (event === 'monster:event') {
     if (viewer.role === 'mj' && !isDiscreet(socket, room)) return value;
     // Le PC sans secrets du MJ voit toute la carte, mais pas les chiffres.
-    return noteFor(value, viewer.role === 'mj' ? { tokens: room.map.tokens, sees: () => true } : { tokens: projectMap(room, viewer).tokens, sees: point => visible(room, viewer, point) });
+    const veiled = Boolean(room.map.tokens.find(token => token.id === value.tokenId)?.form?.secret);
+    return noteFor(value, viewer.role === 'mj' ? { tokens: room.map.tokens, sees: () => true, veiled } : { tokens: projectMap(room, viewer).tokens, sees: point => visible(room, viewer, point), veiled });
   }
   if (viewer.role === 'mj') {
     const all = stripPrivate(value, true);
