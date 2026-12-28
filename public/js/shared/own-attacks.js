@@ -15,8 +15,9 @@
   const ACTS = { single: GESTURES, cone: ['breath'], line: ['breath'], ring: ['burst', 'roar'], disc: ['burst', 'roar'], cross: ['burst'], arena: ['burst', 'roar'], seeds: [] };
   // Les grandes animations des boss fournis, pour les vôtres.
   const GRAND = {
-    single: ['dragon_claw', 'golem_fist', 'golem_rebuttal', 'plant_whip', 'plant_reaction', 'lich_bolt', 'lich_reaction'], cone: ['dragon_breath', 'dragon_tail', 'golem_slam'], line: ['dragon_dive', 'plant_thorns'],
-    ring: ['golem_ring', 'plant_hedge', 'lich_collapse'], cross: ['golem_cross', 'lich_arc'], arena: ['dragon_inferno'], disc: ['lich_clock'], seeds: ['plant_seed']
+    single: ['dragon_claw', 'golem_fist', 'golem_rebuttal', 'plant_whip', 'plant_reaction', 'lich_bolt', 'lich_reaction', 'minotaur_axe', 'minotaur_rebuff', 'hydra_body', 'hydra_bite'],
+    cone: ['dragon_breath', 'dragon_tail', 'golem_slam', 'minotaur_sweep', 'hydra_venom', 'hydra_sweep'], line: ['dragon_dive', 'plant_thorns', 'minotaur_charge', 'minotaur_crack'],
+    ring: ['golem_ring', 'plant_hedge', 'lich_collapse', 'hydra_flood'], cross: ['golem_cross', 'lich_arc'], arena: ['dragon_inferno'], disc: ['lich_clock', 'hydra_triple'], seeds: ['plant_seed']
   };
   /** Zones qui peuvent laisser un écho : ni un seul héros, ni toute l'arène, où personne ne pourrait se tenir. */
   const ECHOES = ['cone', 'line', 'ring', 'disc', 'cross'];
@@ -127,10 +128,10 @@
     if (idle) throw new Error(`Phase ${idle} : ajoutez une attaque immédiate ou annoncée.`);
     return boss;
   }
-  /** Copie modifiable d'un boss fourni, dans les mots de `say`. */
+  /** Copie modifiable d'un boss fourni, dans les mots de `say`. Sans poteaux ni têtes : la charge devient un couloir simple, l'assaut un seul cercle. */
   function copyOf(key, say = text => text) {
     const { name, title, icon, color, size, hp, ac, bonus, dc, guard, attacks } = Bosses.BOSSES[key];
-    return { name: say(name), title: say(title), icon, color, size, hp, ac, bonus, dc, phases: 2, ...(guard && { guard }), attacks: attacks.map(attack => ({ ...attack, name: say(attack.name), ...(attack.later && { later: say(attack.later) }), act: attack.id, phases: [...attack.phases] })) };
+    return { name: say(name), title: say(title), icon, color, size, hp, ac, bonus, dc, phases: 2, ...(guard && { guard }), attacks: attacks.map(({ charge: _charge, head: _head, ...attack }) => ({ ...attack, ...(attack.shape === 'discs' && { shape: 'disc' }), name: say(attack.name), ...(attack.later && { later: say(attack.later) }), act: attack.id, phases: [...attack.phases] })) };
   }
 
   // --- Chiffres proposés --------------------------------------------------------------------------

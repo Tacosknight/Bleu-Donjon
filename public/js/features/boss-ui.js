@@ -49,7 +49,7 @@
       empty.classList.toggle('hidden', !own || Boolean(boss));
       place.wrapper.classList.toggle('hidden', !own || !boss);
       hint.textContent = '';
-      manage.replaceChildren(...(own ? shelf(boss) : [button(tr('Copier et modifier'), () => { d.box.close(); window.editBoss({ boss: OwnAttacks.copyOf(who.control.value, tr.given) }); })]));
+      manage.replaceChildren(...(own ? shelf(boss) : [button(tr('Copier et modifier'), () => { d.box.close(); window.editBoss({ boss: OwnAttacks.copyOf(who.control.value, tr.given), note: who.control.value === 'brisefer' ? tr('Une copie garde les attaques, sans les poteaux : la charge devient un couloir simple.') : who.control.value === 'hydre' ? tr('Une copie garde les attaques, sans les têtes : l’assaut devient un seul cercle.') : '' }); })]));
       if (!boss) return;
       numbers.hp.control.value = Bosses.hpFor(own ? { own: boss } : who.control.value, level.control.value);
       for (const name of ['ac', 'bonus', 'dc']) numbers[name].control.value = boss[name];
@@ -148,7 +148,7 @@
   const mine = () => (CURRENT_ROLE === 'mj' ? [] : heroes().filter(({ slot }) => mySlots.includes(slot)));
   const inDanger = pending => Bosses.caught(pending.cells, mine()).map(token => token.name);
   function syncBar(boss) {
-    const known = boss?.key && tokenOf(boss), pending = boss?.pending, left = window.bossMarksLine(mine());
+    const known = boss?.key && tokenOf(boss), pending = boss?.pending, left = [window.bossPartsLine(), window.bossMarksLine(mine())].filter(Boolean).join(' ');
     bar.classList.toggle('hidden', !known && !pending && !left);
     container.classList.toggle('has-boss', Boolean(known || pending || left));
     ground.textContent = left;
@@ -186,10 +186,10 @@
   const send = (event, more) => ask(event, { bossId: led()?.id, ...more });
 
   // Dégâts reçus : l'attaquant proposé est le héros dont c'est le tour.
-  const amount = field(tr('Dégâts au boss'), 'number'), from = selectField(tr('De'), []), hit = button(tr('Appliquer'), null);
+  const amount = field(tr('Dégâts au boss'), 'number'), from = selectField(tr('De'), []), part = window.bossPartField(), hit = button(tr('Appliquer'), null);
   Object.assign(amount.control, { min: 1, max: 9999, inputMode: 'numeric' });
   hit.type = 'submit';
-  hurt.append(amount.wrapper, from.wrapper, hit);
+  hurt.append(amount.wrapper, from.wrapper, part.wrapper, hit);
   hurt.noValidate = true;
   let picked = null; // attaquant choisi à la main, pour ce tour
   from.control.addEventListener('change', () => { picked = { turn: turnKey(), id: from.control.value }; });
@@ -199,13 +199,14 @@
     const value = Number(amount.control.value);
     if (!Number.isInteger(value) || value < 1 || value > 9999) { status.textContent = tr('Indiquez un nombre de PV.'); return amount.control.focus(); }
     act(async () => {
-      const { dealt, guarded } = await send('boss:hurt', { amount: value, from: from.control.value || null });
+      const { dealt, guarded, shaken, part: head, cut } = await send('boss:hurt', { amount: value, from: from.control.value || null, part: part.read() });
       amount.control.value = '';
-      status.textContent = guarded ? tr`Coup sur la garde : ${value} réduits à ${dealt}.` : tr`${dealt} dégâts appliqués.`;
+      if (head) part.control.value = '';
+      status.textContent = head ? (cut ? tr`${window.headName(head)} : tête coupée.` : tr`${window.headName(head)} : ${dealt} dégâts.`) : shaken && !guarded ? tr`Boss déstabilisé : ${value} portés à ${dealt}.` : guarded ? tr`Coup sur la garde : ${value} réduits à ${dealt}.` : tr`${dealt} dégâts appliqués.`;
     })();
   });
   const undoHint = tr('Ctrl + Z revient en arrière.');
-  const drawn = { state: '', attacks: '', from: '', tools: '' };
+  const drawn = { state: '', attacks: '', from: '', tools: '', part: '' };
   const once = (key, value, draw) => { const sign = JSON.stringify(value); if (drawn[key] !== sign) { drawn[key] = sign; draw(); } };
 
   function drawPending(boss) {
@@ -213,7 +214,7 @@
     const waiting = order.filter(entry => entry.type === 'player' && !pending.played.includes(entry.slot)).map(entry => entry.name);
     box.append(el('strong', said(attack)), el('p', pending.ready ? tr('Annoncée au tour d’avant : elle tombe maintenant.') : tr('Annoncée. Elle tombera au prochain tour du boss.')));
     if (pending.ready && waiting.length) box.append(el('p', tr`N’ont pas joué depuis l’annonce : ${list(waiting)}.`, 'boss-warning'));
-    if (pending.ready) { const go = button(tr('Résoudre'), act(() => send('boss:strike'))); go.classList.add('btn-primary'); actions.append(go); }
+    if (pending.ready) { const go = button(tr('Résoudre'), act(async () => { const { post } = await send('boss:strike'); if (post) status.textContent = `${tr('Poteau brisé : il est déstabilisé.')} ${undoHint}`; })); go.classList.add('btn-primary'); actions.append(go); }
     actions.append(button(tr('Annuler l’attaque'), act(() => send('boss:cancel'))));
     box.append(actions);
     return box;
@@ -224,9 +225,9 @@
     const token = tokenOf(boss), scene = tacticalMapState;
     sumName.textContent = titleOf(boss);
     sumInfo.textContent = `${tr`Phase ${boss.phase}`}, ${tr`${token.hp ?? 0} / ${token.maxHp} PV`}, ${tr`CA ${boss.ac}`}`;
-    once('state', [boss.id, boss.marks, boss.echoed, scene.currentTurn?.tokenId === boss.tokenId, boss.pending, (boss.pending || boss.marks.length > 0) && scene.turnSystem?.turnOrder?.map(({ slot, name }) => [slot, name])], () => {
+    once('state', [boss.id, boss.marks, boss.posts, boss.shaken, boss.stop, boss.heads, boss.echoed, scene.currentTurn?.tokenId === boss.tokenId, boss.pending, (boss.pending || boss.marks.length > 0) && scene.turnSystem?.turnOrder?.map(({ slot, name }) => [slot, name])], () => {
       const focused = state.contains(document.activeElement);
-      state.replaceChildren(...(boss.pending ? [drawPending(boss)] : []), ...window.bossMarkBoxes({ act, send, move: moveAnchor }));
+      state.replaceChildren(...(boss.pending ? [drawPending(boss)] : []), ...window.bossMarkBoxes({ act, send, move: moveAnchor }), ...window.bossPartBoxes({ act, send }));
       if (focused) (state.querySelector('button, input') || summary).focus();
     });
     const usable = Bosses.baseOf(boss).attacks.filter(attack => attack.phases.includes(boss.phase) && (attack.kind === 'legendary' || !boss.pending) && (attack.kind !== 'legendary' || Bosses.LEVELS[boss.level].legendary)).map(attack => ({ attack, why: Bosses.barred(scene, boss, attack) }));
@@ -248,8 +249,11 @@
     const own = turn && sources.find(item => item.type === 'player' && item.slot === turn.slot);
     once('from', [boss.id, sources.map(({ id, name }) => [id, name])], () => from.control.replaceChildren(...[['', tr('Sans direction')], ...sources.map(({ id, name }) => [id, name || tr('Pion')])].map(([value, text]) => { const option = el('option', text); option.value = value; return option; })));
     from.control.value = picked?.turn === turnKey() && sources.some(({ id }) => id === picked.id) ? picked.id : picked?.turn === turnKey() && picked.id === '' ? '' : own?.id || '';
+    const aims = boss.heads && own && !(tacticalMapState.blows || []).length ? boss.aims[own.slot] : null, wanted = JSON.stringify([boss.id, turnKey(), aims, boss.heads]);
+    if (drawn.part !== wanted) { drawn.part = wanted; part.sync(boss.heads, aims || part.control.value); }
     once('tools', boss.id, () => {
       tools.replaceChildren();
+      if (boss.posts) tools.append(button(tr('Placer les poteaux'), () => begin(null, true)));
       if (Bosses.baseOf(boss).attacks.some(({ cover, refuge }) => cover || refuge)) tools.append(button(tr('Refuges et arène'), () => begin(null)));
       tools.append(button(tr('Terminer le combat de boss'), act(async () => {
         if (!confirm(tr('Terminer ce combat de boss ? Le pion et sa fiche restent.'))) return;
@@ -269,12 +273,15 @@
   const tell = promise => promise.catch(error => notify(error.message));
   around.addEventListener('click', () => tell(send('boss:arena')));
   here.addEventListener('click', () => tell(send('boss:arena', { at: viewCenter() })));
-  none.addEventListener('click', () => tell(send('boss:refuge', { clear: true })));
-  const sowing = () => aim?.attack?.shape === 'seeds';
-  const seedsLeft = boss => Math.min(aim.attack.count, Bosses.markCap(boss, 'seed') - Bosses.marksOf(boss, 'seed').length);
+  none.addEventListener('click', () => tell(send(aim?.posts ? 'boss:post' : 'boss:refuge', { clear: true })));
+  /** Plusieurs cases à choisir : des bourgeons, ou les cercles de l'Assaut des têtes. */
+  const sowing = () => ['seeds', 'discs'].includes(aim?.attack?.shape);
+  const seedsLeft = boss => aim.attack.shape === 'discs' ? Bosses.headsUp(boss) : Math.min(aim.attack.count, Bosses.markCap(boss, 'seed') - Bosses.marksOf(boss, 'seed').length);
   const aimed = attack => ['cone', 'line', 'cross', 'disc'].includes(attack?.shape);
   const reachable = () => { const boss = led(), token = tokenOf(boss); return heroes().filter(hero => Bosses.within(token, hero, aim.attack.range)); };
-  function begin(attack) {
+  /** Pourquoi cette case ne convient pas, ou null. */
+  const noSpot = (boss, attack, cell, picks) => (attack.shape === 'seeds' ? Bosses.noSeed(tacticalMapState, boss, attack, cell, picks) : Bosses.gap(tokenOf(boss), { ...Bosses.centerOf(cell), size: 1 }) > attack.range ? 'Le centre est hors de portée.' : null);
+  function begin(attack, posts = false) {
     const boss = led();
     if (!boss) return;
     // Le rebond vise le héros qui vient de frapper : rien à choisir.
@@ -284,14 +291,14 @@
     window.showTable(false);
     setMapTool('select');
     const token = tokenOf(boss), near = heroes().sort((a, b) => Bosses.gap(token, a) - Bosses.gap(token, b))[0];
-    aim = { boss: boss.id, attack, to: near ? { x: near.x, y: near.y } : { x: token.x, y: token.y + 200 }, targetId: null, picks: [] };
+    aim = { boss: boss.id, attack, to: near ? { x: near.x, y: near.y } : { x: token.x, y: token.y + 200 }, targetId: null, picks: [], posts };
     if (attack?.shape === 'seeds') aim.to = seedSpot(boss, near || token);
     if (attack?.shape === 'single') {
       const [first] = reachable().sort((a, b) => Bosses.gap(token, a) - Bosses.gap(token, b));
       if (!first) { aim = null; status.textContent = tr('Aucun héros à portée.'); return notify(status.textContent); }
       Object.assign(aim, { targetId: first.id, to: { x: first.x, y: first.y } });
     }
-    if (['cross', 'disc'].includes(attack?.shape)) clampCross();
+    if (['cross', 'disc', 'discs'].includes(attack?.shape)) clampCross();
     setMapTool('boss');
     aiming.classList.remove('hidden');
     requestAim();
@@ -327,14 +334,24 @@
     const boss = led(), { attack, to, targetId } = aim, token = tokenOf(boss);
     if (!attack) return { cells: [], safe: [], caught: [] };
     if (attack.shape === 'single') { const hero = heroes().find(item => item.id === targetId); return { cells: hero ? Bosses.cellsOf(hero) : [], safe: [], caught: hero ? [hero] : [] }; }
+    if (attack.shape === 'discs') {
+      const spot = Bosses.cellAt(to), shown = [...aim.picks, ...(aim.picks.length < seedsLeft(boss) && !aim.picks.some(cell => Bosses.keyOf(cell) === Bosses.keyOf(spot)) && !noSpot(boss, attack, spot) ? [spot] : [])];
+      const { cells } = Bosses.zone(attack, { boss: token, aims: shown.map(Bosses.centerOf), walls: tacticalMapState.walls });
+      return { cells, safe: [], caught: Bosses.caught(cells, heroes()) };
+    }
     if (attack.shape === 'seeds') {
       const spot = Bosses.cellAt(to), shown = [...aim.picks, ...(aim.picks.length < seedsLeft(boss) && !Bosses.noSeed(tacticalMapState, boss, attack, spot, aim.picks) ? [spot] : [])];
       const seeds = shown.map(cell => ({ cell, cells: Bosses.seedCells(attack, cell, { boss: token, walls: tacticalMapState.walls }) })), cells = Bosses.union(seeds);
       return { seeds, cells, safe: [], caught: Bosses.caught(cells, heroes()) };
     }
-    const key = JSON.stringify([to.x, to.y, token.x, token.y, token.size, boss.arena, boss.refuges]);
-    if (aim.key !== key) Object.assign(aim, { key, zone: Bosses.zone(attack, { boss: token, aim: to, arena: boss.arena, refuges: boss.refuges, walls: tacticalMapState.walls }) });
+    const key = JSON.stringify([to.x, to.y, token.x, token.y, token.size, boss.arena, boss.refuges, attack.charge && boss.posts]);
+    if (aim.key !== key) Object.assign(aim, { key, zone: Bosses.zone(attack, { boss: token, aim: to, arena: boss.arena, refuges: boss.refuges, walls: tacticalMapState.walls, posts: boss.posts }), lane: attack.charge ? laneNow(boss, token) : null });
     return { ...aim.zone, caught: Bosses.caught(aim.zone.cells, heroes()) };
+  }
+  /** Fin de la charge, comme le serveur la calculera : ce qui l'arrête, et où ira le pion. */
+  function laneNow(boss, token) {
+    const angle = Bosses.angleTo(token, aim.to), { walls = [], tokens = [] } = tacticalMapState, { limit, post } = Bosses.laneOf(aim.attack, { boss: token, angle, walls, posts: boss.posts });
+    return { post, wall: !post && limit < aim.attack.range, stop: Bosses.stopOf(token, { angle, limit, walls, posts: boss.posts, tokens: tokens.filter(item => item.id !== token.id) }) };
   }
   /** Héros qu'un déplacement ne suffit pas à mettre à l'abri de la fournaise. */
   function tooFar(boss, caught) {
@@ -346,18 +363,18 @@
     const boss = led(), { attack } = aim, touch = matchMedia('(pointer: coarse)').matches;
     if (!boss) return;
     const { caught } = preview();
-    aiming.setAttribute('aria-label', attack ? said(attack) : aim.anchor ? tr('Déplacer le sablier') : tr('Refuges et arène'));
-    title.textContent = aim.anchor ? tr('Choisissez une case libre au bord de l’empreinte.') : attack?.shape === 'seeds' ? tr`${said(attack)}. Choisissez des cases libres : ${aim.picks.length} sur ${seedsLeft(boss)}.` : !attack ? tr`Refuges : ${boss.refuges.length}. ${touch ? tr('Touchez une case pour l’ajouter ou la retirer.') : tr('Cliquez sur une case pour l’ajouter ou la retirer, ou flèches puis Espace.')}`
+    aiming.setAttribute('aria-label', attack ? said(attack) : aim.anchor ? tr('Déplacer le sablier') : aim.posts ? tr('Poteaux') : tr('Refuges et arène'));
+    title.textContent = aim.anchor ? tr('Choisissez une case libre au bord de l’empreinte.') : attack?.shape === 'discs' ? tr`${said(attack)}. Choisissez les centres : ${aim.picks.length} sur ${seedsLeft(boss)}, un par tête vivante.` : attack?.shape === 'seeds' ? tr`${said(attack)}. Choisissez des cases libres : ${aim.picks.length} sur ${seedsLeft(boss)}.` : !attack ? `${aim.posts ? tr`Poteaux : ${boss.posts.length}.` : tr`Refuges : ${boss.refuges.length}.`} ${touch ? tr('Touchez une case pour l’ajouter ou la retirer.') : tr('Cliquez sur une case pour l’ajouter ou la retirer, ou flèches puis Espace.')}`
       : `${said(attack)}. ${attack.shape === 'single' ? (touch ? tr('Touchez un héros à portée.') : tr('Cliquez sur un héros à portée, ou choisissez-le ici.')) : aimed(attack) ? (touch ? tr('Touchez la carte ou glissez le doigt.') : tr('Cliquez dans la direction voulue, ou flèches puis Entrée.')) : tr('Vérifiez la zone.')}`;
     const far = attack?.refuge ? tooFar(boss, caught) : [];
-    effect.textContent = !attack ? '' : `${caught.length ? tr`Touche pour l’instant : ${list(caught.map(({ name }) => name))}.` : tr('Aucun héros dans la zone pour l’instant.')}${far.length ? ` ${tr`Refuge à plus d’un déplacement : ${list(far.map(({ name }) => name))}.`}` : ''}`;
+    effect.textContent = !attack ? '' : `${caught.length ? tr`Touche pour l’instant : ${list(caught.map(({ name }) => name))}.` : tr('Aucun héros dans la zone pour l’instant.')}${aim.lane?.post ? ` ${tr('Un poteau arrête la charge.')}` : aim.lane?.wall ? ` ${tr('Un mur arrête la charge.')}` : ''}${far.length ? ` ${tr`Refuge à plus d’un déplacement : ${list(far.map(({ name }) => name))}.`}` : ''}`;
     effect.classList.toggle('hidden', !attack);
     go.classList.toggle('hidden', !attack);
     go.textContent = attack?.shape === 'seeds' ? tr('Semer') : attack?.kind === 'major' ? tr('Annoncer') : tr('Attaquer');
-    go.disabled = attack?.shape === 'seeds' && !aim.picks.length;
+    go.disabled = sowing() && !aim.picks.length;
     stop.textContent = attack || aim.anchor ? tr('Annuler') : tr('Terminé');
-    for (const node of [around, here, none]) node.classList.toggle('hidden', Boolean(attack || aim.anchor));
-    none.disabled = !boss.refuges.length;
+    for (const node of [around, here, none]) node.classList.toggle('hidden', Boolean(attack || aim.anchor || (aim.posts && node !== none)));
+    none.disabled = !(aim.posts ? boss.posts : boss.refuges).length;
     target.wrapper.classList.toggle('hidden', attack?.shape !== 'single');
     if (attack?.shape === 'single') {
       const near = reachable(), sign = JSON.stringify(near.map(({ id, name }) => [id, name]));
@@ -373,7 +390,7 @@
     if (attack?.shape === 'single') {
       const hero = reachable().sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
       if (hero && Math.hypot(hero.x - x, hero.y - y) < Math.max(hero.size / 2, 30)) aim.targetId = hero.id;
-    } else if (['cross', 'disc'].includes(attack?.shape)) clampCross();
+    } else if (['cross', 'disc', 'discs'].includes(attack?.shape)) clampCross();
     requestAim();
   }
   /** Une case de plus pour un bourgeon, ou de moins si elle est déjà choisie. */
@@ -381,7 +398,7 @@
     const boss = led(), cell = Bosses.cellAt(aim.to), key = Bosses.keyOf(cell), had = aim.picks.some(item => Bosses.keyOf(item) === key), left = seedsLeft(boss);
     if (had) aim.picks = aim.picks.filter(item => Bosses.keyOf(item) !== key);
     else {
-      const why = aim.picks.length >= left ? (left > 1 ? `${left} bourgeons au plus cette fois.` : 'Un seul bourgeon cette fois.') : Bosses.noSeed(tacticalMapState, boss, aim.attack, cell, aim.picks);
+      const why = aim.picks.length >= left ? (aim.attack.shape === 'discs' ? (left > 1 ? `${left} cercles au plus : un par tête vivante.` : 'Un seul cercle : une seule tête est vivante.') : left > 1 ? `${left} bourgeons au plus cette fois.` : 'Un seul bourgeon cette fois.') : noSpot(boss, aim.attack, cell, aim.picks);
       if (why) return notify(tr.server(why));
       aim.picks = [...aim.picks, cell];
     }
@@ -400,10 +417,10 @@
   // Chaque case attend sa propre réponse : poser vite plusieurs refuges n'en perd aucun.
   const refugesSent = new Set();
   async function toggleRefuge() {
-    const cell = Bosses.cellAt(aim.to), key = Bosses.keyOf(cell), had = led().refuges.some(item => Bosses.keyOf(item) === key);
+    const cell = Bosses.cellAt(aim.to), key = Bosses.keyOf(cell), had = !aim.posts && led().refuges.some(item => Bosses.keyOf(item) === key), known = aim.posts && led().posts.find(post => Bosses.keyOf(post.cell) === key);
     if (refugesSent.has(key)) return;
     refugesSent.add(key);
-    try { await send('boss:refuge', { cell }); window.announce(had ? tr('Refuge retiré.') : tr('Refuge ajouté.')); }
+    try { if (aim.posts) { await send('boss:post', { cell }); window.announce(!known ? tr('Poteau ajouté.') : known.used ? tr('Poteau relevé.') : tr('Poteau retiré.')); } else { await send('boss:refuge', { cell }); window.announce(had ? tr('Refuge retiré.') : tr('Refuge ajouté.')); } }
     catch (error) { notify(error.message); }
     refugesSent.delete(key);
   }
@@ -412,13 +429,13 @@
     if (now.sending || (sowing() && !picks.length)) return;
     now.sending = true;
     try {
-      if (sowing()) {
+      if (attack.shape === 'seeds') {
         await send('boss:sow', { attackId: attack.id, cells: picks });
         status.textContent = `${picks.length > 1 ? tr`${picks.length} bourgeons semés.` : tr('1 bourgeon semé.')} ${undoHint}`;
         if (aim === now) setMapTool('select');
         return;
       }
-      const { touched } = await send(attack.kind === 'major' ? 'boss:announce' : 'boss:strike', { attackId: attack.id, ...(aimed(attack) && { aim: { x: to.x, y: to.y } }), ...(targetId && { targetId }) });
+      const { touched, post } = await send(attack.kind === 'major' ? 'boss:announce' : 'boss:strike', { attackId: attack.id, ...(aimed(attack) && { aim: { x: to.x, y: to.y } }), ...(attack.shape === 'discs' && { aims: picks.map(Bosses.centerOf) }), ...(targetId && { targetId }) });
       status.textContent = attack.kind === 'major' ? tr`${said(attack)} : annoncée. ${undoHint}` : touched ? '' : tr`${said(attack)} : aucun héros touché.`;
       if (aim === now) setMapTool('select');
     } catch (error) { notify(error.message); now.sending = false; }
@@ -447,7 +464,7 @@
       setAim(at.x + dx * Grid.CELL, at.y + dy * Grid.CELL);
       keepInView(aim.to);
       const [column, row] = Bosses.cellAt(aim.to);
-      window.announce(aim.attack ? effect.textContent : `${tr`Colonne ${column + 1}, ligne ${row + 1}`}${led().refuges.some(([x, y]) => x === column && y === row) ? `, ${tr('refuge')}` : ''}`);
+      window.announce(aim.attack ? effect.textContent : `${tr`Colonne ${column + 1}, ligne ${row + 1}`}${!aim.posts && led().refuges.some(([x, y]) => x === column && y === row) ? `, ${tr('refuge')}` : ''}${aim.posts && led().posts.some(({ cell: [x, y] }) => x === column && y === row) ? `, ${tr('poteau')}` : ''}`);
     },
     toolChanged(tool) { if (tool !== 'boss' && aim) { aim = null; aiming.classList.add('hidden'); } }
   };
@@ -557,6 +574,7 @@
     if (!boss.pending && boss.refuges && !aim) drawSafe(ctx, boss.refuges);
     if (boss.pending) { drawDanger(ctx, boss.pending.cells, boss.pending.ready); drawSafe(ctx, boss.pending.safe); }
     window.drawBossMarks(ctx);
+    window.drawBossParts(ctx);
     if (shown && boss.arena && boss.phase >= 2 && Bosses.baseOf(boss)?.hedge) drawHedge(ctx, boss.arena);
     if (window.bossAim.active()) drawPreview(ctx, boss);
     if (shown && Number.isFinite(boss.facing)) drawGuard(ctx, boss, token);
@@ -565,7 +583,7 @@
   function drawPreview(ctx, boss) {
     const { attack } = aim, { zoom } = mapCamera, { cells, safe, seeds } = preview();
     if (seeds) return seeds.forEach(({ cell, cells: around }) => window.drawSeedPreview(ctx, around, cell));
-    if (aim.anchor) return;
+    if (aim.anchor || aim.posts) return;
     ctx.save();
     if (!attack || attack.refuge) {
       const [x, y] = boss.arena, side = Bosses.ARENA * Grid.CELL;
@@ -574,6 +592,7 @@
     }
     drawDanger(ctx, cells, false);
     drawSafe(ctx, attack ? safe : boss.refuges);
+    if (aim.lane?.stop) window.drawChargeStop(ctx, aim.lane.stop, tokenOf(boss).size);
     ctx.restore();
   }
   /** Repère de visée, au-dessus de tout. */
@@ -587,7 +606,7 @@
       ctx.strokeStyle = color;
       ctx.lineWidth = width / zoom;
       ctx.beginPath();
-      if (!attack || attack.shape === 'seeds') ctx.rect(column * Grid.CELL + 3, row * Grid.CELL + 3, Grid.CELL - 6, Grid.CELL - 6);
+      if (!attack || sowing()) ctx.rect(column * Grid.CELL + 3, row * Grid.CELL + 3, Grid.CELL - 6, Grid.CELL - 6);
       else if (aimed(attack)) for (const [x, y] of [[1, 0], [0, 1]]) { ctx.moveTo(to.x - x * 14 / zoom, to.y - y * 14 / zoom); ctx.lineTo(to.x + x * 14 / zoom, to.y + y * 14 / zoom); }
       ctx.stroke();
     }
@@ -601,6 +620,7 @@
     syncBar(boss);
     syncPanel(mine);
     window.followMarks();
+    window.followParts();
     if (aim) {
       const why = !mine || mine.id !== aim.boss ? tr('Le combat de boss est terminé.') : aim.attack && !aim.sending && Bosses.barred(tacticalMapState, mine, aim.attack);
       if (why) { setMapTool('select'); if (!mine || aim?.attack) notify(tr.server(why)); } else requestAim();
@@ -609,18 +629,19 @@
     if (sign && sign !== told) window.announce(`${boss.key ? `${titleOf(boss)}. ` : ''}${warning.textContent}`);
     told = sign;
   };
-  /** Pour les tests et le diagnostic. */
+  window.pickBossPart = id => { if (window.pickBlowPart?.(id)) return; part.control.value = id; fold.open = true; amount.control.focus(); };
   /** Zone annoncée en mots, pour la liste des pions : son nom, ses bornes, et les héros de cet écran qui s'y tiennent. */
   window.bossDanger = () => {
-    const pending = current()?.pending, onGround = window.bossMarksText();
+    const pending = current()?.pending, onGround = [...window.bossMarksText(), ...window.bossPartsText()];
     if (!pending?.cells.length) return onGround;
     const spread = at => { const all = pending.cells.map(cell => cell[at] + 1); return [Math.min(...all), Math.max(...all)]; }, [left, right] = spread(0), [top, bottom] = spread(1);
     const inside = Bosses.caught(pending.cells, (tacticalMapState.tokens || []).filter(token => token.type === 'player' && isTokenVisibleToCurrentClient(token))).map(token => token.name);
     return [{ name: pending.attack ? pendingName(current()) : tr('Une attaque'),
       text: [pending.ready ? tr('Maintenant.') : tr('Au prochain tour.'), tr`Colonnes ${left} à ${right}, lignes ${top} à ${bottom}.`, inside.length ? tr`Dans la zone : ${inside.join(', ')}.` : tr('Aucun héros dans la zone pour l’instant.')].join(' ') }, ...onGround];
   };
+  /** Pour les tests et le diagnostic. */
   window.bossStatus = () => ({ boss: current(), aim: aim && { attack: aim.attack?.id || null, to: { ...aim.to }, cells: preview().cells.length } });
-  const CANCELLED = { phase: tr('Il change de phase.'), down: tr('Il est vaincu.'), asleep: tr('Il s’endort.'), moved: tr('Il a été déplacé.'), combat: tr('Le combat est fini.'), gone: '', gm: '', lost: '' };
+  const CANCELLED = { phase: tr('Il change de phase.'), down: tr('Il est vaincu.'), asleep: tr('Il s’endort.'), moved: tr('Il a été déplacé.'), combat: tr('Le combat est fini.'), head: tr('Il lui manque une tête.'), gone: '', gm: '', lost: '' };
   socket.on('boss:event', note => {
     if (!CURRENT_ROOM) return;
     const named = note.look?.name || (note.key && note.key !== Bosses.OWN ? tr.given(Bosses.attackOf(note.key, note.attack)?.name || '') : ''), who = note.key ? titleOf({ key: note.key, tokenId: note.tokenId }) : '';
@@ -638,6 +659,7 @@
       window.nameAttack({ tokenId: note.tokenId, name: named, by: who, tint: (tacticalMapState.tokens || []).find(token => token.id === note.tokenId)?.color, big: true });
       window.announce(tr`${who} : ${named}.`);
     }
+    window.bossPartsNote(note);
     window.bossFx?.play(note);
   });
 })();

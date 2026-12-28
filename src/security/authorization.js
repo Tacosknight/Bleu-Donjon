@@ -13,7 +13,7 @@ const MEMBER_EVENTS = new Set([
   'investigation:add_clue', 'investigation:add_deduction', 'investigation:add_link',
   'draw:stroke', 'draw:erase', 'draw:clear', 'dice:roll', 'dice:saved_list', 'dice:save', 'dice:delete', 'map:ping', 'prop:trigger_door', 'prop:export_investigation', 'history:list', 'safety:raise',
   'journal:read', 'journal:save', 'sheet:set', 'sheet:share', 'spell:save', 'spell:delete', 'spell:cast', 'spell:end', 'spell:hold', 'srd:give', 'form:take', 'form:leave',
-  'boss:destroy', 'lock:begin', 'lock:turn', 'lock:release', 'lock:leave', 'lock:roll'
+  'boss:destroy', 'boss:aim', 'boss:close', 'lock:begin', 'lock:turn', 'lock:release', 'lock:leave', 'lock:roll'
 ]);
 // Un observateur lit et écrit dans le chat ; un écran de table ne fait que recevoir.
 const SCREEN_EVENTS = new Set(['campaign:sync', 'map:get_state', 'token:get_conditions_catalogue']);

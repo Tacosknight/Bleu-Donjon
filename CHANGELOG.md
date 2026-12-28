@@ -4,6 +4,27 @@ Toutes les modifications notables apportées à Bleu Donjon sont consignées dan
 
 ---
 
+## [v2.26.0] - 2026-12-28
+
+### Ajouté
+- Brise-Fer, le minotaure de l'arène : attirez sa charge sur un poteau. Le poteau se brise, le boss est déstabilisé, et le prochain coup lui fait moitié plus de dégâts.
+- L'Hydre des Eaux mortes : trois têtes de 12 PV, à part du corps. En couper une retire son attaque. Elle repousse une fois, sauf si un héros voisin neutralise le moignon.
+- Un joueur choisit la partie qu'il vise, puis lance ses dés. Le MJ peut la changer dans le panneau des PV.
+- L'aperçu de la charge montre où elle s'arrête, contre un mur ou un poteau. Le MJ déplace ensuite le pion.
+- Deux arènes prêtes à jouer : « La cour de duel » et « Le bassin en ruine ».
+- Onze animations d'attaque, deux changements de phase, le poteau brisé et les têtes coupées, neutralisées ou repoussées, avec leurs sons.
+- Le MJ crée un héros, avec le même formulaire que les joueurs, puis le confie à un joueur ou le garde pour plus tard.
+- « Mes boss » : 55 animations au choix, au lieu de 44.
+
+### Modifié
+- En visant une zone, passer la souris sur un bouton ne change plus la visée.
+
+### Compatibilité
+- Rien à migrer. Un combat de boss en cours continue.
+- Une copie de Brise-Fer ou de l'Hydre garde les attaques, sans les poteaux ni les têtes.
+
+---
+
 ## [v2.25.0] - 2026-12-28
 
 ### Ajouté

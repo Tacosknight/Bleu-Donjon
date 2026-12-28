@@ -9,7 +9,7 @@ const hpOf = name => room().characters.find(hero => hero.name === name).hp;
 
 test('Roncevieille : semer, couper au doigt, faire éclore, puis la griffe', async ({ browser }) => {
   const { master, ada, problems, next, hero, bossId } = await fight(browser, 'roncevieille');
-  const panel = master.locator('#boss-panel'), aim = master.locator('.boss-aim'), bar = ada.locator('.boss-bar'), card = ada.locator('.boss-card');
+  const panel = master.locator('#boss-panel'), aim = master.locator('.boss-aim'), bar = ada.locator('.boss-bar'), card = ada.locator('.boss-card[aria-label="Objet du boss"]');
   await panel.getByRole('button', { name: /Semailles funestes/ }).click();
   await expect(aim).toContainText('0 sur 2');
   await expect(aim.getByRole('button', { name: 'Semer' })).toBeDisabled();
@@ -73,7 +73,7 @@ test('Roncevieille : semer, couper au doigt, faire éclore, puis la griffe', asy
 
 test('Liche : l’écho attend, se brise au clavier, se déplace et se diffère', async ({ browser }) => {
   const { master, ada, problems, next, hero, bossId } = await fight(browser, 'liche', { player: { viewport: { width: 1200, height: 800 } } });
-  const panel = master.locator('#boss-panel'), bar = ada.locator('.boss-bar'), card = ada.locator('.boss-card');
+  const panel = master.locator('#boss-panel'), bar = ada.locator('.boss-bar'), card = ada.locator('.boss-card[aria-label="Objet du boss"]');
   const clock = async () => { await ask(master, 'boss:announce', { bossId, attackId: 'lich_clock', aim: { x: 575, y: 825 } }); await next(3); await ask(master, 'boss:strike', { bossId }); room().map.blows = []; };
   await clock();
   await expect.poll(() => boss().marks.length).toBe(1);

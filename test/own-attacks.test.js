@@ -57,7 +57,10 @@ test('un boss demande de quoi jouer dans chaque phase', () => {
   for (const key of Object.keys(Bosses.BOSSES)) {
     const copy = Own.readBoss(Own.copyOf(key)), source = Bosses.BOSSES[key];
     copy.attacks.forEach((attack, i) => {
-      const { id: _id, act, ...rest } = attack, { id, ...wanted } = source.attacks[i];
+      const { id: _id, act, ...rest } = attack, { id, charge: _charge, head: _head, ...wanted } = source.attacks[i];
+      // Ni poteaux ni têtes chez les vôtres : l'assaut devient un seul cercle.
+      if (wanted.shape === 'discs') wanted.shape = 'disc';
+      assert.ok(!('charge' in rest) && !('head' in rest));
       assert.equal(act, id);
       for (const [name, value] of Object.entries(wanted)) assert.deepEqual(rest[name], value, `${key}, ${id}, ${name}`);
     });

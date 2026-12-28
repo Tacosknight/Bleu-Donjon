@@ -31,6 +31,7 @@ Sur l'accueil, « Essayer une partie d'exemple » crée « Le Donjon bleu », do
 - **Titres d'origine dynamiques :** 23 statuts sociaux combinés à 27 concepts abstraits (ex. *« Fossoyeur des cendres »*, *« Héraut de la flamme noire »*).
 - **Tableau de bord d'équipe en direct :** Suivi en temps réel des jauges, inventaires et altérations avec commandes rapides pour le MJ (`-5`, `-1`, `+1`, `+5`).
 - **Gestion d'inventaire avec compression :** Téléversement d'illustrations d'objets avec conversion Canvas WebP locale.
+* **Héros créé par le MJ :** onglet « Créer un héros », ou bouton du même nom dans « Équipe ». « Confier à » le donne à un joueur. Sans joueur, confiez-le plus tard depuis Campagne, Participants.
 
 ### 3. La Taverne & Moteur de Dés Runiques
 - **Journal commun :** Messages et jets de dés triés par heure, filtrables, visibles à côté de la carte, de l'équipe et de l'enquête.
@@ -265,6 +266,8 @@ Sur l'accueil, « Essayer une partie d'exemple » crée « Le Donjon bleu », do
 - **Choisir :** « Combat de boss » dans le menu Campagne, ou « Boss » dans « Diriger ». « Poser sur la carte », ou « Créer son arène » pour une scène prête à jouer.
 - **Attaquer :** au tour du boss, choisissez une attaque dans son panneau et visez. Une grande attaque s'annonce, puis tombe à son tour suivant : « Résoudre ». Le dé de chaque héros se lance seul ; réglez les PV perdus, puis « Appliquer ».
 - **Bourgeons et échos :** Roncevieille sème des bourgeons, la Liche laisse des échos. Un héros voisin touche l'objet à son tour pour le détruire, sans jet. Au tour suivant du boss, faites-le partir, différez-le ou enlevez-le.
+- **Poteaux :** la charge de Brise-Fer s'arrête au premier poteau et le brise. Déplacez son pion jusqu'au cercle pointillé. Il est déstabilisé : le prochain coup lui fait moitié plus de dégâts. Ailleurs que dans son arène, « Placer les poteaux ».
+- **Têtes :** face à l'Hydre, le joueur choisit la tête ou le corps avant ses dés. Une tête coupée repousse une fois ; un héros voisin peut neutraliser le moignon à son tour, sans jet.
 - **Blesser le boss :** « Dégâts au boss », avec le héros qui frappe. La garde et la limite entre deux phases se calculent seules.
 - **Refuges :** « Refuges et arène », puis touchez les cases à l'abri de la fournaise.
 - **Composer le vôtre :** « Mes boss », puis « Créer un boss », ou « Copier et modifier » un boss fourni. Une à trois phases, douze attaques au plus, avec bourgeons ou échos si vous voulez. Un fichier permet de le partager.

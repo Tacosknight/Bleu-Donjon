@@ -261,3 +261,41 @@ test('la carte X prévient toute la table sans dire qui l’a levée', async t =
   await refused(observer, 'safety:raise'); // pas de rafale
   await refused(tv, 'safety:raise');
 });
+
+test('le MJ crée des héros, les confie ou les garde, sans toucher à ceux des joueurs', async t => {
+  const session = await table(t);
+  const { gm, ada, bob, room } = session;
+  const adaHero = room.characters.find(c => c.name === 'Ada'), before = room.characters.length;
+  const { character: alone } = await ok(gm, 'char:create', { name: 'Sans joueur', ...HERO, color: '#a855f7' });
+  const { character: second } = await ok(gm, 'char:create', { name: 'Autre', ...HERO, color: '#f97316' });
+  assert.notEqual(alone.slot, second.slot, 'deux héros sans joueur ne se remplacent pas');
+  assert.equal(room.characters.length, before + 2);
+  const kept = room.characters.find(c => c.slot === alone.slot);
+  assert.deepEqual([kept.ownerId, kept.socketId, kept.created], [null, null, true]);
+  assert.ok(kept.inventory.length, 'paquetage de départ');
+
+  // Confié en le créant : Ada garde le sien, même si la table n'autorise qu'un héros par joueur.
+  const { Ada } = await members(gm);
+  const { character: given } = await ok(gm, 'char:create', { name: 'Pour Ada', ...HERO, color: '#06b6d4', memberId: Ada.memberId });
+  await settle(ada, bob);
+  assert.deepEqual([...ada.view.state.ownSlots].sort(), [adaHero.slot, given.slot].sort());
+  assert.ok(!bob.view.state.ownSlots.includes(given.slot));
+
+  // Le héros en attente se confie plus tard, avec le réglage des participants.
+  const { Bob } = await members(gm);
+  await ok(gm, 'room:assign', { memberId: Bob.memberId, characterIds: [...Bob.characterIds, kept.id] });
+  await settle(bob);
+  assert.ok(bob.view.state.ownSlots.includes(kept.slot));
+
+  // Un joueur ne crée pas pour un autre, un observateur ne crée rien, et l'on ne confie qu'à un joueur.
+  await ok(gm, 'campaign:update_settings', { settings: { severalHeroes: true } });
+  const { character: own } = await ok(ada, 'char:create', { name: 'Ruse', ...HERO, color: '#f43f5e', memberId: Bob.memberId });
+  await settle(ada);
+  assert.ok(ada.view.state.ownSlots.includes(own.slot));
+  const observer = await guest(t, session, { role: 'observer', name: 'Obs' });
+  await refused(observer, 'char:create', { name: 'Non', ...HERO });
+  const { Obs } = await members(gm), count = room.characters.length;
+  await refused(gm, 'char:create', { name: 'Non', ...HERO, memberId: Obs.memberId });
+  await refused(gm, 'char:create', { name: 'Non', ...HERO, memberId: 'inconnu' });
+  assert.equal(room.characters.length, count, 'un refus ne laisse pas de héros');
+});

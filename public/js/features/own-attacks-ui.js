@@ -15,9 +15,10 @@
   /** Ce que fait une attaque, en une ligne. */
   function facts(attack) {
     const { kind, shape, range, far, radius, width, arm, arc, inner, save, damage, type, effect, recharge, uses } = attack;
-    const place = { single: () => (range > 1 ? tr`Un héros à ${cellsText(range)}` : tr('Un héros au contact')) + (far ? tr`, ${far} au plus` : ''), cone: () => (arc > 60 ? tr`Cône de ${range} cases, ${arc}°` : tr`Cône de ${range} cases`), line: () => tr`Couloir de ${range} × ${width} cases`,
+    const place = { single: () => (range > 1 ? tr`Un héros à ${cellsText(range)}` : tr('Un héros au contact')) + (far ? tr`, ${far} au plus` : ''), cone: () => (arc > 60 ? tr`Cône de ${range} cases, ${arc}°` : tr`Cône de ${range} cases`), line: () => (attack.charge ? tr`Couloir de ${range} × ${width} cases, jusqu’au premier obstacle` : tr`Couloir de ${range} × ${width} cases`),
       ring: () => (inner ? tr`Anneau, de ${inner} à ${range} cases` : range > 15 ? tr('Tous ceux qui l’entendent') : tr`Autour de lui, ${cellsText(range)}`), disc: () => tr`Cercle de ${cellsText(radius)}, visé à ${cellsText(range)}`,
       cross: () => tr`Croix, bras de ${arm} cases, à ${range} cases`, arena: () => tr('Toute l’arène, sauf les refuges'),
+      discs: () => tr`Un à trois cercles de ${cellsText(radius)}, à ${range} cases, un par tête vivante`,
       seeds: () => (attack.count > 1 ? tr`${attack.count} bourgeons au plus, à ${range} cases, cercle de ${cellsText(radius)}` : tr`Un bourgeon, à ${range} cases, cercle de ${cellsText(radius)}`) }[shape]();
     return [place, kind === 'hit' ? `${DICE.dodge} ${tr`contre ${attack.bonus + 12}`}` : `${SAVES[save]} ${tr`contre ${attack.dc}`}`, damage && `${damage}${type ? ` ${TYPES[type]}` : ''}`, effect && stateName(effect), attack.echo && tr`puis un écho, ${attack.echo.damage}`,
       recharge && (recharge < 6 ? tr`recharge ${recharge} à 6` : tr('recharge 6')), uses && tr`${uses} par jour`].filter(Boolean).join(', ');

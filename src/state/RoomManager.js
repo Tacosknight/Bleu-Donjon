@@ -274,7 +274,7 @@ class RoomManager {
    * @param {string} socketId 
    * @param {Object} characterData { name, raceId, classId, title, attributes, color }
    */
-  createOrUpdatePlayerCharacter(roomId, socketId, { name, raceId, classId, title, attributes, color, ownerId, templateId }) {
+  createOrUpdatePlayerCharacter(roomId, socketId, { name, raceId, classId, title, attributes, color, ownerId, templateId, fresh = false }) {
     const { calculateCharacterStats } = require('../data/rpgRules');
     const room = this.getRoom(roomId);
     if (!room.characters) room.characters = [];
@@ -307,8 +307,8 @@ class RoomManager {
       charColor = '#ef4444'; // Repli sur Cramoisi si tentative de choisir jaune
     }
 
-    // Une fiche confiée mais jamais remplie est complétée ; sinon c'est un héros de plus.
-    let existingChar = ownerId ? room.characters.find(c => c.ownerId === ownerId && !c.created) : room.characters.find(c => c.socketId === socketId);
+    // Une fiche confiée mais jamais remplie est complétée ; sinon c'est un héros de plus. `fresh` : toujours un héros de plus.
+    let existingChar = fresh ? null : ownerId ? room.characters.find(c => c.ownerId === ownerId && !c.created) : room.characters.find(c => c.socketId === socketId);
 
     // Sécurité couleur unique : vérifier si un autre héros de la salle utilise déjà cette couleur
     const colorTakenByOther = room.characters.some(c => 

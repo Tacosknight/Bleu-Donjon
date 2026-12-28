@@ -2,9 +2,9 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const Bosses = require('../public/js/shared/bosses');
 const { readBosses } = require('../src/rules/bosses');
-const { table, call, ok, refused, settle } = require('./support/table');
+const { call, ok, refused, settle } = require('./support/table');
 
-const at = ([x, y]) => ({ x: x * 50 + 25, y: y * 50 + 25 }), keys = cells => cells.map(Bosses.keyOf).sort();
+const { fight, at, keys } = require('./support/boss-table');
 
 test('les deux boss sont complets, et leurs effets différés portent les bons chiffres', () => {
   for (const [key, attacks] of [['roncevieille', 5], ['liche', 5]]) {
@@ -21,7 +21,7 @@ test('les deux boss sont complets, et leurs effets différés portent les bons c
 });
 
 test('dans les arènes, chaque case se rejoint à pied depuis l’entrée', () => {
-  for (const name of ['roncevieille', 'liche', 'brasecime', 'basalte']) {
+  for (const name of ['roncevieille', 'liche', 'brasecime', 'basalte', 'brisefer', 'hydre']) {
     const { walls, entry, boss, corner } = require(`../src/data/bosses/${name}.json`), lines = walls.map(([x1, y1, x2, y2]) => ({ x1, y1, x2, y2 }));
     const start = Bosses.cellAt(entry), seen = new Set([Bosses.keyOf(start)]);
     for (const queue = [start]; queue.length;) {
@@ -34,28 +34,11 @@ test('dans les arènes, chaque case se rejoint à pied depuis l’entrée', () =
       }
     }
     assert.ok(seen.has(Bosses.keyOf(Bosses.cellAt(boss))), `${name} : le boss se rejoint`);
-    if (['roncevieille', 'liche'].includes(name)) assert.equal(seen.size, 16 * 16 + 9 - (name === 'liche' ? 26 : 9), `${name} : aucune case perdue`);
+    const whole = { roncevieille: 256, liche: 256 - 17, brisefer: 18 * 14 + 9, hydre: 256 - 4 + 9 }[name];
+    if (whole) assert.equal(seen.size, whole, `${name} : aucune case perdue`);
     assert.ok(corner.every(value => value >= 0));
   }
 });
-
-/** Table avec un boss au milieu (case 16, 16), Ada et Bob, et l'initiative : Ada, Bob, le boss. C'est à lui. */
-async function fight(t, key, options = {}) {
-  const joined = await table(t), { gm, room, hero } = joined, slotOf = name => room.characters.find(c => c.name === name).slot;
-  const bob = (await ok(gm, 'map:spawn_player_token', { slot: slotOf('Bob'), ...at([4, 18]) })).token;
-  const { bossId, tokenId } = await ok(gm, 'boss:place', { key, ...at([16, 16]), ...options });
-  const place = (id, cell) => ok(gm, 'map:move_token', { tokenId: id, ...at(cell) });
-  await place(hero.id, [4, 4]);
-  await ok(gm, 'turn:roll_initiative', {});
-  const rank = id => ({ [`player:${slotOf('Ada')}`]: 0, [`player:${slotOf('Bob')}`]: 1 })[id] ?? 2;
-  room.map.turnSystem.turnOrder.sort((a, b) => rank(a.id) - rank(b.id));
-  const state = () => room.map.bosses[0], next = () => ok(gm, 'turn:next', {}), turnOf = name => ok(gm, 'turn:set', { id: name === 'boss' ? tokenId : `player:${slotOf(name)}` });
-  await turnOf('boss');
-  /** Un tour de table complet, jusqu'au boss. */
-  const round = async () => { for (let i = 0; i < 3; i++) await next(); assert.equal(room.map.currentTurn.tokenId, tokenId); };
-  const settleBlows = async () => { for (const { id, rows } of [...room.map.blows || []]) await ok(gm, 'monster:resolve', { blowId: id, lost: Object.fromEntries(rows.map(row => [row.tokenId, 0])) }); };
-  return { ...joined, bob, bossId, tokenId, state, next, turnOf, slotOf, place, round, settleBlows, blows: () => room.map.blows || [], token: () => room.map.tokens.find(item => item.id === tokenId) };
-}
 
 test('des bourgeons se sèment, mûrissent, puis éclatent ensemble : un seul dé par héros', async t => {
   const { gm, room, hero, bob, bossId, tokenId, state, round, blows, place, next } = await fight(t, 'roncevieille'), sow = cells => ({ bossId, attackId: 'plant_seed', cells });

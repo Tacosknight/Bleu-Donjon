@@ -165,6 +165,12 @@ class RoomService {
   _release(room, identityId, keep = new Set()) {
     for (const character of heroesOf(room, identityId)) if (!keep.has(character.id)) { character.ownerId = null; character.socketId = null; }
   }
+  /** Le joueur à qui le MJ confie un héros en le créant. */
+  holder(roomId, memberId) {
+    const { room, identityId } = this._member(roomId, memberId);
+    if (room.access.members[identityId].role !== 'player') throw new Error('Seul un joueur peut recevoir un héros.');
+    return { ownerId: identityId, socketId: this.getRoom(roomId)?.users.find(u => u.identityId === identityId)?.socketId || null };
+  }
   async cancelInvitations(roomId) {
     this.manager.rooms.get(roomId).access.invitations = {};
     await this.manager.persist(roomId);

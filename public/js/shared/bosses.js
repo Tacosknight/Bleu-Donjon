@@ -10,6 +10,8 @@
   // `kind` : strike (immédiate, contre la CA), major (annoncée un tour avant), legendary (après le tour d'un héros).
   // `cover` : murs et refuges protègent. `turns` : elle oriente la garde. `rest` : tours avant de resservir.
   // `seeds` : elle sème des bourgeons, dont l'éclosion porte ses dégâts. `echo` : ses cases frappent encore au tour suivant.
+  // `charge` : ce couloir s'arrête au premier mur ou au premier poteau. `head` : la tête sans laquelle elle est impossible.
+  // `discs` : autant de cercles que de têtes vivantes, au plus.
   // `after` d'une légendaire : near (héros proche), guarded (frappe sur la garde), cut (bourgeon ou sablier détruit).
   const ECHO = { damage: '2d6', type: 'force', save: 'DEX' };
   const BOSSES = {
@@ -60,11 +62,38 @@
         { id: 'lich_collapse', name: 'Cercle du dernier instant', kind: 'major', phases: [2], shape: 'ring', inner: 2, range: 5, save: 'CON', damage: '3d6+2', type: 'necrotic', echo: ECHO, later: 'Écho du passé' },
         { id: 'lich_reaction', name: 'Revers du temps', kind: 'legendary', phases: [2], shape: 'single', range: 5, damage: '1d6+2', type: 'force', after: 'near', reach: 5 }
       ]
+    },
+    brisefer: {
+      name: 'Brise-Fer', title: 'Le minotaure de l’arène', icon: 'minotaur', color: '#7a4a2b', size: 120, hp: 145, ac: 16, bonus: 7, dc: 14, posts: true,
+      rule: 'Attirez sa charge sur un poteau : il est déstabilisé, et le prochain coup lui fait moitié plus de dégâts.',
+      map: { name: 'La cour de duel', about: 'Une cour de 18 cases sur 14, avec trois poteaux.' },
+      attacks: [
+        { id: 'minotaur_axe', name: 'Hache de guerre', kind: 'strike', phases: [1, 2], shape: 'single', range: 2, damage: '2d8+2', type: 'slashing' },
+        { id: 'minotaur_charge', name: 'Charge furieuse', kind: 'major', phases: [1, 2], shape: 'line', range: 10, width: 3, save: 'DEX', damage: '3d6+2', type: 'bludgeoning', charge: true },
+        { id: 'minotaur_rebuff', name: 'Coup de corne', kind: 'legendary', phases: [1, 2], shape: 'single', range: 2, damage: '1d6+2', type: 'piercing', after: 'near', reach: 1 },
+        { id: 'minotaur_sweep', name: 'Balayage de rage', kind: 'major', phases: [2], shape: 'cone', range: 4, arc: 150, save: 'DEX', damage: '3d6', type: 'slashing' },
+        { id: 'minotaur_crack', name: 'Fissure de l’arène', kind: 'major', phases: [2], shape: 'line', range: 8, width: 1, save: 'DEX', damage: '4d6', type: 'bludgeoning' }
+      ]
+    },
+    hydre: {
+      name: 'Hydre des Eaux mortes', title: 'Le monstre des marais', icon: 'hydra', color: '#2f5d57', size: 140, hp: 135, ac: 15, bonus: 7, dc: 15, heads: true,
+      rule: 'Trois têtes de 12 PV, à part du corps. En couper une retire son attaque. Un héros voisin neutralise le moignon, sinon elle repousse une fois.',
+      map: { name: 'Le bassin en ruine', about: 'Un bassin de 16 cases sur 16, accessible tout autour.' },
+      attacks: [
+        { id: 'hydra_body', name: 'Coup de masse', kind: 'strike', phases: [1, 2], shape: 'single', range: 2, damage: '2d6+3', type: 'bludgeoning' },
+        { id: 'hydra_bite', name: 'Morsure du Croc', kind: 'strike', phases: [1, 2], shape: 'single', range: 3, damage: '2d8+2', type: 'piercing', head: 'fang' },
+        { id: 'hydra_venom', name: 'Jet venimeux', kind: 'major', phases: [1, 2], shape: 'cone', range: 6, arc: 70, save: 'CON', damage: '3d6', type: 'poison', cover: true, head: 'venom' },
+        { id: 'hydra_sweep', name: 'Revers de la Corne', kind: 'legendary', phases: [1, 2], shape: 'cone', range: 3, arc: 120, save: 'DEX', damage: '1d6+2', type: 'bludgeoning', after: 'near', reach: 1, head: 'horn' },
+        { id: 'hydra_triple', name: 'Assaut des têtes', kind: 'major', phases: [2], shape: 'discs', radius: 1, range: 6, save: 'DEX', damage: '3d6+2', type: 'piercing' },
+        { id: 'hydra_flood', name: 'Onde des marais', kind: 'major', phases: [2], shape: 'ring', inner: 1, range: 5, save: 'DEX', damage: '3d6', type: 'bludgeoning' }
+      ]
     }
   };
   /** Part des PV, et actions légendaires permises. */
   const LEVELS = { discovery: { name: 'Découverte', hp: 0.75, legendary: false }, standard: { name: 'Standard', hp: 1, legendary: true }, hard: { name: 'Difficile', hp: 1.2, legendary: true } };
   const ARENA = 18; // cases de côté
+  /** Têtes de l'hydre, de gauche à droite, et leurs PV. */
+  const HEADS = { fang: 'Croc', venom: 'Venin', horn: 'Corne' }, HEAD_HP = 12, REGROW = 2;
 
   /** Clé d'un boss composé par le MJ : sa définition voyage avec son combat, dans `own`. */
   const OWN = 'own';
@@ -116,7 +145,9 @@
    * Zone d'une attaque : { cells, safe }. `boss` : son pion. `aim` : point visé. `safe` : cases protégées de cette zone.
    * Le tri est toujours le même : deux calculs se comparent directement.
    */
-  function zone(attack, { boss, aim, arena, refuges = [], walls = [] }) {
+  function zone(attack, { boss, aim, aims = [], arena, refuges = [], walls = [], posts = [] }) {
+    if (attack.shape === 'discs') return { cells: union(aims.map(at => zone({ ...attack, shape: 'disc' }, { boss, aim: at, walls }))), safe: [] };
+    const limit = attack.charge && aim ? laneOf(attack, { boss, angle: angleTo(boss, aim), walls, posts }).limit : attack.range;
     const cells = [], safe = [], shelter = new Set(refuges.map(keyOf)), body = new Set(cellsOf(boss).map(keyOf)), angle = aim ? angleTo(boss, aim) : 0, edge = edgeOf(boss);
     const add = (cell, needsLine, from = boss) => {
       if (cell[0] < 0 || cell[1] < 0 || body.has(keyOf(cell))) return;
@@ -138,11 +169,38 @@
         const at = centerOf([i, j]), dx = at.x - boss.x, dy = at.y - boss.y, far = (Math.hypot(dx, dy) - edge) / CELL;
         if (attack.shape === 'line') {
           const along = (dx * Math.cos(angle) + dy * Math.sin(angle) - edge) / CELL, across = Math.abs(dy * Math.cos(angle) - dx * Math.sin(angle)) / CELL;
-          if (along > 0 && along <= attack.range && across < attack.width / 2 + 1e-6) add([i, j], attack.cover);
+          if (along > 0 && along <= limit + 1e-6 && across < attack.width / 2 + 1e-6) add([i, j], attack.cover);
         } else if (far <= attack.range + 1e-6 && far > (attack.inner ?? -Infinity) + 1e-6 && (attack.shape === 'ring' || Math.abs(wrap(Math.atan2(dy, dx) - angle)) <= attack.arc * Math.PI / 360 + 1e-6)) add([i, j], attack.cover);
       }
     }
     return { cells, safe };
+  }
+  /** Où s'arrête une charge : { limit, post }. Le premier mur sur l'axe, ou le premier poteau debout dans le couloir. */
+  function laneOf(attack, { boss, angle, walls = [], posts = [] }) {
+    const edge = edgeOf(boss), [dx, dy] = [Math.cos(angle), Math.sin(angle)];
+    let limit = attack.range, post = null;
+    for (const { x1, y1, x2, y2, blocksLight } of walls) {
+      if (blocksLight === false) continue;
+      const wx = x2 - x1, wy = y2 - y1, cross = dx * wy - dy * wx;
+      if (Math.abs(cross) < 1e-9) continue;
+      const far = ((x1 - boss.x) * wy - (y1 - boss.y) * wx) / cross, along = ((x1 - boss.x) * dy - (y1 - boss.y) * dx) / cross;
+      if (far >= 0 && along >= 0 && along <= 1) limit = Math.min(limit, Math.max(0, (far - edge) / CELL));
+    }
+    for (const { cell, used } of posts) {
+      const at = centerOf(cell), px = at.x - boss.x, py = at.y - boss.y, along = (px * dx + py * dy - edge) / CELL, across = Math.abs(py * dx - px * dy) / CELL;
+      if (!used && along > 0 && across < attack.width / 2 + 1e-6 && along - 0.5 <= limit) { limit = Math.max(0, along - 0.5); post = cell; }
+    }
+    return { limit, post };
+  }
+  /** Dernière place libre au bout de sa charge, ou null s'il ne peut pas avancer. `tokens` : les autres pions. */
+  function stopOf(boss, { angle, limit, walls = [], posts = [], tokens = [] }) {
+    const busy = new Set([...tokens.flatMap(cellsOf), ...posts.filter(({ used }) => !used).map(({ cell }) => cell)].map(keyOf)), home = keyOf(cellAt(boss));
+    for (let far = limit; far > 0; far -= 0.25) {
+      const cell = cellAt({ x: boss.x + Math.cos(angle) * far * CELL, y: boss.y + Math.sin(angle) * far * CELL }), at = centerOf(cell);
+      if (keyOf(cell) === home) return null;
+      if (cell[0] >= 0 && cell[1] >= 0 && !blocked(boss, at, walls) && !cellsOf({ ...at, size: boss.size }).some(item => busy.has(keyOf(item)) || blocked(at, centerOf(item), walls))) return at;
+    }
+    return null;
   }
   /** Pions pris dans ces cases. Un grand pion ne compte qu'une fois. */
   function caught(cells, tokens) { const danger = new Set(cells.map(keyOf)); return tokens.filter(token => cellsOf(token).some(cell => danger.has(keyOf(cell)))); }
@@ -172,13 +230,26 @@
     if (!within(token, { ...at, size: 1 }, attack.range)) return 'Cette case est hors de portée.';
     return blocked(token, at, scene.walls || []) ? 'Un mur empêche de semer ici.' : null;
   }
+  // --- Têtes ---------------------------------------------------------------------------------------
+  // `boss.heads` : [{ id, hp, state: 'up' | 'cut' | 'sealed', wait, grown }]. Coupée, elle repousse une fois ; neutralisée, jamais.
+  const newHeads = () => Object.keys(HEADS).map(id => ({ id, hp: HEAD_HP, state: 'up', wait: 0, grown: false }));
+  const headOf = (boss, id) => (boss.heads || []).find(head => head.id === id) || null;
+  const headsUp = boss => (boss.heads || []).filter(({ state }) => state === 'up').length;
+  /** Il manque une tête à cette attaque, ou elle vise plus de points qu'il n'en reste. */
+  const headless = (boss, attack, points = 1) => Boolean(boss.heads) && (attack?.head ? headOf(boss, attack.head)?.state !== 'up' : attack?.shape === 'discs' && headsUp(boss) < points);
+  /** Place d'une tête autour du pion : en éventail, au-dessus de lui. */
+  function headAt(token, id) {
+    const at = Object.keys(HEADS).indexOf(id), angle = -Math.PI / 2 + (at - 1) * 0.95, far = edgeOf(token) + 14;
+    return { x: token.x + Math.cos(angle) * far, y: token.y + Math.sin(angle) * far };
+  }
   /** Est-ce le tour de ce héros ? */
   const isTurnOf = ({ currentTurn: turn }, hero) => Boolean(turn) && turn.type !== 'monster' && turn.slot === hero.slot;
   /** Pourquoi ce héros ne peut pas détruire cet objet, ou null. */
-  function noCut(scene, mark, hero) {
+  const noCut = (scene, mark, hero) => noTouch(scene, { ...centerOf(mark.cell), size: CELL }, hero);
+  /** Pourquoi ce héros ne peut pas agir sur ce qui est à cette place, ou null : un objet, ou le moignon d'une tête. */
+  function noTouch(scene, at, hero) {
     if (isDown(hero) && hero.maxHp > 0) return 'Ce héros est à terre.';
     if (!isTurnOf(scene, hero)) return 'Attendez le tour de ce héros.';
-    const at = { ...centerOf(mark.cell), size: CELL };
     return reachTo(hero, at) > 1 || blocked(hero, at, scene.walls || []) ? 'Approchez ce héros : il doit être à côté.' : null;
   }
   const hpFor = (boss, level) => Math.floor(baseOf(boss).hp * LEVELS[level].hp);
@@ -208,6 +279,8 @@
     if ((scene.blows || []).some(blow => blow.tokenId === boss.tokenId && blow.slot === undefined)) return 'Réglez d’abord l’attaque en cours.';
     if (attack.kind === 'legendary') {
       if (!LEVELS[boss.level].legendary) return 'Pas d’action légendaire en découverte.';
+      if (boss.shaken) return 'Déstabilisé : pas d’action légendaire avant le prochain coup reçu.';
+      if (headless(boss, attack)) return 'Cette tête est coupée.';
       if (boss.legend) return 'Action légendaire déjà utilisée.';
       const hero = boss.window && (scene.tokens || []).find(item => item.type === 'player' && item.slot === boss.window.slot);
       if (!hero) return 'Seulement après le tour d’un héros.';
@@ -215,6 +288,7 @@
       if (attack.after === 'cut' && !boss.window.cut) return 'Seulement après la destruction d’un objet.';
       return within(token, hero, attack.reach) ? null : 'Ce héros est trop loin.';
     }
+    if (headless(boss, attack)) return attack.head ? 'Cette tête est coupée.' : 'Toutes les têtes sont coupées.';
     if (boss.pending) return boss.pending.ready ? 'Résolvez d’abord l’attaque annoncée.' : 'Une attaque est déjà annoncée.';
     if (turn && !mine) return 'Ce n’est pas le tour du boss.';
     if (turn && boss.acted) return 'Le boss a déjà agi ce tour-ci.';
@@ -231,5 +305,5 @@
     return boss.refuges.filter(cell => !body.has(keyOf(cell)) && cell[0] >= ax && cell[1] >= ay && cell[0] < ax + ARENA && cell[1] < ay + ARENA);
   }
 
-  return { laterOf, markCap, marksOf, dueMarks, seedCells, union, noSeed, noCut, isTurnOf, tokenOf, hpOf, isDown, asleep, bars, barred, openRefuges, BOSSES, LEVELS, ARENA, OWN, baseOf, phasesOf, attackOf, centerOf, cellAt, keyOf, cellsOf, gap, reachTo, within, blocked, arenaAround, zone, caught, guarded, hpFor, limitOf, angleTo };
+  return { HEADS, HEAD_HP, REGROW, newHeads, headOf, headsUp, headless, headAt, laneOf, stopOf, noTouch, laterOf, markCap, marksOf, dueMarks, seedCells, union, noSeed, noCut, isTurnOf, tokenOf, hpOf, isDown, asleep, bars, barred, openRefuges, BOSSES, LEVELS, ARENA, OWN, baseOf, phasesOf, attackOf, centerOf, cellAt, keyOf, cellsOf, gap, reachTo, within, blocked, arenaAround, zone, caught, guarded, hpFor, limitOf, angleTo };
 });

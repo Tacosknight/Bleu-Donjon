@@ -30,6 +30,6 @@ function registerMonsterHandlers(io, socket, { roomManager }) {
   });
   on('monster:release', (roomId, { chargeId }) => { tell(roomId, roomManager.releaseMonster(roomId, chargeId)); });
   on('monster:cancel', (roomId, { chargeId }) => { tell(roomId, roomManager.cancelMonster(roomId, chargeId)); });
-  on('monster:resolve', (roomId, data) => { roomManager.resolveMonster(roomId, data); });
+  on('monster:resolve', (roomId, data) => { for (const { boss, part } of roomManager.resolveMonster(roomId, data)?.cuts || []) io.to(roomId).emit('boss:event', { type: 'head', boss, head: part, state: 'cut' }); });
 }
 module.exports = registerMonsterHandlers;

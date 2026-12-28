@@ -514,11 +514,12 @@ function updateCharacterPreview() {
 let forgingAnother = false;
 function updateForgeModeUI() {
   const navTabForge = document.getElementById('nav-tab-forge');
-  // Seuls les joueurs ont des héros à créer
-  navTabForge?.classList.toggle('hidden', CURRENT_ROLE !== 'player');
-  if (CURRENT_ROLE !== 'player') return;
+  // Un joueur crée les siens ; le MJ en prépare, pour un joueur ou pour plus tard.
+  const byGM = CURRENT_ROLE === 'mj';
+  navTabForge?.classList.toggle('hidden', CURRENT_ROLE !== 'player' && !byGM);
+  if (CURRENT_ROLE !== 'player' && !byGM) return;
 
-  const myChar = getMyCharacter();
+  const myChar = byGM ? null : getMyCharacter();
   const canForgeAnother = Boolean(myChar?.created) && campaignSettings.severalHeroes;
   if (!canForgeAnother) forgingAnother = false;
   const hasForgedChar = Boolean(myChar?.created) && !forgingAnother;
@@ -544,6 +545,19 @@ function updateForgeModeUI() {
   if (hasForgedChar && charNameInput && myChar.name) charNameInput.value = myChar.name;
 }
 
+/** Joueurs à qui le MJ peut confier le héros qu'il crée. Personne par défaut. */
+function fillForgeHolder() {
+  const pick = document.getElementById('forge-holder');
+  if (CURRENT_ROLE !== 'mj' || !pick) return;
+  const fill = (players) => {
+    const chosen = pick.value;
+    pick.replaceChildren(new Option(tr('Personne pour l’instant'), ''), ...players.map(({ memberId, name }) => new Option(name, memberId)));
+    if ([...pick.options].some(({ value }) => value === chosen)) pick.value = chosen;
+  };
+  if (!pick.options.length) fill([]);
+  socket.emit('room:members:list', { roomId: CURRENT_ROOM }, (response) => { if (response?.success) fill(response.members.filter(({ role }) => role === 'player')); });
+}
+
 /** Formulaire qui crée ou renomme un héros. */
 function initHeroForge() {
   // 7. Initialisation de la Forge de Personnage (Création de Héros)
@@ -555,6 +569,7 @@ function initHeroForge() {
     charNameInput.addEventListener('input', updateCharacterPreview);
   }
 
+  document.getElementById('btn-team-new-hero')?.addEventListener('click', () => { switchView('create-char'); charNameInput?.focus(); });
   const charCreateForm = document.getElementById('char-create-form');
   if (charCreateForm) {
     charCreateForm.addEventListener('submit', (e) => {
@@ -569,7 +584,8 @@ function initHeroForge() {
         return;
       }
 
-      const myChar = getMyCharacter();
+      const byGM = CURRENT_ROLE === 'mj', holder = document.getElementById('forge-holder');
+      const myChar = byGM ? null : getMyCharacter();
       const hasForgedChar = Boolean(myChar && myChar.created) && !forgingAnother;
 
       const submitBtn = document.getElementById('btn-forge-destiny');
@@ -617,13 +633,24 @@ function initHeroForge() {
           name,
           templateId,
           ...(classic && { raceId: currentSelectedRace, classId: currentSelectedClass, title: getForgedTitle(), attributes: { ...currentAttributes } }),
+          ...(byGM && holder?.value && { memberId: holder.value }),
           color: currentSelectedColor
         }, (response) => {
           if (submitBtn) {
             submitBtn.disabled = false;
           }
 
-          if (response?.success) {
+          if (response?.success && byGM) {
+            // Le MJ garde son nom et sa vue : le héros l'attend dans l'onglet Équipe.
+            const { slot } = response.character;
+            charactersCache.set(slot, response.character);
+            notify(holder?.value ? tr`${name} est créé et confié à ${holder.selectedOptions[0].text}.` : tr`${name} est créé. Vous pourrez le confier à un joueur depuis Campagne, Participants.`);
+            charNameInput.value = '';
+            if (holder) holder.value = '';
+            updateCharacterPreview();
+            switchView('team');
+            if (!classic) window.openNewSheet({ slot });
+          } else if (response?.success) {
             CURRENT_USER_NAME = name;
             if (response.character) {
               const { slot } = response.character;

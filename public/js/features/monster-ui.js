@@ -250,7 +250,7 @@
   card.setAttribute('aria-label', tr('PV à régler'));
   cardStatus.setAttribute('role', 'status');
   document.body.append(card);
-  let shown = null, cardSign = '', picks = null; // `picks` : ennemis choisis à la main, pour une attaque de héros
+  let shown = null, cardSign = '', picks = null, partPick = null; const part = window.bossPartField(); part.control.addEventListener('change', () => { partPick = part.control.value; }); // `picks` : ennemis choisis à la main, pour une attaque de héros
   const blows = () => (leads() ? tacticalMapState.blows || [] : []);
   const foes = () => (tacticalMapState.tokens || []).filter(token => token.type !== 'player');
   function amountRow(id, name, detail, value, more) {
@@ -265,7 +265,7 @@
     return row;
   }
   function drawCard() {
-    const waiting = blows(), blow = waiting.at(-1), sign = blow ? JSON.stringify([blow, waiting.length, picks, foes().map(({ id, name }) => [id, name]), heroes().map(({ id, name }) => [id, name])]) : '';
+    const waiting = blows(), blow = waiting.at(-1), fight = (tacticalMapState.bosses || [])[0], sign = blow ? JSON.stringify([blow, waiting.length, picks, fight?.heads, fight?.aims, foes().map(({ id, name }) => [id, name]), heroes().map(({ id, name }) => [id, name])]) : '';
     card.classList.toggle('hidden', !blow);
     document.body.classList.toggle('has-strike', Boolean(blow));
     if (sign === cardSign) return;
@@ -273,12 +273,12 @@
     cardSign = sign;
     shown = blow || null;
     if (!blow) { picks = null; return card.replaceChildren(); }
-    if (fresh) { cardStatus.textContent = ''; picks = null; }
+    if (fresh) { cardStatus.textContent = ''; picks = partPick = null; }
     const typed = fresh ? {} : Object.fromEntries([...card.querySelectorAll('[data-token]')].filter(input => input.dataset.typed).map(input => [input.dataset.token, input.value])), focus = card.contains(document.activeElement) ? document.activeElement.id : null;
     const attacker = tokenOf(blow.tokenId)?.name || tr('Le monstre'), top = el('p', null, 'strike-title'), rows = [], actions = el('div', null, 'actions');
     top.append(el('strong', blow.name ? tr`${attacker} : ${short(isBoss(blow.tokenId) && (tacticalMapState.bosses || [])[0]?.key !== Bosses.OWN ? tr.given(blow.name) : blow.name)}` : attacker));
     if (waiting.length > 1) top.append(el('small', tr`${waiting.length} à régler`));
-    let said = '';
+    let said = '', limb = null;
     if (blow.slot === undefined) for (const row of blow.rows) {
       const hero = tokenOf(row.tokenId);
       if (hero) rows.push(amountRow(row.tokenId, hero.name, `${row.critical ? tr('Coup critique') : row.out === 'half' ? tr('À moitié') : tr('Touché')}, ${DICE[row.die]} ${row.total}`, typed[row.tokenId] ?? row.lost));
@@ -293,6 +293,12 @@
         // Un seul ennemi : il se change ici, ou d'un clic sur la carte. Plusieurs : un clic en ajoute ou en retire un.
         const token = tokenOf(id), { hp, maxHp } = vitalsOf(token);
         rows.push(amountRow(id, token.name, maxHp > 0 ? tr`${hp ?? 0} / ${maxHp} PV` : '', typed[id] ?? (blow.rows.find(row => row.tokenId === id)?.lost ?? value)));
+      }
+      if (fight?.heads && chosen.includes(fight.tokenId)) {
+        // Le joueur a dit ce que vise son héros ; le MJ peut changer.
+        const aimed = chosen.length === 1 ? fight.aims?.[blow.slot] || '' : '';
+        part.sync(fight.heads, partPick ?? aimed);
+        rows.push(limb = part.wrapper);
       }
       rows.push(el('p', chosen.length > 1 ? tr('Cliquez sur un ennemi pour l’ajouter ou le retirer.') : tr('Mauvais ennemi ? Cliquez sur le bon.'), 'hint'));
     }
@@ -310,6 +316,7 @@
       card.append(label);
     }
     card.append(actions, cardStatus);
+    card.dataset.part = limb ? '1' : '';
     if (focus) document.getElementById(focus)?.focus();
     if (fresh) window.announce(`${top.textContent}. ${said} ${tr('PV à régler.')}`);
   }
@@ -318,9 +325,11 @@
     const blow = shown, inputs = [...card.querySelectorAll('[data-token]')], wrong = apply && inputs.find(({ value }) => value === '' || !Number.isInteger(Number(value)) || value < 0 || value > 9999);
     if (wrong) { cardStatus.textContent = tr('Indiquez un nombre de PV.'); return wrong.focus(); }
     const hits = blow.rows.filter(row => row.out === 'hit').map(({ tokenId }) => tokenId), on = apply && card.querySelector('[name="effect"]')?.checked;
-    run(cardStatus, () => ask('monster:resolve', { blowId: blow.id, lost: Object.fromEntries(inputs.map(input => [input.dataset.token, apply ? Number(input.value) : 0])), ...(on && { effect: hits }) }))();
+    run(cardStatus, () => ask('monster:resolve', { blowId: blow.id, lost: Object.fromEntries(inputs.map(input => [input.dataset.token, apply ? Number(input.value) : 0])), ...(on && { effect: hits }), ...(apply && card.dataset.part && { part: part.read() }) }))();
   }
   card.addEventListener('submit', event => { event.preventDefault(); settleBlow(true); });
+  /** Tête touchée par le MJ pendant qu'un coup attend. Rend vrai si le clic a servi. */
+  window.pickBlowPart = id => { if (!shown || !card.dataset.part) return false; part.control.value = partPick = id; return true; };
   /** Clic du MJ sur un monstre, sans le déplacer. Rend vrai si le clic a servi. */
   window.monsterClick = token => {
     if (!leads() || !token || token.type === 'player') return false;

@@ -441,6 +441,7 @@ body.is-screen .screen-strip:not(:has(strong:not(:empty), .screen-lost:not(.hidd
 .create.is-rename .create-sheet { position: static; margin-top: 16px; }
 
 /* Équipe ------------------------------------------------------------------ */
+.team-tools { padding: 14px 28px; border-bottom: var(--line-strong); }
 .team > .empty { padding: 28px 32px; }
 .hero { display: grid; grid-template-columns: minmax(230px, 1.1fr) minmax(200px, 1fr) minmax(260px, 1.5fr); gap: 32px; padding: 22px 28px 22px 22px; border-bottom: var(--line-strong); border-left: 10px solid var(--hero); }
 .hero header { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
@@ -578,6 +579,8 @@ body.is-screen .screen-strip:not(:has(strong:not(:empty), .screen-lost:not(.hidd
   .phone-only { display: block; }
   .tab-narrow { display: inline; }
   .tab-wide { display: none; }
+  /* Six onglets suffisent à cette largeur : le MJ crée un héros depuis « Équipe ». */
+  .is-gm #nav-tab-forge { display: none; }
   .my-hero { display: grid; }
   #btn-toggle-dock { display: none; }
 
@@ -926,7 +929,7 @@ body:not(.is-joined) :is(.shown-image, .shown-again), body.is-screen .shown-imag
 
 /* Combat de boss ---------------------------------------------------------- */
 .boss-bar { position: absolute; z-index: 24; top: 12px; left: 50%; width: 27rem; max-width: calc(100% - 24px); padding: 7px 12px 9px; border: var(--line-strong); background: var(--paper); pointer-events: none; transform: translateX(-50%); }
-.boss-bar.hidden, .boss-bar .hidden, .boss-panel.hidden, .boss-aim.hidden, .boss-card.hidden, .boss-aim .hidden, .rooms-aim.hidden { display: none; }
+.boss-bar.hidden, .boss-bar .hidden, .boss-panel.hidden, .boss-aim.hidden, .boss-card.hidden, .boss-card .hidden, .boss-hurt .hidden, .boss-aim .hidden, .rooms-aim.hidden { display: none; }
 .boss-bar p { margin: 0; }
 .boss-bar-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .boss-bar-head strong { overflow: hidden; font: 400 var(--title-s) / 1.2 var(--font-title); text-overflow: ellipsis; white-space: nowrap; }
@@ -936,6 +939,7 @@ body:not(.is-joined) :is(.shown-image, .shown-again), body.is-screen .shown-imag
 .boss-bar-note { margin-top: 7px; font-weight: 700; }
 body.is-screen .boss-bar { width: 40rem; }
 body.is-screen .boss-bar-note { font-size: var(--title-s); }
+.map-notice { width: max-content; }
 .has-boss :is(.map-notice, .concentration-bar) { top: 112px; }
 .boss-panel { flex: 0 1 auto; min-height: 44px; max-height: 52%; border-bottom: var(--line-strong); background: var(--paper); overflow: auto; }
 .lead .boss-panel { max-height: none; }
@@ -948,6 +952,11 @@ body.is-screen .boss-bar-note { font-size: var(--title-s); }
 .boss-pending.boss-mark { border-style: dashed; border-color: var(--ink); }
 .boss-card .form-status:empty { display: none; }
 .boss-warning { font-weight: 700; }
+.boss-heads { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.boss-heads li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.boss-heads li span { flex: 1; }
+.boss-card .segments { flex: 1 1 100%; }
+.boss-hurt .field:nth-of-type(3) { grid-column: 1 / -1; }
 .boss-attacks { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .boss-attacks small { display: block; font-size: var(--text-s); font-weight: 400; }
 .boss-attack { display: block; width: 100%; min-height: 44px; padding: 7px 10px; border: 1px solid #6f95a9; border-radius: var(--radius); background: var(--paper); color: var(--ink); text-align: left; cursor: pointer; }

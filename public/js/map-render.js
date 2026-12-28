@@ -57,6 +57,7 @@ function requestMapRender() {
     renderTacticalMap();
     window.mapImages.drawFrame(mapCtx);
     window.drawSpellAim(mapCtx);
+    window.drawBossHeads(mapCtx);
     window.drawBossAim(mapCtx);
     window.drawMonsterAim(mapCtx);
     window.roomsAim.draw(mapCtx);
