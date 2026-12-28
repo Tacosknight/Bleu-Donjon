@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/Tacosknight/Bleu-Donjon/actions/workflows/ci.yml"><img src="https://github.com/Tacosknight/Bleu-Donjon/actions/workflows/ci.yml/badge.svg?branch=main" alt="Test status"></a>
-  <img src="https://img.shields.io/badge/version-2.24.0-1f5f8b" alt="Version 2.24.0">
+  <img src="https://img.shields.io/badge/version-2.25.0-1f5f8b" alt="Version 2.25.0">
   <img src="https://img.shields.io/badge/Node.js-20.9%2B-1f5f8b" alt="Node.js 20.9 or later">
   <img src="https://img.shields.io/badge/spells-9%2C500-a455f0" alt="9,500 spells">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-ISC-1f5f8b" alt="ISC license"></a>
@@ -104,7 +104,16 @@ Before you even create a table, **Try the spells**, on the home page, opens a sa
   </tr>
 </table>
 
-Two bosses are ready, each with its arena. And you can build your own: up to three phases and twelve attacks, from 34 animations, with a live preview. [Boss sheet (French)](docs/BOSS.md)
+Four bosses are ready, each with its arena and its own way of fighting:
+
+| Boss | What to do |
+| :--- | :--- |
+| **Brasecime**, the dragon of the ramparts | Run for shelter before the inferno |
+| **Basalt Guardian**, the runed colossus | Get around its guard to hit its flanks |
+| **Oldbriar**, the witch of the black orchard | Cut her buds before they burst |
+| **Hourglass Lich**, the keeper of broken time | Break the hourglass before the attack repeats |
+
+And you can build your own: up to three phases and twelve attacks, from 44 animations, with a live preview. [Boss sheet (French)](docs/BOSS.md)
 
 ## Everyone sees only what they should
 

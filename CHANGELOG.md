@@ -4,6 +4,26 @@ Toutes les modifications notables apportées à Bleu Donjon sont consignées dan
 
 ---
 
+## [v2.25.0] - 2026-12-28
+
+### Ajouté
+- Roncevieille, la sorcière du verger noir : elle sème des bourgeons qui éclatent au tour suivant. Un héros voisin en coupe un avec son action, sans jet.
+- La Liche du Sablier : ses grandes attaques laissent un écho au sol, qui frappe les mêmes cases au tour suivant. Un héros voisin brise le petit sablier pour l'effacer.
+- Un joueur touche l'objet sur la carte, puis « Couper le bourgeon » ou « Briser le sablier ». Le MJ choisit entre faire éclore, différer d'un tour et enlever.
+- Deux arènes prêtes à jouer : « Le verger noir » et « La bibliothèque funéraire ».
+- Douze animations d'attaque, deux changements de phase et la destruction d'un bourgeon ou d'un sablier, avec leurs sons.
+- Bandeau animé : le nom de chaque attaque s'affiche quand elle part, pour un héros, un allié, un monstre ou un boss. Il est plus grand pour une attaque de boss ou une attaque chargée.
+- « Mes boss » : zone « Bourgeons à couper », case « Laisse un écho », action légendaire après une destruction. 44 animations au choix, au lieu de 34.
+
+### Modifié
+- Le nom d'une attaque chargée reste caché aux joueurs pendant la charge, puis s'affiche quand elle part.
+
+### Compatibilité
+- Rien à migrer. Un combat de boss en cours continue.
+- Un boss à bourgeons ou à écho, exporté dans un fichier, demande la v2.25 ou une version plus récente.
+
+---
+
 ## [v2.24.0] - 2026-12-28
 
 ### Ajouté

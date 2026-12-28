@@ -1,12 +1,12 @@
 # Combats de boss : fiche du système
 
-Fiche de référence pour un MJ, une IA ou un nouveau contributeur. État : v2.24.0.
+Fiche de référence pour un MJ, une IA ou un nouveau contributeur. État : v2.25.0.
 
 ## En bref
 
 - Un boss annonce ses grandes attaques un tour à l'avance. Les cases dangereuses se hachurent, et les héros ont un tour pour bouger.
 - L'outil calcule les cases et lance le dé de chaque héros. **Le MJ choisit toujours** les PV perdus.
-- Les deux boss fournis ont deux phases. La seconde commence à la moitié des PV et apporte de nouvelles attaques.
+- Les quatre boss fournis ont deux phases. La seconde commence à la moitié des PV et apporte de nouvelles attaques.
 - Le MJ peut composer ses propres boss, d'une à trois phases.
 - Tout se fait à la souris, au doigt ou au clavier, sur ordinateur ou depuis « Diriger » au téléphone.
 
@@ -38,6 +38,24 @@ Au tour suivant du boss, « Résoudre » fait tomber l'attaque annoncée. Le dé
 
 Contre une zone, un dé réussi réduit les dégâts de moitié. Contre un coup, le héros lance son Esquive : 12 + le bonus du boss, ou plus, et il l'évite. Le MJ peut toujours corriger les PV proposés.
 
+## Bourgeons et échos
+
+Deux boss laissent au sol un objet que les héros peuvent détruire.
+
+| | Bourgeon | Écho |
+| :--- | :--- | :--- |
+| D'où il vient | Semé sur une case libre, sans dégâts | Laissé par une grande attaque, avec un petit sablier au bord |
+| Ce qui frappe | Un cercle autour du bourgeon ; un mur l'arrête | Les mêmes cases que l'attaque |
+| Maximum au sol | 3, puis 4 en phase 2 | 1, puis 2 en phase 2 |
+| Quand il part | Tous les bourgeons mûrs ensemble | Un seul par tour, le plus ancien |
+
+- **Détruire :** à son tour, un héros voisin touche l'objet, puis « Couper le bourgeon » ou « Briser le sablier ». Aucun jet, un seul objet par tour. Un mur entre les deux l'en empêche. Le MJ peut aussi le faire pour un héros.
+- **Au tour suivant du boss :** le MJ choisit « Faire éclore » ou « Déclencher l'écho », « Différer d'un tour » ou « Enlever ». Cela ne prend pas l'action du boss. Sans choix, l'objet attend son tour suivant.
+- Un héros pris dans deux cercles ne lance qu'un dé et ne perd des PV qu'une fois.
+- Le panneau nomme les héros qui n'ont pas joué depuis la pose.
+- « Déplacer le sablier » le met sur une autre case libre du bord. Un écho n'en crée jamais un autre.
+- Un changement de phase laisse les objets en place. Ils partent avec le boss vaincu ou la fin du combat.
+
 ## Composer un boss
 
 1. « Combat de boss », « Mes boss », « Créer un boss ». Ou « Copier et modifier » sur un boss fourni.
@@ -49,15 +67,18 @@ Contre une zone, un dé réussi réduit les dégâts de moitié. Contre un coup,
 | Réglage d'une attaque | Choix |
 | :--- | :--- |
 | Quand | Immédiate, annoncée un tour avant, légendaire |
-| Cible | Un héros, cône, couloir, autour de lui (avec un centre sûr), cercle visé, croix, toute l'arène |
-| Animation | 24 gestes et 10 grandes attaques, selon la cible |
+| Cible | Un héros, cône, couloir, autour de lui (avec un centre sûr), cercle visé, croix, toute l'arène, bourgeons |
+| Animation | 24 gestes et 20 grandes attaques, selon la cible |
 | Dé du héros | Esquive, Force, Résistance, Volonté ou Perception |
 | Effet | Dégâts et leur type, état, moitié si le dé est réussi |
+| Suite | « Laisse un écho », sur une attaque annoncée qui touche une zone |
 | Limites | Phases, repos, arrêt par les murs et les refuges |
 
 - Chaque phase demande au moins une attaque immédiate ou annoncée. L'éditeur indique la phase à compléter.
 - « Garde » : moitié des dégâts de face, puis aussi de dos dès la phase 2. Une attaque légendaire peut répondre à un coup sur cette garde.
 - Une attaque sur toute l'arène demande un refuge posé, et ne peut pas être légendaire.
+- Des bourgeons se sèment toujours à son tour, d'un à trois par lancer, et demandent un dé.
+- Si le boss laisse des bourgeons ou des échos, une action légendaire peut suivre une destruction.
 - Le boss posé garde sa composition : modifier ou supprimer le modèle ne change pas un combat en cours.
 - La bibliothèque est commune à vos campagnes. « Enregistrer dans un fichier » et « Importer un boss » servent à partager.
 
@@ -95,12 +116,44 @@ Contre une zone, un dé réussi réduit les dégâts de moitié. Contre un coup,
 - « Dégâts au boss » calcule la réduction selon le héros choisi. « Sans direction » convient à une zone. Corriger les PV du pion à la main ne réduit rien.
 - **Sa carte :** « Le temple de basalte », 15 × 15 cases et quatre piliers.
 
+## Roncevieille, la sorcière du verger noir
+
+120 PV, CA 15, bonus +6, DD 14. Il faut couper ses bourgeons avant son prochain tour.
+
+| Attaque | Phase | Zone | Contre | Dégâts |
+| :--- | :--- | :--- | :--- | :--- |
+| Fouet de ronces | 1 et 2 | Un héros à 4 cases | Esquive | 2d6+2 perforants |
+| Semailles funestes | 1 et 2 | Un ou deux bourgeons, à 7 cases | Aucun jet | Aucun |
+| Éclosion venimeuse | Au tour suivant | Cercle de 2 cases par bourgeon | Constitution | 2d6+2 poison |
+| Sillon d'épines | 1 et 2, annoncée | Couloir de 8 × 3 cases | Dextérité | 3d6 perforants |
+| Haie qui dévore | 2, annoncée | Anneau de 2 à 6 cases | Dextérité | 3d6+2 perforants |
+| Griffe de racine | 2, légendaire | Un héros à 3 cases, après un bourgeon coupé | Esquive | 1d6+2 perforants |
+
+- En phase 2, une haie de ronces entoure l'arène. C'est un décor, sans dégâts.
+- **Sa carte :** « Le verger noir », une clairière de 16 × 16 cases avec des arbres et des chemins.
+
+## Liche du Sablier, la gardienne du temps brisé
+
+125 PV, CA 15, bonus +7, DD 15. Ses grandes attaques frappent deux fois : quittez les cases, ou brisez le sablier.
+
+| Attaque | Phase | Zone | Contre | Dégâts |
+| :--- | :--- | :--- | :--- | :--- |
+| Aiguille funèbre | 1 et 2 | Un héros à 8 cases | Esquive | 2d6+3 nécrotiques |
+| Cadran noir | 1 et 2, annoncée, écho | Cercle de 2 cases, à 8 cases | Dextérité | 3d6 nécrotiques |
+| Aiguilles croisées | 2, annoncée, écho | Croix, bras de 5 cases, centre à 7 cases | Dextérité | 3d6+2 force |
+| Cercle du dernier instant | 2, annoncée, écho | Anneau de 2 à 5 cases | Constitution | 3d6+2 nécrotiques |
+| Écho du passé | Au tour suivant | Les mêmes cases | Dextérité | 2d6 force |
+| Revers du temps | 2, légendaire | Un héros à 5 cases | Esquive | 1d6+2 force |
+
+- **Sa carte :** « La bibliothèque funéraire », 16 × 16 cases, des rayonnages et plusieurs chemins.
+
 ## Ce que voit chacun
 
 | | MJ | Joueur qui voit le boss | Joueur qui ne le voit pas |
 | :--- | :--- | :--- | :--- |
 | Barre de vie | Phase et PV | Phase, sans chiffre | Rien |
 | Zone annoncée | Entière | Les cases qu'il voit | Les cases qu'il voit, sans nom |
+| Bourgeons et sabliers | Oui | Ceux dont il voit la case | Ceux dont il voit la case |
 | Dés des héros | Oui | Ceux des héros qu'il voit | Non |
 | CA, DD, recharge, attaques à venir | Oui | Non | Non |
 
@@ -129,7 +182,9 @@ Les chiffres n'ont pas encore été éprouvés en partie : ajustez les PV et la 
 | `src/rules/bosses.js` | Phases, tours, annulations, lecture d'une partie, ce que chacun peut savoir |
 | `src/state/bosses.js`, `src/sockets/boss.handler.js` | Commandes du MJ |
 | `public/js/features/boss-ui.js` | Catalogue, panneau, visée, barre et zones au sol |
+| `public/js/features/boss-marks-ui.js` | Bourgeons et sabliers : boutons du MJ, carte du joueur, dessin au sol |
+| `public/js/features/attack-banner.js` | Bandeau avec le nom de l'attaque |
 | `public/js/features/own-attacks-ui.js`, `own-boss-ui.js` | Éditeur d'attaque avec son aperçu, éditeur de boss |
-| `public/js/features/boss-fx.js` | Dix animations et deux changements de phase |
+| `public/js/features/boss-fx.js` | 22 animations, quatre changements de phase, destruction des objets |
 | `src/data/bosses/`, `scripts/draw-example-maps.js` | Les arènes et leur dessin |
-| `test/bosses.test.js`, `test/e2e/boss.spec.js` | Tests |
+| `test/bosses.test.js`, `test/boss-marks.test.js`, `test/e2e/boss.spec.js`, `test/e2e/boss-marks.spec.js` | Tests |

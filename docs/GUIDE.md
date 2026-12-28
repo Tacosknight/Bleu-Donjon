@@ -264,9 +264,10 @@ Sur l'accueil, « Essayer une partie d'exemple » crée « Le Donjon bleu », do
 
 - **Choisir :** « Combat de boss » dans le menu Campagne, ou « Boss » dans « Diriger ». « Poser sur la carte », ou « Créer son arène » pour une scène prête à jouer.
 - **Attaquer :** au tour du boss, choisissez une attaque dans son panneau et visez. Une grande attaque s'annonce, puis tombe à son tour suivant : « Résoudre ». Le dé de chaque héros se lance seul ; réglez les PV perdus, puis « Appliquer ».
+- **Bourgeons et échos :** Roncevieille sème des bourgeons, la Liche laisse des échos. Un héros voisin touche l'objet à son tour pour le détruire, sans jet. Au tour suivant du boss, faites-le partir, différez-le ou enlevez-le.
 - **Blesser le boss :** « Dégâts au boss », avec le héros qui frappe. La garde et la limite entre deux phases se calculent seules.
 - **Refuges :** « Refuges et arène », puis touchez les cases à l'abri de la fournaise.
-- **Composer le vôtre :** « Mes boss », puis « Créer un boss », ou « Copier et modifier » un boss fourni. Une à trois phases, douze attaques au plus. Un fichier permet de le partager.
+- **Composer le vôtre :** « Mes boss », puis « Créer un boss », ou « Copier et modifier » un boss fourni. Une à trois phases, douze attaques au plus, avec bourgeons ou échos si vous voulez. Un fichier permet de le partager.
 - **Règles et attaques :** dans [BOSS.md](BOSS.md).
 
 ### 31. Assembler un lieu (MJ)
