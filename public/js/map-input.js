@@ -130,6 +130,7 @@ function openMapContext(e) {
 
 /** Sort posé sous ce point, si l'on peut le retirer. */
 function openPlacedSpell(x, y) {
+  if (window.openBossMark(x, y)) { isMapPanning = false; return true; }
   const spell = window.placedSpellAt(x, y);
   if (!spell) return false;
   isMapPanning = false;
@@ -388,6 +389,8 @@ function pressMap(e) {
     if (mapActiveTool === 'select') {
       if (window.mapImages.pressHandle(worldX, worldY)) return;
       if (window.groupUI.press(worldX, worldY, e)) return;
+      // Un bourgeon collé à un pion se touche quand même, au doigt.
+      if (window.openBossMark(worldX, worldY, true)) return;
       const clickedToken = tokenAt(worldX, worldY);
 
       if (clickedToken) {
@@ -429,6 +432,8 @@ function pressMap(e) {
         }
         return;
       }
+
+      if (window.openBossMark(worldX, worldY)) return;
 
       const clickedNote = CURRENT_ROLE === 'mj' && findNoteAtPoint(worldX, worldY);
       if (clickedNote) {
@@ -1141,6 +1146,7 @@ function touchUp(e) {
 function tapMap(point) {
   const { x, y } = screenToWorld(point.clientX, point.clientY);
   if (mapActiveTool === 'select') {
+    if (window.openBossMark(x, y, true)) return;
     const token = tokenAt(x, y), door = token && !isSpectator() && doorBeside(x, y, token);
     if (door) return useDoor(door);
     hoveredToken = token;

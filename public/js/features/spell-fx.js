@@ -149,7 +149,7 @@ window.SpellFx = (() => {
   });
 
   // Les formes, matières et effets de spell-shapes.js et spell-bricks.js se dessinent avec les mêmes outils.
-  const TOOLS = { TAU, CELL, clamp, ease, rgba, sequence, kept, halo, image, turned, strand, sigil, grain, sow };
+  const TOOLS = { glyph, TAU, CELL, clamp, ease, rgba, sequence, kept, halo, image, turned, strand, sigil, grain, sow };
   const MORE = window.SpellShapes(TOOLS), LAST = window.SpellBricks(TOOLS);
   for (const [key, part] of Object.entries(LAST)) if (typeof part === 'object') MORE[key] = { ...part, ...MORE[key] };
   Object.assign(STUFF, MORE.stuff);
