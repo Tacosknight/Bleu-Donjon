@@ -54,10 +54,12 @@ function project(value, socket, roomManager, event = '') {
   if (event === 'boss:event') {
     const { boss, excess, ...note } = value, gm = viewer.role === 'mj', { tokens } = gm ? room.map : projectMap(room, viewer), token = tokens.find(item => item.id === boss.tokenId), sees = gm || Boolean(token && !tokenOf(room.map, boss)?.form?.secret);
     const here = cells => (gm ? cells : cells.filter(cell => visible(room, viewer, centerOf(cell))));
-    const seen = { type: note.type, id: boss.id, ...(note.cells && { cells: here(note.cells), safe: here(note.safe) }), ...(note.why && { why: sees ? note.why : 'lost' }), ...(sees && { key: boss.key, tokenId: boss.tokenId, attack: note.attack, from: note.from, aim: note.aim, angle: note.angle }) };
+    const seen = { type: note.type, id: boss.id, ...(note.cells && { cells: here(note.cells), safe: here(note.safe) }), ...(note.why && { why: sees ? note.why : 'lost' }), ...(sees && { key: boss.key, tokenId: boss.tokenId, attack: note.attack, ...(note.look && { look: note.look }), ...(note.phase && { phase: note.phase }), from: note.from, aim: note.aim, angle: note.angle }) };
+    // Le dé d'un héros se voit avec lui, jamais ce qu'il fallait atteindre.
+    if (note.targets) seen.targets = note.targets.filter(target => gm || tokens.some(item => item.id === target.tokenId)).map(({ dc, ...target }) => target);
     if (note.type === 'phase' && gm && !isDiscreet(socket, room)) seen.excess = excess;
     if (sees) return seen;
-    return (note.type === 'strike' ? seen.cells.length : note.type === 'cancelled' && here(note.pendingCells || []).length) ? seen : null;
+    return (note.type === 'strike' ? seen.cells.length || seen.targets?.length : note.type === 'cancelled' && here(note.pendingCells || []).length) ? seen : null;
   }
   if (event === 'monster:event') {
     if (viewer.role === 'mj' && !isDiscreet(socket, room)) return value;

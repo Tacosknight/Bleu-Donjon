@@ -3,6 +3,7 @@
 // Les chiffres sont toujours lus dans le texte anglais, où 5 pieds font une case ; le nom et le texte suivent la langue.
 const srd = require('./srd');
 const Rules = require('../../public/js/shared/sheet-rules');
+const { average, diceFor, strengthOf } = require('../../public/js/shared/own-attacks');
 const { attacks: ADDED, bodies: BODIES, creatures: BODY_OF } = require('../data/monster-attacks.json');
 
 const LEAST = 3, CHARGED_FROM = 2; // attaques au moins ; indice de danger à partir duquel l'une d'elles se charge
@@ -65,22 +66,6 @@ function twin(entry, list, language) {
   return near.length > 1 ? near.find(({ text }) => signature(text, language) === wanted) : near[0];
 }
 
-const average = formula => (formula.match(/[+-]?[^+-]+/g) || []).reduce((sum, part) => {
-  const dice = /^([+-]?)(\d+)d(\d+)$/.exec(part);
-  return sum + (dice ? (dice[1] === '-' ? -1 : 1) * dice[2] * (Number(dice[3]) + 1) / 2 : Number(part));
-}, 0);
-/** Dés dont la moyenne s'approche le plus de `target`, en gardant si possible ce bonus. */
-function diceFor(target, bonus) {
-  if (target < 2) return '1';
-  let best = null;
-  for (let flat = Math.max(0, Math.min(bonus, Math.floor(target / 2))); flat >= 0 && !best; flat--) for (const die of [6, 8, 10, 4, 12]) {
-    const count = Math.max(1, Math.round((target - flat) / ((die + 1) / 2))), off = Math.abs(count * (die + 1) / 2 + flat - target);
-    if (count <= 12 && off <= 0.8 && (!best || off < best.off - 0.3)) best = { off, text: `${count}d${die}${flat ? `+${flat}` : ''}` };
-  }
-  return best?.text || `${Math.max(1, Math.round(target / 6.5))}d12`;
-}
-/** Force d'un ajout, mesurée sur l'attaque principale : un effet ou une distance l'affaiblit, une charge la renforce. */
-const strengthOf = ({ effect, range, zone, charged }) => (effect ? 0.75 : 1) * (range > 4 || zone ? 0.8 : 1) * (charged ? 1.6 : 1);
 // Taille des zones, en cases, selon celle de la créature.
 const SPAN = { cone: [2, 3, 4, 6, 8], line: [4, 6, 8, 12, 16], around: [1, 2, 2, 3, 4], spot: [1, 1, 2, 3, 4] };
 /** Attaque ajoutée, réglée pour cette créature. `base` : { damage, type, bonus, reach, size, dcOf }. */
@@ -126,7 +111,7 @@ async function creatureAttacks(id, language) {
     damage: main ? average(main.damage) : 1, flat: Math.max(0, mightiest), type: main?.type, bonus: main?.bonus ?? Math.max(0, pb + mightiest), size: source.size,
     reach: Math.max(1, ...list.filter(item => item.kind === 'hit' && !item.ranged).map(item => item.reach || item.range)), dcOf: ability => 8 + pb + mods[ability]
   };
-  const body = BODY_OF[id], ready = { body, multi, attacks: complete(list, body, base, lang, crOf(source.cr) >= CHARGED_FROM) };
+  const body = BODY_OF[id], ready = { body, multi, force: { damage: base.damage, flat: base.flat, bonus: base.bonus, dc: 8 + pb + Math.max(...Object.values(mods)) }, attacks: complete(list, body, base, lang, crOf(source.cr) >= CHARGED_FROM) };
   known.set(key, ready);
   return ready;
 }
@@ -141,7 +126,7 @@ const guess = ({ icon, maxHp }) => ({ body: BODY_BY_ICON[icon] || 'brute', might
 const sizeOf = token => [45, 90, 140, 190].findIndex(limit => (Number(token.size) || 40) < limit + 1) + 1 || 4;
 function handAttacks({ body, might }, token, language) {
   const { dc, ...force } = MIGHT[might], size = sizeOf(token);
-  return { body, might, multi: null, attacks: complete([], body, { ...force, size, reach: size > 1 ? 2 : 1, dcOf: () => dc }, language, might !== 'weak') };
+  return { body, might, multi: null, force: MIGHT[might], attacks: complete([], body, { ...force, size, reach: size > 1 ? 2 : 1, dcOf: () => dc }, language, might !== 'weak') };
 }
 const bodies = language => Object.entries(BODIES).map(([id, body]) => [id, body[language === 'en' ? 'en' : 'fr']]).toSorted((a, b) => a[1].localeCompare(b[1], language));
 

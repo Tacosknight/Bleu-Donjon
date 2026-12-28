@@ -1,7 +1,9 @@
 'use strict';
+const { randomUUID } = require('node:crypto');
 const srd = require('../rules/srd');
 const Monsters = require('../rules/monsterAttacks');
 const Strikes = require('../rules/strikes');
+const Own = require('../../public/js/shared/own-attacks');
 const { CREATURE } = require('../../public/js/shared/sheet-rules');
 const { isDown } = require('../../public/js/shared/bosses');
 
@@ -18,9 +20,11 @@ const monsterMethods = {
     const { room, token, npc } = this._monster(roomId, tokenId), bare = String(token.name || '').replace(/\s+(?:n°\s*)?\d+$/, ''), shape = token.form && (token.form.name || token.name.replace(/ \([^)]*\)$/, ''));
     const id = (shape && await srd.creatureNamed(shape)) || (npc?.srd && Object.hasOwn(Monsters.BODY_OF, npc.srd) ? npc.srd : null) || (npc?.templateId === CREATURE && await srd.creatureNamed(npc.name))
       || (!npc && !token.form && !token.fight && await srd.creatureNamed(bare)) || null;
-    if (id) return { room, token, npc, hand: false, ...await Monsters.creatureAttacks(id, language) };
+    // Sous une autre forme, il a les attaques de cette forme.
+    const own = token.form ? [] : Own.readList((npc || token).own).map(attack => ({ ...attack, own: true, section: 'own' })), withOwn = found => ({ ...found, attacks: [...own, ...found.attacks] });
+    if (id) return { room, token, npc, hand: false, ...withOwn(await Monsters.creatureAttacks(id, language)) };
     const fight = npc?.fight || token.fight, chosen = Monsters.isFight(fight) ? fight : Monsters.guess({ icon: npc?.icon || token.icon, maxHp: token.maxHp });
-    return { room, token, npc, hand: true, ...Monsters.handAttacks(chosen, token, srd.languageOf(language)) };
+    return { room, token, npc, hand: true, ...withOwn(Monsters.handAttacks(chosen, token, srd.languageOf(language))) };
   },
   /** Corps et force d'un monstre fait à la main. Ils suivent sa fiche, ou son pion s'il n'en a pas. */
   setMonsterBody(roomId, { tokenId, body, might }) {
@@ -29,12 +33,29 @@ const monsterMethods = {
     (npc || token).fight = { body, might };
     this._touch(room);
   },
+  /** Attaque composée par le MJ, neuve ou modifiée. Elle suit la fiche du monstre, ou son pion s'il n'en a pas. */
+  setOwnAttack(roomId, { tokenId, attack }) {
+    const { room, token, npc } = this._monster(roomId, tokenId), keeper = npc || token, list = Own.readList(keeper.own), at = list.findIndex(item => item.id === attack?.id);
+    if (token.form) throw new Error('Rendez-lui sa forme pour modifier ses attaques.');
+    if (attack?.id !== undefined && at === -1) throw new Error('Cette attaque n’existe plus.');
+    if (at === -1 && list.length >= Own.MAX_OWN) throw new Error(`${Own.MAX_OWN} attaques à vous maximum par monstre.`);
+    const ready = { ...Own.readAttack(attack), id: at === -1 ? `own_${randomUUID()}` : attack.id };
+    keeper.own = at === -1 ? [...list, ready] : list.with(at, ready);
+    this._touch(room);
+    return ready;
+  },
+  removeOwnAttack(roomId, { tokenId, attackId }) {
+    const { room, token, npc } = this._monster(roomId, tokenId), keeper = npc || token, list = Own.readList(keeper.own), left = list.filter(item => item.id !== attackId);
+    if (left.length === list.length) throw new Error('Cette attaque n’existe plus.');
+    if (left.length) keeper.own = left; else delete keeper.own;
+    this._touch(room);
+  },
   /** L'attaque part, ou commence à se charger. Rend l'annonce pour la table. */
   monsterStrike(roomId, { room, token }, attack, input) {
     const why = Strikes.stops(token);
     if (why) throw new Error(why === 'down' ? 'Ce monstre est à terre, à 0 PV.' : 'Ce monstre ne peut pas agir.');
     if (Object.hasOwn(token.spent || {}, attack.id)) throw new Error('Cette attaque se recharge.');
-    const { section: _section, text: _text, added: _added, uses: _uses, reach: _reach, ranged: _ranged, ...kept } = attack, ready = Strikes.readAttack(kept);
+    const { section: _section, text: _text, added: _added, own: _own, uses: _uses, reach: _reach, ranged: _ranged, ...kept } = attack, ready = Strikes.readAttack(kept);
     if (!ready) throw new Error('Attaque illisible.');
     const note = ready.charged ? Strikes.charge(room, token, ready, input) : Strikes.launch(room, token, ready, Strikes.readAim(room.map, token, ready, input));
     this._touch(room);

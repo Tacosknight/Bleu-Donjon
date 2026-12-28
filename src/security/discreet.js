@@ -26,7 +26,7 @@ function maskSecrets(value) {
     if (key === 'name' && value.secret) { result[key] = null; continue; } // sort posé d'un PNJ dont la fiche est réservée
     if (key === 'bosses' && Array.isArray(item)) { result[key] = item.map(publicBoss); continue; }
     if (key === 'charges' && Array.isArray(item)) { result[key] = item.map(publicCharge); continue; }
-    if (key === 'blows' || key === 'spent' || key === 'fight') continue; // la fiche d'attaque reste au téléphone
+    if (key === 'blows' || key === 'spent' || key === 'fight' || key === 'own') continue; // la fiche d'attaque reste au téléphone
     if (value.secret && (key === 'concentration' || key === 'checks')) continue; // un lanceur réservé ne se trahit pas
     if (disguised && ['before', 'npcId', 'hp', 'maxHp'].includes(key)) continue; // qui se cache sous cette forme
     result[key] = key === 'notes' && Array.isArray(item) ? [] : key === 'shown' && item?.to ? null : maskSecrets(item);

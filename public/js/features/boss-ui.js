@@ -1,65 +1,103 @@
 'use strict';
 
 // Combat de boss : le catalogue, le panneau du MJ, la visée, la barre de toute la table et les zones au sol.
-// Le serveur fixe chaque zone et lance les dés ; ici, on prévisualise et on tranche.
+// Le serveur fixe chaque zone et lance les dés ; ici, on prévisualise. Les PV perdus se règlent sur la carte de monster-ui.js.
 (() => {
-  const { el, button, field, selectField, dialog, ask, run, viewCenter } = window.VttUI;
+  const { el, button, field, selectField, dialog, ask, emit, run, viewCenter } = window.VttUI;
   const nameOf = key => tr.given(Bosses.BOSSES[key].name);
   const current = () => (tacticalMapState.bosses || [])[0] || null;
   /** Le boss tel que le MJ le dirige : un joueur, ou un ordinateur sans secrets, n'a pas ces champs. */
   const led = () => { const boss = current(); return CURRENT_ROLE === 'mj' && boss?.cool && Bosses.tokenOf(tacticalMapState, boss) ? boss : null; };
   const tokenOf = boss => Bosses.tokenOf(tacticalMapState, boss);
   const heroes = () => (tacticalMapState.tokens || []).filter(token => token.type === 'player');
-  const titleOf = boss => tokenOf(boss)?.name || nameOf(boss.key);
-  const attackOf = (boss, id) => Bosses.attackOf(boss.key, id);
-  const said = attack => tr.given(attack.name);
-  const saves = { DEX: tr('Dextérité') };
+  const titleOf = boss => tokenOf(boss)?.name || (boss.key === Bosses.OWN ? boss.own?.name || tr('Le boss') : nameOf(boss.key));
+  const attackOf = (boss, id) => Bosses.attackOf(boss, id);
+  /** Nom d'une attaque : celles des boss fournis se traduisent, celles du MJ restent telles quelles. */
+  const said = attack => (/^own/.test(attack.id) ? attack.name : tr.given(attack.name));
+  /** Nom de l'attaque annoncée. Un joueur ne reçoit d'un boss composé par le MJ que ce nom, dans `look`. */
+  const pendingName = ({ pending, ...boss }) => pending.look?.name || said(attackOf(boss, pending.attack));
   const list = names => new Intl.ListFormat(LANGUAGE, { type: 'conjunction' }).format(names);
-  /** Ce que fait une attaque, en une ligne. */
-  function facts(attack) {
-    const { shape, range, arc, width, arm, inner, save } = attack;
-    const place = { single: () => tr`Un héros à ${range} cases`, cone: () => tr`Cône de ${range} cases, ${arc}°`, line: () => tr`Couloir de ${range} × ${width} cases`, cross: () => tr`Croix, bras de ${arm} cases`,
-      ring: () => tr`Anneau, de ${inner} à ${range} cases`, arena: () => tr('Toute l’arène, sauf les refuges') }[shape]();
-    return `${place}, ${save ? tr`sauvegarde de ${saves[save]}` : tr('contre la CA')}, ${attack.damage} ${tr.given(attack.type)}`;
-  }
+  /** Ce que fait une attaque, en une ligne. `stats` : le bonus et le DD de ce boss. */
+  const facts = (attack, { bonus, dc }) => window.StrikeWords.facts({ ...attack, kind: attack.save ? 'save' : 'hit', bonus, dc });
   const kinds = { strike: tr('Attaque'), major: tr('Annoncée un tour avant'), legendary: tr('Légendaire') };
 
   // --- Catalogue -----------------------------------------------------------------------------------
   const levels = Object.entries(Bosses.LEVELS).map(([key, { name }]) => [key, tr.given(name)]);
-  window.bossUI = () => {
+  const provided = Object.keys(Bosses.BOSSES);
+  /** `chosen` : boss de la bibliothèque à montrer d'abord, après l'avoir enregistré. */
+  window.bossUI = (chosen = null) => {
     if (CURRENT_ROLE !== 'mj') return;
     const d = dialog(tr('Combat de boss'));
     d.box.classList.add('dialog-wide');
-    const keys = Object.keys(Bosses.BOSSES), who = selectField(tr('Boss'), keys.map(key => [key, nameOf(key)])), level = selectField(tr('Difficulté'), levels), page = el('div', null, 'stack boss-page');
+    let mine = [], tab = chosen ? 'mine' : 'given';
+    const tabs = el('div', null, 'segments'), panel = el('div', null, 'stack boss-shelf'), who = selectField(tr('Boss'), []), level = selectField(tr('Difficulté'), levels), page = el('div', null, 'stack boss-page');
+    tabs.setAttribute('role', 'group');
+    tabs.setAttribute('aria-label', tr('Contenu'));
     level.control.value = 'standard';
     const cells = el('div', null, 'boss-numbers'), numbers = Object.fromEntries([['hp', tr('PV'), 2, 9999], ['ac', tr('CA'), 0, 99], ['bonus', tr('Bonus d’attaque'), -20, 40], ['dc', tr('DD des sauvegardes'), 0, 60]].map(([key, label, min, max]) => {
       const view = field(label, 'number');
       Object.assign(view.control, { min, max, required: true });
       return [key, view];
     }));
-    const hint = el('p', null, 'hint');
+    const place = selectField(tr('Arène'), provided.map(key => [key, tr.given(Bosses.BOSSES[key].map.name)])), hint = el('p', null, 'hint'), manage = el('div', null, 'actions'), empty = el('p', tr('Aucun boss à vous pour l’instant. Partez de zéro, ou d’une copie d’un boss fourni.'), 'hint');
+    const entryOf = () => mine.find(({ id }) => id === who.control.value) || null;
+    /** Le boss choisi, tel que les règles le lisent, et son nom dans la langue de l'écran. */
+    const picked = () => (tab === 'mine' ? entryOf()?.boss : Bosses.BOSSES[who.control.value]);
     const show = () => {
-      const key = who.control.value, boss = Bosses.BOSSES[key];
-      numbers.hp.control.value = Bosses.hpFor(key, level.control.value);
+      const boss = picked(), own = tab === 'mine';
+      for (const node of [who.wrapper, level.wrapper, cells, page, actions]) node.classList.toggle('hidden', !boss);
+      empty.classList.toggle('hidden', !own || Boolean(boss));
+      place.wrapper.classList.toggle('hidden', !own || !boss);
+      hint.textContent = '';
+      manage.replaceChildren(...(own ? shelf(boss) : [button(tr('Copier et modifier'), () => { d.box.close(); window.editBoss({ boss: OwnAttacks.copyOf(who.control.value, tr.given) }); })]));
+      if (!boss) return;
+      numbers.hp.control.value = Bosses.hpFor(own ? { own: boss } : who.control.value, level.control.value);
       for (const name of ['ac', 'bonus', 'dc']) numbers[name].control.value = boss[name];
-      hint.textContent = Bosses.LEVELS[level.control.value].legendary ? '' : tr('Sans action légendaire.');
-      page.replaceChildren(el('p', tr.given(boss.title), 'boss-title'), el('p', tr.given(boss.rule)), el('p', tr`Son arène : ${tr.given(boss.map.about)}`, 'hint'), ...[1, 2].map(phase => {
-        const box = el('section', null, 'stack'), rows = el('ul', null, 'boss-attacks');
-        for (const attack of boss.attacks.filter(({ phases }) => phases[0] === phase)) {
+      const say = own ? text => text : tr.given, phases = boss.phases || 2;
+      if (!Bosses.LEVELS[level.control.value].legendary) hint.textContent = tr('Sans action légendaire.');
+      page.replaceChildren(...(boss.title ? [el('p', say(boss.title), 'boss-title')] : []), ...(own ? (boss.guard ? [el('p', tr('Sa garde réduit de moitié les coups de face, puis aussi de dos dès la phase 2.'))] : []) : [el('p', say(boss.rule)), el('p', tr`Son arène : ${say(boss.map.about)}`, 'hint')]), ...Array.from({ length: phases }, (_, i) => i + 1).map(phase => {
+        const box = el('section', null, 'stack'), rows = el('ul', null, 'boss-attacks'), begins = boss.attacks.filter(attack => attack.phases[0] === phase);
+        for (const attack of begins) {
           const item = el('li');
-          item.append(el('strong', said(attack)), el('small', `${kinds[attack.kind]}. ${facts(attack)}.`));
+          item.append(el('strong', say(attack.name)), el('small', `${kinds[attack.kind]}. ${facts(attack, boss)}.`));
           rows.append(item);
         }
-        box.append(el('h3', phase === 1 ? tr('Dès la phase 1') : tr('En phase 2, à la moitié des PV')), rows);
+        box.append(el('h3', phase === 1 ? tr('Dès la phase 1') : phases === 2 ? tr('En phase 2, à la moitié des PV') : phase === 2 ? tr('En phase 2, au premier tiers des PV perdu') : tr('En phase 3, au dernier tiers des PV')), begins.length ? rows : el('p', tr('Aucune nouvelle attaque.'), 'hint'));
         return box;
       }));
     };
+    /** Commandes d'un boss du MJ. */
+    const shelf = boss => {
+      const entry = entryOf(), receive = window.importButton(tr('Importer un boss'), d.status, async text => {
+        const { boss: found, image } = ShareFiles.readBoss(text), imageUrl = image ? await window.uploadImage(window.textToImage(image)) : null;
+        const { result } = await emit('library:create', { type: 'boss', name: found.name, data: { ...found, ...(imageUrl && { imageUrl }) } });
+        await refresh(result.id);
+        d.status.textContent = tr`Ajout : ${found.name}.`;
+      }), fresh = button(tr('Créer un boss'), () => { d.box.close(); window.editBoss({}); });
+      if (!boss) fresh.classList.add('btn-primary');
+      return [fresh, ...(boss ? [button(tr('Modifier'), () => { d.box.close(); window.editBoss({ id: entry.id, boss }); }),
+        button(tr('Enregistrer dans un fichier'), run(d.status, async () => { window.saveFile('boss', boss.name, ShareFiles.packBoss(boss, boss.imageUrl ? await window.imageToText(boss.imageUrl) : null)); })),
+        button(tr('Supprimer'), run(d.status, async () => { if (!confirm(tr`Supprimer « ${boss.name} » de la bibliothèque ? Un combat en cours continue.`)) return; await emit('library:delete', { id: entry.id }); await refresh(); }))] : []), receive.node];
+    };
+    const refresh = async (id = null) => {
+      mine = (await emit('library:list')).result.entries.filter(entry => entry.type === 'boss').sort((a, b) => a.name.localeCompare(b.name));
+      open(tab, id);
+    };
+    function open(key, id = null) {
+      tab = key;
+      for (const node of tabs.children) { const active = node.dataset.key === key; node.classList.toggle('is-active', active); node.setAttribute('aria-pressed', String(active)); }
+      const choices = key === 'mine' ? mine.map(entry => [entry.id, entry.name]) : provided.map(name => [name, nameOf(name)]);
+      who.control.replaceChildren(...choices.map(([value, text]) => { const option = el('option', text); option.value = value; return option; }));
+      if (id && choices.some(([value]) => value === id)) who.control.value = id;
+      show();
+    }
+    for (const [key, text] of [['given', tr('Boss fournis')], ['mine', tr('Mes boss')]]) { const node = button(text, () => open(key)); node.dataset.key = key; tabs.append(node); }
     who.control.addEventListener('change', show);
     level.control.addEventListener('change', show);
     const read = () => {
       const stats = {};
       for (const [key, { control }] of Object.entries(numbers)) { if (!control.reportValidity()) throw new Error(tr('Corrigez le nombre indiqué.')); stats[key] = Number(control.value); }
-      return { key: who.control.value, level: level.control.value, name: nameOf(who.control.value), ...stats };
+      return { ...(tab === 'mine' ? { key: Bosses.OWN, modelId: who.control.value, arena: place.control.value, name: picked().name } : { key: who.control.value, name: nameOf(who.control.value) }), level: level.control.value, ...stats };
     };
     const placed = async (event, more) => {
       const { tokenId } = await ask(event, { ...read(), ...more });
@@ -77,17 +115,19 @@
     const stage = button(tr('Créer son arène'), run(d.status, async () => {
       stage.disabled = true;
       try {
-        const { sceneId, name } = await ask('boss:scene', read());
-        const open = button(tr('Ouvrir la scène'), run(d.status, async () => { await ask('scene:switch', { sceneId }); d.box.close(); switchView('map'); window.showTable(false); }));
-        open.classList.add('btn-primary');
+        const sent = read(), { sceneId, name } = await ask('boss:scene', sent);
+        const enter = button(tr('Ouvrir la scène'), run(d.status, async () => { await ask('scene:switch', { sceneId }); d.box.close(); switchView('map'); window.showTable(false); }));
+        enter.classList.add('btn-primary');
         d.status.textContent = '';
-        d.body.replaceChildren(el('p', tr`« ${tr.given(name)} » est prête, avec ${tr.given(nameOf(who.control.value))} et ses murs.`), el('p', tr('L’ouvrir y emmène toute la table, à l’entrée. Vous pouvez aussi l’ouvrir plus tard, depuis les scènes.'), 'hint'), open);
-        open.focus();
+        d.body.replaceChildren(el('p', tr`« ${tr.given(name)} » est prête, avec ${sent.name} et ses murs.`), el('p', tr('L’ouvrir y emmène toute la table, à l’entrée. Vous pouvez aussi l’ouvrir plus tard, depuis les scènes.'), 'hint'), enter);
+        enter.focus();
       } finally { stage.disabled = false; }
     }));
     actions.append(go, stage);
-    d.body.append(cols, cells, hint, page, actions);
-    show();
+    panel.append(cols, cells, hint, page, empty, place.wrapper, actions, manage);
+    d.body.append(tabs, panel);
+    open(tab);
+    run(d.status, () => refresh(chosen))();
   };
   const menu = [...document.querySelectorAll('#campaign-menu-items .menu-item')].find(node => node.textContent === tr('Préparer une rencontre')), entry = button(tr('Combat de boss'), () => window.bossUI());
   entry.className = menu.className;
@@ -98,7 +138,9 @@
   const bar = el('section', null, 'boss-bar hidden'), barName = el('strong'), barPhase = el('span'), segments = el('div', null, 'boss-segments'), warning = el('p');
   bar.setAttribute('aria-label', tr('Boss'));
   segments.setAttribute('aria-hidden', 'true');
-  const fills = [0, 1].map(() => { const part = el('div', null, 'gauge'), fill = el('div'); part.append(fill); segments.append(part); return fill; });
+  let fills = [];
+  /** Une jauge par phase ; la première à se vider est à droite. */
+  const gauges = count => { if (fills.length === count) return; fills = Array.from({ length: count }, () => el('div')); segments.replaceChildren(...fills.toReversed().map(fill => { const part = el('div', null, 'gauge'); part.append(fill); return part; })); };
   const head = el('p', null, 'boss-bar-head');
   head.append(barName, barPhase);
   bar.append(head, segments, warning);
@@ -113,10 +155,12 @@
     barName.textContent = known ? titleOf(boss) : tr('Danger');
     barPhase.textContent = known ? `${tr`Phase ${boss.phase}`}${token.maxHp > 0 ? `, ${tr`${token.hp ?? 0} / ${token.maxHp} PV`}` : ''}` : '';
     segments.classList.toggle('hidden', !known);
-    if (known) (boss.bars || Bosses.bars(boss, token)).forEach((share, i) => { fills[i].style.width = `${Math.round(share * 100)}%`; });
+    const shares = known ? boss.bars || Bosses.bars(boss, token) : [];
+    if (known) gauges(shares.length);
+    if (known) shares.forEach((share, i) => { fills[i].style.width = `${Math.round(share * 100)}%`; });
     if (pending) {
       const names = inDanger(pending);
-      warning.textContent = `${pending.attack ? `${said(attackOf(boss, pending.attack))}. ` : ''}${pending.ready ? tr('Maintenant.') : tr('Au prochain tour.')}${names.length ? ` ${names.length > 1 ? tr`${list(names)} sont dans la zone.` : tr`${names[0]} est dans la zone.`}` : ''}`;
+      warning.textContent = `${pending.attack ? `${pendingName(boss)}. ` : ''}${pending.ready ? tr('Maintenant.') : tr('Au prochain tour.')}${names.length ? ` ${names.length > 1 ? tr`${list(names)} sont dans la zone.` : tr`${names[0]} est dans la zone.`}` : ''}`;
     }
     warning.classList.toggle('hidden', !pending);
   }
@@ -161,42 +205,6 @@
   const drawn = { state: '', attacks: '', from: '', tools: '' };
   const once = (key, value, draw) => { const sign = JSON.stringify(value); if (drawn[key] !== sign) { drawn[key] = sign; draw(); } };
 
-  /** Une ligne par héros touché : le MJ tranche. */
-  function drawResult(boss) {
-    const { result } = boss, attack = attackOf(boss, result.attack), form = el('form', null, 'stack boss-result'), damage = field(tr`Dégâts (${result.formula})`, 'number');
-    Object.assign(damage.control, { min: 0, max: 9999, value: result.damage, inputMode: 'numeric' });
-    const choices = attack.save ? [['full', tr('Raté')], ['half', tr('Réussi')], ['none', tr('Épargné')]] : [['full', tr('Touché')], ['none', tr('Évité')]];
-    form.append(el('h3', said(attack)), el('p', attack.save ? tr`Sauvegarde de ${saves[attack.save]}, DD ${boss.dc}. Réussi : moitié des dégâts.` : tr('Le dé du boss est lancé : corrigez si besoin.'), 'hint'), damage.wrapper);
-    for (const row of result.rows) {
-      const token = (tacticalMapState.tokens || []).find(item => item.id === row.tokenId);
-      if (!token) continue;
-      const box = el('fieldset', null, 'boss-row'), legend = el('legend', token.name), options = el('div', null, 'segments');
-      if (row.roll !== undefined) legend.append(el('small', row.ac === null ? tr`${row.roll} au total` : tr`${row.roll} contre CA ${row.ac}`));
-      const lands = row.roll === undefined || row.ac === null ? null : row.natural === 20 || (row.natural !== 1 && row.roll >= row.ac) ? 'full' : 'none';
-      for (const [value, text] of choices) {
-        const label = el('label'), input = el('input');
-        Object.assign(input, { type: 'radio', name: `boss-${row.tokenId}`, value, checked: value === lands });
-        label.append(input, el('span', text));
-        options.append(label);
-      }
-      box.append(legend, options);
-      form.append(box);
-    }
-    const apply = button(tr('Appliquer les dégâts'), null), drop = button(tr('Ne rien appliquer'), act(() => send('boss:cancel'))), actions = el('div', null, 'actions');
-    apply.type = 'submit';
-    apply.classList.add('btn-primary');
-    actions.append(apply, drop);
-    form.append(actions);
-    form.noValidate = true;
-    form.addEventListener('submit', event => {
-      event.preventDefault();
-      const chosen = [...form.querySelectorAll('fieldset')].map(box => box.querySelector(':checked')), missing = chosen.indexOf(null), value = Number(damage.control.value);
-      if (missing >= 0) { status.textContent = tr('Choisissez un résultat pour chaque héros.'); return form.querySelectorAll('fieldset')[missing].querySelector('input').focus(); }
-      if (damage.control.value === '' || !Number.isInteger(value) || value < 0 || value > 9999) { status.textContent = tr('Corrigez le nombre indiqué.'); return damage.control.focus(); }
-      act(async () => { await send('boss:resolve', { damage: value, outcomes: Object.fromEntries(chosen.map(input => [input.name.slice(5), input.value])) }); status.textContent = tr`Dégâts appliqués. ${undoHint}`; })();
-    });
-    return form;
-  }
   function drawPending(boss) {
     const { pending } = boss, attack = attackOf(boss, pending.attack), box = el('div', null, 'boss-pending'), order = tacticalMapState.turnSystem?.turnOrder || [], actions = el('div', null, 'actions');
     const waiting = order.filter(entry => entry.type === 'player' && !pending.played.includes(entry.slot)).map(entry => entry.name);
@@ -213,18 +221,17 @@
     const token = tokenOf(boss), scene = tacticalMapState;
     sumName.textContent = titleOf(boss);
     sumInfo.textContent = `${tr`Phase ${boss.phase}`}, ${tr`${token.hp ?? 0} / ${token.maxHp} PV`}, ${tr`CA ${boss.ac}`}`;
-    const names = (scene.tokens || []).filter(item => boss.result?.rows.some(row => row.tokenId === item.id)).map(({ id, name }) => [id, name]);
-    once('state', [boss.id, boss.result, names, boss.pending, boss.pending && scene.turnSystem?.turnOrder?.map(({ slot, name }) => [slot, name])], () => {
+    once('state', [boss.id, boss.pending, boss.pending && scene.turnSystem?.turnOrder?.map(({ slot, name }) => [slot, name])], () => {
       const focused = state.contains(document.activeElement);
-      state.replaceChildren(...(boss.result ? [drawResult(boss)] : boss.pending ? [drawPending(boss)] : []));
+      state.replaceChildren(...(boss.pending ? [drawPending(boss)] : []));
       if (focused) (state.querySelector('button, input') || summary).focus();
     });
-    const usable = Bosses.BOSSES[boss.key].attacks.filter(attack => attack.phases.includes(boss.phase) && (attack.kind === 'legendary' || (!boss.pending && !boss.result)) && (attack.kind !== 'legendary' || Bosses.LEVELS[boss.level].legendary)).map(attack => ({ attack, why: Bosses.barred(scene, boss, attack) }));
+    const usable = Bosses.baseOf(boss).attacks.filter(attack => attack.phases.includes(boss.phase) && (attack.kind === 'legendary' || !boss.pending) && (attack.kind !== 'legendary' || Bosses.LEVELS[boss.level].legendary)).map(attack => ({ attack, why: Bosses.barred(scene, boss, attack) }));
     once('attacks', [boss.id, usable.map(({ attack, why }) => [attack.id, why])], () => {
       const focused = document.activeElement?.dataset?.attack;
       attacks.replaceChildren(...usable.map(({ attack, why }) => {
         const item = el('li'), go = button('', () => (why ? (status.textContent = tr.server(why)) : begin(attack)));
-        go.append(el('strong', said(attack)), el('small', why ? tr.server(why) : `${kinds[attack.kind]}. ${facts(attack)}.`));
+        go.append(el('strong', said(attack)), el('small', why ? tr.server(why) : `${kinds[attack.kind]}. ${facts(attack, boss)}.`));
         go.dataset.attack = attack.id;
         go.classList.add('boss-attack');
         go.classList.toggle('is-ready', attack.kind === 'legendary' && !why);
@@ -240,7 +247,7 @@
     from.control.value = picked?.turn === turnKey() && sources.some(({ id }) => id === picked.id) ? picked.id : picked?.turn === turnKey() && picked.id === '' ? '' : own?.id || '';
     once('tools', boss.id, () => {
       tools.replaceChildren();
-      if (Bosses.BOSSES[boss.key].attacks.some(({ cover, refuge }) => cover || refuge)) tools.append(button(tr('Refuges et arène'), () => begin(null)));
+      if (Bosses.baseOf(boss).attacks.some(({ cover, refuge }) => cover || refuge)) tools.append(button(tr('Refuges et arène'), () => begin(null)));
       tools.append(button(tr('Terminer le combat de boss'), act(async () => {
         if (!confirm(tr('Terminer ce combat de boss ? Le pion et sa fiche restent.'))) return;
         await send('boss:end');
@@ -259,7 +266,7 @@
   around.addEventListener('click', () => tell(send('boss:arena')));
   here.addEventListener('click', () => tell(send('boss:arena', { at: viewCenter() })));
   none.addEventListener('click', () => tell(send('boss:refuge', { clear: true })));
-  const aimed = attack => ['cone', 'line', 'cross'].includes(attack?.shape);
+  const aimed = attack => ['cone', 'line', 'cross', 'disc'].includes(attack?.shape);
   const reachable = () => { const boss = led(), token = tokenOf(boss); return heroes().filter(hero => Bosses.within(token, hero, aim.attack.range)); };
   function begin(attack) {
     const boss = led();
@@ -277,7 +284,7 @@
       if (!first) { aim = null; status.textContent = tr('Aucun héros à portée.'); return notify(status.textContent); }
       Object.assign(aim, { targetId: first.id, to: { x: first.x, y: first.y } });
     }
-    if (attack?.shape === 'cross') clampCross();
+    if (['cross', 'disc'].includes(attack?.shape)) clampCross();
     setMapTool('boss');
     aiming.classList.remove('hidden');
     requestAim();
@@ -285,7 +292,7 @@
     mapCanvas.focus({ preventScroll: true });
     window.announce(title.textContent);
   }
-  /** Le centre d'une croix reste à portée. */
+  /** Le centre d'une croix ou d'un cercle reste à portée. */
   function clampCross() {
     const token = tokenOf(led()), far = Bosses.gap(token, { ...aim.to, size: 1 }), range = aim.attack.range;
     if (far <= range) return;
@@ -336,7 +343,7 @@
     if (attack?.shape === 'single') {
       const hero = reachable().sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
       if (hero && Math.hypot(hero.x - x, hero.y - y) < Math.max(hero.size / 2, 30)) aim.targetId = hero.id;
-    } else if (attack?.shape === 'cross') clampCross();
+    } else if (['cross', 'disc'].includes(attack?.shape)) clampCross();
     requestAim();
   }
   // Chaque case attend sa propre réponse : poser vite plusieurs refuges n'en perd aucun.
@@ -357,7 +364,6 @@
       const { touched } = await send(attack.kind === 'major' ? 'boss:announce' : 'boss:strike', { attackId: attack.id, ...(aimed(attack) && { aim: { x: to.x, y: to.y } }), ...(targetId && { targetId }) });
       status.textContent = attack.kind === 'major' ? tr`${said(attack)} : annoncée. ${undoHint}` : touched ? '' : tr`${said(attack)} : aucun héros touché.`;
       if (aim === now) setMapTool('select');
-      if (touched && phone.matches) document.getElementById('nav-tab-lead').click();
     } catch (error) { notify(error.message); now.sending = false; }
   }
   const onHero = () => { const hero = heroes().find(item => item.id === aim.targetId); return hero && Math.hypot(hero.x - aim.to.x, hero.y - aim.to.y) < Math.max(hero.size / 2, 30); };
@@ -454,7 +460,7 @@
     ctx.save();
     ctx.translate(place.x, place.y);
     ctx.lineCap = 'round';
-    for (const turn of boss.phase === 2 ? [0, Math.PI] : [0]) {
+    for (const turn of boss.phase >= 2 ? [0, Math.PI] : [0]) {
       const middle = boss.facing + turn, quarter = Math.PI / 4;
       for (const [color, width] of [[MAP_THEME.ink, 11], [MAP_THEME.line, 6]]) {
         ctx.strokeStyle = color;
@@ -526,24 +532,24 @@
     if (!pending?.cells.length) return null;
     const spread = at => { const all = pending.cells.map(cell => cell[at] + 1); return [Math.min(...all), Math.max(...all)]; }, [left, right] = spread(0), [top, bottom] = spread(1);
     const inside = Bosses.caught(pending.cells, (tacticalMapState.tokens || []).filter(token => token.type === 'player' && isTokenVisibleToCurrentClient(token))).map(token => token.name);
-    return { name: pending.attack ? said(attackOf(current(), pending.attack)) : tr('Une attaque'),
+    return { name: pending.attack ? pendingName(current()) : tr('Une attaque'),
       text: [pending.ready ? tr('Maintenant.') : tr('Au prochain tour.'), tr`Colonnes ${left} à ${right}, lignes ${top} à ${bottom}.`, inside.length ? tr`Dans la zone : ${inside.join(', ')}.` : tr('Aucun héros dans la zone pour l’instant.')].join(' ') };
   };
   window.bossStatus = () => ({ boss: current(), aim: aim && { attack: aim.attack?.id || null, to: { ...aim.to }, cells: preview().cells.length } });
   const CANCELLED = { phase: tr('Il change de phase.'), down: tr('Il est vaincu.'), asleep: tr('Il s’endort.'), moved: tr('Il a été déplacé.'), combat: tr('Le combat est fini.'), gone: '', gm: '', lost: '' };
   socket.on('boss:event', note => {
     if (!CURRENT_ROOM) return;
-    const named = note.key ? said(Bosses.attackOf(note.key, note.attack) || { name: '' }) : '';
+    const named = note.look?.name || (note.key && note.key !== Bosses.OWN ? tr.given(Bosses.attackOf(note.key, note.attack)?.name || '') : ''), who = note.key ? titleOf({ key: note.key, tokenId: note.tokenId }) : '';
     if (note.type === 'cancelled') {
       const text = `${named ? tr`${named} : attaque annulée.` : tr('Le danger est écarté.')} ${CANCELLED[note.why] || ''}`.trim();
       notify(text);
       window.announce(text);
     }
     if (note.type === 'phase') {
-      window.announce(tr`${nameOf(note.key)} passe en phase 2.`);
-      if (note.excess > 0) { status.textContent = tr`Phase 2. Surplus perdu : ${note.excess} dégâts.`; notify(status.textContent); }
+      window.announce(tr`${who} passe en phase ${note.phase || 2}.`);
+      if (note.excess > 0) { status.textContent = tr`Phase ${note.phase || 2}. Surplus perdu : ${note.excess} dégâts.`; notify(status.textContent); }
     }
-    if (note.type === 'strike' && named) window.announce(tr`${nameOf(note.key)} : ${named}.`);
+    if (note.type === 'strike' && named) window.announce(tr`${who} : ${named}.`);
     window.bossFx?.play(note);
   });
 })();
