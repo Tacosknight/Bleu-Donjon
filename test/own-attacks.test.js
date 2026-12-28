@@ -35,7 +35,7 @@ test('une attaque se lit, et ce qui ne va pas est dit', () => {
 test('chaque zone a ses animations et des mesures de départ valides', () => {
   for (const shape of Own.SHAPES) {
     const measures = Object.fromEntries(Own.RULERS[shape].map(([key, , , start]) => [key, start]));
-    for (const act of Own.actsFor(shape, true)) Own.readAttack({ ...BITE, act, shape, ...measures, kind: 'strike', phases: [1] }, { boss: { phases: 1 } });
+    for (const act of Own.actsFor(shape, true)) Own.readAttack({ ...BITE, act, shape, ...measures, ...(shape === 'seeds' && { save: 'CON' }), kind: 'strike', phases: [1] }, { boss: { phases: 1 } });
     if (Own.MONSTER_SHAPES.includes(shape)) for (const act of Own.actsFor(shape)) Own.readAttack({ ...BITE, act, shape, ...measures });
   }
   // Toutes les grandes animations des boss fournis se retrouvent, une seule fois.
@@ -62,6 +62,21 @@ test('un boss demande de quoi jouer dans chaque phase', () => {
       for (const [name, value] of Object.entries(wanted)) assert.deepEqual(rest[name], value, `${key}, ${id}, ${name}`);
     });
   }
+});
+
+test('des bourgeons, un écho et une riposte se composent, sans combinaison impossible', () => {
+  const seeds = { name: 'Pondre', act: 'plant_seed', shape: 'seeds', count: 3, radius: 1, range: 6, save: 'DEX', damage: '2d4', type: 'acid', kind: 'strike', phases: [1], later: 'Les œufs éclosent' };
+  const cross = { ...boss().attacks[1], echo: { damage: '1d8', type: 'cold', save: 'WIS' } }, read = (attack, more) => Own.readAttack({ ...attack, ...more }, { boss: { phases: 3 } });
+  assert.deepEqual(read(seeds), { id: 'own', name: 'Pondre', act: 'plant_seed', shape: 'seeds', count: 3, radius: 1, range: 6, damage: '2d4', type: 'acid', save: 'DEX', half: true, kind: 'strike', phases: [1], later: 'Les œufs éclosent' });
+  assert.deepEqual(read(cross).echo, { damage: '1d8', type: 'cold', save: 'WIS' });
+  assert.equal(read(cross, { kind: 'strike' }).echo, undefined, 'seule une attaque annoncée laisse un écho');
+  assert.equal(read(cross, { shape: 'arena', act: 'roar' }).echo, undefined);
+  for (const [attack, more, why] of [[seeds, { kind: 'legendary' }, /Immédiate/], [seeds, { save: '' }, /dé du héros/], [seeds, { count: 4 }, /mesures/], [cross, { echo: { damage: '', type: 'cold' } }, /écho/], [cross, { echo: { damage: '2d6', type: 'mou' } }, /type/]]) assert.throws(() => read(attack, more), why);
+  assert.throws(() => Own.readAttack({ ...seeds, bonus: 3, dc: 12 }), /zone/, 'réservé aux boss');
+  const [blade, , riposte] = boss().attacks, after = { ...riposte, after: 'cut' };
+  assert.throws(() => Own.readBoss(boss({ attacks: [blade, after] })), error => error.attack === 1 && /destruction/.test(error.message));
+  assert.equal(Own.readBoss(boss({ attacks: [blade, after, seeds] })).attacks[1].after, 'cut');
+  assert.equal(Bosses.attackOf({ key: 'own', own: Own.readBoss(boss({ attacks: [blade, seeds] })) }, 'own_2-later').name, 'Les œufs éclosent');
 });
 
 test('les PV se partagent entre une, deux ou trois phases', () => {
@@ -191,6 +206,6 @@ test('les joueurs voient le nom et l’animation d’une attaque annoncée, rien
   const seen = [...viewers.map(viewer => projectMap(room, viewer).bosses[0]), maskSecrets(room.map).bosses[0]];
   assert.deepEqual(seen[0].pending.look, { name: 'Croix d’acier', act: 'golem_cross', shape: 'cross', type: 'slashing' });
   assert.deepEqual(seen[0].bars.length, 3);
-  for (const text of [...seen.filter(Boolean).map(item => JSON.stringify(item)), JSON.stringify(ada.received)]) assert.doesNotMatch(text, /Riposte|Taille|"own":|3d6|"dc"|"ac":15/);
+  for (const text of [...seen.filter(Boolean).map(item => JSON.stringify(item)), JSON.stringify(ada.received)]) assert.doesNotMatch(text, /Riposte|Taille|"own":|\b3d6\b|"dc"|"ac":15/);
   assert.ok(state().pending);
 });

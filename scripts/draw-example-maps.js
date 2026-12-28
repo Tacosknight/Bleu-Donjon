@@ -13,6 +13,16 @@ const arenas = path.join(__dirname, '../src/data/bosses');
 const block = (x, y) => [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]];
 const SHELTERS = [...block(7, 7), ...block(17, 7), ...block(12, 18)];
 
+const TAU = Math.PI * 2;
+const TREES = [[7, 6], [17, 6], [5, 12], [8, 10], [16, 10], [18, 12], [7, 16], [17, 16], [12, 15]];
+const SHELVES = [[6, 6, 1, 4], [18, 6, 1, 4], [6, 14, 1, 4], [18, 14, 1, 4], [9, 6, 2, 1], [14, 6, 2, 1], [8, 16, 3, 1], [14, 16, 3, 1]];
+/** Un arbre mort vu de haut : la ramure sur le sol, le tronc plein. */
+const tree = (x, y, at) => disc(x, y, 1.15, `stroke-dasharray=".22 .18" transform="rotate(${at * 25} ${x} ${y})"`) + range(7).map(i => { const a = (i * TAU) / 7 + at, r = 0.95 + ((i * 7 + at) % 3) * 0.12; return `<path d="M${x + Math.cos(a) * 0.45} ${y + Math.sin(a) * 0.45}L${x + Math.cos(a + 0.15) * r} ${y + Math.sin(a + 0.15) * r}M${x + Math.cos(a) * 0.75} ${y + Math.sin(a) * 0.75}L${x + Math.cos(a - 0.3) * (r - 0.02)} ${y + Math.sin(a - 0.3) * (r - 0.02)}"/>`; }).join('') + disc(x, y, 0.42, `fill="${INK}"`);
+/** Une touffe de ronces. */
+const bramble = (x, y) => `<path d="M${x - 0.6} ${y + 0.2}q.3-.7.7-.1t.6-.3M${x - 0.3} ${y - 0.05}l-.1-.25M${x + 0.05} ${y + 0.15}l.1.25M${x + 0.4} ${y - 0.05}l.05-.25"/>`;
+/** Un rayonnage plein, ses livres dessinés dessus. */
+const shelf = ([x, y, w, h]) => `<rect x="${x + 0.1}" y="${y + 0.1}" width="${w - 0.2}" height="${h - 0.2}" fill="#fff"/>` + range((w > h ? w : h) * 4 - 1).map(at => { const p = 0.25 + at * 0.25; return w > h ? `<path d="M${x + p} ${y + 0.1}V${y + (at % 3 ? 0.5 : 0.42)}M${x + p} ${y + 0.9}V${y + (at % 4 ? 0.5 : 0.6)}"/>` : `<path d="M${x + 0.1} ${y + p}H${x + (at % 3 ? 0.5 : 0.42)}M${x + 0.9} ${y + p}H${x + (at % 4 ? 0.5 : 0.6)}"/>`; }).join('') + (w > h ? `<path d="M${x + 0.1} ${y + 0.5}H${x + w - 0.1}"/>` : `<path d="M${x + 0.5} ${y + 0.1}V${y + h - 0.1}"/>`);
+
 const FLOORS = [0, 13, 26]; // trois étages du phare, côte à côte
 const PLANS = {
   // Arène de Brasecime : une cour de 18 cases sur 18, trois pans de mur contre le souffle, une porte au sud.
@@ -34,6 +44,27 @@ const PLANS = {
       disc(11.5, 11.5, 3.4), disc(11.5, 11.5, 3), `<path d="M11.5 8.5L14.5 11.5L11.5 14.5L8.5 11.5ZM9.38 9.38H13.62V13.62H9.38Z"/>`, range(12).map(at => { const a = (at * Math.PI) / 6; return `<path d="M${11.5 + Math.cos(a) * 3.05} ${11.5 + Math.sin(a) * 3.05}L${11.5 + Math.cos(a) * 3.35} ${11.5 + Math.sin(a) * 3.35}"/>`; }).join(''),
       box(10, 4.3, 3, 0.9), disc(10.6, 4.75, 0.22), disc(12.4, 4.75, 0.22), [8.5, 10.5, 12.5, 14.5].map(y => box(4.3, y - 0.3, 0.5, 0.7) + box(18.2, y - 0.3, 0.5, 0.7)).join(''), cracks(8, 7.4, 20), cracks(15, 15, -40), cracks(7.4, 14.6, 90)
     ]),
+    water: []
+  },
+  // Arène de Roncevieille : une clairière de 16 cases sur 16. Chaque tronc est un mur, sa ramure ne l'est pas.
+  roncevieille: {
+    size: [24, 26], arena: { corner: [3, 3], boss: [12, 8], entry: [12.5, 21], refuges: [] },
+    floor: [[4, 4, 16, 16], [11, 20, 3, 3]], holes: TREES.map(([x, y]) => [x, y, 1, 1]),
+    inner: [],
+    art: [TREES.map(([x, y], at) => tree(x + 0.5, y + 0.5, at)).join(''),
+      `<path stroke-dasharray=".3 .3" d="M11.6 22.6C11.4 19 9.6 17.6 9.6 15S11.4 11.6 11.4 9.6M13.6 22.6C13.6 19 15.4 17.4 15.4 15S13.8 11.6 13.8 9.6"/>`,
+      disc(12.5, 8.5, 1.9, 'stroke-dasharray=".35 .25"'), range(9).map(at => { const a = (at * TAU) / 9; return disc(12.5 + Math.cos(a) * 2.35, 8.5 + Math.sin(a) * 2.35, 0.14); }).join(''),
+      [[5.4, 9.6], [18.6, 9.2], [10, 19.2], [15.6, 12.4], [9.2, 12.6], [18.4, 18.6]].map(([x, y]) => bramble(x, y)).join(''), rock(4.8, 15.2, 0.4), rock(19.2, 14.8, 0.45), rock(12.6, 4.8, 0.35), rock(16.8, 19.2, 0.3)],
+    water: []
+  },
+  // Arène de la Liche : une bibliothèque de 16 cases sur 16. Les rayonnages coupent la vue, jamais tous les chemins.
+  liche: {
+    size: [24, 26], arena: { corner: [3, 3], boss: [12, 12], entry: [12.5, 21], refuges: [] },
+    floor: [[4, 4, 16, 16], [11, 20, 3, 3]], holes: SHELVES,
+    inner: [],
+    art: [SHELVES.map(shelf).join(''), disc(12.5, 12.5, 2.6), disc(12.5, 12.5, 2.2), range(12).map(at => { const a = (at * TAU) / 12; return `<path d="M${12.5 + Math.cos(a) * 1.8} ${12.5 + Math.sin(a) * 1.8}L${12.5 + Math.cos(a) * 2.2} ${12.5 + Math.sin(a) * 2.2}"/>`; }).join(''),
+      '<path d="M12.5 12.5L12.5 10.9M12.5 12.5L13.7 13.2"/>', box(8.6, 18.4, 1.8, 1), box(14.6, 18.4, 1.8, 1), `<path d="M9 18.7l.5.1.5-.1v.5l-.5.1-.5-.1ZM15 18.7l.5.1.5-.1v.5l-.5.1-.5-.1Z"/>`,
+      stairs(11.2, 4.1, 2.6, 0.9), cracks(9.4, 9.6, 30), cracks(15.8, 15.2, -50), cracks(5.2, 12.4, 80), [[4.5, 4.5], [19.5, 4.5], [4.5, 19.5], [19.5, 19.5]].map(([x, y]) => disc(x, y, 0.3) + disc(x, y, 0.12)).join('')],
     water: []
   },
   // Une auberge au bord d'une rivière : chambres à l'ouest, écurie au nord, quai au sud, cave cachée à l'est.

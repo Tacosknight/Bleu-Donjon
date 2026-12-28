@@ -161,6 +161,8 @@ function registerChatHandlers(io, socket, { roomManager, roomService, chatLog })
 
       // Un héros qui attaque : l'ennemi et les PV à retirer attendent le MJ.
       const room = roomManager.getRoom(roomId), roller = !isMJ && socket.data?.user?.role === 'player' && (heroesOfSocket(socket, roomId).find(hero => label.startsWith(`${hero.name}, `)) || character);
+      const attack = roller && visibility === 'public' && HeroStrikes.named(room, roller, { ...rollResult, label });
+      if (attack) io.to(roomId).emit('hero:attack', attack);
       if (roller && HeroStrikes.rolled(room, roller, { ...rollResult, label })) roomManager._touch(room);
 
       if (typeof callback === 'function') {

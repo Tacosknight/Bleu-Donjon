@@ -1,11 +1,13 @@
 'use strict';
 const path = require('node:path');
 const { isDiscreet } = require('../security/discreet');
-const { BOSSES, OWN } = require('../../public/js/shared/bosses');
+const { BOSSES, OWN, centerOf } = require('../../public/js/shared/bosses');
 const { lookOf } = require('../rules/bosses');
 const { memberIdOf } = require('../rules/members');
+const { heroesOf } = require('../rules/party');
+const { projectMap } = require('../security/projections');
 
-/** Combat de boss. Toutes ces commandes sont réservées au MJ ; un ordinateur sans secrets ne le mène pas. */
+/** Combat de boss. Sauf `boss:destroy`, ces commandes sont réservées au MJ ; un ordinateur sans secrets ne le mène pas. */
 function registerBossHandlers(io, socket, { roomManager, assetService, library, live }) {
   const on = (event, action) => socket.on(event, async (data, callback) => {
     try {
@@ -39,9 +41,36 @@ function registerBossHandlers(io, socket, { roomManager, assetService, library, 
     io.to(roomId).emit('boss:event', { type: 'cancelled', boss, attack, look, pendingCells: cells, why: 'gm' });
   });
   on('boss:strike', (roomId, data) => {
-    const { boss, token, attack, cells, safe, aim, angle, targets, rolls } = roomManager.strikeBoss(roomId, data);
+    const { boss, token, attack, cells, safe, aim, angle, targets, rolls, echo } = roomManager.strikeBoss(roomId, data);
     io.to(roomId).emit('boss:event', { type: 'strike', boss, attack: attack.id, ...lookOf(boss, attack.id), targets: rolls, cells, safe, from: { x: token.x, y: token.y, size: token.size }, aim, angle });
+    return { touched: targets.length, ...(echo !== null && { echo }) };
+  });
+  on('boss:sow', (roomId, data) => {
+    const { boss, token, attack, cells } = roomManager.sowBoss(roomId, data);
+    io.to(roomId).emit('boss:event', { type: 'strike', boss, attack: attack.id, ...lookOf(boss, attack.id), targets: [], cells, safe: [], from: { x: token.x, y: token.y, size: token.size }, aim: centerOf(cells[0]), angle: 0 });
+  });
+  on('boss:burst', (roomId, data) => {
+    const { boss, token, attack, cells, targets, rolls, spots } = roomManager.burstBoss(roomId, data);
+    io.to(roomId).emit('boss:event', { type: 'strike', boss, attack: attack.id, ...lookOf(boss, attack.id), targets: rolls, cells, safe: [], spots, from: { x: token.x, y: token.y, size: token.size }, aim: null, angle: 0 });
     return { touched: targets.length };
+  });
+  on('boss:defer', (roomId, data) => { roomManager.deferBoss(roomId, data); });
+  on('boss:anchor', (roomId, data) => { roomManager.anchorBoss(roomId, data); });
+  on('boss:cut', (roomId, data) => {
+    const { boss, gone } = roomManager.cutBoss(roomId, data);
+    for (const { kind, cell } of gone) io.to(roomId).emit('boss:event', { type: 'cut', boss, kind, cell });
+  });
+  // Seule commande d'un joueur : son héros, voisin de l'objet, y passe son action.
+  socket.on('boss:destroy', (data, callback) => {
+    try {
+      const room = roomManager.getRoom(socket.data.roomId), slot = Number(data?.slot), role = socket.data.user?.role, viewer = { role, identityId: socket.data.identityId };
+      if (!heroesOf(room, socket.data.identityId).some(hero => hero.slot === slot)) throw new Error('Ce héros n’est pas le vôtre.');
+      // Un objet jamais vu n'existe pas pour ce joueur.
+      if (role !== 'mj' && !projectMap(room, viewer).bosses.some(({ marks = [] }) => marks.some(mark => mark.id === data.markId && mark.cell))) throw new Error('Cet objet n’est plus là.');
+      const { boss, gone: [{ kind, cell }], hero } = roomManager.cutBoss(room.id, { bossId: room.map.bosses[0]?.id, markId: data.markId }, slot);
+      io.to(room.id).emit('boss:event', { type: 'cut', boss, kind, cell, name: hero.name });
+      callback?.({ success: true });
+    } catch (error) { callback?.({ success: false, error: error.message }); }
   });
   on('boss:hurt', (roomId, data) => roomManager.hurtBoss(roomId, data));
 }

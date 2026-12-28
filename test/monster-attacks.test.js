@@ -163,7 +163,9 @@ test('une attaque chargée attend le prochain tour du monstre, puis part seule',
   assert.equal(charges().length, 0);
   const strike = heard.find(note => note.type === 'strike');
   assert.ok(heard.some(note => note.type === 'charge') && strike.charged && strike.targets[0].tokenId === token('Ada').id);
-  assert.ok(!JSON.stringify(heard).includes('dévastateur') && !('dc' in strike.targets[0]));
+  // Pendant la charge, rien ne dit laquelle ; son nom s'affiche quand elle part.
+  assert.ok(!JSON.stringify(heard.filter(note => note.type !== 'strike')).includes('dévastateur') && !('dc' in strike.targets[0]));
+  assert.equal(strike.name, 'Coup dévastateur');
   // S'éloigner vraiment suffit à l'éviter.
   await attack('devast');
   Object.assign(token('Ada'), { x: 1525, y: 225 });
@@ -281,3 +283,33 @@ test('un sort touche tous les ennemis de sa zone, avec les dégâts lancés ensu
   assert.deepEqual(blows()[0].rows.map(row => row.lost), [result.total, result.total]);
 });
 const hero = (room, slot) => { const found = room.characters.find(c => c.slot === slot); found.values ||= {}; return found; };
+
+test('le nom d’une attaque va à qui voit l’attaquant, et à personne d’autre', async t => {
+  const { gm, ada, bob, room, monster, attack, slot, token } = await fight(t), hero = room.characters.find(c => c.slot === slot('Ada'));
+  const strikes = socket => socket.received.filter(({ event }) => event === 'monster:event').map(({ payload }) => payload);
+  await attack('greatclub');
+  await settle(gm, ada, bob);
+  assert.equal(strikes(ada).at(-1).name, 'Massue');
+  // Sous une forme secrète, le nom trahirait la vraie nature du monstre.
+  monster().form = { name: 'Paysan', secret: true };
+  await attack('greatclub', { force: true });
+  await settle(gm, ada, bob);
+  assert.equal(strikes(ada).at(-1).name, undefined);
+  monster().form = null;
+  // Un monstre masqué : ni nom, ni pion.
+  monster().hidden = true;
+  await attack('greatclub', { force: true });
+  await settle(gm, ada, bob);
+  assert.deepEqual([strikes(ada).at(-1).name, strikes(ada).at(-1).tokenId], [undefined, undefined]);
+  // Un héros : son attaque de fiche, pas une compétence ni un jet caché.
+  hero.values = { ...hero.values, attaques: [{ name: 'Épée longue', roll: '1d20+5' }, { name: 'Épée longue, dégâts', roll: '1d8+3' }], competences: [{ name: 'Discrétion', roll: '1d20+2' }] };
+  const named = socket => socket.received.filter(({ event }) => event === 'hero:attack').map(({ payload }) => payload), roll = (label, formula, more) => ok(ada, 'dice:roll', { label: `Ada, ${label}`, formula, ...more });
+  await roll('Discrétion', '1d20+2'); await roll('Épée longue', '1d20+5', { visibility: 'private' });
+  await settle(gm, ada, bob);
+  assert.deepEqual(named(bob), []);
+  await roll('Épée longue', '1d20+5'); await roll('Épée longue, dégâts', '1d8+3');
+  await settle(gm, ada, bob);
+  const expected = [{ tokenId: token('Ada').id, name: 'Épée longue', once: false }, { tokenId: token('Ada').id, name: 'Épée longue', once: true }];
+  assert.deepEqual(named(bob), expected);
+  assert.deepEqual(named(gm), expected);
+});

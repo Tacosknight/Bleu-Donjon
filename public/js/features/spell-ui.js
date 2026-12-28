@@ -185,6 +185,7 @@
     if (cast.sound) window.playSound(cast.sound);
     else window.soundSpell(cast);
     const caster = (tacticalMapState.tokens || []).find(token => token.id === cast.tokenId);
+    if (caster) window.nameAttack({ tokenId: caster.id, name: cast.name, by: caster.name, tint: SpellParts.colorsOf(cast)[0], once: true });
     window.announce(caster ? tr`${caster.name} lance ${cast.name || tr('un sort')} : ${SpellParts.describe(cast)}.` : tr`Un sort apparaît : ${SpellParts.describe(cast)}.`);
   });
 

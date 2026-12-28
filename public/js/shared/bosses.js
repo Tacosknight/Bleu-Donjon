@@ -9,6 +9,9 @@
   const { CELL } = Grid;
   // `kind` : strike (immédiate, contre la CA), major (annoncée un tour avant), legendary (après le tour d'un héros).
   // `cover` : murs et refuges protègent. `turns` : elle oriente la garde. `rest` : tours avant de resservir.
+  // `seeds` : elle sème des bourgeons, dont l'éclosion porte ses dégâts. `echo` : ses cases frappent encore au tour suivant.
+  // `after` d'une légendaire : near (héros proche), guarded (frappe sur la garde), cut (bourgeon ou sablier détruit).
+  const ECHO = { damage: '2d6', type: 'force', save: 'DEX' };
   const BOSSES = {
     brasecime: {
       name: 'Brasecime', title: 'Le dragon des remparts', icon: 'dragon', color: '#b4532a', size: 140, hp: 140, ac: 16, bonus: 7, dc: 15,
@@ -33,6 +36,30 @@
         { id: 'golem_cross', name: 'Croix de fractures', kind: 'major', phases: [2], shape: 'cross', range: 6, arm: 5, save: 'DEX', damage: '3d6', type: 'bludgeoning', turns: true },
         { id: 'golem_ring', name: 'Couronne de séisme', kind: 'major', phases: [2], shape: 'ring', inner: 2, range: 6, save: 'DEX', damage: '4d6', type: 'bludgeoning' }
       ]
+    },
+    roncevieille: {
+      name: 'Roncevieille', title: 'La sorcière du verger noir', icon: 'witch', color: '#4c5a2e', size: 100, hp: 120, ac: 15, bonus: 6, dc: 14, hedge: true,
+      rule: 'Elle sème des bourgeons qui éclatent au tour suivant. Un héros voisin en coupe un sans jet, avec son action.',
+      map: { name: 'Le verger noir', about: 'Une clairière de 16 cases sur 16, avec des arbres et des chemins.' },
+      attacks: [
+        { id: 'plant_whip', name: 'Fouet de ronces', kind: 'strike', phases: [1, 2], shape: 'single', range: 4, damage: '2d6+2', type: 'piercing' },
+        { id: 'plant_seed', name: 'Semailles funestes', kind: 'strike', phases: [1, 2], shape: 'seeds', count: 2, radius: 2, range: 7, save: 'CON', damage: '2d6+2', type: 'poison', later: 'Éclosion venimeuse' },
+        { id: 'plant_thorns', name: 'Sillon d’épines', kind: 'major', phases: [1, 2], shape: 'line', range: 8, width: 3, save: 'DEX', damage: '3d6', type: 'piercing', cover: true },
+        { id: 'plant_hedge', name: 'Haie qui dévore', kind: 'major', phases: [2], shape: 'ring', inner: 2, range: 6, save: 'DEX', damage: '3d6+2', type: 'piercing' },
+        { id: 'plant_reaction', name: 'Griffe de racine', kind: 'legendary', phases: [2], shape: 'single', range: 3, damage: '1d6+2', type: 'piercing', after: 'cut', reach: 3 }
+      ]
+    },
+    liche: {
+      name: 'Liche du Sablier', title: 'La gardienne du temps brisé', icon: 'lich', color: '#5b4a86', size: 100, hp: 125, ac: 15, bonus: 7, dc: 15,
+      rule: 'Ses grandes attaques frappent deux fois les mêmes cases. Un héros voisin brise le petit sablier sans jet, avec son action.',
+      map: { name: 'La bibliothèque funéraire', about: 'Une salle de 16 cases sur 16, avec des rayonnages et plusieurs chemins.' },
+      attacks: [
+        { id: 'lich_bolt', name: 'Aiguille funèbre', kind: 'strike', phases: [1, 2], shape: 'single', range: 8, damage: '2d6+3', type: 'necrotic' },
+        { id: 'lich_clock', name: 'Cadran noir', kind: 'major', phases: [1, 2], shape: 'disc', radius: 2, range: 8, save: 'DEX', damage: '3d6', type: 'necrotic', cover: true, echo: ECHO, later: 'Écho du passé' },
+        { id: 'lich_arc', name: 'Aiguilles croisées', kind: 'major', phases: [2], shape: 'cross', arm: 5, range: 7, save: 'DEX', damage: '3d6+2', type: 'force', echo: ECHO, later: 'Écho du passé' },
+        { id: 'lich_collapse', name: 'Cercle du dernier instant', kind: 'major', phases: [2], shape: 'ring', inner: 2, range: 5, save: 'CON', damage: '3d6+2', type: 'necrotic', echo: ECHO, later: 'Écho du passé' },
+        { id: 'lich_reaction', name: 'Revers du temps', kind: 'legendary', phases: [2], shape: 'single', range: 5, damage: '1d6+2', type: 'force', after: 'near', reach: 5 }
+      ]
     }
   };
   /** Part des PV, et actions légendaires permises. */
@@ -44,7 +71,17 @@
   /** Définition d'un boss, depuis sa clé ou son combat. Un joueur n'a pas celle d'un boss composé par le MJ. */
   const baseOf = boss => (typeof boss === 'string' ? BOSSES[boss] : boss?.own || BOSSES[boss?.key]);
   const phasesOf = boss => baseOf(boss)?.phases || 2;
-  const attackOf = (boss, id) => baseOf(boss)?.attacks.find(attack => attack.id === id) || null;
+  const LATER = '-later';
+  /** Ce qu'une attaque laisse pour plus tard : l'éclosion de ses bourgeons, ou l'écho de sa zone. Un écho n'en laisse pas d'autre. */
+  function laterOf(attack) {
+    const { id, name, later, type, damage, effect, save, half, echo } = attack || {}, shared = { id: id + LATER, name: later || name };
+    if (attack?.shape === 'seeds') return { ...shared, act: 'plant_bloom', shape: 'bloom', range: 0, damage, type, save, ...(effect && { effect }), ...(half === false && { half }) };
+    return echo ? { ...shared, act: 'lich_echo', shape: 'echo', range: 0, ...echo } : null;
+  }
+  const attackOf = (boss, id) => {
+    const find = key => baseOf(boss)?.attacks.find(attack => attack.id === key) || null;
+    return find(id) || (typeof id === 'string' && id.endsWith(LATER) ? laterOf(find(id.slice(0, -LATER.length))) : null);
+  };
   const centerOf = ([cx, cy]) => ({ x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL });
   const cellAt = ({ x, y }) => [Math.floor(x / CELL), Math.floor(y / CELL)];
   const keyOf = ([cx, cy]) => `${cx},${cy}`;
@@ -115,6 +152,35 @@
     const off = Math.abs(wrap(angleTo(boss, attacker) - facing)), quarter = Math.PI / 4 + 1e-6;
     return off <= quarter || (phase >= 2 && Math.PI - off <= quarter);
   }
+
+  // --- Bourgeons et échos ------------------------------------------------------------------------
+  // `boss.marks` : [{ id, kind: 'seed' | 'echo', attack, cell, cells, ready, played }]. `cell` : la case du bourgeon ou du petit sablier.
+  const markCap = (boss, kind) => (kind === 'seed' ? (boss.phase >= 2 ? 4 : 3) : boss.phase >= 2 ? 2 : 1);
+  const marksOf = (boss, kind) => (boss.marks || []).filter(mark => mark.kind === kind);
+  /** Ce qui peut se déclencher maintenant : tous les bourgeons mûrs ensemble, mais un seul écho, le plus ancien. */
+  const dueMarks = (boss, kind) => { const ripe = marksOf(boss, kind).filter(({ ready }) => ready); return kind === 'echo' ? (boss.echoed ? [] : ripe.slice(0, 1)) : ripe; };
+  /** Cases d'un bourgeon : un cercle, arrêté par les murs. */
+  const seedCells = (attack, cell, { boss, walls }) => zone({ shape: 'disc', radius: attack.radius, cover: true }, { boss, aim: centerOf(cell), walls }).cells;
+  /** Cases d'un ensemble de bourgeons ou d'échos, chacune une seule fois. */
+  const union = marks => [...new Map(marks.flatMap(({ cells }) => cells).map(cell => [keyOf(cell), cell])).values()];
+  /** Pourquoi rien ne peut pousser sur cette case, ou null. `taken` : cases déjà choisies pour ce lancer. */
+  function noSeed(scene, boss, attack, cell, taken = []) {
+    const token = tokenOf(scene, boss), at = centerOf(cell), key = keyOf(cell);
+    if (cell[0] < 0 || cell[1] < 0) return 'Visez une case de la carte.';
+    if ([...taken, ...(boss.marks || []).map(mark => mark.cell)].some(item => keyOf(item) === key)) return 'Il y a déjà un objet sur cette case.';
+    if ((scene.tokens || []).some(item => cellsOf(item).some(other => keyOf(other) === key))) return 'Cette case est occupée.';
+    if (!within(token, { ...at, size: 1 }, attack.range)) return 'Cette case est hors de portée.';
+    return blocked(token, at, scene.walls || []) ? 'Un mur empêche de semer ici.' : null;
+  }
+  /** Est-ce le tour de ce héros ? */
+  const isTurnOf = ({ currentTurn: turn }, hero) => Boolean(turn) && turn.type !== 'monster' && turn.slot === hero.slot;
+  /** Pourquoi ce héros ne peut pas détruire cet objet, ou null. */
+  function noCut(scene, mark, hero) {
+    if (isDown(hero) && hero.maxHp > 0) return 'Ce héros est à terre.';
+    if (!isTurnOf(scene, hero)) return 'Attendez le tour de ce héros.';
+    const at = { ...centerOf(mark.cell), size: CELL };
+    return reachTo(hero, at) > 1 || blocked(hero, at, scene.walls || []) ? 'Approchez ce héros : il doit être à côté.' : null;
+  }
   const hpFor = (boss, level) => Math.floor(baseOf(boss).hp * LEVELS[level].hp);
   /** PV où finit cette phase : les phases se partagent les PV à parts égales. */
   const limitOf = (token, phase = 1, phases = 2) => Math.floor((Number(token?.maxHp) || 0) * (phases - phase) / phases);
@@ -146,12 +212,14 @@
       const hero = boss.window && (scene.tokens || []).find(item => item.type === 'player' && item.slot === boss.window.slot);
       if (!hero) return 'Seulement après le tour d’un héros.';
       if (attack.after === 'guarded' && !boss.window.guarded) return 'Seulement après une frappe sur sa garde.';
+      if (attack.after === 'cut' && !boss.window.cut) return 'Seulement après la destruction d’un objet.';
       return within(token, hero, attack.reach) ? null : 'Ce héros est trop loin.';
     }
     if (boss.pending) return boss.pending.ready ? 'Résolvez d’abord l’attaque annoncée.' : 'Une attaque est déjà annoncée.';
     if (turn && !mine) return 'Ce n’est pas le tour du boss.';
     if (turn && boss.acted) return 'Le boss a déjà agi ce tour-ci.';
-    if (attack.kind === 'major' && !turn) return 'Lancez d’abord l’initiative.';
+    if ((attack.kind === 'major' || attack.shape === 'seeds') && !turn) return 'Lancez d’abord l’initiative.';
+    if (attack.shape === 'seeds' && marksOf(boss, 'seed').length >= markCap(boss, 'seed')) return 'Déjà trop de bourgeons au sol.';
     const left = attack.rest && boss.cool[attack.id] !== undefined ? attack.rest - (boss.turn - boss.cool[attack.id]) : 0;
     if (left > 0) return left > 1 ? `De nouveau possible dans ${left} tours.` : 'De nouveau possible au prochain tour.';
     if (attack.refuge && !openRefuges(boss, token).length) return 'Posez au moins un refuge dans l’arène.';
@@ -163,5 +231,5 @@
     return boss.refuges.filter(cell => !body.has(keyOf(cell)) && cell[0] >= ax && cell[1] >= ay && cell[0] < ax + ARENA && cell[1] < ay + ARENA);
   }
 
-  return { tokenOf, hpOf, isDown, asleep, bars, barred, openRefuges, BOSSES, LEVELS, ARENA, OWN, baseOf, phasesOf, attackOf, centerOf, cellAt, keyOf, cellsOf, gap, reachTo, within, blocked, arenaAround, zone, caught, guarded, hpFor, limitOf, angleTo };
+  return { laterOf, markCap, marksOf, dueMarks, seedCells, union, noSeed, noCut, isTurnOf, tokenOf, hpOf, isDown, asleep, bars, barred, openRefuges, BOSSES, LEVELS, ARENA, OWN, baseOf, phasesOf, attackOf, centerOf, cellAt, keyOf, cellsOf, gap, reachTo, within, blocked, arenaAround, zone, caught, guarded, hpFor, limitOf, angleTo };
 });

@@ -174,6 +174,44 @@ test('un héros attaque : l’ennemi, sa CA et les PV à retirer sont prêts', a
   expect(problems).toEqual([]);
 });
 
+test('le nom de l’attaque passe sur la carte, plus grand quand elle est chargée', async ({ browser }) => {
+  const { master, ada, bob, problems, tokenId, hero, next } = await fight(browser, 'ogre'), panel = master.locator('#monster-panel'), band = page => page.locator('.attack-banner');
+  const ada1 = room().characters.find(({ name }) => name === 'Ada');
+  ada1.values = { ...ada1.values, attaques: [{ name: 'Épée longue', roll: '1d20+5' }, { name: 'Épée longue, dégâts', roll: '1d8+3' }] };
+  await bob.emulateMedia({ reducedMotion: 'reduce' });
+  await bob.evaluate(() => { switchView('map'); showTable(false); });
+  await ask(master, 'monster:attack', { tokenId, attackId: 'greatclub', language: 'fr', targetId: hero('Ada').id });
+  await expect(band(ada)).toHaveText('OgreMassue');
+  await expect(band(ada)).not.toHaveClass(/is-big/);
+  await expect(band(bob)).toHaveClass(/is-still/);
+  await expect(band(bob)).toHaveCSS('opacity', '1');
+  await ada.waitForTimeout(300);
+  await shot(master, 'nom'); await shot(ada, 'nom-joueur');
+  // La bande laisse passer les clics.
+  expect(await master.evaluate(() => { const box = document.querySelector('.attack-banner').getBoundingClientRect(); return document.elementFromPoint(box.left + 20, box.top + box.height / 2)?.id; })).toBe('tactical-map-canvas');
+  await expect(band(ada)).toBeHidden();
+  await expect(band(bob)).toBeHidden();
+  // Un héros : son jet d'attaque la nomme, ses dégâts ne la répètent pas.
+  await ask(ada, 'dice:roll', { label: 'Ada, Épée longue', formula: '1d20+5' });
+  await expect(band(master)).toHaveText('AdaÉpée longue');
+  await expect(band(master)).toBeHidden();
+  await ask(ada, 'dice:roll', { label: 'Ada, Épée longue, dégâts', formula: '1d8+3' });
+  await master.waitForTimeout(250);
+  await expect(band(master)).toBeHidden();
+  room().map.blows = [];
+  await ada.waitForTimeout(2500); // les dés finissent de rouler
+  await ask(master, 'monster:attack', { tokenId, attackId: 'devast', language: 'fr', targetId: hero('Ada').id });
+  await master.waitForTimeout(250);
+  await expect(band(ada)).toBeHidden();
+  await next(3);
+  await expect(band(ada)).toHaveClass(/is-big/);
+  await expect(band(ada)).toContainText('Coup dévastateur');
+  await ada.waitForTimeout(500);
+  await shot(master, 'nom-charge'); await shot(ada, 'nom-charge-joueur'); await shot(bob, 'nom-charge-fige');
+  await expect(band(ada)).toBeHidden();
+  expect(problems).toEqual([]);
+});
+
 test('au téléphone et au clavier, en anglais', async ({ browser }) => {
   const { master, problems, tokenId, hero } = await fight(browser, 'winter-wolf', { gm: devices['Pixel 7'], locale: 'en-GB' }), panel = master.locator('#monster-panel');
   const tap = async (x, y) => { const point = await at(master, x, y); await master.touchscreen.tap(point.x, point.y); };

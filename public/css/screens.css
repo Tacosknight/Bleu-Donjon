@@ -926,16 +926,16 @@ body:not(.is-joined) :is(.shown-image, .shown-again), body.is-screen .shown-imag
 
 /* Combat de boss ---------------------------------------------------------- */
 .boss-bar { position: absolute; z-index: 24; top: 12px; left: 50%; width: 27rem; max-width: calc(100% - 24px); padding: 7px 12px 9px; border: var(--line-strong); background: var(--paper); pointer-events: none; transform: translateX(-50%); }
-.boss-bar.hidden, .boss-bar .hidden, .boss-panel.hidden, .boss-aim.hidden, .boss-aim .hidden, .rooms-aim.hidden { display: none; }
+.boss-bar.hidden, .boss-bar .hidden, .boss-panel.hidden, .boss-aim.hidden, .boss-card.hidden, .boss-aim .hidden, .rooms-aim.hidden { display: none; }
 .boss-bar p { margin: 0; }
 .boss-bar-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .boss-bar-head strong { overflow: hidden; font: 400 var(--title-s) / 1.2 var(--font-title); text-overflow: ellipsis; white-space: nowrap; }
 .boss-bar-head span { font-size: var(--text-s); white-space: nowrap; }
 .boss-segments { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; margin-top: 5px; }
 .boss-segments .gauge { height: 12px; }
-.boss-bar > p:last-child { margin-top: 7px; font-weight: 700; }
+.boss-bar-note { margin-top: 7px; font-weight: 700; }
 body.is-screen .boss-bar { width: 40rem; }
-body.is-screen .boss-bar > p:last-child { font-size: var(--title-s); }
+body.is-screen .boss-bar-note { font-size: var(--title-s); }
 .has-boss :is(.map-notice, .concentration-bar) { top: 112px; }
 .boss-panel { flex: 0 1 auto; min-height: 44px; max-height: 52%; border-bottom: var(--line-strong); background: var(--paper); overflow: auto; }
 .lead .boss-panel { max-height: none; }
@@ -945,6 +945,8 @@ body.is-screen .boss-bar > p:last-child { font-size: var(--title-s); }
 .boss-body { display: grid; gap: 12px; padding: 12px 14px; }
 .boss-body p { margin: 0; }
 .boss-pending { display: grid; gap: 6px; padding: 10px 12px; border: 2px solid var(--blood); }
+.boss-pending.boss-mark { border-style: dashed; border-color: var(--ink); }
+.boss-card .form-status:empty { display: none; }
 .boss-warning { font-weight: 700; }
 .boss-attacks { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .boss-attacks small { display: block; font-size: var(--text-s); font-weight: 400; }
@@ -956,10 +958,36 @@ body.is-screen .boss-bar > p:last-child { font-size: var(--title-s); }
 .boss-hurt .btn { grid-column: 1 / -1; }
 .boss-numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 12px; margin-top: 12px; }
 .boss-body .form-status:empty { display: none; }
-:is(.boss-aim, .monster-aim, .rooms-aim) { position: absolute; z-index: 25; bottom: 12px; left: 50%; display: flex; flex-wrap: wrap; align-items: end; gap: 8px 10px; width: max-content; max-width: min(40rem, calc(100% - 24px)); padding: 10px 14px; border: var(--line-strong); background: var(--paper); transform: translateX(-50%); }
-:is(.boss-aim, .monster-aim, .rooms-aim) p { flex: 1 1 100%; margin: 0; font-weight: 600; }
-:is(.boss-aim, .monster-aim, .rooms-aim) .hint { font-weight: 400; }
-:is(.boss-aim, .monster-aim, .rooms-aim) .field { flex: 1 1 10rem; }
+:is(.boss-aim, .boss-card, .monster-aim, .rooms-aim) { position: absolute; z-index: 25; bottom: 12px; left: 50%; display: flex; flex-wrap: wrap; align-items: end; gap: 8px 10px; width: max-content; max-width: min(40rem, calc(100% - 24px)); padding: 10px 14px; border: var(--line-strong); background: var(--paper); transform: translateX(-50%); }
+:is(.boss-aim, .boss-card, .monster-aim, .rooms-aim) p { flex: 1 1 100%; margin: 0; font-weight: 600; }
+:is(.boss-aim, .boss-card, .monster-aim, .rooms-aim) .hint { font-weight: 400; }
+:is(.boss-aim, .boss-card, .monster-aim, .rooms-aim) .field { flex: 1 1 10rem; }
+/* Nom de l'attaque : une bande qui passe, sans jamais prendre un clic. */
+.attack-banner { --tint: var(--gm); --last: 1500ms; position: absolute; z-index: 22; left: 0; display: grid; max-width: min(30rem, 88%); padding: 7px 44px 9px 16px; border-left: 8px solid var(--tint); background: var(--ink); clip-path: polygon(0 0, 100% 0, calc(100% - 24px) 100%, 0 100%); color: var(--paper); pointer-events: none; animation: banner-pass var(--last) both; }
+.attack-banner.hidden { display: none; }
+.attack-banner span { font-size: var(--text-s); font-weight: 600; line-height: 1.25; }
+.attack-banner span:empty { display: none; }
+.attack-banner strong { font: 400 clamp(1.25rem, 2.4vw, 1.6rem) / 1.2 var(--font-title); overflow-wrap: anywhere; }
+.attack-banner::after { content: ''; position: absolute; right: 0; bottom: 0; left: 0; height: 4px; background: var(--tint); transform-origin: left; animation: banner-line var(--last) both; }
+.attack-banner.is-big { right: 0; justify-items: center; max-width: none; padding: 16px 20px 18px; overflow: hidden; border: solid var(--tint); border-width: 5px 0; clip-path: none; text-align: center; animation-name: banner-open; }
+.attack-banner.is-big strong { font-size: clamp(1.9rem, 5vw, 3.4rem); line-height: 1.1; animation: banner-word var(--last) both; }
+.attack-banner.is-big span { font-size: var(--text-m, 1rem); }
+.attack-banner.is-big :is(span, strong) { position: relative; z-index: 1; }
+/* Traits de vitesse, discrets derrière le nom. */
+.attack-banner.is-big::after { inset: 0 -160px; height: auto; background: repeating-linear-gradient(-62deg, transparent 0 34px, var(--tint) 34px 40px, transparent 40px 80px); opacity: 0.26; animation: banner-rush var(--last) linear both; }
+body.is-screen .attack-banner { max-width: 60%; padding: 12px 64px 14px 24px; }
+body.is-screen .attack-banner strong { font-size: clamp(1.8rem, 4vmin, 3.2rem); }
+body.is-screen .attack-banner.is-big { max-width: none; padding: 26px; }
+body.is-screen .attack-banner.is-big strong { font-size: clamp(2.6rem, 9vmin, 6.5rem); }
+@keyframes banner-pass { 0% { transform: translateX(-100%); } 11% { transform: translateX(10px); } 15%, 84% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateX(-28px); } }
+@keyframes banner-line { 0%, 10% { transform: scaleX(0); } 28%, 100% { transform: none; } }
+@keyframes banner-open { 0% { transform: scaleY(0.04); } 7%, 90% { opacity: 1; transform: none; } 100% { opacity: 0; transform: scaleY(0.04); } }
+@keyframes banner-word { 0%, 4% { opacity: 0; transform: translateX(90px) scale(1.16); } 12% { opacity: 1; transform: translateX(-6px); } 16%, 100% { opacity: 1; transform: none; } }
+@keyframes banner-rush { 0% { transform: translateX(150px); } 100% { transform: translateX(-150px); } }
+/* Sans animation : une bande fixe, retirée après le même temps. */
+.attack-banner.is-still, .attack-banner.is-still :is(span, strong), .attack-banner.is-still::after { animation: none; }
+.attack-banner.is-still.is-big::after { opacity: 0; }
+
 /* Attaques des monstres */
 .monster-head { position: sticky; z-index: 1; top: 0; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 4px 4px 4px 14px; background: var(--gm); }
 .monster-head strong { flex: 1; overflow: hidden; font: 400 var(--title-s) / 1.2 var(--font-title); text-overflow: ellipsis; white-space: nowrap; }

@@ -12,14 +12,20 @@
   const SAVES = ['DEX', 'STR', 'CON', 'WIS', 'INT', 'CHA', 'PER'];
   const GESTURES = ['bite', 'claw', 'slam', 'tail', 'charge', 'gore', 'stomp', 'sting', 'tentacle', 'grip', 'swallow', 'blade', 'thrust', 'shoot', 'throw', 'web', 'ray', 'bolt', 'gaze', 'touch', 'swarm'];
   // Une zone n'a que quelques gestes : un souffle devant soi, une onde ou un cri autour.
-  const ACTS = { single: GESTURES, cone: ['breath'], line: ['breath'], ring: ['burst', 'roar'], disc: ['burst', 'roar'], cross: ['burst'], arena: ['burst', 'roar'] };
+  const ACTS = { single: GESTURES, cone: ['breath'], line: ['breath'], ring: ['burst', 'roar'], disc: ['burst', 'roar'], cross: ['burst'], arena: ['burst', 'roar'], seeds: [] };
   // Les grandes animations des boss fournis, pour les vôtres.
-  const GRAND = { single: ['dragon_claw', 'golem_fist', 'golem_rebuttal'], cone: ['dragon_breath', 'dragon_tail', 'golem_slam'], line: ['dragon_dive'], ring: ['golem_ring'], cross: ['golem_cross'], arena: ['dragon_inferno'], disc: [] };
+  const GRAND = {
+    single: ['dragon_claw', 'golem_fist', 'golem_rebuttal', 'plant_whip', 'plant_reaction', 'lich_bolt', 'lich_reaction'], cone: ['dragon_breath', 'dragon_tail', 'golem_slam'], line: ['dragon_dive', 'plant_thorns'],
+    ring: ['golem_ring', 'plant_hedge', 'lich_collapse'], cross: ['golem_cross', 'lich_arc'], arena: ['dragon_inferno'], disc: ['lich_clock'], seeds: ['plant_seed']
+  };
+  /** Zones qui peuvent laisser un écho : ni un seul héros, ni toute l'arène, où personne ne pourrait se tenir. */
+  const ECHOES = ['cone', 'line', 'ring', 'disc', 'cross'];
   const KINDS = ['strike', 'major', 'legendary'], MONSTER_SHAPES = ['single', 'cone', 'line', 'ring', 'disc'];
   /** Réglages d'une zone, en cases ou en degrés : [champ, minimum, maximum, départ]. */
   const RULERS = {
     single: [['range', 1, 60, 1]], cone: [['range', 1, 20, 4], ['arc', 30, 180, 60]], line: [['range', 1, 30, 8], ['width', 1, 6, 1]], ring: [['range', 1, 15, 2]],
-    disc: [['radius', 1, 10, 2], ['range', 1, 40, 8]], cross: [['arm', 1, 10, 4], ['range', 1, 30, 6]], arena: []
+    disc: [['radius', 1, 10, 2], ['range', 1, 40, 8]], cross: [['arm', 1, 10, 4], ['range', 1, 30, 6]], arena: [],
+    seeds: [['count', 1, 3, 2], ['radius', 1, 4, 2], ['range', 1, 15, 7]]
   };
   const FORMULA = /^\d{1,3}(d\d{1,3})?([+-]\d{1,3}(d\d{1,3})?){0,6}$/;
 
@@ -62,6 +68,8 @@
       return attack;
     }
     if (!KINDS.includes(input.kind)) throw new Error('Dites quand cette attaque sert.');
+    if (shape === 'seeds' && input.kind !== 'strike') throw new Error('Des bourgeons se sèment au tour du boss : choisissez « Immédiate ».');
+    if (shape === 'seeds' && !saved) throw new Error('Choisissez le dé du héros.');
     const phases = [...new Set(Array.isArray(input.phases) ? input.phases : [])].filter(phase => whole(phase, 1, boss.phases)).sort();
     if (!phases.length) throw new Error('Choisissez au moins une phase pour cette attaque.');
     Object.assign(attack, { kind: input.kind, phases });
@@ -69,11 +77,18 @@
     if (shape === 'ring' && input.inner) { if (!whole(input.inner, 1, attack.range - 1)) throw new Error('Le centre sûr doit être plus petit que l’anneau.'); attack.inner = input.inner; }
     if (shape === 'arena') attack.refuge = true;
     if (boss.guard && attack.kind === 'major' && ['cone', 'line', 'cross'].includes(shape)) attack.turns = true;
+    if (attack.kind === 'major' && ECHOES.includes(shape) && input.echo) {
+      const { damage, type, save: dodge } = isObject(input.echo) ? input.echo : {}, again = readDamage(damage);
+      if (!again) throw new Error('Écrivez les dégâts de l’écho.');
+      if (!TYPES.includes(type)) throw new Error('Choisissez le type de dégâts.');
+      attack.echo = { damage: again, type, save: SAVES.includes(dodge) ? dodge : attack.save || 'DEX' };
+    }
+    if ((attack.echo || shape === 'seeds') && words(input.later, 60)) attack.later = words(input.later, 60);
     if (attack.kind === 'major' && input.rest) { if (!whole(input.rest, 1, 6)) throw new Error('Repos invalide.'); attack.rest = input.rest; }
     if (attack.kind === 'legendary') {
       if (shape === 'arena') throw new Error('Une action légendaire ne couvre pas toute l’arène.');
       if (!whole(input.reach ?? 2, 1, 30)) throw new Error('Corrigez les mesures de la zone.');
-      Object.assign(attack, { after: boss.guard && input.after === 'guarded' ? 'guarded' : 'near', reach: input.reach ?? 2 });
+      Object.assign(attack, { after: input.after === 'cut' || (boss.guard && input.after === 'guarded') ? input.after : 'near', reach: input.reach ?? 2 });
     }
     return attack;
   }
@@ -89,6 +104,8 @@
   const number = (value, min, max, label) => { if (!whole(value, min, max)) throw new Error(`${label} : entier entre ${min} et ${max} attendu.`); return value; };
   /** Première phase où ce boss ne pourrait rien faire à son tour, ou null. */
   const idlePhase = ({ phases, attacks }) => Array.from({ length: phases }, (_, i) => i + 1).find(phase => !attacks.some(attack => attack.kind !== 'legendary' && attack.phases?.includes(phase))) || null;
+  /** Ce boss laisse-t-il au sol de quoi être détruit ? */
+  const leavesMarks = ({ attacks }) => attacks.some(({ shape, echo }) => shape === 'seeds' || echo);
   /** Un boss, contrôlé. `imageUrl` est vérifiée par le serveur, qui connaît les images de la campagne. */
   function readBoss(input) {
     if (!isObject(input)) throw new Error('Boss illisible.');
@@ -105,14 +122,15 @@
       try { return { ...readAttack(attack, { boss }), id: `own_${i + 1}` }; }
       catch (error) { throw Object.assign(error, { attack: i }); }
     });
-    const idle = idlePhase(boss);
+    const late = boss.attacks.findIndex(attack => attack.after === 'cut'), idle = idlePhase(boss);
+    if (late >= 0 && !leavesMarks(boss)) throw Object.assign(new Error('Elle suit une destruction : ajoutez d’abord une attaque à bourgeons ou à écho.'), { attack: late });
     if (idle) throw new Error(`Phase ${idle} : ajoutez une attaque immédiate ou annoncée.`);
     return boss;
   }
   /** Copie modifiable d'un boss fourni, dans les mots de `say`. */
   function copyOf(key, say = text => text) {
     const { name, title, icon, color, size, hp, ac, bonus, dc, guard, attacks } = Bosses.BOSSES[key];
-    return { name: say(name), title: say(title), icon, color, size, hp, ac, bonus, dc, phases: 2, ...(guard && { guard }), attacks: attacks.map(attack => ({ ...attack, name: say(attack.name), act: attack.id, phases: [...attack.phases] })) };
+    return { name: say(name), title: say(title), icon, color, size, hp, ac, bonus, dc, phases: 2, ...(guard && { guard }), attacks: attacks.map(attack => ({ ...attack, name: say(attack.name), ...(attack.later && { later: say(attack.later) }), act: attack.id, phases: [...attack.phases] })) };
   }
 
   // --- Chiffres proposés --------------------------------------------------------------------------
@@ -135,5 +153,5 @@
   /** Dégâts proposés pour ces réglages. `force` : { damage, flat } de ce monstre. */
   const suggest = ({ damage, flat }, { effect, range, shape, charged }) => diceFor(damage * strengthOf({ effect, range, zone: shape !== 'single', charged }), flat);
 
-  return { MAX_OWN, MAX_BOSS, MAX_PHASES, TYPES, EFFECTS, SAVES, KINDS, MONSTER_SHAPES, SHAPES: Object.keys(RULERS), RULERS, GRAND, actsFor, readDamage, readAttack, readList, readBoss, idlePhase, copyOf, average, diceFor, strengthOf, suggest };
+  return { ECHOES, leavesMarks, MAX_OWN, MAX_BOSS, MAX_PHASES, TYPES, EFFECTS, SAVES, KINDS, MONSTER_SHAPES, SHAPES: Object.keys(RULERS), RULERS, GRAND, actsFor, readDamage, readAttack, readList, readBoss, idlePhase, copyOf, average, diceFor, strengthOf, suggest };
 });

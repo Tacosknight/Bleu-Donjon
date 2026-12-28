@@ -106,7 +106,7 @@ function moveWithBackground(scene, from, to, portals = []) {
   const move = item => { if (Number.isFinite(item?.x) && Number.isFinite(item?.y)) { item.x = x(item.x); item.y = y(item.y); } };
   for (const key of ['tokens', 'lights', 'traps', 'teleporters', 'props', 'notes', 'images', 'spells']) (scene[key] || []).forEach(move);
   // Une zone annoncée tient à la grille : elle ne suit pas l'image. Le MJ replace ses refuges.
-  for (const boss of scene.bosses || []) Object.assign(boss, { pending: null, result: null, refuges: [], arena: [Math.max(0, Math.floor(x(boss.arena[0] * 50) / 50)), Math.max(0, Math.floor(y(boss.arena[1] * 50) / 50))] });
+  for (const boss of scene.bosses || []) Object.assign(boss, { pending: null, marks: [], refuges: [], arena: [Math.max(0, Math.floor(x(boss.arena[0] * 50) / 50)), Math.max(0, Math.floor(y(boss.arena[1] * 50) / 50))] });
   scene.charges = [];
   for (const image of scene.images || []) for (const side of ['w', 'h']) image[side] = Math.max(10, Math.round(image[side] * k));
   for (const wall of scene.walls || []) Object.assign(wall, { x1: x(wall.x1), y1: y(wall.y1), x2: x(wall.x2), y2: y(wall.y2) });

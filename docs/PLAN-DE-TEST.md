@@ -181,6 +181,10 @@ Si E1 échoue, regarde d'abord : pare-feu, Wi-Fi « invité », lien en `localho
 | G7l | PC : fiche d'attaque d'un monstre, « Créer une attaque » : changer la cible, l'animation et le type, enregistrer, puis la lancer sur un héros | L'aperçu suit chaque réglage et ne se voit pas sur le TÉL ; l'attaque est en tête, « à vous » ; elle se voit sur le TÉL une fois lancée |
 | G7m | PC : « Combat de boss », « Mes boss », composer un boss à trois phases, le poser, l'amener à chaque phase. L'exporter puis l'importer | Trois jauges sur le TÉL, sans chiffre ; le nom de ses autres attaques n'y apparaît jamais ; le fichier revient à l'identique |
 | G7n | TÉL en MJ : « Copier et modifier » Brasecime, changer le type de son souffle, enregistrer | Tout se lit et se touche sans gêne ; le souffle change de couleur dans l'aperçu |
+| G7o | PC : Roncevieille, « Créer son arène », initiative, « Semailles funestes » sur deux cases. TÉL : à son tour, héros à côté, toucher un bourgeon, « Couper le bourgeon » | Cercles de danger visibles sur le TÉL ; le bourgeon coupé disparaît partout, un second est refusé ce tour-ci |
+| G7p | PC : au tour suivant du boss, « Faire éclore » le bourgeon restant, régler les PV | Un seul dé par héros pris dans la zone ; animation sur les deux écrans |
+| G7q | PC : Liche du Sablier, « Cadran noir », résoudre au tour suivant, puis « Déclencher l'écho » un tour plus tard | Empreinte et sablier au sol ; l'écho frappe les mêmes cases, une seule fois |
+| G7r | PC et TÉL : lancer une attaque de héros, une de monstre et une de boss | Le nom de l'attaque s'affiche sur les deux écrans, plus grand pour le boss, sans gêner les clics |
 | G8 | PC : verrouiller une porte avec une difficulté. TÉL : la crocheter | La serrure tourne au doigt, tremble, casse ou s'ouvre |
 | G9 | PC : exporter un sort et une table aléatoire, puis les importer | Les deux reviennent sans rien remplacer |
 

@@ -100,7 +100,7 @@
     ]) : el('p', tr('Aucun pion visible.'), 'hint'));
 
     const danger = window.bossDanger();
-    if (danger) d.body.append(el('h3', tr('Attaque annoncée')), rows([danger], () => danger.text, () => []));
+    if (danger.length) d.body.append(el('h3', tr('Attaque annoncée')), rows(danger, item => item.text, () => []));
 
     const spells = (tacticalMapState.spells || []).filter(spell => !spell.unseen).map(spell => ({ ...spell, name: spell.name || tr('Un sort') }));
     if (spells.length) d.body.append(el('h3', tr('Sorts sur la carte')), rows(spells, spell => {

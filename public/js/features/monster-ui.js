@@ -387,6 +387,11 @@
     if (note.type === 'recharged') { if (sheet?.tokenId === note.tokenId) status.textContent = tr('Une attaque est rechargée.'); return; }
     if (note.type === 'cancelled') { const text = `${tr('L’attaque en charge est annulée.')} ${LOST[note.why] || ''}`.trim(); if (CURRENT_ROLE === 'mj' && note.why !== 'gm') notify(text); window.announce(text); return; }
     if (note.type === 'charge') { window.announce(tr`${name || tr('Un monstre')} charge une attaque.`); window.soundBoss?.('charging'); return; }
+    if (note.name) {
+      const said = tr.given(note.name), matter = window.monsterFx.matterOf(note.matter);
+      window.nameAttack({ tokenId: note.tokenId, name: said, by: name, tint: matter === 'stone' ? tokenOf(note.tokenId)?.color : SpellParts.colorsOf({ matter })[0], big: note.charged });
+      window.announce(`${name || tr('Un monstre')} : ${said}.`);
+    }
     if (note.missed && CURRENT_ROLE === 'mj') notify(tr`${name} : sa cible est hors d’atteinte, l’attaque part dans le vide.`);
     for (const { tokenId, out, die } of note.targets) { const hero = tokenOf(tokenId)?.name; if (hero) window.announce(`${hero} ${out === 'safe' ? OUT.safe[die] || tr('résiste') : OUT[out]}.`); }
     window.monsterFx?.play(note);
