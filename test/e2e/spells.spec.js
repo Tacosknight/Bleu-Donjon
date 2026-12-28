@@ -135,7 +135,12 @@ test('au téléphone, un sort se compose, se vise au doigt et se voit sur l’é
   await ada.waitForTimeout(700);
   await shot(ada, 'sort');
   await shot(tv, 'sort-ecran');
-  expect(JSON.stringify(room().map)).toBe(before);
+  // La carte n'a pas changé ; le MJ, lui seul, a l'orc touché à régler.
+  const { blows, ...scene } = room().map, orcId = scene.tokens.find(token => token.name === 'Orc').id;
+  expect(JSON.stringify(scene)).toBe(before);
+  expect(blows).toMatchObject([{ slot: hero.slot ?? 0, cast: true, rows: [{ tokenId: orcId, lost: 0 }] }]);
+  await expect(pc.locator('.strike-card')).toContainText('Boule de feu');
+  for (const page of [ada, tv]) { await expect(page.locator('.strike-card')).toBeHidden(); expect(await page.evaluate(() => tacticalMapState.blows)).toBeUndefined(); }
   await expect.poll(async () => (await spells(ada)).casts.length, { timeout: 8000 }).toBe(0);
   expect(problems).toEqual([]);
 });

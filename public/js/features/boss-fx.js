@@ -256,5 +256,5 @@ window.bossFx = (() => {
     });
     if (key) window.soundBoss?.(attack || key);
   }
-  return { play };
+  return { play, tools: { front, crack, slash, seed, somewhere, inCells, outline, spot, span, INK } };
 })();

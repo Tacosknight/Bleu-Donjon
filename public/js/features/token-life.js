@@ -4,7 +4,7 @@
 // Tout se lit dans l'état déjà reçu par cet appareil : il n'apprend rien de plus.
 (() => {
   const Feel = window.GameFeel;
-  const LASTS = { hit: 850, heal: 900, condition: 1100, lost: 450, fall: 700, appear: 300, turn: 480, choice: 160, shape: 600 };
+  const LASTS = { hit: 850, heal: 900, condition: 1100, lost: 450, fall: 700, appear: 300, turn: 480, choice: 160, shape: 600, lunge: 520 };
   const TILT = { fallen: Math.PI / 2, prone: Math.PI / 3 };
   const HEAVY = 0.4; // part des PV perdue d'un coup
   const DOOR = 280, STILL = 1600; // ms
@@ -154,6 +154,9 @@
   /** Pion choisi : son contour se resserre. */
   window.feelChoice = id => { if (window.motionAllowed()) { reactions = reactions.filter(item => item.kind !== 'choice'); reactions.push({ id, kind: 'choice', at: performance.now() }); if (!loop) loop = requestAnimationFrame(run); } };
 
+  /** Un monstre s'élance pour frapper. */
+  window.lungeToken = (id, angle) => { if (window.motionAllowed()) { reactions.push({ id, kind: 'lunge', at: performance.now(), angle }); if (!loop) loop = requestAnimationFrame(run); } };
+
   const shareOf = (id, kind) => { const item = reactions.findLast(one => one.id === id && one.kind === kind); return item && { ...item, k: Math.min(1, Math.max(0, (performance.now() - item.at) / LASTS[kind])) }; };
 
   const TURN = 0.4; // part du temps où l'ancienne allure se dissout
@@ -175,8 +178,10 @@
     // Il bascule, dépasse un peu, puis se pose.
     if (fall) angle *= fall.k < 0.7 ? (fall.k / 0.7) ** 2 * 1.12 : 1.12 - (fall.k - 0.7) / 0.3 * 0.12;
     const push = hit && Feel.recoil(hit.k * LASTS.hit / 1000, hit.angle, hit.heavy, share());
-    if (!angle && !push) return;
-    ctx.translate(token.x + (push?.x || 0), token.y + (push?.y || 0));
+    // Il s'élance vers sa cible, puis revient.
+    const leap = shareOf(token.id, 'lunge'), far = leap ? Math.sin(Math.PI * Math.min(1, leap.k * leap.k + leap.k * 0.2)) * Math.min(22, radiusOf(token) * 0.7) * share() : 0;
+    if (!angle && !push && !far) return;
+    ctx.translate(token.x + (push?.x || 0) + (far && Math.cos(leap.angle) * far), token.y + (push?.y || 0) + (far && Math.sin(leap.angle) * far));
     ctx.rotate(angle);
     ctx.translate(-token.x, -token.y);
   };

@@ -87,7 +87,8 @@
       typeof vitalsOf(token).hp === 'number' && vitalsOf(token).maxHp > 0 && tr`${vitalsOf(token).hp} PV sur ${vitalsOf(token).maxHp}`,
       place(token),
       ...getTokenConditions(token).map(condition => condition.name),
-      isConcentrating(token) && tr('Concentré')
+      isConcentrating(token) && tr('Concentré'),
+      window.isCharging(token.id) && tr('Charge une attaque')
     ].filter(Boolean).join(', ');
     d.body.append(tokens.length ? rows(tokens, describe, token => [
       act(tr('Voir'), tr`Voir ${token.name} sur la carte`, () => showOnMap(token)),

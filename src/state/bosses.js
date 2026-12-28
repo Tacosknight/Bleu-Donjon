@@ -2,7 +2,8 @@
 const { randomUUID } = require('node:crypto');
 const Bosses = require('../../public/js/shared/bosses');
 const { barred, tokenOf, isDown } = Bosses;
-const { CREATURE, amount } = require('../../public/js/shared/sheet-rules');
+const { CREATURE } = require('../../public/js/shared/sheet-rules');
+const { armorClassOf } = require('../rules/monsterAttacks');
 const { rollFormula } = require('../rules/dice');
 const { heroOfToken } = require('../rules/party');
 const { MAX_REFUGES } = require('../rules/bosses');
@@ -143,7 +144,7 @@ const bossMethods = {
       attack: attack.id, damage: Math.max(0, rolled.total), formula: attack.damage,
       rows: targets.map(target => {
         if (attack.save) return { tokenId: target.id };
-        const dice = rollFormula(`1d20${boss.bonus < 0 ? '' : '+'}${boss.bonus}`), hero = heroOfToken(room, target), ac = hero && amount(templateFor(room, hero), hero, 'ca');
+        const dice = rollFormula(`1d20${boss.bonus < 0 ? '' : '+'}${boss.bonus}`), hero = heroOfToken(room, target), ac = armorClassOf(templateFor(room, hero), hero);
         return { tokenId: target.id, roll: dice.total, natural: dice.natural, ac: Number.isInteger(ac) ? ac : null };
       })
     };
@@ -158,13 +159,18 @@ const bossMethods = {
     const rows = result.rows.filter(row => present.has(row.tokenId));
     for (const { tokenId } of rows) if (!Object.hasOwn(SHARE, outcomes?.[tokenId])) throw new Error('Choisissez un résultat pour chaque héros.');
     boss.result = null;
-    for (const { tokenId } of rows) {
-      const lost = Math.floor(total * SHARE[outcomes[tokenId]]), token = present.get(tokenId), hero = heroOfToken(room, token);
+    this.woundHeroes(roomId, rows.map(({ tokenId }) => ({ token: present.get(tokenId), lost: Math.floor(total * SHARE[outcomes[tokenId]]) })));
+    this._touch(room);
+  },
+  /** PV que le MJ a décidé de retirer : [{ token, lost }]. */
+  woundHeroes(roomId, wounds) {
+    const room = this.getRoom(roomId);
+    for (const { token, lost } of wounds) {
+      const hero = heroOfToken(room, token);
       if (!lost) continue;
       if (hero) this.updateCharacterVitals(roomId, hero.slot, { hpChange: -lost });
       else this.hurtToken(roomId, token, lost);
     }
-    this._touch(room);
   },
   /** Dégâts reçus par le boss. `from` : pion de l'attaquant, ou rien pour une zone. */
   hurtBoss(roomId, { bossId, amount: raw, from = null }) {

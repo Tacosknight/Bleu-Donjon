@@ -361,6 +361,17 @@
   };
   // Boss : quelques bruits par attaque, jamais pour un boss que l'on ne voit pas.
   const ROARS = {
+    hit_bite: [{ noise: [900, 300], start: 0.3, length: 0.12, volume: 0.7, rise: 0.003 }, { tone: [150, 70], type: 'sawtooth', length: 0.4, volume: 0.12, rise: 0.12 }, { noise: [2200, 900], start: 0.4, length: 0.08, volume: 0.6, rise: 0.002 }],
+    hit_blade: [{ noise: [3400, 900], start: 0.22, length: 0.24, volume: 0.7, rise: 0.03 }, { tone: [880, 660], start: 0.4, length: 0.12, volume: 0.12 }],
+    hit_blunt: [{ noise: [300, 900], length: 0.36, volume: 0.3, rise: 0.25 }, { tone: [125, 44], type: 'triangle', start: 0.4, length: 0.32, volume: 0.9, rise: 0.003 }, { noise: [600, 160], start: 0.4, length: 0.2, volume: 0.7, rise: 0.004 }],
+    hit_point: [{ noise: [1500, 4200], start: 0.1, length: 0.3, volume: 0.4, rise: 0.22 }, { tone: [260, 120], type: 'triangle', start: 0.4, length: 0.1, volume: 0.5, rise: 0.003 }],
+    hit_soft: [{ noise: [260, 620], start: 0.05, length: 0.5, volume: 0.7, q: 1.6, rise: 0.2 }, { tone: [92, 60], type: 'triangle', start: 0.38, length: 0.3, volume: 0.5, rise: 0.02 }],
+    hit_magic: [{ tone: [392, 784], start: 0.05, length: 0.38, volume: 0.25, rise: 0.15 }, { noise: [2600, 700], start: 0.4, length: 0.35, volume: 0.5, rise: 0.004 }, { tone: [587, 294], start: 0.42, length: 0.4, volume: 0.25 }],
+    hit_swarm: [{ noise: [3000, 3900], length: 0.9, volume: 0.35, q: 5, rise: 0.25 }, { tone: [210, 240], type: 'sawtooth', length: 0.8, volume: 0.05, rise: 0.2 }],
+    hit_breath: [{ noise: [260, 760], length: 1.1, volume: 0.9, q: 0.6, rise: 0.22 }, { tone: [96, 58], type: 'sawtooth', length: 0.9, volume: 0.14, rise: 0.2 }],
+    hit_roar: [{ tone: [140, 62], type: 'sawtooth', length: 1, volume: 0.24, rise: 0.12 }, { noise: [420, 180], length: 1, volume: 0.7, q: 1.2, rise: 0.1 }],
+    hit_wave: [{ tone: [70, 34], type: 'triangle', start: 0.12, length: 0.7, volume: 0.9, rise: 0.01 }, { noise: [800, 180], start: 0.12, length: 0.7, volume: 0.7, q: 0.6, rise: 0.02 }],
+    charging: [{ tone: [196, 294], type: 'triangle', length: 0.5, volume: 0.35, rise: 0.2 }, { tone: [294, 440], type: 'triangle', start: 0.3, length: 0.5, volume: 0.3, rise: 0.15 }],
     dragon_claw: [{ noise: [3200, 700], start: 0.16, length: 0.22, volume: 0.8, rise: 0.02 }, { tone: [190, 70], type: 'triangle', start: 0.2, length: 0.2, volume: 0.4 }],
     dragon_breath: [{ noise: [240, 700], length: 1.3, volume: 1, q: 0.6, rise: 0.25 }, { tone: [84, 52], type: 'sawtooth', length: 1.2, volume: 0.18, rise: 0.2 }],
     dragon_tail: [{ noise: [380, 1500], length: 0.3, volume: 0.7, rise: 0.14 }, { tone: [110, 48], type: 'triangle', start: 0.3, length: 0.3, volume: 0.7, rise: 0.004 }],

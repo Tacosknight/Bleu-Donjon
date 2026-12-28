@@ -57,6 +57,8 @@
   const edgeOf = boss => (Number(boss.size) || 40) / 2;
   /** Cases entre le bord du boss et un pion : la plus proche. */
   const gap = (boss, token) => Math.min(...cellsOf(token).map(cell => { const at = centerOf(cell); return (Math.hypot(at.x - boss.x, at.y - boss.y) - edgeOf(boss)) / CELL; }));
+  /** Cases entre deux pions, d'un bord à l'autre, diagonales comprises : 1 s'ils se touchent presque. Pour les monstres. */
+  const reachTo = (from, to) => Math.max(0, Math.floor((Math.max(Math.abs(from.x - to.x), Math.abs(from.y - to.y)) - edgeOf(from) - edgeOf(to)) / CELL) + 1);
   const within = (boss, token, range) => gap(boss, token) <= range + 1e-6;
 
   const side = (a, b, c) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
@@ -74,23 +76,27 @@
    */
   function zone(attack, { boss, aim, arena, refuges = [], walls = [] }) {
     const cells = [], safe = [], shelter = new Set(refuges.map(keyOf)), body = new Set(cellsOf(boss).map(keyOf)), angle = aim ? angleTo(boss, aim) : 0, edge = edgeOf(boss);
-    const add = (cell, needsLine) => {
+    const add = (cell, needsLine, from = boss) => {
       if (cell[0] < 0 || cell[1] < 0 || body.has(keyOf(cell))) return;
       const sheltered = (attack.cover || attack.refuge) && shelter.has(keyOf(cell));
-      (sheltered || (needsLine && blocked(boss, centerOf(cell), walls)) ? safe : cells).push(cell);
+      (sheltered || (needsLine && blocked(from, centerOf(cell), walls)) ? safe : cells).push(cell);
     };
     if (attack.shape === 'arena') {
       for (let j = 0; j < ARENA; j++) for (let i = 0; i < ARENA; i++) add([arena[0] + i, arena[1] + j]);
     } else if (attack.shape === 'cross') {
       const [cx, cy] = cellAt(aim);
       for (let j = -attack.arm; j <= attack.arm; j++) for (let i = -attack.arm; i <= attack.arm; i++) if (!i || !j) add([cx + i, cy + j]);
+    } else if (attack.shape === 'disc') {
+      // Autour du point visé : ce qui est derrière un mur, vu de ce point, est à l'abri.
+      const [cx, cy] = cellAt(aim), from = centerOf([cx, cy]), wide = Math.ceil(attack.radius);
+      for (let j = -wide; j <= wide; j++) for (let i = -wide; i <= wide; i++) if (Math.hypot(i, j) <= attack.radius + 1e-6) add([cx + i, cy + j], attack.cover, from);
     } else {
       const reach = Math.ceil((edge + (attack.range + 1) * CELL) / CELL), [cx, cy] = cellAt(boss);
       for (let j = cy - reach; j <= cy + reach; j++) for (let i = cx - reach; i <= cx + reach; i++) {
         const at = centerOf([i, j]), dx = at.x - boss.x, dy = at.y - boss.y, far = (Math.hypot(dx, dy) - edge) / CELL;
         if (attack.shape === 'line') {
           const along = (dx * Math.cos(angle) + dy * Math.sin(angle) - edge) / CELL, across = Math.abs(dy * Math.cos(angle) - dx * Math.sin(angle)) / CELL;
-          if (along > 0 && along <= attack.range && across < attack.width / 2 + 1e-6) add([i, j]);
+          if (along > 0 && along <= attack.range && across < attack.width / 2 + 1e-6) add([i, j], attack.cover);
         } else if (far <= attack.range + 1e-6 && far > (attack.inner ?? -Infinity) + 1e-6 && (attack.shape === 'ring' || Math.abs(wrap(Math.atan2(dy, dx) - angle)) <= attack.arc * Math.PI / 360 + 1e-6)) add([i, j], attack.cover);
       }
     }
@@ -148,5 +154,5 @@
     return boss.refuges.filter(cell => !body.has(keyOf(cell)) && cell[0] >= ax && cell[1] >= ay && cell[0] < ax + ARENA && cell[1] < ay + ARENA);
   }
 
-  return { tokenOf, hpOf, isDown, asleep, bars, barred, openRefuges, BOSSES, LEVELS, ARENA, attackOf, centerOf, cellAt, keyOf, cellsOf, gap, within, blocked, arenaAround, zone, caught, guarded, hpFor, limitOf, angleTo };
+  return { tokenOf, hpOf, isDown, asleep, bars, barred, openRefuges, BOSSES, LEVELS, ARENA, attackOf, centerOf, cellAt, keyOf, cellsOf, gap, reachTo, within, blocked, arenaAround, zone, caught, guarded, hpFor, limitOf, angleTo };
 });

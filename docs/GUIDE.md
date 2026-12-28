@@ -276,6 +276,17 @@ Sur l'accueil, « Essayer une partie d'exemple » crée « Le Donjon bleu », do
 - **Refaire :** « Repartir de ce plan », dans la liste des scènes.
 - **Salles et raccords :** dans [SALLES.md](SALLES.md).
 
+### 32. Attaques des monstres (MJ)
+
+- **Ouvrir la fiche :** pendant un combat, cliquez sur le monstre. Hors combat : clic droit sur le pion, fiche du PNJ ou « Diriger », puis « Attaques ».
+- **Attaquer :** choisissez l'attaque, puis cliquez sur le héros. Pour un souffle ou un cri, cliquez l'endroit visé. L'attaque part aussitôt.
+- **Régler les PV :** si le héros est touché, le total des dés est proposé. Modifiez-le, puis « Appliquer », ou « Aucun PV perdu ». La case de l'état (À terre, Empoisonné…) est cochée d'avance.
+- **Attaque chargée :** un « ! » marque le monstre. Elle part seule au début de son prochain tour. « Lâcher maintenant » et « Annuler la charge » sont sur sa fiche.
+- **Trop loin ou derrière un mur :** la fiche le dit. « Attaquer quand même » passe outre, pour une cible unique.
+- **Un héros attaque :** son jet ouvre le même panneau, avec l'ennemi le plus proche. Mauvais ennemi : cliquez sur le bon. « Manqué » ferme sans rien retirer.
+- **Monstre fait à la main :** réglez « Corps » et « Force du monstre » en bas de sa fiche d'attaque.
+- **À savoir :** les attaques multiples se lancent une par une, et les limites par jour s'affichent sans être comptées. Avec les secrets gardés au téléphone, la fiche n'est que sur le téléphone.
+
 ## Raccourcis clavier
 | Raccourci | Rôle | Action |
 | :--- | :--- | :--- |

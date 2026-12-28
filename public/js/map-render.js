@@ -32,7 +32,7 @@ const TRAP_ICONS = { pit: 'pit', snare: 'trap', poison_dart: 'dart', secret_pass
 
 const CONDITION_ICONS = {
   blinded: 'blinded', prone: 'pit', restrained: 'restrained', invisible: 'invisible', burning: 'fire', poisoned: 'poison',
-  cursed: 'cursed', blessed: 'blessed', asleep: 'asleep', charmed: 'heart', confused: 'confused'
+  cursed: 'cursed', blessed: 'blessed', asleep: 'asleep', charmed: 'heart', confused: 'confused', frightened: 'ghost', paralyzed: 'chain'
 };
 
 /** Pictogramme d'un état ; les états personnalisés gardent le symbole choisi par le MJ. */
@@ -58,6 +58,7 @@ function requestMapRender() {
     window.mapImages.drawFrame(mapCtx);
     window.drawSpellAim(mapCtx);
     window.drawBossAim(mapCtx);
+    window.drawMonsterAim(mapCtx);
     window.roomsAim.draw(mapCtx);
     window.onMapDrawn();
   });
@@ -159,6 +160,7 @@ function renderTacticalMap() {
 
   // 2c bis. Zones annoncées, refuges et garde d'un boss
   window.drawBoss(mapCtx);
+  window.drawCharges(mapCtx);
 
   // 2d. Sources de lumière fixes (braseros, feux de camp...)
   drawLights(mapCtx, tacticalMapState.lights);
@@ -1012,6 +1014,8 @@ function drawToken(ctx, real, isHovered, isDragged) {
   // Tour actif : large anneau moutarde
   const isCurrentTurn = isTurnOfToken(tacticalMapState.currentTurn, token);
   if (isCurrentTurn) {
+    ctx.save();
+    window.poseToken(ctx, token); // l'anneau suit le pion qui s'élance
     ctx.beginPath();
     ctx.arc(token.x, token.y, radius + 9, 0, Math.PI * 2);
     ctx.fillStyle = MAP_THEME.gm;
@@ -1019,6 +1023,7 @@ function drawToken(ctx, real, isHovered, isDragged) {
     ctx.lineWidth = 2;
     ctx.fill();
     ctx.stroke();
+    ctx.restore();
   }
 
   // Pion que les flèches déplacent, tant que la carte a le clavier

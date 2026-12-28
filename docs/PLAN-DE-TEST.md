@@ -174,6 +174,9 @@ Si E1 échoue, regarde d'abord : pare-feu, Wi-Fi « invité », lien en `localho
 | G7e | À plusieurs : un combat complet en Standard, noter sa durée et les héros à terre | Difficulté ressentie notée : les chiffres ne sont pas encore éprouvés |
 | G7f | PC : « Assembler un lieu », poser trois salles, ouvrir une entrée, une porte entre deux salles, créer puis ouvrir la scène de nuit | Les héros arrivent à l'entrée ; murs et portes collent au dessin ; les feux éclairent ; aucune note sur le TÉL |
 | G7g | PC : « Ajouter à la scène ouverte », viser un mur puis un endroit libre, cliquer, `Ctrl + Z` | Refus expliqué sur le mur ; les salles arrivent sur le TÉL, puis disparaissent d'un coup |
+| G7h | PC : poser un ogre et un dragonnet rouge, lancer l'initiative, cliquer sur l'ogre, « Massue », cliquer sur un héros | L'attaque part aussitôt sur le PC et le TÉL ; dé au-dessus du héros ; si touché, PV à régler sur le PC seul |
+| G7i | PC : « Souffle de feu » du dragonnet, viser, puis passer les tours jusqu'au sien | « ! » visible sur le TÉL, sans le nom de l'attaque ; le souffle part seul à son tour |
+| G7j | TÉL (joueur) : lancer l'attaque puis les dégâts d'une arme de sa fiche | Panneau du MJ : ennemi, CA, dégâts ; cliquer sur un autre ennemi change la cible ; « Appliquer » retire les PV |
 | G7h | TÉL en MJ : assembler deux salles, tourner la seconde, les ajouter à la carte | Tout tient dans l'écran ; le doigt place le cadre, « Ajouter ici » valide |
 | G8 | PC : verrouiller une porte avec une difficulté. TÉL : la crocheter | La serrure tourne au doigt, tremble, casse ou s'ouvre |
 | G9 | PC : exporter un sort et une table aléatoire, puis les importer | Les deux reviennent sans rien remplacer |

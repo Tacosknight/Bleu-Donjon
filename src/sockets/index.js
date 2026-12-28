@@ -14,6 +14,7 @@ const registerSrdHandlers = require('./srd.handler');
 const registerSpellHandlers = require('./spell.handler');
 const registerLockHandlers = require('./lock.handler');
 const registerBossHandlers = require('./boss.handler');
+const registerMonsterHandlers = require('./monster.handler');
 const registerFormHandlers = require('./form.handler');
 const registerRandomTableHandlers = require('./randomTable.handler');
 const registerTools = require('./tools.handler');
@@ -48,11 +49,16 @@ function initSocketServer(httpServer, services, { isAllowedOrigin = origin => !o
   });
   const sync = createCampaignSync(io, services);
   // La table voit le résultat avant l'écriture du journal.
+  const settled = new WeakMap(); // PV en attente du MJ, tels que déjà envoyés
   function synchronize({ event, data, result, socket }) {
     if (!socket.data.roomId || data.preview) return;
     const room = services.roomManager.rooms.get(socket.data.roomId);
     if (!room) return;
     if (event === 'campaign:sync') return sync.reset(room, socket);
+    // Un jet ou un sort bref ne change pas la carte, sauf s'il laisse des PV à régler au MJ.
+    const waiting = JSON.stringify(room.map.blows || []), due = waiting !== (settled.get(room) || '[]');
+    settled.set(room, waiting);
+    if (due) return sync.push(room, socket);
     if (event === 'spell:cast' && !result?.stays) return; // un sort bref ne laisse rien sur la carte
     const readOnly = /(:get|:read|:get_all|:get_state|:get_conditions_catalogue|:list|:export)$/.test(event);
     if (readOnly || /^(chat:|dice:|safety:|table:|group:copy$|lock:(?!set|restore)|map:(measure|clear_measure|ping|drag_token)$)/.test(event)) return;
@@ -70,7 +76,7 @@ function initSocketServer(httpServer, services, { isAllowedOrigin = origin => !o
       }
     });
     const guarded = outbound.socketFor(socket);
-    for (const register of [registerRoomHandlers, registerCharHandlers, registerChatHandlers, registerInvHandlers, registerMapHandlers, registerTurnHandlers, registerTableHandlers, registerJournalHandlers, registerSoundHandlers, registerSheetHandlers, registerSrdHandlers, registerSpellHandlers, registerLockHandlers, registerFormHandlers, registerBossHandlers, registerRandomTableHandlers, registerTools]) register(outbound, guarded, services);
+    for (const register of [registerRoomHandlers, registerCharHandlers, registerChatHandlers, registerInvHandlers, registerMapHandlers, registerTurnHandlers, registerTableHandlers, registerJournalHandlers, registerSoundHandlers, registerSheetHandlers, registerSrdHandlers, registerSpellHandlers, registerLockHandlers, registerFormHandlers, registerBossHandlers, registerMonsterHandlers, registerRandomTableHandlers, registerTools]) register(outbound, guarded, services);
     guarded.on('campaign:sync', () => {});
     // Écran fermé : l'ordinateur qui l'affichait reprend le son.
     socket.on('disconnect', () => { if (socket.data.asScreen) services.live.refresh(socket.data.roomId); });
@@ -93,6 +99,7 @@ function initSocketServer(httpServer, services, { isAllowedOrigin = origin => !o
       outbound.to(roomId).emit('room:restored', { roomId, ...result });
       sync.push(services.roomManager.rooms.get(roomId));
     },
+    monsterEvent(roomId, note) { outbound.to(roomId).emit('monster:event', note); },
     bossEvent(roomId, note) { outbound.to(roomId).emit('boss:event', note); },
     spellEnded(roomId, spell) { outbound.to(roomId).emit('spell:ended', { spell }); },
     /** Scène importée par HTTP : même suite que pour une scène créée à la table. */
