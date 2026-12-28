@@ -161,11 +161,15 @@ test('vie de la table : porte, piège, dés, tours et objet reçu ; changer de s
   const { wall } = await ask(pc, 'map:add_wall', { wall: { x1: 600, y1: 240, x2: 600, y2: 360, wallType: 'door' } });
   await expect.poll(() => ada.evaluate(() => tacticalMapState.walls.length)).toBe(1);
   await byFrame(ada);
-  await ada.evaluate(() => { window.swings = []; const { doorSwing } = window; window.doorSwing = wall => { const share = doorSwing(wall); swings.push(share); return share; }; });
+  await ada.evaluate(() => { window.swings = []; const { doorSwing } = window; window.doorSwing = wall => { const share = doorSwing(wall); swings.push(share); return share; };
+    // Une image tombe juste après l'annonce de la porte, avant le reste de la partie.
+    socket.on('map:door_updated', () => renderTacticalMap()); });
   await ask(pc, 'map:toggle_door', { wallId: wall.id, doorId: wall.id, isOpen: true });
   await expect.poll(async () => (await heard(ada)).sounds).toEqual(['door']);
   await expect.poll(() => ada.evaluate(() => swings.at(-1))).toBe(1);
-  expect(await ada.evaluate(() => swings.some(share => share > 0 && share < 1))).toBe(true);
+  const swings = await ada.evaluate(() => window.swings);
+  expect(swings.some(share => share > 0 && share < 1)).toBe(true);
+  expect(swings).toEqual(swings.toSorted((a, b) => a - b)); // jamais ouverte, refermée, puis ouverte
 
   // Un piège caché ne dit rien ; déclenché, il apparaît et une impulsion le signale.
   const { trap } = await ask(pc, 'map:add_trap', { trap: { x: 200, y: 500, r: 25, name: 'Fosse' } });

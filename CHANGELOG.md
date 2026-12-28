@@ -13,6 +13,9 @@ Toutes les modifications notables apportées à Bleu Donjon sont consignées dan
 - À 0 PV, endormi, ou si son pion quitte la carte, son sort s'efface. `Ctrl + Z` rend les PV et le sort ensemble.
 - Une marque sur le pion montre qui se concentre. Un PNJ à la fiche réservée ou une créature déguisée ne se trahissent pas.
 
+### Corrigé
+- Une porte qui s'ouvre ne se montre plus un instant ouverte avant son animation.
+
 ### Compatibilité
 - Rien à migrer : les sorts déjà composés ne demandent pas de concentration. Cochez la case pour l'ajouter.
 
