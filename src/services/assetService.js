@@ -118,7 +118,7 @@ class AssetService {
     // Character inventories are already shared in the player character projection.
     if ((room.characters || []).some(c => [c.imageUrl, c.portraitUrl, ...(c.inventory || []).map(item => item.imgUrl)].includes(url))) return true;
     if (viewer.role !== 'screen' && [...(room.sheets?.npcs || []), ...room.characters].some(actor => actor.sheetShared && (illustrates(actor) || (actor.portraitUrl === url && actor.slot === undefined)))) return true;
-    if ([...(map.props || []), ...(map.images || [])].some(item => item.imageUrl === url)) return true;
+    if ([...(map.props || []), ...(map.images || []), ...(map.spells || [])].some(item => item.imageUrl === url)) return true;
     return (room.investigation?.clues || []).some(c => !c.hidden && !c.isSealed && c.image === url);
   }
 }

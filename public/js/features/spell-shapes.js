@@ -145,7 +145,7 @@ window.SpellShapes = tools => {
   const height = radius => 260 + radius * 1.4;
 
   // --- Arme ------------------------------------------------------------------------------------------
-  const ARMS = { stone: 'hammer', thunder: 'hammer', lightning: 'hammer', blood: 'axe', brambles: 'axe', ice: 'axe', shadow: 'axe', spirit: 'axe' };
+  const ARMS = { stone: 'hammer', thunder: 'hammer', lightning: 'hammer', blood: 'axe', brambles: 'axe', ice: 'axe', shadow: 'axe', spirit: 'axe', tentacles: 'axe', insects: 'axe', sand: 'hammer', music: 'hammer' };
   /** Arme pointée vers le haut, manche en bas. */
   const arm = (kind, colors) => kept(`arm${kind}${colors}`, 256, (ctx, r) => {
     const [body, core] = colors, dark = mix(body, '#000000', 0.55), shape = new Path2D(), grip = new Path2D();
@@ -218,6 +218,7 @@ window.SpellShapes = tools => {
       ctx.beginPath(); ctx.arc(to.x, to.y, Math.max(1, r * 0.95 * Math.sin(at * Math.PI / 2)), 0, TAU); ctx.stroke();
       ctx.globalAlpha = 1;
       if (effect.stuff.strand === 'web') cobweb(ctx, effect, to.x, to.y, r * 0.95, alpha);
+      effect.inlay(ctx, effect, to.x, to.y, r * 0.95, clock, alpha * 0.8);
       if (['bolt', 'vine'].includes(effect.stuff.strand) && r > 5) for (let i = 0; i < 4; i++) { const a = i * TAU / 4 + 0.6; strand(ctx, { ...effect, seed: effect.seed + i }, { x: to.x + Math.cos(a) * r * 0.93, y: to.y + Math.sin(a) * r * 0.93 }, { x: to.x + Math.cos(a + TAU / 4) * r * 0.93, y: to.y + Math.sin(a + TAU / 4) * r * 0.93 }, 9, clock, alpha * 0.8); }
     },
     sky(ctx, effect, k, alpha, clock) {
@@ -231,7 +232,8 @@ window.SpellShapes = tools => {
       ctx.globalAlpha = clamp(alpha * 0.82);
       ctx.drawImage(column(colors), to.x - wide, foot - tall, wide * 2, tall + radius * 0.55);
       ctx.globalAlpha = 1;
-      if (['bolt', 'vine', 'helix', 'sound'].includes(effect.stuff.strand)) for (let i = -1; i < 2; i++) strand(ctx, { ...effect, seed: seed + i + 3 }, { x: to.x + i * half * 0.4, y: foot - tall * 0.9 }, { x: to.x + i * half * 0.45, y: foot + (i ? 0 : radius * 0.2) }, 13, clock, alpha * 0.9);
+      if (['bolt', 'vine', 'helix', 'sound', 'tentacle', 'staff'].includes(effect.stuff.strand)) for (let i = -1; i < 2; i++) strand(ctx, { ...effect, seed: seed + i + 3 }, { x: to.x + i * half * 0.4, y: foot - tall * 0.9 }, { x: to.x + i * half * 0.45, y: foot + (i ? 0 : radius * 0.2) }, 13, clock, alpha * 0.9);
+      if (fall >= 1) effect.inlay(ctx, effect, to.x, to.y, radius, clock, alpha);
       if (fall >= 1) image(ctx, halo(colors[1]), to.x, to.y, radius * 0.75, alpha * 0.8);
     },
     weapon(ctx, effect, k, alpha, clock) {
@@ -296,6 +298,7 @@ window.SpellShapes = tools => {
         for (let i = 0; i < 3; i++) { const at = (clock * 0.7 + i / 3) % 1; ctx.globalAlpha = clamp(alpha * (1 - at) * 0.8); ctx.strokeRect(-r * at, -r * at, 2 * r * at, 2 * r * at); }
         ctx.globalAlpha = 1;
         if (own.strand !== 'web') turned(ctx, sigil(seed, colors), 0, 0, r * 0.62, clock * 0.4, alpha * 0.75);
+        effect.inlay(ctx, effect, 0, 0, r, clock, alpha);
         if (own.strand === 'web') { ctx.beginPath(); ctx.rect(-r, -r, 2 * r, 2 * r); ctx.clip(); cobweb(ctx, effect, 0, 0, r * 1.42, alpha); }
         else if (['bolt', 'vine', 'shards', 'rocks'].includes(own.strand)) [[-1, -0.6, 1, 0.2], [-0.3, 1, 0.5, -1], [-1, 0.7, 1, 0.75]].forEach(([a, b, c, d], i) => strand(ctx, { ...effect, seed: seed + i }, { x: a * r, y: b * r }, { x: c * r, y: d * r }, 10, clock, alpha * 0.9));
       });

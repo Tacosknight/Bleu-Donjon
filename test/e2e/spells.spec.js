@@ -59,7 +59,10 @@ async function tableOf(browser, { player = devices['Pixel 7'], screen = false } 
   await expect.poll(() => ada.evaluate(() => Boolean(getMyPlayerToken()))).toBe(true);
   const tv = screen && await pc.context().newPage();
   if (tv) { tv.on('pageerror', error => problems.push(error.message)); await tv.goto(`${url}/#ecran=Crypte`); await expect(tv.locator('body')).toHaveClass(/is-screen/); }
-  await ada.evaluate(() => { switchView('map'); showTable(false); mapCamera.zoom = 0.7; mapCamera.x = 0; mapCamera.y = 60; requestMapRender(); });
+  // La vue s'ouvre une fois sur le héros, au premier dessin : attendre ce cadrage avant de choisir le sien.
+  await ada.evaluate(() => { switchView('map'); showTable(false); requestMapRender(); });
+  await expect.poll(() => ada.evaluate(() => ownTokenFocused)).toBe(true);
+  await ada.evaluate(() => { mapCamera.zoom = 0.7; mapCamera.x = 0; mapCamera.y = 60; requestMapRender(); });
   return { pc, ada, tv, problems, hero };
 }
 /** Rien ne dépasse : ni la page, ni les onglets, ni le texte de chaque onglet. */
@@ -249,6 +252,174 @@ test('les Gardiens suivent le pion, et s’effacent quand il disparaît', async 
   expect(problems).toEqual([]);
 });
 
+test('un sort posé reste sur la carte, se diminue, se retire et finit avec ses manches', async ({ browser }) => {
+  const { pc, ada, tv, problems } = await tableOf(browser, { screen: true });
+  const placed = async page => (await spells(page)).placed;
+  await ada.locator('#nav-tab-table').tap();
+  await ada.locator('#my-hero').getByRole('button', { name: 'Sorts' }).tap();
+  await ada.getByRole('dialog', { name: 'Sorts de Ada' }).getByRole('button', { name: 'Nouveau sort' }).tap();
+  const composer = ada.getByRole('dialog', { name: 'Nouveau sort' }), stays = composer.getByRole('slider', { name: 'Reste sur la carte' });
+  await composer.getByRole('combobox', { name: 'Partir d’un sort connu' }).selectOption('Boule de feu');
+  await expect(stays).toBeHidden(); // un projectile ne fait que passer
+  await composer.getByRole('combobox', { name: 'Partir d’un sort connu' }).selectOption('Toile d’araignée');
+  await expect(stays).toHaveValue('20');
+  await stays.fill('3');
+  await expect(stays).toHaveAttribute('aria-valuetext', '3 manches');
+  await stays.scrollIntoViewIfNeeded();
+  await accessible(ada);
+  await shot(ada, 'reste-composer');
+  await composer.getByRole('button', { name: 'Ajouter à la fiche' }).tap();
+  await expect(ada.getByRole('dialog', { name: 'Sorts de Ada' })).toContainText('3 manches');
+  await ada.getByRole('button', { name: 'Lancer Toile d’araignée' }).tap();
+  const target = await at(ada, 450, 420);
+  await ada.touchscreen.tap(target.x, target.y);
+  await ada.getByRole('group', { name: 'Viser', exact: true }).getByRole('button', { name: 'Lancer' }).tap();
+  for (const page of [ada, pc, tv]) await expect.poll(async () => (await placed(page))[0]).toMatchObject({ form: 'square', size: 4, to: { x: 450, y: 420 } });
+  await expect.poll(async () => (await spells(ada)).casts.length, { timeout: 8000 }).toBe(0);
+  await ada.waitForTimeout(600);
+  await shot(ada, 'reste-telephone');
+  await shot(tv, 'reste-ecran');
+  await expect(tv.locator('#btn-placed-spells')).toBeHidden();
+
+  // Quelqu'un qui recharge sa page retrouve le sort.
+  await tv.reload();
+  await expect.poll(async () => (await placed(tv)).length).toBe(1);
+
+  // Le MJ diminue, par un clic droit sur le sort.
+  const spot = await at(pc, 450, 420);
+  await pc.mouse.click(spot.x, spot.y, { button: 'right' });
+  const list = pc.getByRole('dialog', { name: 'Sorts sur la carte' });
+  await expect(list).toContainText('encore 3 manches');
+  await accessible(pc);
+  await list.getByRole('button', { name: 'Diminuer Toile d’araignée' }).click();
+  const less = pc.getByRole('dialog', { name: 'Diminuer : Toile d’araignée' });
+  await less.getByRole('slider', { name: 'Manches restantes' }).fill('2');
+  await less.getByRole('slider', { name: 'Taille' }).fill('2');
+  await accessible(pc);
+  await shot(pc, 'reste-diminuer');
+  await less.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(list).toContainText('encore 2 manches');
+  await shot(pc, 'reste-liste');
+  for (const page of [ada, pc, tv]) await expect.poll(async () => (await placed(page))[0]?.size).toBe(2);
+  await pc.keyboard.press('Escape');
+  await closed(pc);
+
+  // Deux manches passent : il finit sur tous les écrans.
+  await ask(pc, 'turn:roll_initiative');
+  const round = async () => { const now = room().map.turnSystem.round; while (room().map.turnSystem.round === now) await ask(pc, 'turn:next'); };
+  await round();
+  await expect.poll(() => ada.evaluate(() => tacticalMapState.spells[0]?.rounds)).toBe(1);
+  await round();
+  for (const page of [ada, pc, tv]) await expect.poll(async () => (await placed(page)).length).toBe(0);
+  for (const page of [ada, pc]) await expect(page.locator('#btn-placed-spells')).toBeHidden();
+
+  // Ada en repose un et le retire elle-même, par un appui long sur la carte.
+  await ada.evaluate(() => { const hero = getMyCharacter(); return new Promise(done => socket.emit('spell:cast', { roomId: CURRENT_ROOM, target: { slot: hero.slot }, spellId: hero.spells[0].id, to: { x: 450, y: 420 } }, done)); });
+  await expect.poll(async () => (await placed(ada)).length).toBe(1);
+  await expect(ada.locator('#btn-placed-spells')).toHaveText('Sorts : 1');
+  await ada.evaluate(({ x, y }) => { touchStart = { clientX: x, clientY: y, pointerType: 'touch' }; longPressMap(); }, await at(ada, 450, 420));
+  const mine = ada.getByRole('dialog', { name: 'Sorts sur la carte' });
+  await expect(mine.getByRole('button', { name: /Diminuer/ })).toHaveCount(0);
+  await accessible(ada);
+  await shot(ada, 'reste-retirer');
+  await mine.getByRole('button', { name: 'Retirer Toile d’araignée' }).tap();
+  await closed(ada);
+  for (const page of [ada, pc, tv]) await expect.poll(async () => (await placed(page)).length).toBe(0);
+  expect(problems).toEqual([]);
+});
+
+test('huit sorts posés : cadence réduite, peu de grains, et une image fixe quand les animations sont coupées', async ({ browser }) => {
+  const { pc, ada, problems, hero } = await tableOf(browser, { player: { viewport: { width: 1280, height: 860 }, reducedMotion: 'reduce' } });
+  const forms = [['guardians', 'spirit'], ['circle', 'fire'], ['square', 'web'], ['wall', 'force'], ['dome', 'arcane'], ['sky', 'light'], ['weapon', 'light'], ['aura', 'ice']];
+  for (const [i, [form, matter]] of forms.entries()) {
+    const { spellId } = await ask(pc, 'spell:save', { target: { slot: hero.slot }, spell: { name: form, form, matter, size: 3, duration: 1, rounds: 5 } });
+    await expect.poll(async () => (await ask(pc, 'spell:cast', { target: { slot: hero.slot }, spellId, to: { x: 150 + (i % 4) * 200, y: 200 + Math.floor(i / 4) * 300 } })).success).toBe(true);
+  }
+  for (const page of [pc, ada]) await expect.poll(async () => (await spells(page)).placed.length).toBe(8);
+  await expect.poll(async () => (await spells(pc)).casts.length, { timeout: 15000 }).toBe(0);
+  await expect.poll(async () => (await spells(ada)).casts.length, { timeout: 15000 }).toBe(0);
+  await pc.waitForTimeout(500);
+  const drawn = await pc.evaluate(() => new Promise(done => {
+    const plain = CanvasRenderingContext2D.prototype.clearRect; let count = 0;
+    CanvasRenderingContext2D.prototype.clearRect = function (...args) { if (this.canvas.classList.contains('spells')) count++; return plain.apply(this, args); };
+    setTimeout(() => { CanvasRenderingContext2D.prototype.clearRect = plain; done(count); }, 1000);
+  }));
+  expect(drawn).toBeGreaterThan(2);
+  expect(drawn).toBeLessThan(20);
+  expect((await spells(pc)).grains).toBeLessThanOrEqual(130);
+  await shot(pc, 'reste-huit');
+  // Image fixe : pas un pixel ne bouge, sauf quand le pion suivi se déplace.
+  expect(await spells(ada)).toMatchObject({ grains: 0, moving: false });
+  const picture = () => ada.locator('canvas.spells').evaluate(canvas => canvas.toDataURL());
+  const first = await picture();
+  await ada.waitForTimeout(400);
+  expect((await picture()) === first).toBe(true);
+  await shot(ada, 'reste-fige');
+  await ask(pc, 'map:move_token', { tokenId: hero.id, x: 500, y: 350 });
+  await expect.poll(async () => (await spells(ada)).placed.find(spell => spell.form === 'guardians').to).toMatchObject({ x: 500, y: 350 });
+  // La liste des pions les décrit pour un lecteur d'écran.
+  await ada.locator('#btn-token-list').click();
+  await expect(ada.locator('dialog[open]')).toContainText('Sorts sur la carte');
+  await accessible(ada);
+  await ada.keyboard.press('Escape');
+  await ask(pc, 'turn:roll_initiative');
+  await ask(pc, 'turn:end_combat');
+  for (const page of [pc, ada]) await expect.poll(async () => (await spells(page)).placed.length).toBe(0);
+  expect(problems).toEqual([]);
+});
+
+test('nouvelles briques : la grêle au téléphone, un nuage qui reste, un lien et un croissant au PC', async ({ browser }) => {
+  const { pc, ada, problems, hero } = await tableOf(browser);
+  await ask(pc, 'map:add_token', { token: { name: 'Orc', type: 'monster', x: 480, y: 420, hp: 9, maxHp: 9 } });
+  await ada.locator('#nav-tab-table').tap();
+  await ada.locator('#my-hero').getByRole('button', { name: 'Sorts' }).tap();
+  await ada.getByRole('dialog', { name: 'Sorts de Ada' }).getByRole('button', { name: 'Nouveau sort' }).tap();
+  const composer = ada.getByRole('dialog', { name: 'Nouveau sort' });
+  for (const list of await composer.locator('summary').all()) await list.tap();
+  await composer.getByRole('textbox', { name: 'Nom du sort' }).fill('Grêle');
+  for (const name of ['Pluie', 'Glace', 'Rupture']) await composer.getByRole('radio', { name, exact: true }).tap();
+  await expect(composer.getByRole('img')).toHaveAttribute('aria-label', 'Aperçu : Pluie, glace, rupture');
+  await expect(composer).toContainText('Minéral');
+  await expect(composer).toContainText('Altération');
+  await expect(composer.getByRole('slider', { name: 'Reste sur la carte' })).toBeVisible();
+  await accessible(ada);
+  await shot(ada, 'briques-composer');
+  await composer.getByRole('radio', { name: 'Lien', exact: true }).tap();
+  await expect(composer.getByRole('slider', { name: 'Reste sur la carte' })).toBeHidden();
+  await composer.getByRole('radio', { name: 'Pluie', exact: true }).tap();
+  await composer.getByRole('button', { name: 'Ajouter à la fiche' }).tap();
+  await ada.getByRole('button', { name: 'Lancer Grêle' }).tap();
+  const spot = await at(ada, 480, 420);
+  await ada.touchscreen.tap(spot.x, spot.y);
+  await ada.getByRole('group', { name: 'Viser', exact: true }).getByRole('button', { name: 'Lancer' }).tap();
+  for (const page of [ada, pc]) await expect.poll(async () => (await spells(page)).casts[0]).toMatchObject({ form: 'rain', matter: 'ice', ending: 'shatter', to: { x: 480, y: 420 } });
+  await ada.waitForTimeout(1100);
+  await shot(ada, 'briques-grele');
+
+  // Le MJ lance pour Ada : un nuage qui reste, puis un lien et un croissant visés à la souris.
+  const target = { slot: hero.slot };
+  const learn = async spell => (await ask(pc, 'spell:save', { target, spell })).spellId;
+  const cloud = await learn({ name: 'Essaim', form: 'cloud', matter: 'insects', size: 5, duration: 1, rounds: 3 });
+  await expect.poll(async () => (await ask(pc, 'spell:cast', { target, spellId: cloud, to: { x: 800, y: 300 } })).success).toBe(true);
+  for (const page of [ada, pc]) await expect.poll(async () => (await spells(page)).placed[0]?.form).toBe('cloud');
+  for (const [name, form, matter, ending] of [['Emprise', 'tether', 'tentacles', 'bind'], ['Fauche', 'crescent', 'metal', 'slash']]) {
+    const id = await learn({ name, form, matter, ending, size: 3, duration: 2 });
+    await expect.poll(() => pc.evaluate(([slot, id]) => Boolean(charactersCache.get(slot).spells?.some(spell => spell.id === id)), [hero.slot, id])).toBe(true);
+    await expect.poll(async () => (await spells(pc)).casts.length, { timeout: 9000 }).toBe(0);
+    await pc.evaluate(([slot, id]) => { mapCamera.zoom = 0.9; mapCamera.x = 40; mapCamera.y = 40; castSpell({ slot }, charactersCache.get(slot).spells.find(spell => spell.id === id)); }, [hero.slot, id]);
+    const orc = await at(pc, 480, 420);
+    await pc.mouse.move(orc.x, orc.y);
+    await settled(pc);
+    await shot(pc, `briques-viser-${form}`);
+    await pc.mouse.click(orc.x, orc.y);
+    for (const page of [ada, pc]) await expect.poll(async () => (await spells(page)).casts.at(-1)).toMatchObject({ form, matter, ending, from: { x: 300, y: 300 }, to: { x: 480, y: 420 } });
+    await pc.waitForTimeout(1300);
+    await shot(pc, `briques-${form}`);
+  }
+  expect((await spells(ada)).placed).toHaveLength(1);
+  expect(problems).toEqual([]);
+});
+
 test('en anglais, les modèles et les familles sont traduits', async ({ browser }) => {
   const { ada, problems, hero } = await tableOf(browser, { player: { viewport: { width: 1280, height: 860 }, locale: 'en-GB' } });
   await ada.locator('#btn-my-spells').click();
@@ -257,7 +428,7 @@ test('en anglais, les modèles et les familles sont traduits', async ({ browser 
   await composer.getByRole('combobox', { name: 'Start from a known spell' }).selectOption('Cure Wounds');
   await expect(composer.getByRole('textbox').first()).toHaveValue('Cure Wounds');
   await expect(composer).toContainText('Self and movement');
-  for (const name of ['Force', 'Spectre', 'Web']) await expect(composer.getByRole('radio', { name, exact: true })).toHaveCount(1);
+  for (const name of ['Force', 'Spectre', 'Web', 'Rain', 'Tether', 'Insects', 'Petrify']) await expect(composer.getByRole('radio', { name, exact: true })).toHaveCount(1);
   await accessible(ada);
   await shot(ada, 'anglais');
   expect(problems).toEqual([]);

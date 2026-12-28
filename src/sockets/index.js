@@ -51,8 +51,9 @@ function initSocketServer(httpServer, services, { isAllowedOrigin = origin => !o
     const room = services.roomManager.rooms.get(socket.data.roomId);
     if (!room) return;
     if (event === 'campaign:sync') return sync.reset(room, socket);
+    if (event === 'spell:cast' && !result?.stays) return; // un sort bref ne laisse rien sur la carte
     const readOnly = /(:get|:read|:get_all|:get_state|:get_conditions_catalogue|:list|:export)$/.test(event);
-    if (readOnly || /^(chat:|dice:|safety:|table:|group:copy$|spell:cast$|lock:(?!set|restore)|map:(measure|clear_measure|ping|drag_token)$)/.test(event)) return;
+    if (readOnly || /^(chat:|dice:|safety:|table:|group:copy$|lock:(?!set|restore)|map:(measure|clear_measure|ping|drag_token)$)/.test(event)) return;
     // Un déplacement refusé est aussi confirmé, pour annuler la position affichée par avance.
     if (result?.success === false && event !== 'map:move_token') return;
     sync.push(room, socket);

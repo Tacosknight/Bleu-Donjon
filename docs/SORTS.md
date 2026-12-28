@@ -1,10 +1,10 @@
 # Système de sorts de Bleu Donjon
 
-Fiche de référence pour une IA ou un nouveau contributeur. État : v2.14.0.
+Fiche de référence pour une IA ou un nouveau contributeur. État : v2.15.0.
 
 ## En bref
 - Bleu Donjon est une table de jeu de rôle dans le navigateur. Un **MJ** (maître du jeu) dirige, les joueurs ont chacun un pion sur la carte.
-- Un sort est une **animation** que toute la table voit : **une forme + une matière + un effet final**. 15 × 18 × 13 = 3 510 combinaisons, choix neutres compris.
+- Un sort est une **animation** que toute la table voit : **une forme + une matière + un effet final**. 20 × 25 × 19 = 9 500 combinaisons, choix neutres compris.
 - **Un sort ne change jamais les règles** : ni points de vie, ni état, ni jet, ni position. Les dégâts se décident à la table.
 - À ne pas confondre avec les 339 sorts du « Contenu 5E », qui sont des textes de règles avec leurs jets de dés, sans animation.
 
@@ -18,6 +18,7 @@ Fiche de référence pour une IA ou un nouveau contributeur. État : v2.14.0.
 | `color` | `#rrggbb`, ou `null` pour la couleur de la matière | `null` |
 | `size` | 1 à 12 cases | 3 |
 | `duration` | 1 à 10 secondes | 2 |
+| `rounds` | 0 à 20 manches sur la carte ; 0 : le sort ne fait que passer | 0 |
 | `imageUrl` | une image envoyée à la table, facultative | `null` |
 | `soundId` | un bruitage de la campagne, choisi par le MJ seul | `null` |
 
@@ -32,13 +33,25 @@ Une fiche garde 40 sorts au plus. Un sort s'exporte et s'importe dans un petit f
 - **Chaîne :** quatre cibles au plus.
 - **Le MJ** peut couper les sorts des joueurs ; il garde les siens.
 
-## Formes (15)
+## Sorts qui durent
+Avec `rounds` supérieur à 0, le sort reste posé sur la scène après son lancer, plus transparent.
+
+- **Formes possibles :** `circle`, `square`, `wall`, `dome`, `sky`, `rain`, `vortex`, `cloud`, `weapon`, `aura`, `guardians`, `self`. Les trois dernières suivent le pion. Pour les autres formes, `rounds` vaut toujours 0.
+- **Décompte :** une manche en moins à la fin de chaque manche de combat. Hors combat, rien ne passe. La fin du combat les efface tous.
+- **Retirer :** le MJ, ou le joueur dont le héros a lancé le sort. **Diminuer** (manches, taille) : le MJ seul, jamais à la hausse.
+- **Pion retiré ou parti :** le sort qui le suivait s'efface. **Limite :** huit par scène.
+- **Copie :** modifier ou supprimer le sort de la fiche ne change pas celui qui est posé.
+- **Secret :** un joueur reçoit un sort posé s'il voit un point de sa zone, ou le pion suivi. Le nom et la vraie orientation ne vont qu'à ceux qui voyaient le lanceur ; les manches restantes, au MJ et au lanceur.
+
+## Formes (20)
 **Attaque**
 - Projectile (`projectile`) : un trait vole vers la cible.
 - Volée (`volley`) : plusieurs traits courbes, l'un après l'autre.
 - Rayon (`ray`) : une ligne continue du lanceur à la cible.
 - Chaîne (`chain`) : l'énergie saute de cible en cible.
+- Lien (`tether`) : un fil souple qui ondule et pulse entre le lanceur et la cible.
 - Cône (`cone`) : un souffle qui s'élargit depuis le lanceur.
+- Croissant (`crescent`) : une lame en arc balaie devant le lanceur ; la taille donne sa portée, comme pour le cône.
 - Arme spectrale (`weapon`) : une arme apparaît et frappe ; épée, hache ou marteau selon la matière.
 
 **Zone**
@@ -47,6 +60,9 @@ Une fiche garde 40 sorts au plus. Un sort s'exporte et s'importe dans un petit f
 - Mur (`wall`) : une barrière en travers de la visée.
 - Dôme (`dome`) : une coque translucide.
 - Colonne du ciel (`sky`) : un trait tombe d'en haut sur la zone.
+- Pluie (`rain`) : des impacts successifs, répartis dans la zone.
+- Vortex (`vortex`) : trois bras en spirale tournent autour du point visé.
+- Nuage (`cloud`) : une masse irrégulière qui dérive ; elle ne change pas la vision.
 
 **Soi et déplacement**
 - Aura (`aura`) : une zone autour du lanceur.
@@ -54,7 +70,7 @@ Une fiche garde 40 sorts au plus. Un sort s'exporte et s'importe dans un petit f
 - Sur soi (`self`) : l'effet enveloppe le lanceur.
 - Téléportation (`teleport`) : deux portails, au départ et à l'arrivée. Le pion ne bouge pas tout seul.
 
-## Matières (17, plus « Aucune »)
+## Matières (24, plus « Aucune »)
 Chaque matière a ses deux couleurs, ses particules et son bruit fabriqué par le navigateur.
 
 **Éléments**
@@ -64,11 +80,19 @@ Chaque matière a ses deux couleurs, ses particules et son bruit fabriqué par l
 - Tonnerre (`thunder`) : ondes sonores cuivrées.
 - Eau (`water`) : gouttes bleues.
 - Vent (`wind`) : tourbillons pâles.
+- Brume (`mist`) : volutes pâles et diffuses.
+
+**Minéral**
 - Pierre (`stone`) : roches brunes.
+- Sable (`sand`) : grains ocres.
+- Cristal (`crystal`) : prismes verts à facettes.
+- Métal (`metal`) : lames argentées et étincelles.
 
 **Nature et corps**
 - Ronces (`brambles`) : lianes et feuilles vertes.
 - Toile (`web`) : fils d'araignée blancs.
+- Tentacules (`tentacles`) : bras sombres à ventouses.
+- Insectes (`insects`) : un essaim au vol irrégulier.
 - Poison (`poison`) : bulles vert acide.
 - Sang (`blood`) : gouttes rouge sombre.
 
@@ -79,12 +103,15 @@ Chaque matière a ses deux couleurs, ses particules et son bruit fabriqué par l
 - Ombre (`shadow`) : fumée noire et violette.
 - Esprit (`mind`) : spirales roses.
 - Spectre (`spirit`) : petits fantômes vert pâle.
+- Musique (`music`) : notes dorées sur une portée bleue qui bat la mesure.
 
-## Effets finaux (12, plus « Aucun »)
+## Effets finaux (18, plus « Aucun »)
 **Choc**
 - Explosion (`explosion`) : éclat de lumière et anneau.
 - Onde (`wave`) : anneaux successifs.
 - Rupture (`shatter`) : le cercle de runes se brise en morceaux.
+- Tranchage (`slash`) : trois entailles successives.
+- Éblouissement (`dazzle`) : une seule montée de lumière, puis un fondu.
 - Cendres (`ash`) : la cible se disperse en flocons (animation seulement).
 
 **Aide**
@@ -96,6 +123,12 @@ Chaque matière a ses deux couleurs, ses particules et son bruit fabriqué par l
 - Cible marquée (`target`) : des crochets se referment sur la cible.
 - Aspiration (`pull`) : tout tourne vers un trou noir.
 - Trace au sol (`mark`) : une marque sombre qui s'efface.
+
+**Altération** (animation seulement : aucun état n'est posé)
+- Congélation (`freeze`) : des cristaux se referment autour de la cible.
+- Pétrification (`petrify`) : un anneau de pierre se ferme, puis s'effrite. L'image du pion ne change pas.
+- Sommeil (`sleep`) : des Z montent en grandissant.
+- Corruption (`corrupt`) : des fissures sombres se propagent.
 
 **Passage**
 - Invocation (`summon`) : cercle de runes et colonne de lumière.
@@ -114,42 +147,45 @@ Noms tirés du SRD 5.2.1. Ils remplissent les réglages, tout reste modifiable.
 **Foudre et ciel**
 - Chaîne d’éclairs : Chaîne, foudre, explosion ; 2 cases, 1 s.
 - Appel de la foudre : Colonne du ciel, foudre, explosion ; 3 cases, 1 s.
-- Rayon de lune : Colonne du ciel, lumière ; 2 cases, 5 s, couleur #a9c4ff.
+- Rayon de lune : Colonne du ciel, lumière ; 2 cases, 5 s, couleur #a9c4ff ; 10 manches.
 - Colonne de flamme : Colonne du ciel, feu, explosion ; 4 cases, 2 s.
 - Vague tonnante : Carré, tonnerre, onde ; 3 cases, 1 s.
 
 **Protection et soin**
-- Bouclier : Dôme, force ; 2 cases, 2 s.
+- Bouclier : Dôme, force ; 2 cases, 2 s ; 1 manche.
 - Bénédiction : Chaîne, lumière, bénédiction ; 1 case, 1 s.
 - Soins : Cercle, lumière, soin ; 2 cases, 2 s.
 - Contresort : Rayon, arcane, rupture ; 2 cases, 1 s.
-- Globe d’invulnérabilité : Dôme, arcane ; 4 cases, 6 s.
+- Globe d’invulnérabilité : Dôme, arcane ; 4 cases, 6 s ; 10 manches.
 
 **Contrôle et présence**
-- Esprits gardiens : Gardiens, spectre ; 6 cases, 10 s.
-- Arme spirituelle : Arme spectrale, lumière ; 2 cases, 3 s.
-- Toile d’araignée : Carré, toile, entrave ; 4 cases, 4 s.
+- Esprits gardiens : Gardiens, spectre ; 6 cases, 10 s ; 20 manches.
+- Arme spirituelle : Arme spectrale, lumière ; 2 cases, 3 s ; 10 manches.
+- Toile d’araignée : Carré, toile, entrave ; 4 cases, 4 s ; 20 manches.
 - Marque du chasseur : Projectile, sang, cible marquée ; 2 cases, 3 s.
 - Foulée brumeuse : Téléportation, vent, disparition ; 2 cases, 1 s.
 
 ## Règles à respecter pour toute évolution
-- **Secret :** un lanceur caché ou une cible hors de vue ne doivent jamais se deviner. Le serveur filtre, pas le navigateur. Un trait s'arrête au dernier point vu ; un saut de chaîne se montre seulement si ses deux bouts sont vus.
+- **Secret :** un lanceur caché ou une cible hors de vue ne doivent jamais se deviner. Le serveur filtre, pas le navigateur. Un trait s'arrête au dernier point vu ; un saut de chaîne se montre seulement si ses deux bouts sont vus ; un lien sans cible visible ne montre que l'incantation, et sans lanceur visible, que la boucle sur la cible.
 - **Animations réduites :** chaque brique doit avoir une image fixe lisible.
-- **Légèreté :** six sorts et 420 particules à la fois au plus ; aucune image ni aucun son à télécharger, tout est calculé.
+- **Flashs :** une montée de lumière au plus par effet, jamais de clignotement.
+- **Légèreté :** six sorts et 420 particules à la fois au plus ; huit sorts posés, 120 particules et environ 15 images par seconde ; aucune image ni aucun son à télécharger, tout est calculé.
 - **Compatibilité :** les clés entre parenthèses sont enregistrées dans les parties : ne pas les renommer. Une valeur inconnue reprend celle par défaut.
 - **Noms :** contenu du SRD seulement, pour des raisons de licence.
 
 ## Pas encore possible
-- Un sort qui reste plusieurs minutes sur la carte.
+- Déplacer un sort déjà posé, ou suivre la concentration du lanceur.
+- Appliquer des dégâts ou un ralentissement dans la zone : les zones de danger du MJ le font.
 - Changer l'image d'un pion (métamorphose).
 
 ## Où c'est dans le code
 | Fichier | Rôle |
 | :--- | :--- |
 | `public/js/shared/spell-parts.js` | Listes, limites et modèles : la source de vérité |
-| `public/js/features/spell-fx.js`, `spell-shapes.js` | Dessin et animation |
+| `public/js/features/spell-fx.js`, `spell-shapes.js`, `spell-bricks.js` | Dessin et animation |
 | `public/js/features/spell-ui.js` | Compositeur, visée, liste des sorts |
 | `public/js/features/sound-ui.js` | Bruits des matières et des effets finaux |
-| `src/rules/spells.js` | Ce que chacun a le droit de voir |
+| `src/rules/spells.js` | Ce que chacun a le droit de voir d'un lancer |
+| `src/rules/lastingSpells.js` | Sorts posés : lecture, décompte, retrait, ce que chacun en sait |
 | `src/state/spells.js`, `src/sockets/spell.handler.js` | Enregistrement et lancer |
-| `test/spells.test.js`, `test/e2e/spells.spec.js` | Tests |
+| `test/spells.test.js`, `test/lasting-spells.test.js`, `test/e2e/spells.spec.js` | Tests |

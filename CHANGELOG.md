@@ -4,6 +4,25 @@ Toutes les modifications notables apportées à Bleu Donjon sont consignées dan
 
 ---
 
+## [v2.15.0] - 2026-12-28
+
+### Ajouté
+- Cinq formes de sort : Pluie, Vortex, Croissant, Lien, Nuage.
+- Sept matières : Tentacules, Insectes, Cristal, Sable, Brume, Musique, Métal. Six effets finaux : Congélation, Pétrification, Sommeil, Éblouissement, Corruption, Tranchage. Soit 9 500 combinaisons.
+- Sorts qui durent : le réglage « Reste sur la carte » laisse un sort en place de 1 à 20 manches. Douze formes le permettent ; Aura, Gardiens et Sur soi suivent le pion.
+- « Sorts sur la carte » : le MJ et le joueur qui a lancé le sort peuvent le retirer. Le MJ peut aussi diminuer les manches restantes et la taille.
+- La fin d'une manche en retire une ; la fin du combat efface tous les sorts posés.
+- Annuler (MJ) rend un sort posé, retiré ou diminué.
+
+### Modifié
+- Compositeur : deux familles de plus, « Minéral » et « Altération ».
+- Six modèles restent sur la carte : Bouclier, Rayon de lune, Arme spirituelle, Globe d'invulnérabilité, Esprits gardiens et Toile d'araignée.
+
+### Compatibilité
+- Rien à migrer : les sorts déjà composés restent brefs, avec la même image.
+
+---
+
 ## [v2.14.0] - 2026-12-28
 
 ### Ajouté

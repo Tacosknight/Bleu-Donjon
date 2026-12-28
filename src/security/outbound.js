@@ -1,5 +1,5 @@
 'use strict';
-const { projectMap, visible } = require('./projections');
+const { projectMap, visible, spellSeen } = require('./projections');
 const { castFor } = require('../rules/spells');
 const { heroesOf } = require('../rules/party');
 const { heroSheetFor, discreetSheet } = require('../state/sheets');
@@ -7,7 +7,7 @@ const { isDiscreet, isPrivate, isPrivateEntry, maskSecrets } = require('./discre
 const pick = (o, keys) => Object.fromEntries(keys.filter(k => o && Object.hasOwn(o, k)).map(k => [k, structuredClone(o[k])]));
 const CHARACTER = ['id','slot','name','title','created','raceId','race','raceIcon','classId','class','classIcon','hp','maxHp','energy','maxEnergy','attributes','stats','color','inventory','portraitUrl','imageUrl','movementSpeed','speed','perception'];
 const CLUE = ['id','type','title','content','author','authorRole','color','x','y','image','status','isSealed','sealedBy','unsealedBy','unsealedAt','deductions','createdAt','updatedAt'];
-const SCREEN_EVENTS = new Set(['campaign:authoritative', 'map:token_dragged', 'map:ping', 'map:measured', 'scene:switched', 'room:restored', 'campaign:settings_updated', 'screen:framed', 'sound:effect', 'sound:hush', 'table:moment', 'dice:result', 'spell:cast', 'table:spin']);
+const SCREEN_EVENTS = new Set(['campaign:authoritative', 'map:token_dragged', 'map:ping', 'map:measured', 'scene:switched', 'room:restored', 'campaign:settings_updated', 'screen:framed', 'sound:effect', 'sound:hush', 'table:moment', 'dice:result', 'spell:ended', 'spell:cast', 'table:spin']);
 function safeClue(c) {
   if (!c || c.hidden) return null;
   const out = pick(c, CLUE);
@@ -41,6 +41,11 @@ function project(value, socket, roomManager, event = '') {
     if (viewer.role === 'mj') return { ...cast, ...heard };
     const { tokens } = projectMap(room, viewer), shown = castFor(cast, { seesCaster: tokens.some(token => token.id === cast.tokenId), sees: point => visible(room, viewer, point) });
     return shown && { ...shown, ...heard };
+  }
+  // La fin d'un sort posé ne s'apprend que si on le voyait.
+  if (event === 'spell:ended') {
+    const seen = viewer.role === 'mj' || spellSeen(room, viewer, value.spell);
+    return seen && !seen.unseen ? { id: value.spell.id } : null;
   }
   if (viewer.role === 'mj') {
     const all = stripPrivate(value, true);

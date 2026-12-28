@@ -41,9 +41,10 @@ const spellMethods = {
     const others = spell.form === 'chain' && more !== undefined ? more : [];
     if (!Array.isArray(others) || others.length >= Parts.MAX_TARGETS) throw new Error('Une chaîne touche quatre cibles au plus.');
     if (aimed && [to, ...others].some(outside)) throw new Error('Visez un point de la carte.');
-    const { id, soundId, name, ...look } = spell;
+    const { id, soundId, name, rounds, ...look } = spell, secret = Boolean(npc && !actor.sheetShared);
     // Un PNJ dont la fiche est cachée ne donne pas le nom de son sort.
-    return { cast: { id: randomUUID(), seed: randomInt(0, 2 ** 32), ...look, name: !npc || actor.sheetShared ? name : null, tokenId: token.id, from, to: aimed ? whole(to) : from, ...(spell.form === 'chain' && { more: others.map(whole) }) }, soundId };
+    return { cast: { id: randomUUID(), seed: randomInt(0, 2 ** 32), ...look, name: secret ? null : name, ...(rounds > 0 && { stays: true }), tokenId: token.id, from, to: aimed ? whole(to) : from, ...(spell.form === 'chain' && { more: others.map(whole) }) }, soundId,
+      lasting: rounds > 0 ? { spell: { ...look, name, rounds }, by: npc ? { npcId: actor.id } : { slot: actor.slot }, secret } : null };
   }
 };
 module.exports = { spellMethods };

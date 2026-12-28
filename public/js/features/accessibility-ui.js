@@ -97,6 +97,12 @@
       })] : [])
     ]) : el('p', tr('Aucun pion visible.'), 'hint'));
 
+    const spells = (tacticalMapState.spells || []).filter(spell => !spell.unseen).map(spell => ({ ...spell, name: spell.name || tr('Un sort') }));
+    if (spells.length) d.body.append(el('h3', tr('Sorts sur la carte')), rows(spells, spell => {
+      const token = SpellParts.needsAim(spell.form) ? null : (tacticalMapState.tokens || []).find(item => item.id === spell.tokenId);
+      return [SpellParts.describe(spell), SpellParts.needsAim(spell.form) ? place(spell) : token && place(token)].filter(Boolean).join(', ');
+    }, () => []));
+
     const props = tacticalMapState.props || [];
     if (props.length) {
       d.body.append(el('h3', tr('Objets')), rows(props, prop => [place(prop), tr.given(prop.stateLabel)].filter(Boolean).join(', '),

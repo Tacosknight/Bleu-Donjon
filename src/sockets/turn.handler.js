@@ -8,7 +8,10 @@ function registerTurnHandlers(io, socket, { roomManager }) {
 
   function announce(roomId, result, { sender = 'Maître du Jeu', text } = {}) {
     if (!result) return;
-    const { currentTurn, round, turnOrder, isNewRound } = result;
+    const { currentTurn, round, turnOrder, isNewRound, endedSpells = [] } = result;
+    // Chacun n'apprend que la fin des sorts qu'il voit : la réponse à la commande n'en dit rien.
+    delete result.endedSpells;
+    for (const spell of endedSpells) io.to(roomId).emit('spell:ended', { spell });
     io.to(roomId).emit('turn:changed', { roomId, currentTurn, round, turnOrder, isNewRound });
     if (text) say(roomId, sender, text);
     else if (currentTurn && isNewRound) {
@@ -52,6 +55,7 @@ function registerTurnHandlers(io, socket, { roomManager }) {
     const result = roomManager.editInitiative(roomId, id, { roll, move, remove });
     // Un simple réglage de l'ordre ne redonne pas le tour : pas de nouvelle annonce.
     if (result.currentTurn?.timestamp !== before) announce(roomId, result);
+    delete result.endedSpells;
     return result;
   });
   on('turn:end_combat', roomId => {

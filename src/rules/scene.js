@@ -5,6 +5,7 @@ const { rescale } = require('../../public/js/shared/fog-mask');
 const { normalizeFog } = require('./fog');
 const { normalizeTriggers } = require('./triggers');
 const { readImages } = require('./sceneImages');
+const { readLasting } = require('./lastingSpells');
 const { isLevel, readLock } = require('./locks');
 
 const DEFAULT_BACKGROUND = Object.freeze({ x: 0, y: 0, scale: 1 }); // pixels du monde par pixel d'image
@@ -76,6 +77,7 @@ function normalizeScene(scene) {
   scene.start = isStart(scene.start) ? { x: scene.start.x, y: scene.start.y, zoom: scene.start.zoom } : null;
   scene.showWalls = scene.showWalls !== false;
   scene.images = readImages(scene.images);
+  scene.spells = readLasting(scene.spells);
   for (const wall of scene.walls || []) if (wall.lockLevel !== undefined && !isLevel(wall.lockLevel)) delete wall.lockLevel;
   for (const prop of scene.props || []) if (prop.lock !== undefined) prop.lock = readLock(prop.lock);
   scene.ambience = readMood('ambience', scene.ambience);
@@ -92,7 +94,7 @@ function moveWithBackground(scene, from, to, portals = []) {
   const x = value => Math.round((value - from.x) * k + to.x);
   const y = value => Math.round((value - from.y) * k + to.y);
   const move = item => { if (Number.isFinite(item?.x) && Number.isFinite(item?.y)) { item.x = x(item.x); item.y = y(item.y); } };
-  for (const key of ['tokens', 'lights', 'traps', 'teleporters', 'props', 'notes', 'images']) (scene[key] || []).forEach(move);
+  for (const key of ['tokens', 'lights', 'traps', 'teleporters', 'props', 'notes', 'images', 'spells']) (scene[key] || []).forEach(move);
   for (const image of scene.images || []) for (const side of ['w', 'h']) image[side] = Math.max(10, Math.round(image[side] * k));
   for (const wall of scene.walls || []) Object.assign(wall, { x1: x(wall.x1), y1: y(wall.y1), x2: x(wall.x2), y2: y(wall.y2) });
   for (const zone of scene.zones || []) {

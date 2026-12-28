@@ -148,8 +148,10 @@ window.SpellFx = (() => {
     }
   });
 
-  // Les formes, matières et effets de spell-shapes.js se dessinent avec les mêmes outils.
-  const MORE = window.SpellShapes({ TAU, CELL, clamp, ease, rgba, sequence, kept, halo, image, turned, strand, sigil, grain, sow });
+  // Les formes, matières et effets de spell-shapes.js et spell-bricks.js se dessinent avec les mêmes outils.
+  const TOOLS = { TAU, CELL, clamp, ease, rgba, sequence, kept, halo, image, turned, strand, sigil, grain, sow };
+  const MORE = window.SpellShapes(TOOLS), LAST = window.SpellBricks(TOOLS);
+  for (const [key, part] of Object.entries(LAST)) if (typeof part === 'object') MORE[key] = { ...part, ...MORE[key] };
   Object.assign(STUFF, MORE.stuff);
   Object.assign(PAINT, MORE.paint);
 
@@ -157,19 +159,21 @@ window.SpellFx = (() => {
   const DEPLOY = { ray: 0.14, cone: 0.35, wall: 0.4, circle: 0.35, aura: 0.35, self: 0.35, teleport: 0.4 };
   function prepare(cast) {
     const { from, to } = cast, colors = SpellParts.colorsOf(cast), radius = cast.size * CELL / 2;
-    const effect = { ...cast, colors, radius, stuff: STUFF[cast.matter], random: sequence(cast.seed), grains: [], owed: 0, marks: null };
+    const effect = { ...cast, colors, radius, stuff: STUFF[cast.matter], random: sequence(cast.seed), inlay: LAST.inlay, grains: [], motifs: 0, owed: 0, marks: null };
     const distance = from && to ? Math.hypot(to.x - from.x, to.y - from.y) : 0;
     effect.distance = distance;
     effect.angle = distance > 1 ? Math.atan2(to.y - from.y, to.x - from.x) : cast.angle ?? -Math.PI / 2;
     effect.gather = from ? 0.45 : 0;
     // La cible est hors de vue : on ne voit que le lanceur qui incante.
     if (!to) { effect.gather = 1; effect.deploy = effect.hold = 0; effect.end = 0.3; return effect; }
-    effect.at = cast.form === 'cone' ? { x: (from || to).x + Math.cos(effect.angle) * cast.size * CELL * (from ? 0.65 : 0), y: (from || to).y + Math.sin(effect.angle) * cast.size * CELL * (from ? 0.65 : 0) } : to;
+    effect.at = cast.form === 'cone' ? { x: (from || to).x + Math.cos(effect.angle) * cast.size * CELL * (from ? 0.65 : 0), y: (from || to).y + Math.sin(effect.angle) * cast.size * CELL * (from ? 0.65 : 0) } : LAST.landing[cast.form]?.(effect) || to;
     effect.deploy = cast.form === 'projectile' ? (from ? clamp(distance / 900, 0.25, 0.95) : 0) : MORE.deploy[cast.form]?.(effect, distance) ?? DEPLOY[cast.form];
     const thrown = cast.form === 'projectile' || cast.form === 'volley'; // arrivé, il n'en reste que l'effet final
     effect.hold = thrown ? 0 : cast.duration;
     effect.end = cast.ending === 'none' ? 0.5 : cast.ending === 'mark' ? Math.max(4, cast.duration) : Math.max(MORE.lasting[cast.ending] || 1.1, thrown ? cast.duration : 0);
-    effect.reach = thrown || ['ray', 'weapon', 'chain'].includes(cast.form) ? Math.max(35, radius) : cast.form === 'wall' ? radius * 0.7 : radius;
+    // Il va rester posé : l'image du lancer s'efface pendant que l'autre apparaît, sans effet final.
+    if (cast.stays) { effect.hold = 0; effect.end = 0.4; effect.ending = 'none'; }
+    effect.reach = thrown || ['ray', 'weapon', 'chain'].includes(cast.form) ? Math.max(35, radius) : cast.form === 'wall' ? radius * 0.7 : LAST.spans[cast.form]?.(effect) || radius;
     return effect;
   }
   const lasts = effect => effect.gather + effect.deploy + effect.hold + effect.end;
@@ -199,7 +203,7 @@ window.SpellFx = (() => {
     ctx.globalAlpha = clamp(alpha);
     ctx.lineCap = ctx.lineJoin = 'round';
     const line = (color, thick, path) => { ctx.strokeStyle = color; ctx.lineWidth = thick; ctx.beginPath(); path(); ctx.stroke(); };
-    if (MORE.strands[style]) MORE.strands[style](ctx, line, { body, core, length, width, clock });
+    if (MORE.strands[style]) MORE.strands[style](ctx, line, { body, core, length, width, clock, alpha, seed: effect.seed, picture: variant => grain(effect.matter, effect.colors, variant % 8) });
     else if (style === 'bolt') {
       // Un éclair se retrace plusieurs fois par seconde.
       const random = sequence(effect.seed + Math.floor(clock * 14)), steps = Math.max(3, Math.round(length / 28)), points = [];
@@ -233,7 +237,8 @@ window.SpellFx = (() => {
   /** Ajoute un grain. `x, y` : départ ; `dx, dy` : élan en plus de celui de la matière. */
   function sow(effect, x, y, dx = 0, dy = 0, scale = 1) {
     const { stuff, random } = effect, a = random() * TAU, push = stuff.spread * random();
-    effect.grains.push({ x, y, vx: Math.cos(a) * push + dx, vy: Math.sin(a) * push + dy, age: 0, life: stuff.life * (0.6 + random() * 0.7), size: (7 + random() * 8) * scale, angle: stuff.shape === 'flame' || stuff.shape === 'drop' ? (random() - 0.5) * 0.5 : random() * TAU, spin: (random() - 0.5) * 3, variant: stuff.shape === 'rune' ? Math.floor(random() * GLYPHS.length) : 0 });
+    effect.grains.push({ x, y, vx: Math.cos(a) * push + dx, vy: Math.sin(a) * push + dy, age: 0, life: stuff.life * (0.6 + random() * 0.7), size: (7 + random() * 8) * scale, angle: stuff.shape === 'flame' || stuff.shape === 'drop' ? (random() - 0.5) * 0.5 : random() * TAU, spin: (random() - 0.5) * 3, variant: stuff.shape === 'rune' ? Math.floor(random() * GLYPHS.length) : stuff.variants ? Math.floor(random() * stuff.variants) : 0 });
+    if (stuff.upright) Object.assign(effect.grains.at(-1), { angle: 0, spin: 0 });
   }
   const inside = (effect, radius) => { const a = effect.random() * TAU, d = Math.sqrt(effect.random()) * radius; return [Math.cos(a) * d, Math.sin(a) * d]; };
   /** Grains semés pendant ce pas, selon la forme. */
@@ -257,7 +262,7 @@ window.SpellFx = (() => {
     for (let i = 0; i < count; i++) { const a = effect.random() * TAU, push = speed * (0.35 + effect.random() * 0.8); sow(effect, x, y, Math.cos(a) * push, Math.sin(a) * push, scale); }
   }
   function drawGrains(ctx, effect, seconds) {
-    const { stuff, colors, matter } = effect;
+    const { stuff, colors, matter } = effect, puffs = stuff.shape === 'smoke' || stuff.puffs, beat = stuff.pulse ? LAST.beat(effect.clock || 0) : 1;
     if (stuff.glow) ctx.globalCompositeOperation = 'lighter';
     effect.grains = effect.grains.filter(item => {
       item.age += seconds;
@@ -265,11 +270,12 @@ window.SpellFx = (() => {
       if (k >= 1) return false;
       const slow = Math.max(0, 1 - 1.8 * seconds);
       item.vx *= slow; item.vy *= slow;
+      if (stuff.wander) { item.vx += (effect.random() - 0.5) * stuff.wander * seconds * 4; item.vy += (effect.random() - 0.5) * stuff.wander * seconds * 4; item.angle = Math.atan2(item.vy, item.vx) + Math.PI / 2; }
       item.vy += stuff.lift * seconds * 2.2;
       item.x += item.vx * seconds; item.y += item.vy * seconds;
       item.angle += (stuff.shape === 'flame' || stuff.shape === 'drop' ? 0 : item.spin) * seconds;
-      const size = item.size * (stuff.shape === 'smoke' ? 1.4 + k * 1.6 : 1 - k * 0.45), alpha = k < 0.15 ? k / 0.15 : 1 - (k - 0.15) / 0.85;
-      turned(ctx, grain(matter, colors, item.variant), item.x, item.y, size, item.angle, alpha * (stuff.shape === 'smoke' ? 0.8 : 1));
+      const size = item.size * beat * (puffs ? 1.4 + k * 1.6 : 1 - k * 0.45), alpha = k < 0.15 ? k / 0.15 : 1 - (k - 0.15) / 0.85;
+      turned(ctx, grain(matter, colors, item.variant), item.x, item.y, size, item.angle, alpha * (puffs ? 0.8 : 1));
       return true;
     });
     ctx.globalCompositeOperation = 'source-over';
@@ -306,7 +312,7 @@ window.SpellFx = (() => {
       ctx.strokeStyle = colors[1];
       for (let i = 0; i < 3; i++) { const at = (clock * 0.9 + i / 3) % 1; ctx.globalAlpha = clamp(alpha * (1 - at) * 0.9); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, reach * at, -half, half); ctx.stroke(); }
       ctx.restore();
-      if (['bolt', 'vine', 'rocks', 'shards'].includes(effect.stuff.strand)) for (const turn of [-0.3, 0, 0.3]) strand(ctx, { ...effect, seed: seed + Math.round(turn * 10) + 7 }, start, { x: start.x + Math.cos(angle + turn) * reach * 0.95, y: start.y + Math.sin(angle + turn) * reach * 0.95 }, 9, clock, alpha);
+      if (['bolt', 'vine', 'rocks', 'shards', 'tentacle', 'prisms', 'blades', 'staff'].includes(effect.stuff.strand)) for (const turn of [-0.3, 0, 0.3]) strand(ctx, { ...effect, seed: seed + Math.round(turn * 10) + 7 }, start, { x: start.x + Math.cos(angle + turn) * reach * 0.95, y: start.y + Math.sin(angle + turn) * reach * 0.95 }, 9, clock, alpha);
     } else if (form === 'teleport') {
       for (const [place, share] of [[from, 1 - k * 0.35], [to, grow]]) if (place) {
         image(ctx, glow, place.x, place.y, radius * 1.4 * share, alpha * 0.8);
@@ -331,6 +337,7 @@ window.SpellFx = (() => {
       ctx.globalAlpha = 1;
       turned(ctx, sigil(seed, colors), to.x, to.y, r, spin, alpha);
       if (effect.stuff.strand === 'web' && form !== 'self') MORE.cobweb(ctx, effect, to.x, to.y, r, alpha);
+      if (form !== 'self') LAST.inlay(ctx, effect, to.x, to.y, r, clock, alpha);
       if (form === 'self') { ctx.globalCompositeOperation = 'lighter'; image(ctx, halo(colors[1]), to.x, to.y - radius * 0.3, radius * (0.8 + Math.sin(clock * 6) * 0.06), alpha * 0.55); ctx.globalCompositeOperation = 'source-over'; }
       if (['bolt', 'vine'].includes(effect.stuff.strand) && form !== 'self') for (let i = 0; i < 3; i++) { const a = i * TAU / 3 + seed % 7; strand(ctx, { ...effect, seed: seed + i }, { x: to.x + Math.cos(a) * r, y: to.y + Math.sin(a) * r }, { x: to.x + Math.cos(a + 2.1) * r, y: to.y + Math.sin(a + 2.1) * r }, 10, clock, alpha * 0.9); }
     }
@@ -393,14 +400,17 @@ window.SpellFx = (() => {
   }
 
   const DENSE = 420; // grains au plus, tous sorts confondus
+  // Sorts posés pour plusieurs manches : plus transparents, moins de grains, moins d'images par seconde.
+  const PALE = 0.62, SPARSE = 120, PACE = 66; // ms entre deux images quand rien d'autre ne bouge
   /**
    * Scène de sorts posée sur un canevas. `view()` rend { x, y, zoom } : où se trouve la carte dans ce canevas.
    * `over(ctx, sort, secondes)` dessine par-dessus, dans le repère de la carte.
-   * `follow(sort)` rend la place actuelle du lanceur, ou null s'il n'est plus visible : les Gardiens le suivent.
+   * `follow(sort)` rend la place actuelle du lanceur, ou null s'il n'est plus visible : les Gardiens et les sorts posés sur un pion le suivent.
    */
   function stage(canvas, view, { over, follow } = {}) {
     const ctx = canvas.getContext('2d');
-    let effects = [], loop = 0, before = 0, density = 1, frames = 0, late = 0;
+    let effects = [], placed = [], timer = 0, loop = 0, before = 0, density = 1, frames = 0, late = 0;
+    const ended = new Set(); // terminés ici : un état encore en route ne doit pas les ramener
     function paint(now, seconds) {
       const ratio = Math.min(window.devicePixelRatio || 1, 1.5) * (density < 0.5 ? 0.7 : 1), width = Math.round(canvas.clientWidth * ratio), height = Math.round(canvas.clientHeight * ratio);
       if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
@@ -409,9 +419,11 @@ window.SpellFx = (() => {
       ctx.clearRect(0, 0, width, height);
       ctx.setTransform(ratio * zoom, 0, 0, ratio * zoom, ratio * x, ratio * y);
       const still = !window.motionAllowed();
+      placed = placed.filter(item => drawPlaced(item, now, seconds, still));
+      canvas.dataset.placed = placed.length;
       effects = effects.filter(effect => {
         // L'image peut être plus ancienne que le départ : jamais de temps négatif.
-        const t = Math.max(0, now - effect.start) / 1000, total = still ? Math.max(2, effect.duration) : lasts(effect);
+        const t = Math.max(0, now - effect.start) / 1000, total = still ? (effect.stays && effect.to ? 0 : Math.max(2, effect.duration)) : lasts(effect);
         if (t >= total) return false;
         if (effect.form === 'guardians' && follow) {
           const place = follow(effect);
@@ -426,8 +438,30 @@ window.SpellFx = (() => {
       });
       canvas.dataset.casts = effects.length;
     }
+    /** Un sort posé. Rend false quand il a fini de s'effacer. */
+    function drawPlaced(item, now, seconds, still) {
+      const { effect } = item, t = Math.max(0, now - item.born) / 1000, leaving = item.gone ? 1 - (now - item.gone) / 250 : 1;
+      if (leaving <= 0 || (still && item.gone)) return false;
+      if (now < item.born && !still) return true; // son lancer se joue encore
+      if (!SpellParts.needsAim(effect.form)) {
+        const place = follow?.(effect);
+        if (!place) { effect.grains = []; return true; } // pion hors de vue : il reviendra avec lui
+        effect.to = effect.at = { x: place.x, y: place.y };
+      }
+      const clock = still ? 0 : t;
+      effect.calm = true;
+      effect.clock = clock;
+      // L'arme se tient près de sa cible, entre deux coups : frapper pendant des manches fatiguerait l'œil.
+      body(ctx, effect, 1, PALE * leaving * (still ? 1 : clamp(t / 0.4)), effect.form === 'weapon' ? effect.gather + 1.42 : clock);
+      if (!still) {
+        if (!item.gone && placed.reduce((sum, { effect: { grains, motifs } }) => sum + grains.length + motifs, 0) < SPARSE * density) spawn(effect, 'hold', 1, seconds, density * 0.35);
+        drawGrains(ctx, effect, seconds);
+      }
+      ctx.globalAlpha = 1;
+      return true;
+    }
     function play(effect, t, seconds) {
-      const { gather, deploy, hold, end } = effect, room = effects.reduce((sum, item) => sum + item.grains.length, 0) < DENSE * density;
+      const { gather, deploy, hold, end } = effect, room = effects.reduce((sum, item) => sum + item.grains.length + item.motifs, 0) < DENSE * density;
       let phase = 'gather', k = gather ? t / gather : 1;
       if (t >= gather) { phase = 'deploy'; k = deploy ? (t - gather) / deploy : 1; }
       if (t >= gather + deploy) { phase = 'hold'; k = hold ? (t - gather - deploy) / hold : 1; }
@@ -464,20 +498,28 @@ window.SpellFx = (() => {
     }
     function tick(now) {
       loop = 0;
+      clearTimeout(timer);
+      const calm = !effects.length;
       const since = before ? now - before : 16;
       before = now;
-      if (since < 1000 && window.motionAllowed()) {
+      if (!calm && since < 1000 && window.motionAllowed()) {
         frames++;
         if (since > 40) late++;
         // Appareil à la peine : moins de grains plutôt qu'une carte saccadée.
         if (frames >= 30) { if (late > 10 && density > 0.3) density *= 0.65; frames = late = 0; }
       }
-      paint(now, Math.min(since, 60) / 1000);
-      if (!effects.length) { before = 0; return; }
-      if (window.motionAllowed()) loop = requestAnimationFrame(tick);
+      paint(now, Math.min(since, calm ? 100 : 60) / 1000);
+      const moving = window.motionAllowed();
+      if (!effects.length) {
+        // Rien que des sorts posés : cadence réduite. Immobiles, ils attendent que la carte bouge.
+        if (placed.length && moving) timer = setTimeout(() => { if (!loop) loop = requestAnimationFrame(tick); }, canvas.clientWidth ? PACE : 500);
+        else before = 0;
+        return;
+      }
+      if (moving) loop = requestAnimationFrame(tick);
       else setTimeout(() => { if (!loop && effects.length) loop = requestAnimationFrame(tick); }, 200);
     }
-    const wake = () => { if (!loop && effects.length) loop = requestAnimationFrame(tick); };
+    const wake = () => { if (!loop && (effects.length || placed.length)) loop = requestAnimationFrame(tick); };
     return {
       cast(spell) {
         const effect = prepare(spell);
@@ -487,10 +529,46 @@ window.SpellFx = (() => {
         wake();
         return effect;
       },
-      clear() { effects = []; wake(); paint(performance.now(), 0); },
+      /** Sorts posés à montrer, tels que l'état de la carte les donne : { id, x, y, angle… }. */
+      keep(spells) {
+        const now = performance.now(), known = new Map(placed.map(item => [item.effect.id, item]));
+        for (const id of ended) if (!spells.some(spell => spell.id === id)) ended.delete(id);
+        for (const spell of spells) {
+          if (ended.has(spell.id)) continue;
+          const item = known.get(spell.id), sign = JSON.stringify([spell.size, spell.x, spell.y, spell.angle, spell.imageUrl]);
+          known.delete(spell.id);
+          if (item && item.sign === sign && !item.gone) continue;
+          const effect = prepare({ ...spell, from: null, to: { x: spell.x || 0, y: spell.y || 0 }, duration: 1 }), cast = effects.find(one => one.id === spell.id);
+          if (spell.imageUrl) { const picture = new Image(); picture.onload = () => { effect.picture = picture; wake(); }; picture.src = spell.imageUrl; }
+          // Encore en train d'être lancé : il prend la suite.
+          const next = { effect, sign, spell, born: item?.born ?? (cast ? cast.start + (cast.gather + cast.deploy) * 1000 : now) };
+          if (item) placed[placed.indexOf(item)] = next; else placed.push(next);
+        }
+        for (const item of known.values()) item.gone ||= now;
+        wake();
+      },
+      /** Le sort posé `id` se termine : son effet final se joue là où il est. */
+      finish(id) {
+        const item = placed.find(({ effect }) => effect.id === id);
+        if (!item || item.gone) return;
+        placed = placed.filter(other => other !== item);
+        ended.add(id);
+        if (window.motionAllowed()) {
+          const effect = prepare({ ...item.spell, from: null, to: item.effect.to, duration: 1 });
+          effect.picture = item.effect.picture;
+          effect.start = performance.now() - (effect.gather + effect.deploy + effect.hold) * 1000;
+          effects = [...effects.slice(-5), effect];
+        }
+        if (loop || effects.length) wake(); else paint(performance.now(), 0);
+      },
+      clear() { placed = []; effects = []; wake(); paint(performance.now(), 0); },
       /** Immobiles, ils suivent quand même la carte qu'on déplace. */
-      redraw() { if (effects.length && !window.motionAllowed()) paint(performance.now(), 0); },
-      status: () => ({ casts: effects.map(({ id, form, matter, ending, from, to, more, name }) => ({ id, form, matter, ending, from, to, ...(more && { more }), name })), grains: effects.reduce((sum, item) => sum + item.grains.length, 0), moving: Boolean(loop) && window.motionAllowed(), density })
+      redraw() {
+        if (!window.motionAllowed()) { if (effects.length || placed.length) paint(performance.now(), 0); }
+        // Entre deux images à cadence réduite, la carte a bougé : les sorts posés la suivent sans retard.
+        else if (!effects.length && placed.length && !loop) tick(performance.now());
+      },
+      status: () => ({ casts: effects.map(({ id, form, matter, ending, from, to, more, name }) => ({ id, form, matter, ending, from, to, ...(more && { more }), name })), placed: placed.filter(item => !item.gone).map(({ effect: { id, form, size, to } }) => ({ id, form, size, to })), grains: [...effects, ...placed.map(item => item.effect)].reduce((sum, item) => sum + item.grains.length + item.motifs, 0), moving: Boolean(loop) && window.motionAllowed(), density })
     };
   }
   return { stage, lasts: spell => lasts(prepare(spell)), beforeEnd: spell => { const { gather, deploy, hold } = prepare(spell); return gather + deploy + hold; } };

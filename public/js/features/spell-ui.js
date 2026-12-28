@@ -3,7 +3,7 @@
 // Sorts d'une fiche : on les compose, on vise, toute la table les voit. Un sort ne change jamais la partie.
 (() => {
   const { el, button, field, selectField, dialog, ask, run } = window.VttUI;
-  const FORM_ICONS = { circle: 'circle', projectile: 'dart', ray: 'beam', cone: 'cone', wall: 'wall', aura: 'sphere', self: 'person', teleport: 'portal', volley: 'volley', dome: 'shield', sky: 'sun', weapon: 'swords', square: 'rect', guardians: 'ghost', chain: 'chain' };
+  const FORM_ICONS = { circle: 'circle', projectile: 'dart', ray: 'beam', cone: 'cone', wall: 'wall', aura: 'sphere', self: 'person', teleport: 'portal', volley: 'volley', dome: 'shield', sky: 'sun', weapon: 'swords', square: 'rect', guardians: 'ghost', chain: 'chain', rain: 'rain', vortex: 'vortex', crescent: 'crescent', tether: 'tether', cloud: 'cloud' };
   const actorOf = target => (target.npcId ? window.sheetState().npcs.find(npc => npc.id === target.npcId) : charactersCache.get(Number(target.slot))) || null;
   const ratioOf = () => Math.min(window.devicePixelRatio || 1, 2);
 
@@ -39,9 +39,87 @@
     const now = `${CURRENT_ROOM}|${tacticalMapState.activeSceneId}`;
     if (place !== null && place !== now) { scene.clear(); if (aim) setMapTool('select'); }
     place = now;
+    syncPlaced();
     if (aim && (!spellOf(aim.target, aim.spell.id) || !casterOf(aim))) { setMapTool('select'); notify(tr('Le lancer est annulé : le sort ou le pion n’est plus là.')); }
     requestAim();
   };
+  // --- Sorts posés pour plusieurs manches ----------------------------------------------------------
+  const placeOf = spell => (SpellParts.needsAim(spell.form) ? spell : (tacticalMapState.tokens || []).find(token => token.id === spell.tokenId && isTokenVisibleToCurrentClient(token)));
+  const placedSpells = () => tacticalMapState.spells || [];
+  const nameOf = spell => spell.name || SpellParts.describe(spell);
+  const roundsText = n => tr`${n} manche${n > 1 ? 's' : ''}`;
+  /** Ceux que l'on peut retirer : tous pour le MJ, les siens pour un joueur. */
+  const mastered = () => placedSpells().filter(spell => CURRENT_ROLE === 'mj' || spell.mine);
+  const placedButton = document.getElementById('btn-placed-spells');
+  placedButton.addEventListener('click', () => window.openPlacedSpells());
+  function syncPlaced() {
+    scene.keep(placedSpells().filter(spell => !spell.unseen));
+    const count = mastered().length;
+    placedButton.classList.toggle('hidden', !count);
+    placedButton.textContent = tr`Sorts : ${count}`;
+    window.dispatchEvent(new Event('placed-spells'));
+  }
+  socket.on('spell:ended', ({ id }) => {
+    const spell = placedSpells().find(item => item.id === id);
+    scene.finish(id);
+    if (!spell) return;
+    window.soundSpellEnd(spell);
+    window.announce(tr`Le sort se termine : ${nameOf(spell)}.`);
+  });
+  /** Sort posé sous ce point, que l'on peut retirer. Le plus récent d'abord. */
+  window.placedSpellAt = (x, y) => mastered().findLast(spell => {
+    const place = placeOf(spell), half = spell.size * Grid.CELL / 2;
+    if (!place) return false;
+    const dx = x - place.x, dy = y - place.y, along = Math.abs(dx * Math.cos(spell.angle) + dy * Math.sin(spell.angle)), across = Math.abs(dy * Math.cos(spell.angle) - dx * Math.sin(spell.angle));
+    if (spell.form === 'wall') return along <= Math.max(18, touchReach) && across <= half;
+    return spell.form === 'square' ? along <= half && across <= half : Math.hypot(dx, dy) <= Math.max(half, 35);
+  });
+  const placedActions = (spell, status, done = () => {}) => {
+    const actions = el('div', null, 'actions'), end = button(tr('Retirer'), run(status, async () => { await ask('spell:end', { spellId: spell.id }); done(); }));
+    end.setAttribute('aria-label', tr`Retirer ${nameOf(spell)}`);
+    actions.append(end);
+    if (CURRENT_ROLE === 'mj' && (spell.rounds > 1 || spell.size > 1)) {
+      const less = button(tr('Diminuer'), () => window.reduceSpell(spell.id));
+      less.setAttribute('aria-label', tr`Diminuer ${nameOf(spell)}`);
+      actions.append(less);
+    }
+    return actions;
+  };
+  /** Sorts en place que l'on peut retirer. `only` : celui que l'on a touché sur la carte. */
+  window.openPlacedSpells = only => {
+    const d = dialog(tr('Sorts sur la carte')), list = el('ul', null, 'spell-list'), hint = el('p', tr('Une manche en moins à chaque fin de manche. La fin du combat les efface tous.'), 'hint');
+    d.body.append(list, hint);
+    let drawn = null;
+    const sync = () => {
+      const spells = mastered().filter(spell => !only || spell.id === only), sign = JSON.stringify(spells.map(({ id, rounds, size }) => [id, rounds, size]));
+      if (!spells.length) return d.box.close();
+      if (sign === drawn) return;
+      const focused = list.contains(document.activeElement);
+      drawn = sign;
+      list.replaceChildren(...spells.map(spell => {
+        const item = el('li'), text = el('div');
+        text.append(el('strong', nameOf(spell)), el('small', `${SpellParts.describe(spell)}, ${spell.size} ${spell.size > 1 ? tr('cases') : tr('case')}, ${tr`encore ${roundsText(spell.rounds)}`}`));
+        item.append(swatch(spell), text, placedActions(spell, d.status));
+        return item;
+      }));
+      if (focused) list.querySelector('button').focus();
+    };
+    window.addEventListener('placed-spells', sync);
+    d.box.addEventListener('close', () => window.removeEventListener('placed-spells', sync));
+    sync();
+  };
+  /** Le MJ réduit un sort posé. Il ne peut que baisser. */
+  window.reduceSpell = id => {
+    const spell = placedSpells().find(item => item.id === id);
+    if (!spell) return;
+    const d = dialog(tr`Diminuer : ${nameOf(spell)}`), next = {}, fields = el('div', null, 'cols spell-reduce');
+    if (spell.rounds > 1) fields.append(range(tr('Manches restantes'), [1, spell.rounds], spell.rounds, roundsText, value => { next.rounds = value; }).wrapper);
+    if (spell.size > 1) fields.append(range(tr('Taille'), [1, spell.size], spell.size, n => `${n} ${n > 1 ? tr('cases') : tr('case')}`, value => { next.size = value; }).wrapper);
+    const save = button(tr('Enregistrer'), run(d.status, async () => { if (Object.keys(next).length) await ask('spell:reduce', { spellId: id, ...next }); d.box.close(); }));
+    save.classList.add('btn-primary');
+    d.body.append(fields, save);
+  };
+
   socket.on('spell:cast', cast => {
     if (!CURRENT_ROOM) return;
     scene.cast(cast);
@@ -160,16 +238,17 @@
     ctx.setTransform(ratio * zoom, 0, 0, ratio * zoom, ratio * mapCamera.x, ratio * mapCamera.y);
     const shape = new Path2D();
     if (spell.form === 'cone') { shape.moveTo(from.x, from.y); shape.arc(from.x, from.y, reach * 2, angle - 0.47, angle + 0.47); shape.closePath(); }
+    else if (spell.form === 'crescent') { shape.arc(from.x, from.y, reach * 2, angle - 1.3, angle + 1.3); shape.arc(from.x, from.y, reach * 1.45, angle + 1.3, angle - 1.3, true); shape.closePath(); }
     else if (spell.form === 'wall') { const dx = -Math.sin(angle), dy = Math.cos(angle), ax = Math.cos(angle) * 12, ay = Math.sin(angle) * 12; shape.moveTo(to.x - dx * reach - ax, to.y - dy * reach - ay); shape.lineTo(to.x + dx * reach - ax, to.y + dy * reach - ay); shape.lineTo(to.x + dx * reach + ax, to.y + dy * reach + ay); shape.lineTo(to.x - dx * reach + ax, to.y - dy * reach + ay); shape.closePath(); }
     else if (spell.form === 'square') {
       const cos = Math.cos(angle) * reach, sin = Math.sin(angle) * reach;
       for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) shape.lineTo(to.x + a * cos - b * sin, to.y + a * sin + b * cos);
       shape.closePath();
-    } else for (const point of [...aim.picked, to]) { shape.moveTo(point.x + Math.max(35, reach), point.y); shape.arc(point.x, point.y, ['circle', 'teleport', 'dome', 'sky'].includes(spell.form) ? reach : Math.max(35, reach), 0, Math.PI * 2); }
+    } else for (const point of [...aim.picked, to]) { shape.moveTo(point.x + Math.max(35, reach), point.y); shape.arc(point.x, point.y, ['circle', 'teleport', 'dome', 'sky', 'rain', 'vortex', 'cloud'].includes(spell.form) ? reach : Math.max(35, reach), 0, Math.PI * 2); }
     ctx.fillStyle = `${main}55`;
     ctx.fill(shape);
     const lines = [shape];
-    if (spell.form !== 'cone') { const path = new Path2D(); path.moveTo(from.x, from.y); for (const point of [...aim.picked, to]) path.lineTo(point.x, point.y); lines.push(path); }
+    if (!['cone', 'crescent'].includes(spell.form)) { const path = new Path2D(); path.moveTo(from.x, from.y); for (const point of [...aim.picked, to]) path.lineTo(point.x, point.y); lines.push(path); }
     const cross = new Path2D();
     for (const [x, y] of [[1, 0], [0, 1]]) { cross.moveTo(to.x - x * 14 / zoom, to.y - y * 14 / zoom); cross.lineTo(to.x + x * 14 / zoom, to.y + y * 14 / zoom); }
     lines.push(cross);
@@ -233,9 +312,9 @@
   /** Scène d'essai : où placer le lanceur et la cible pour que tout se voie. */
   function sample(spell) {
     const radius = spell.size * Grid.CELL / 2, seed = 7, base = { ...spell, name: null, seed };
-    const span = { projectile: 340, ray: 340, circle: radius + 90, wall: 190, teleport: radius * 2 + 80, cone: radius * 2, volley: 340, dome: radius + 90, sky: radius + 90, square: radius + 90, weapon: Math.max(170, radius * 1.6), chain: 400 }[spell.form] || 0;
-    const reach = ['projectile', 'ray', 'volley', 'weapon', 'chain'].includes(spell.form) ? Math.max(35, radius) : spell.form === 'cone' ? 0 : radius;
-    const spread = reach * (spell.ending === 'none' ? 1.1 : 1.6) + 20, tall = Math.max({ cone: radius * 1.2, volley: 130, sky: radius + 110, weapon: Math.max(95, radius * 1.75), chain: spread + 45 }[spell.form] || 0, spread, 70);
+    const span = { projectile: 340, ray: 340, circle: radius + 90, wall: 190, teleport: radius * 2 + 80, cone: radius * 2, volley: 340, dome: radius + 90, sky: radius + 90, square: radius + 90, weapon: Math.max(170, radius * 1.6), chain: 400, rain: radius + 90, vortex: radius + 90, cloud: radius + 90, crescent: radius * 2, tether: 320 }[spell.form] || 0;
+    const reach = ['projectile', 'ray', 'volley', 'weapon', 'chain', 'tether'].includes(spell.form) ? Math.max(35, radius) : spell.form === 'cone' ? 0 : radius;
+    const spread = reach * (spell.ending === 'none' ? 1.1 : 1.6) + 20, tall = Math.max({ cone: radius * 1.2, volley: 130, sky: radius + 110, weapon: Math.max(95, radius * 1.75), chain: spread + 45, rain: radius + 90, crescent: radius * 2, tether: 90 }[spell.form] || 0, spread, 70);
     return { cast: { ...base, from: { x: 0, y: 0 }, to: { x: spell.form === 'chain' ? 130 : span, y: spell.form === 'chain' ? -40 : 0 }, ...(spell.form === 'chain' && { more: [{ x: 260, y: 40 }, { x: 400, y: -30 }] }) }, left: -Math.max(70, span ? 0 : spread, spell.form === 'teleport' ? spread : 0), right: span + (spell.form === 'cone' ? 40 : spread), tall };
   }
   window.composeSpell = (target, spell = null) => {
@@ -259,13 +338,15 @@
       again = setTimeout(replay, window.SpellFx.lasts(shown.cast) * 1000 + 500);
     };
     let waiting = null;
-    const set = (key, value) => { draft[key] = sent[key] = value; clearTimeout(waiting); waiting = setTimeout(replay, 120); syncColor(); };
+    const set = (key, value) => { draft[key] = sent[key] = value; clearTimeout(waiting); waiting = setTimeout(replay, 120); syncColor(); syncForm(); };
+    /** Un projectile ou une chaîne ne font que passer : rien à laisser sur la carte. */
+    function syncForm() { rounds.wrapper.classList.toggle('hidden', !SpellParts.LASTING.includes(draft.form)); }
     const known = spell ? null : presetField(preset => {
       const { name: called, en, ...parts } = preset;
       for (const [key, value] of Object.entries(parts)) set(key, value);
       name.control.value = sent.name = called;
       forms.select(draft.form); matters.select(draft.matter); endings.select(draft.ending);
-      size.set(draft.size); duration.set(draft.duration);
+      size.set(draft.size); duration.set(draft.duration); rounds.set(draft.rounds);
       d.status.textContent = tr`${called} : tout reste modifiable.`;
     });
 
@@ -283,6 +364,7 @@
     syncColor();
     const size = range(tr('Taille'), SpellParts.SIZE, draft.size, n => `${n} ${n > 1 ? tr('cases') : tr('case')}`, value => set('size', value));
     const duration = range(tr('Durée'), SpellParts.DURATION, draft.duration, n => `${n} s`, value => set('duration', value));
+    const rounds = range(tr('Reste sur la carte'), SpellParts.ROUNDS, draft.rounds, n => (n ? roundsText(n) : tr('Non')), value => set('rounds', value));
 
     const image = window.VttUI.imageField(tr('Image au centre du sort (facultatif)')), remove = button(tr('Retirer l’image'), () => { set('imageUrl', null); syncImage(); });
     const syncImage = () => remove.classList.toggle('hidden', !draft.imageUrl);
@@ -308,7 +390,8 @@
     }));
     save.classList.add('btn-primary');
     const settings = el('div', null, 'cols');
-    settings.append(size.wrapper, duration.wrapper);
+    settings.append(size.wrapper, duration.wrapper, rounds.wrapper);
+    syncForm();
     d.body.append(preview, ...(known ? [known] : []), name.wrapper, forms.box, matters.box, endings.box, colors, settings, ...extras, el('p', tr('Un sort est une image : il ne change ni les points de vie, ni les états, ni les jets.'), 'hint'), save);
     d.box.addEventListener('close', () => { clearTimeout(again); clearTimeout(waiting); stage.clear(); });
     replay();
@@ -336,7 +419,7 @@
     let drawn = null;
     const row = spell => {
       const item = el('li'), text = el('div'), actions = el('div', null, 'actions');
-      text.append(el('strong', spell.name), el('small', `${SpellParts.describe(spell)}, ${spell.size} ${spell.size > 1 ? tr('cases') : tr('case')}, ${spell.duration} s`));
+      text.append(el('strong', spell.name), el('small', `${SpellParts.describe(spell)}, ${spell.size} ${spell.size > 1 ? tr('cases') : tr('case')}, ${spell.duration} s${spell.rounds ? `, ${roundsText(spell.rounds)}` : ''}`));
       const cast = button(tr('Lancer'), () => window.castSpell(target, spell));
       cast.setAttribute('aria-label', tr`Lancer ${spell.name}`);
       const link = (label, act) => { const control = el('button', label, 'link'); control.type = 'button'; control.setAttribute('aria-label', `${label} ${spell.name}`); control.addEventListener('click', act); return control; };
@@ -372,6 +455,7 @@
     const d = dialog(tr`Sorts de ${actor.name}`), view = window.spellList(target, d.status);
     view.node.querySelector('h3').remove();
     d.body.append(view.node);
+    if (mastered().length) d.body.append(button(tr('Sorts sur la carte'), () => { d.box.close(); window.openPlacedSpells(); }));
     window.addEventListener('spells', view.sync);
     d.box.addEventListener('close', () => window.removeEventListener('spells', view.sync));
   };

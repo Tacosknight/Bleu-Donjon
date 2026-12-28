@@ -21,6 +21,7 @@ function maskSecrets(value) {
   const result = {};
   for (const [key, item] of Object.entries(value)) {
     if (key === 'gmNotes' || key === 'secretNotes') continue;
+    if (key === 'name' && value.secret) { result[key] = null; continue; } // sort posé d'un PNJ dont la fiche est réservée
     result[key] = key === 'notes' && Array.isArray(item) ? [] : key === 'shown' && item?.to ? null : maskSecrets(item);
   }
   return result;
