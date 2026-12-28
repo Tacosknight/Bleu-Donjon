@@ -147,6 +147,9 @@ Si E1 échoue, regarde d'abord : pare-feu, Wi-Fi « invité », lien en `localho
 | G3 | TÉL : ajouter une armure et un bouclier, puis décocher « Porté » | La classe d'armure se recalcule |
 | G4 | TÉL : choisir un « Type de lanceur », ajouter Boule de feu, la lancer à un niveau supérieur, dépenser l'emplacement | Plus de dés, un emplacement en moins |
 | G5 | TÉL : composer un « Nouveau sort », puis le lancer sur la carte | Même effet sur les deux écrans |
+| G5a | TÉL : « Partir d'un sort connu », choisir Chaîne d'éclairs, l'ajouter, toucher trois cibles, « Retirer la dernière », « Lancer » | La foudre saute sur deux cibles, sur les deux écrans |
+| G5b | TÉL : composer Esprits gardiens, le lancer, puis déplacer le pion | Les esprits suivent le pion |
+| G5c | TÉL : lancer Boule de feu, Rayon de lune, Bouclier et Arme spirituelle à la suite | Fluide ; chaque sort se reconnaît |
 | G6 | PC : « Contenu 5E », poser trois créatures | Trois pions, chacun avec ses PV |
 | G7 | PC : « Préparer une rencontre », poser cachée aux joueurs | Difficulté affichée ; pions visibles du MJ, absents du téléphone |
 | G8 | PC : verrouiller une porte avec une difficulté. TÉL : la crocheter | La serrure tourne au doigt, tremble, casse ou s'ouvre |

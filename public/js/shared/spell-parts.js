@@ -6,7 +6,7 @@
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.SpellParts = factory();
 })(typeof self !== 'undefined' ? self : this, () => {
-  const FORMS = { circle: 'Cercle', projectile: 'Projectile', ray: 'Rayon', cone: 'Cône', wall: 'Mur', aura: 'Aura', self: 'Sur soi', teleport: 'Téléportation' };
+  const FORMS = { circle: 'Cercle', projectile: 'Projectile', ray: 'Rayon', cone: 'Cône', wall: 'Mur', aura: 'Aura', self: 'Sur soi', teleport: 'Téléportation', volley: 'Volée', dome: 'Dôme', sky: 'Colonne du ciel', weapon: 'Arme spectrale', square: 'Carré', guardians: 'Gardiens', chain: 'Chaîne' };
   // Deux tons par matière : le corps, puis le cœur plus clair.
   const MATTERS = {
     none: { name: 'Aucune : runes neutres', colors: ['#c9d8e2', '#ffffff'] },
@@ -21,16 +21,36 @@
     shadow: { name: 'Ombre', colors: ['#2b1d3d', '#8a6bb0'] },
     poison: { name: 'Poison', colors: ['#7bb32e', '#dcf39a'] },
     blood: { name: 'Sang', colors: ['#a3141e', '#ff8a86'] },
-    arcane: { name: 'Arcane', colors: ['#a455f0', '#f0d6ff'] }
+    arcane: { name: 'Arcane', colors: ['#a455f0', '#f0d6ff'] },
+    force: { name: 'Force', en: 'Force', colors: ['#1fc9bb', '#e4fffb'] },
+    thunder: { name: 'Tonnerre', colors: ['#b9784f', '#ffe6cf'] },
+    mind: { name: 'Esprit', colors: ['#f0569f', '#d3f2ff'] },
+    spirit: { name: 'Spectre', en: 'Spectre', colors: ['#86bfa0', '#f3fff8'] },
+    web: { name: 'Toile', colors: ['#c3c9cd', '#ffffff'] }
   };
-  const ENDINGS = { none: 'Aucun', explosion: 'Explosion', wave: 'Onde', heal: 'Soin', bind: 'Entrave', summon: 'Invocation', vanish: 'Disparition', mark: 'Trace au sol' };
+  const ENDINGS = { none: 'Aucun', explosion: 'Explosion', wave: 'Onde', heal: 'Soin', bind: 'Entrave', summon: 'Invocation', vanish: 'Disparition', mark: 'Trace au sol', bless: 'Bénédiction', shatter: 'Rupture', target: 'Cible marquée', pull: 'Aspiration', ash: 'Cendres' };
+  // Rangement des choix : [nom de la famille, clés]. Ce qui n'y figure pas vient en tête, sans titre.
+  const FAMILIES = {
+    form: [['Attaque', ['projectile', 'volley', 'ray', 'chain', 'cone', 'weapon']], ['Zone', ['circle', 'square', 'wall', 'dome', 'sky']], ['Soi et déplacement', ['aura', 'guardians', 'self', 'teleport']]],
+    matter: [['Éléments', ['fire', 'ice', 'lightning', 'thunder', 'water', 'wind', 'stone']], ['Nature et corps', ['brambles', 'web', 'poison', 'blood']], ['Magie', ['arcane', 'force', 'light', 'shadow', 'mind', 'spirit']]],
+    ending: [['Choc', ['explosion', 'wave', 'shatter', 'ash']], ['Aide', ['heal', 'bless']], ['Contrôle', ['bind', 'target', 'pull', 'mark']], ['Passage', ['summon', 'vanish']]]
+  };
+  // Sorts connus, prêts à lancer : [nom du SRD 5.2.1, forme, matière, effet final, taille, durée, couleur, anglais].
+  // `en`, ici et dans MATTERS : mot qui a déjà un autre sens dans l'interface (la Force d'un héros, soigner).
+  const PRESETS = [
+    ['Attaque', [['Boule de feu', 'projectile', 'fire', 'explosion', 8, 2], ['Projectile magique', 'volley', 'force', 'none', 2, 1], ['Rayon ardent', 'volley', 'fire', 'explosion', 1, 1], ['Éclair', 'ray', 'lightning', 'none', 3, 1], ['Désintégration', 'ray', 'force', 'ash', 2, 1, '#5fd13a']]],
+    ['Foudre et ciel', [['Chaîne d’éclairs', 'chain', 'lightning', 'explosion', 2, 1], ['Appel de la foudre', 'sky', 'lightning', 'explosion', 3, 1], ['Rayon de lune', 'sky', 'light', 'none', 2, 5, '#a9c4ff'], ['Colonne de flamme', 'sky', 'fire', 'explosion', 4, 2], ['Vague tonnante', 'square', 'thunder', 'wave', 3, 1]]],
+    ['Protection et soin', [['Bouclier', 'dome', 'force', 'none', 2, 2], ['Bénédiction', 'chain', 'light', 'bless', 1, 1], ['Soins', 'circle', 'light', 'heal', 2, 2, null, 'Cure Wounds'], ['Contresort', 'ray', 'arcane', 'shatter', 2, 1], ['Globe d’invulnérabilité', 'dome', 'arcane', 'none', 4, 6]]],
+    ['Contrôle et présence', [['Esprits gardiens', 'guardians', 'spirit', 'none', 6, 10], ['Arme spirituelle', 'weapon', 'light', 'none', 2, 3], ['Toile d’araignée', 'square', 'web', 'bind', 4, 4], ['Marque du chasseur', 'projectile', 'blood', 'target', 2, 3], ['Foulée brumeuse', 'teleport', 'wind', 'vanish', 2, 1]]]
+  ].map(([family, spells]) => [family, spells.map(([name, form, matter, ending, size, duration, color = null, en]) => ({ name, en, form, matter, ending, size, duration, color }))]);
+  const MAX_TARGETS = 4; // cibles d'une chaîne
   const SIZE = [1, 12], DURATION = [1, 10]; // cases, secondes
   const MAX_SPELLS = 40, MAX_NAME = 60;
   /** Sort tel qu'il naît, sans aucun réglage : un cercle de runes neutre. */
   const NEUTRAL = Object.freeze({ name: '', form: 'circle', matter: 'none', ending: 'none', color: null, size: 3, duration: 2, imageUrl: null });
   const COLOR = /^#[0-9a-f]{6}$/i;
   /** Formes lancées sur soi : elles n'ont pas de cible à viser. */
-  const needsAim = form => form !== 'aura' && form !== 'self';
+  const needsAim = form => !['aura', 'self', 'guardians'].includes(form);
 
   /** Ne garde que des réglages connus. Une valeur absente ou étrangère reprend celle de `base`. */
   function readParts(input, base = NEUTRAL) {
@@ -47,5 +67,5 @@
   /** Les deux tons à employer : ceux de la matière, ou la couleur choisie et sa version claire. */
   const colorsOf = spell => (spell.color ? [spell.color, mix(spell.color, '#ffffff', 0.7)] : MATTERS[spell.matter].colors);
   const describe = spell => [FORMS[spell.form], spell.matter !== 'none' && MATTERS[spell.matter].name.toLowerCase(), spell.ending !== 'none' && ENDINGS[spell.ending].toLowerCase()].filter(Boolean).join(', ');
-  return { FORMS, MATTERS, ENDINGS, SIZE, DURATION, MAX_SPELLS, MAX_NAME, NEUTRAL, needsAim, readParts, colorsOf, describe, mix };
+  return { FORMS, MATTERS, ENDINGS, FAMILIES, PRESETS, MAX_TARGETS, SIZE, DURATION, MAX_SPELLS, MAX_NAME, NEUTRAL, needsAim, readParts, colorsOf, describe, mix };
 });

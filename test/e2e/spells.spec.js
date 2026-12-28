@@ -78,6 +78,10 @@ test('au téléphone, un sort se compose, se vise au doigt et se voit sur l’é
   await ada.locator('#my-hero').getByRole('button', { name: 'Sorts' }).tap();
   await ada.getByRole('dialog', { name: 'Sorts de Ada' }).getByRole('button', { name: 'Nouveau sort' }).tap();
   const composer = ada.getByRole('dialog', { name: 'Nouveau sort' });
+  // Listes repliées sur téléphone : le titre dit le choix en cours.
+  await expect(composer.locator('summary').first()).toContainText('Cercle');
+  await accessible(ada);
+  for (const list of await composer.locator('summary').all()) await list.tap();
   await expect(composer.getByRole('radio', { name: 'Cercle' })).toBeChecked();
   await expect(composer.getByRole('radio', { name: 'Aucune' })).toBeChecked();
   await accessible(ada);
@@ -176,6 +180,86 @@ test('au PC, souris et clavier ; Échap annule ; une aura part sans viser', asyn
   await ask(pc, 'campaign:update_settings', { settings: { spells: false } });
   await open('Mur de ronces').catch(() => {});
   await expect(ada.locator('#toasts')).toContainText('Le MJ a coupé les effets de sorts');
+  expect(problems).toEqual([]);
+});
+
+test('un sort connu remplit les réglages ; une chaîne se vise au doigt, puis au clavier', async ({ browser }) => {
+  const { pc, ada, problems, hero } = await tableOf(browser);
+  await ada.locator('#nav-tab-table').tap();
+  await ada.locator('#my-hero').getByRole('button', { name: 'Sorts' }).tap();
+  await ada.getByRole('button', { name: 'Nouveau sort' }).tap();
+  const composer = ada.getByRole('dialog', { name: 'Nouveau sort' });
+  await composer.getByRole('combobox', { name: 'Partir d’un sort connu' }).selectOption('Chaîne d’éclairs');
+  await expect(composer.getByRole('textbox', { name: 'Nom du sort' })).toHaveValue('Chaîne d’éclairs');
+  await expect(composer.locator('summary').first()).toContainText('Chaîne');
+  await expect(composer.getByRole('img')).toHaveAttribute('aria-label', 'Aperçu : Chaîne, foudre, explosion');
+  await accessible(ada);
+  await shot(ada, 'modele');
+  // Les listes repliées s'ouvrent au doigt, et le réglage reste modifiable.
+  await composer.locator('summary').nth(2).tap();
+  await composer.getByRole('radio', { name: 'Rupture' }).tap();
+  await accessible(ada);
+  await shot(ada, 'familles');
+  await composer.getByRole('button', { name: 'Ajouter à la fiche' }).tap();
+  await expect(composer).toHaveCount(0);
+  await ada.getByRole('button', { name: 'Lancer Chaîne d’éclairs' }).tap();
+  await closed(ada);
+  const bar = ada.getByRole('group', { name: 'Viser', exact: true });
+  await expect(bar).toContainText('Touchez jusqu’à 4 cibles');
+  for (const [x, y] of [[420, 360], [300, 480], [450, 560]]) { const spot = await at(ada, x, y); await ada.touchscreen.tap(spot.x, spot.y); }
+  await expect(bar).toContainText('3 cibles sur 4');
+  await bar.getByRole('button', { name: 'Retirer la dernière' }).tap();
+  await expect(bar).toContainText('2 cibles sur 4');
+  expect(await ada.evaluate(() => spellStatus().aim?.y)).toBeCloseTo(480, -1); // le cercle retiré ne reste pas à l'écran
+  await settled(ada);
+  await shot(ada, 'viser-chaine');
+  await accessible(ada);
+  await bar.getByRole('button', { name: 'Lancer' }).tap();
+  await expect.poll(async () => (await spells(pc)).casts[0]).toMatchObject({ form: 'chain', ending: 'shatter' });
+  const cast = (await spells(pc)).casts[0];
+  expect(cast.more).toHaveLength(1);
+  expect(Math.abs(cast.to.x - 420) + Math.abs(cast.more[0].y - 480)).toBeLessThan(6);
+  await ada.waitForTimeout(800);
+  await shot(ada, 'chaine');
+  // Clavier : Espace choisit, Entrée lance.
+  await pc.evaluate(slot => castSpell({ slot }, charactersCache.get(slot).spells[0]), hero.slot);
+  await pc.keyboard.press('Space');
+  await pc.keyboard.press('ArrowRight');
+  await pc.keyboard.press('Space');
+  await expect(pc.locator('.spell-bar')).toContainText('2 cibles sur 4');
+  await pc.keyboard.press('Enter');
+  await expect.poll(async () => (await spells(pc)).casts.at(-1)?.more?.length).toBe(1);
+  await expect(pc.locator('.spell-bar')).toBeHidden();
+  expect(problems).toEqual([]);
+});
+
+test('les Gardiens suivent le pion, et s’effacent quand il disparaît', async ({ browser }) => {
+  const { pc, ada, problems, hero } = await tableOf(browser, { player: { viewport: { width: 1280, height: 860 } } });
+  const { npc } = await ask(pc, 'npc:save', { fields: { name: 'Prêtre' } });
+  const { tokens: [priest] } = await ask(pc, 'npc:place', { npcId: npc.id, x: 500, y: 300 });
+  const { spellId } = await ask(pc, 'spell:save', { target: { npcId: npc.id }, spell: { name: 'Esprits', form: 'guardians', matter: 'spirit', size: 6, duration: 10 } });
+  await ask(pc, 'spell:cast', { target: { npcId: npc.id }, spellId });
+  for (const page of [pc, ada]) await expect.poll(async () => (await spells(page)).casts[0]?.form).toBe('guardians');
+  await ask(pc, 'map:move_token', { tokenId: priest.id, x: 650, y: 400 });
+  for (const page of [pc, ada]) await expect.poll(async () => (await spells(page)).casts[0]?.to).toMatchObject({ x: 650, y: 400 });
+  await shot(ada, 'gardiens');
+  await ask(pc, 'token:set_condition', { tokenId: priest.id, conditionId: 'invisible', duration: 5 });
+  await expect.poll(async () => (await spells(ada)).casts.length).toBe(0);
+  expect((await spells(pc)).casts).toHaveLength(1);
+  expect(problems).toEqual([]);
+});
+
+test('en anglais, les modèles et les familles sont traduits', async ({ browser }) => {
+  const { ada, problems, hero } = await tableOf(browser, { player: { viewport: { width: 1280, height: 860 }, locale: 'en-GB' } });
+  await ada.locator('#btn-my-spells').click();
+  await ada.getByRole('button', { name: 'New spell' }).click();
+  const composer = ada.getByRole('dialog', { name: 'New spell' });
+  await composer.getByRole('combobox', { name: 'Start from a known spell' }).selectOption('Cure Wounds');
+  await expect(composer.getByRole('textbox').first()).toHaveValue('Cure Wounds');
+  await expect(composer).toContainText('Self and movement');
+  for (const name of ['Force', 'Spectre', 'Web']) await expect(composer.getByRole('radio', { name, exact: true })).toHaveCount(1);
+  await accessible(ada);
+  await shot(ada, 'anglais');
   expect(problems).toEqual([]);
 });
 

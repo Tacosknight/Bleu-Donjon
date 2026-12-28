@@ -53,7 +53,7 @@ window.SpellFx = (() => {
       const ctx = image.getContext('2d');
       ctx.translate(side / 2, side / 2);
       paint(ctx, side / 2);
-      if (cache.size > 120) cache.delete(cache.keys().next().value);
+      if (cache.size > 160) cache.delete(cache.keys().next().value);
       cache.set(key, image);
     }
     return image;
@@ -148,6 +148,11 @@ window.SpellFx = (() => {
     }
   });
 
+  // Les formes, matières et effets de spell-shapes.js se dessinent avec les mêmes outils.
+  const MORE = window.SpellShapes({ TAU, CELL, clamp, ease, rgba, sequence, kept, halo, image, turned, strand, sigil, grain, sow });
+  Object.assign(STUFF, MORE.stuff);
+  Object.assign(PAINT, MORE.paint);
+
   // --- Un sort en cours -----------------------------------------------------------------------------
   const DEPLOY = { ray: 0.14, cone: 0.35, wall: 0.4, circle: 0.35, aura: 0.35, self: 0.35, teleport: 0.4 };
   function prepare(cast) {
@@ -160,10 +165,11 @@ window.SpellFx = (() => {
     // La cible est hors de vue : on ne voit que le lanceur qui incante.
     if (!to) { effect.gather = 1; effect.deploy = effect.hold = 0; effect.end = 0.3; return effect; }
     effect.at = cast.form === 'cone' ? { x: (from || to).x + Math.cos(effect.angle) * cast.size * CELL * (from ? 0.65 : 0), y: (from || to).y + Math.sin(effect.angle) * cast.size * CELL * (from ? 0.65 : 0) } : to;
-    effect.deploy = cast.form === 'projectile' ? (from ? clamp(distance / 900, 0.25, 0.95) : 0) : DEPLOY[cast.form];
-    effect.hold = cast.form === 'projectile' ? 0 : cast.duration;
-    effect.end = cast.ending === 'none' ? 0.5 : cast.ending === 'mark' ? Math.max(4, cast.duration) : cast.form === 'projectile' ? Math.max(1.1, cast.duration) : 1.1;
-    effect.reach = cast.form === 'projectile' || cast.form === 'ray' ? Math.max(35, radius) : cast.form === 'wall' ? radius * 0.7 : radius;
+    effect.deploy = cast.form === 'projectile' ? (from ? clamp(distance / 900, 0.25, 0.95) : 0) : MORE.deploy[cast.form]?.(effect, distance) ?? DEPLOY[cast.form];
+    const thrown = cast.form === 'projectile' || cast.form === 'volley'; // arrivé, il n'en reste que l'effet final
+    effect.hold = thrown ? 0 : cast.duration;
+    effect.end = cast.ending === 'none' ? 0.5 : cast.ending === 'mark' ? Math.max(4, cast.duration) : Math.max(MORE.lasting[cast.ending] || 1.1, thrown ? cast.duration : 0);
+    effect.reach = thrown || ['ray', 'weapon', 'chain'].includes(cast.form) ? Math.max(35, radius) : cast.form === 'wall' ? radius * 0.7 : radius;
     return effect;
   }
   const lasts = effect => effect.gather + effect.deploy + effect.hold + effect.end;
@@ -193,7 +199,8 @@ window.SpellFx = (() => {
     ctx.globalAlpha = clamp(alpha);
     ctx.lineCap = ctx.lineJoin = 'round';
     const line = (color, thick, path) => { ctx.strokeStyle = color; ctx.lineWidth = thick; ctx.beginPath(); path(); ctx.stroke(); };
-    if (style === 'bolt') {
+    if (MORE.strands[style]) MORE.strands[style](ctx, line, { body, core, length, width, clock });
+    else if (style === 'bolt') {
       // Un éclair se retrace plusieurs fois par seconde.
       const random = sequence(effect.seed + Math.floor(clock * 14)), steps = Math.max(3, Math.round(length / 28)), points = [];
       for (let i = 0; i <= steps; i++) points.push([length * i / steps, i && i < steps ? (random() - 0.5) * width * 2.2 : 0]);
@@ -234,6 +241,7 @@ window.SpellFx = (() => {
     const { form, from, to, radius, random, angle, stuff } = effect, rate = (stuff.rate || 1) * density;
     const due = perSecond => { effect.owed += perSecond * rate * seconds; const n = Math.min(12, Math.floor(effect.owed)); effect.owed -= n; return n; };
     if (phase === 'gather') { for (let n = due(26); n--;) { const a = random() * TAU, d = 24 + random() * 26; sow(effect, from.x + Math.cos(a) * d, from.y + Math.sin(a) * d, -Math.cos(a) * d * 1.6, -Math.sin(a) * d * 1.6, 0.6); } return; }
+    if (MORE.sprinkle[form]) return MORE.sprinkle[form](effect, phase, k, due, effect);
     if (form === 'projectile') { if (phase === 'deploy') { const x = from.x + (to.x - from.x) * k, y = from.y + (to.y - from.y) * k; for (let n = due(80); n--;) sow(effect, x, y, -Math.cos(angle) * 90, -Math.sin(angle) * 90, 0.7 + effect.size * 0.08); } return; }
     if (form === 'ray') { const start = from || to; for (let n = due(24 + effect.distance / 12); n--;) { const at = random() * (phase === 'deploy' ? k : 1); sow(effect, start.x + (to.x - start.x) * at, start.y + (to.y - start.y) * at, 0, 0, 0.8); } return; }
     if (form === 'cone') { const start = from || to; for (let n = due(28 + effect.size * 10); n--;) { const a = angle + (random() - 0.5) * 0.9, speed = effect.size * CELL * (0.7 + random() * 0.5); sow(effect, start.x + Math.cos(a) * 18, start.y + Math.sin(a) * 18, Math.cos(a) * speed, Math.sin(a) * speed, 0.9); } return; }
@@ -270,16 +278,15 @@ window.SpellFx = (() => {
   /** Corps du sort. `k` : déploiement de 0 à 1 ; `alpha` : présence. */
   function body(ctx, effect, k, alpha, clock) {
     const { form, from, to, radius, colors, seed, angle, size } = effect, glow = halo(colors[0]), grow = ease(k), spin = clock * 0.5;
-    if (form === 'projectile') {
+    if (MORE.bodies[form]) MORE.bodies[form](ctx, effect, k, alpha, clock);
+    else if (form === 'projectile') {
       if (!from || k >= 1) return;
       const x = from.x + (to.x - from.x) * k, y = from.y + (to.y - from.y) * k, r = 11 + size * 4;
       image(ctx, glow, x, y, r * 2.6, 0.95);
       image(ctx, halo(colors[1]), x, y, r * 1.1, 1);
       if (effect.picture) image(ctx, effect.picture, x, y, r * 1.3, 1);
       else turned(ctx, grain(effect.matter, colors, seed % GLYPHS.length), x, y, r * 1.15, effect.stuff.shape === 'flame' ? angle - Math.PI / 2 : effect.stuff.shape === 'shard' ? angle + Math.PI / 2 : clock * 9, 1);
-      return;
-    }
-    if (form === 'ray') {
+    } else if (form === 'ray') {
       const start = from || to;
       strand(ctx, effect, start, { x: start.x + (to.x - start.x) * grow, y: start.y + (to.y - start.y) * grow }, 8 + size * 2.6, clock, alpha);
       image(ctx, glow, start.x + (to.x - start.x) * grow, start.y + (to.y - start.y) * grow, 20 + size * 8, alpha * 0.9);
@@ -323,17 +330,21 @@ window.SpellFx = (() => {
       ctx.beginPath(); ctx.arc(to.x, to.y, r, 0, TAU); ctx.fill();
       ctx.globalAlpha = 1;
       turned(ctx, sigil(seed, colors), to.x, to.y, r, spin, alpha);
+      if (effect.stuff.strand === 'web' && form !== 'self') MORE.cobweb(ctx, effect, to.x, to.y, r, alpha);
       if (form === 'self') { ctx.globalCompositeOperation = 'lighter'; image(ctx, halo(colors[1]), to.x, to.y - radius * 0.3, radius * (0.8 + Math.sin(clock * 6) * 0.06), alpha * 0.55); ctx.globalCompositeOperation = 'source-over'; }
       if (['bolt', 'vine'].includes(effect.stuff.strand) && form !== 'self') for (let i = 0; i < 3; i++) { const a = i * TAU / 3 + seed % 7; strand(ctx, { ...effect, seed: seed + i }, { x: to.x + Math.cos(a) * r, y: to.y + Math.sin(a) * r }, { x: to.x + Math.cos(a + 2.1) * r, y: to.y + Math.sin(a + 2.1) * r }, 10, clock, alpha * 0.9); }
     }
-    if (effect.picture && form !== 'projectile') { const { x, y } = effect.at; image(ctx, effect.picture, x, y, effect.reach * 0.8, alpha); }
+    if (effect.picture && !['projectile', 'volley', 'chain', 'guardians'].includes(form)) { const { x, y } = effect.at; image(ctx, effect.picture, x, y, effect.reach * 0.8, alpha); }
   }
 
   /** Effet final. `k` va de 0 à 1. */
   function finale(ctx, effect, k, clock) {
     const { ending, at, reach, colors, seed } = effect, [main, core] = colors, fade = 1 - k;
     const ring = (radius, width, color, alpha) => { if (radius <= 0 || alpha <= 0) return; ctx.globalAlpha = clamp(alpha); ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath(); ctx.arc(at.x, at.y, radius, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1; };
-    if (ending === 'explosion') {
+    // Une chaîne finit sur chacune de ses cibles.
+    if (effect.form === 'chain' && !effect.single) return MORE.pathOf(effect).forEach((point, i) => { if (point) finale(ctx, { ...effect, single: true, at: point, seed: seed + i }, k, clock); });
+    if (MORE.finales[ending]) MORE.finales[ending](ctx, effect, k, clock);
+    else if (ending === 'explosion') {
       const grow = ease(k * 1.6);
       image(ctx, halo(main), at.x, at.y, reach * (0.8 + grow * 1.6), fade * 1.1);
       image(ctx, halo(core), at.x, at.y, reach * (0.5 + grow * 0.7), 1 - k * 1.8);
@@ -385,8 +396,9 @@ window.SpellFx = (() => {
   /**
    * Scène de sorts posée sur un canevas. `view()` rend { x, y, zoom } : où se trouve la carte dans ce canevas.
    * `over(ctx, sort, secondes)` dessine par-dessus, dans le repère de la carte.
+   * `follow(sort)` rend la place actuelle du lanceur, ou null s'il n'est plus visible : les Gardiens le suivent.
    */
-  function stage(canvas, view, { over } = {}) {
+  function stage(canvas, view, { over, follow } = {}) {
     const ctx = canvas.getContext('2d');
     let effects = [], loop = 0, before = 0, density = 1, frames = 0, late = 0;
     function paint(now, seconds) {
@@ -401,6 +413,12 @@ window.SpellFx = (() => {
         // L'image peut être plus ancienne que le départ : jamais de temps négatif.
         const t = Math.max(0, now - effect.start) / 1000, total = still ? Math.max(2, effect.duration) : lasts(effect);
         if (t >= total) return false;
+        if (effect.form === 'guardians' && follow) {
+          const place = follow(effect);
+          if (!place) return false;
+          effect.from = effect.to = effect.at = { x: place.x, y: place.y };
+        }
+        effect.clock = t;
         if (still) freeze(effect); else play(effect, t, seconds);
         ctx.globalAlpha = 1;
         over?.(ctx, effect, t);
@@ -423,13 +441,14 @@ window.SpellFx = (() => {
       if (effect.to && phase !== 'gather') {
         if (phase === 'deploy') body(ctx, effect, k, 1, t);
         else if (phase === 'hold') body(ctx, effect, 1, 1, t);
-        else if (effect.form !== 'projectile') body(ctx, effect, 1, 1 - k * end / 0.45, t);
+        else if (effect.form !== 'projectile' && effect.form !== 'volley') body(ctx, effect, 1, 1 - k * end / 0.45, t);
       }
       if (phase === 'end') {
         if (!effect.marks) {
           effect.marks = true;
-          const amount = { explosion: 46, wave: 14, heal: 16, bind: 10, summon: 34, vanish: 8, mark: 10, none: effect.form === 'projectile' ? 12 : 0 }[effect.ending];
-          if (room && effect.to) burst(effect, Math.round(amount * density), effect.reach * (effect.ending === 'explosion' ? 4.5 : 1.6), 1.1);
+          const amount = { explosion: 46, wave: 14, heal: 16, bind: 10, summon: 34, vanish: 8, mark: 10, none: effect.form === 'projectile' || effect.form === 'volley' ? 12 : 0, ...MORE.amounts }[effect.ending];
+          const places = effect.form === 'chain' && effect.to ? MORE.pathOf(effect).filter(Boolean) : [effect.at];
+          if (room && effect.to) for (const at of places) burst({ ...effect, at }, Math.round(amount * density / places.length), effect.reach * (effect.ending === 'explosion' ? 4.5 : 1.6), 1.1);
         }
         if (effect.to && effect.ending !== 'mark') finale(ctx, effect, k, t);
       } else if (room) spawn(effect, phase, k, seconds, density);
@@ -439,7 +458,8 @@ window.SpellFx = (() => {
     function freeze(effect) {
       if (!effect.to) return turned(ctx, sigil(effect.seed + 2, effect.colors), effect.from.x, effect.from.y, 44, 0, 1);
       if (effect.form === 'projectile') { if (effect.from) strand(ctx, { ...effect, stuff: { ...effect.stuff, strand: 'beam' } }, effect.from, effect.to, 6, 0, 0.8); image(ctx, halo(effect.colors[0]), effect.to.x, effect.to.y, effect.reach, 0.9); if (effect.picture) image(ctx, effect.picture, effect.to.x, effect.to.y, effect.reach * 0.7, 1); }
-      else body(ctx, effect, 1, 1, 0);
+      else if (effect.form === 'volley') MORE.still(ctx, effect);
+      else body(ctx, effect, 1, 1, effect.form === 'weapon' ? effect.gather + 0.9 : 0); // l'arme se fige au bout de son coup
       if (effect.ending !== 'none') finale(ctx, effect, 0.4, 0);
     }
     function tick(now) {
@@ -470,7 +490,7 @@ window.SpellFx = (() => {
       clear() { effects = []; wake(); paint(performance.now(), 0); },
       /** Immobiles, ils suivent quand même la carte qu'on déplace. */
       redraw() { if (effects.length && !window.motionAllowed()) paint(performance.now(), 0); },
-      status: () => ({ casts: effects.map(({ id, form, matter, ending, from, to, name }) => ({ id, form, matter, ending, from, to, name })), grains: effects.reduce((sum, item) => sum + item.grains.length, 0), moving: Boolean(loop) && window.motionAllowed(), density })
+      status: () => ({ casts: effects.map(({ id, form, matter, ending, from, to, more, name }) => ({ id, form, matter, ending, from, to, ...(more && { more }), name })), grains: effects.reduce((sum, item) => sum + item.grains.length, 0), moving: Boolean(loop) && window.motionAllowed(), density })
     };
   }
   return { stage, lasts: spell => lasts(prepare(spell)), beforeEnd: spell => { const { gather, deploy, hold } = prepare(spell); return gather + deploy + hold; } };

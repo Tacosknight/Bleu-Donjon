@@ -3,7 +3,7 @@
 // Sorts d'une fiche : on les compose, on vise, toute la table les voit. Un sort ne change jamais la partie.
 (() => {
   const { el, button, field, selectField, dialog, ask, run } = window.VttUI;
-  const FORM_ICONS = { circle: 'circle', projectile: 'dart', ray: 'beam', cone: 'cone', wall: 'wall', aura: 'sphere', self: 'person', teleport: 'portal' };
+  const FORM_ICONS = { circle: 'circle', projectile: 'dart', ray: 'beam', cone: 'cone', wall: 'wall', aura: 'sphere', self: 'person', teleport: 'portal', volley: 'volley', dome: 'shield', sky: 'sun', weapon: 'swords', square: 'rect', guardians: 'ghost', chain: 'chain' };
   const actorOf = target => (target.npcId ? window.sheetState().npcs.find(npc => npc.id === target.npcId) : charactersCache.get(Number(target.slot))) || null;
   const ratioOf = () => Math.min(window.devicePixelRatio || 1, 2);
 
@@ -29,10 +29,10 @@
     ctx.fillText(effect.name, 0, -12);
     ctx.restore();
   }
-  const scene = window.SpellFx.stage(canvas, () => mapCamera, { over: caption });
+  const scene = window.SpellFx.stage(canvas, () => mapCamera, { over: caption, follow: ({ tokenId }) => (tacticalMapState.tokens || []).find(token => token.id === tokenId && isTokenVisibleToCurrentClient(token)) });
   const drawn = window.onMapDrawn;
   window.onMapDrawn = () => { drawn(); scene.redraw(); };
-  window.spellStatus = () => scene.status();
+  window.spellStatus = () => ({ ...scene.status(), aim: aim && { ...aim.to } });
   let place = null;
   /** Changer de scène ou de campagne efface les sorts en cours. */
   window.followSpells = () => {
@@ -52,22 +52,25 @@
   });
 
   // --- Viser ----------------------------------------------------------------------------------------
-  let aim = null; // { target, spell, tokenId, to, dragging }
+  let aim = null; // { target, spell, tokenId, to, dragging, picked } ; `picked` : cibles déjà choisies d'une chaîne
   const spellOf = (target, id) => actorOf(target)?.spells?.find(spell => spell.id === id);
   const tokensOf = target => (tacticalMapState.tokens || []).filter(token => (target.npcId ? token.npcId === target.npcId : token.type === 'player' && token.slot === Number(target.slot)));
   const casterOf = ({ target, tokenId }) => { const tokens = tokensOf(target); return tokens.find(token => token.id === tokenId) || tokens[0]; };
   const bar = el('div', null, 'spell-bar hidden'), title = el('p'), aimed = selectField(tr('Viser'), []), caster = selectField(tr('Lancé par'), []);
   bar.setAttribute('role', 'group');
   bar.setAttribute('aria-label', tr('Viser'));
-  const go = button(tr('Lancer'), () => send()), stop = button(tr('Annuler'), () => setMapTool('select'));
+  const go = button(tr('Lancer'), () => send()), stop = button(tr('Annuler'), () => setMapTool('select')), back = button(tr('Retirer la dernière'), () => unpick());
   go.classList.add('btn-primary');
-  bar.append(title, caster.wrapper, aimed.wrapper, go, stop);
+  bar.append(title, caster.wrapper, aimed.wrapper, back, go, stop);
   document.getElementById('map-canvas-container').append(bar);
   const requestAim = () => { if (aim) { syncBar(); requestMapRender(); } };
   const targets = () => (tacticalMapState.tokens || []).filter(isTokenVisibleToCurrentClient);
   function syncBar() {
     const tokens = tokensOf(aim.target), from = casterOf(aim);
-    title.textContent = `${aim.spell.name}. ${matchMedia('(pointer: coarse)').matches ? tr('Touchez la cible ou glissez le doigt.') : tr('Cliquez sur la cible, ou flèches puis Entrée.')}`;
+    const several = aim.spell.form === 'chain', count = aim.picked.length;
+    back.classList.toggle('hidden', !several || !count);
+    if (several) title.textContent = `${aim.spell.name}. ${count ? tr`${count} cible${count > 1 ? 's' : ''} sur ${SpellParts.MAX_TARGETS}.` : matchMedia('(pointer: coarse)').matches ? tr('Touchez jusqu’à 4 cibles, puis « Lancer ».') : tr('Cliquez jusqu’à 4 cibles, puis « Lancer ». Au clavier : Espace, puis Entrée.')}`;
+    else title.textContent = `${aim.spell.name}. ${matchMedia('(pointer: coarse)').matches ? tr('Touchez la cible ou glissez le doigt.') : tr('Cliquez sur la cible, ou flèches puis Entrée.')}`;
     const fill = (control, items, value) => {
       const signature = JSON.stringify(items);
       if (control.dataset.items !== signature) { control.dataset.items = signature; control.replaceChildren(...items.map(([id, text]) => { const option = el('option', text); option.value = id; return option; })); }
@@ -78,7 +81,7 @@
     const at = targets().find(token => token.x === aim.to.x && token.y === aim.to.y);
     fill(aimed.control, [['', tr('Un point de la carte')], ...targets().map(token => [token.id, token.name || tr('Pion')])], at?.id || '');
   }
-  aimed.control.addEventListener('change', () => { const token = targets().find(item => item.id === aimed.control.value); if (token) { aim.to = { x: token.x, y: token.y }; keepInView(aim.to); } requestAim(); });
+  aimed.control.addEventListener('change', () => { const token = targets().find(item => item.id === aimed.control.value); if (token) { aim.to = { x: token.x, y: token.y }; keepInView(aim.to); if (aim.spell.form === 'chain') pick(); } requestAim(); });
   caster.control.addEventListener('change', () => { aim.tokenId = caster.control.value; requestAim(); });
 
   function setAim(x, y) {
@@ -88,6 +91,16 @@
     aim.to = near ? { x: near.x, y: near.y } : { x: Math.max(0, Math.min(w, x)), y: Math.max(0, Math.min(h, y)) };
     requestAim();
   }
+  /** Chaîne : ajoute la visée aux cibles. */
+  function pick() {
+    const last = aim.picked.at(-1);
+    if (last?.x === aim.to.x && last?.y === aim.to.y) return;
+    if (aim.picked.length >= SpellParts.MAX_TARGETS) return notify(tr('Une chaîne touche quatre cibles au plus.'));
+    aim.picked.push(aim.to);
+    window.announce(tr`Cible ${aim.picked.length} choisie.`);
+    requestAim();
+  }
+  function unpick() { aim.picked.pop(); aim.to = aim.picked.at(-1) || aim.to; window.announce(tr('Dernière cible retirée.')); requestAim(); mapCanvas.focus({ preventScroll: true }); }
   /** Pose `target` en position de viser ce sort ; sans cible à choisir, il part aussitôt. */
   window.castSpell = (target, spell) => {
     const tokens = tokensOf(target), chosen = tokens.find(token => token.id === chosenTokenId) || tokens[0];
@@ -96,9 +109,9 @@
     document.querySelectorAll('dialog[open]').forEach(box => box.close());
     switchView('map');
     window.showTable(false);
-    if (!SpellParts.needsAim(spell.form)) { aim = { target, spell, tokenId: chosen.id, to: chosen }; keepInView(chosen); send(); return; }
+    if (!SpellParts.needsAim(spell.form)) { aim = { target, spell, tokenId: chosen.id, to: chosen, picked: [] }; keepInView(chosen); send(); return; }
     setMapTool('select');
-    aim = { target, spell, tokenId: chosen.id, to: null };
+    aim = { target, spell, tokenId: chosen.id, to: null, picked: [] };
     const { w } = getMapWorldDimensions(), step = Math.max(3, Math.ceil(spell.size / 2) + 1) * Grid.CELL;
     setAim(chosen.x + (chosen.x + step < w ? step : -step), chosen.y);
     setMapTool('spell');
@@ -108,18 +121,19 @@
     window.announce(tr`${spell.name} : choisissez la cible.`);
   };
   async function send() {
-    const { target, spell, tokenId, to } = aim;
+    const { target, spell, tokenId, picked } = aim, [to, ...more] = picked.length ? picked : [aim.to];
     aim.sending = true;
-    try { await ask('spell:cast', { target, spellId: spell.id, tokenId, to: to && { x: to.x, y: to.y } }); if (mapActiveTool === 'spell') setMapTool('select'); else aim = null; }
+    try { await ask('spell:cast', { target, spellId: spell.id, tokenId, to: to && { x: to.x, y: to.y }, ...(spell.form === 'chain' && { more: more.map(({ x, y }) => ({ x, y })) }) }); if (mapActiveTool === 'spell') setMapTool('select'); else aim = null; }
     catch (error) { notify(error.message); if (mapActiveTool === 'spell' && aim) aim.sending = false; else aim = null; }
   }
   /** Gestes sur la carte, appelés par map-input.js. */
   window.spellAim = {
     active: () => mapActiveTool === 'spell' && Boolean(aim),
     /** À la souris, un clic lance. Au doigt, il ne fait que viser : le bouton « Lancer » confirme. */
-    press(x, y, touch) { if (aim.sending) return; setAim(x, y); if (touch) aim.dragging = true; else send(); },
+    press(x, y, touch) { if (aim.sending) return; setAim(x, y); if (touch) aim.dragging = true; else if (aim.spell.form === 'chain') pick(); else send(); },
     move(x, y) { if (!aim.sending && (!touchReach || aim.dragging)) setAim(x, y); },
-    release() { if (aim) aim.dragging = false; },
+    /** `cancel` : le geste est repris par la carte ou le système, il ne choisit rien. */
+    release(cancel) { if (!aim?.dragging) return; aim.dragging = false; if (!cancel && aim.spell.form === 'chain') pick(); },
     step([dx, dy]) {
       const at = Grid.snapToken(aim.to, Grid.CELL);
       setAim(at.x + dx * Grid.CELL, at.y + dy * Grid.CELL);
@@ -132,6 +146,7 @@
   window.addEventListener('keydown', event => {
     if (!window.spellAim.active() || isAnyModalOpen() || event.isComposing) return;
     if (event.key === 'Escape') { event.preventDefault(); event.stopImmediatePropagation(); setMapTool('select'); mapCanvas.focus({ preventScroll: true }); }
+    else if (event.key === ' ' && aim.spell.form === 'chain' && document.activeElement === mapCanvas) { event.preventDefault(); event.stopImmediatePropagation(); if (!event.repeat && !aim.sending) pick(); }
     else if (event.key === 'Enter' && !event.repeat && [document.body, mapCanvas].includes(document.activeElement)) { event.preventDefault(); event.stopImmediatePropagation(); if (!aim.sending) send(); }
   }, true);
 
@@ -146,11 +161,15 @@
     const shape = new Path2D();
     if (spell.form === 'cone') { shape.moveTo(from.x, from.y); shape.arc(from.x, from.y, reach * 2, angle - 0.47, angle + 0.47); shape.closePath(); }
     else if (spell.form === 'wall') { const dx = -Math.sin(angle), dy = Math.cos(angle), ax = Math.cos(angle) * 12, ay = Math.sin(angle) * 12; shape.moveTo(to.x - dx * reach - ax, to.y - dy * reach - ay); shape.lineTo(to.x + dx * reach - ax, to.y + dy * reach - ay); shape.lineTo(to.x + dx * reach + ax, to.y + dy * reach + ay); shape.lineTo(to.x - dx * reach + ax, to.y - dy * reach + ay); shape.closePath(); }
-    else shape.arc(to.x, to.y, spell.form === 'circle' || spell.form === 'teleport' ? reach : Math.max(35, reach), 0, Math.PI * 2);
+    else if (spell.form === 'square') {
+      const cos = Math.cos(angle) * reach, sin = Math.sin(angle) * reach;
+      for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) shape.lineTo(to.x + a * cos - b * sin, to.y + a * sin + b * cos);
+      shape.closePath();
+    } else for (const point of [...aim.picked, to]) { shape.moveTo(point.x + Math.max(35, reach), point.y); shape.arc(point.x, point.y, ['circle', 'teleport', 'dome', 'sky'].includes(spell.form) ? reach : Math.max(35, reach), 0, Math.PI * 2); }
     ctx.fillStyle = `${main}55`;
     ctx.fill(shape);
     const lines = [shape];
-    if (spell.form !== 'cone') { const path = new Path2D(); path.moveTo(from.x, from.y); path.lineTo(to.x, to.y); lines.push(path); }
+    if (spell.form !== 'cone') { const path = new Path2D(); path.moveTo(from.x, from.y); for (const point of [...aim.picked, to]) path.lineTo(point.x, point.y); lines.push(path); }
     const cross = new Path2D();
     for (const [x, y] of [[1, 0], [0, 1]]) { cross.moveTo(to.x - x * 14 / zoom, to.y - y * 14 / zoom); cross.lineTo(to.x + x * 14 / zoom, to.y + y * 14 / zoom); }
     lines.push(cross);
@@ -161,18 +180,33 @@
   // --- Composer ---------------------------------------------------------------------------------------
   let groups = 0;
   /** Choix exclusif, à la souris, au doigt et aux flèches. */
-  function picks(legend, choices, value, draw, change) {
-    const box = el('fieldset', null, 'spell-picks'), name = `spell-${++groups}`, row = el('div');
-    box.append(el('legend', legend, 'label'), row);
-    for (const [key, text] of choices) {
+  function picks(legend, choices, families, value, draw, change) {
+    const box = el('fieldset', null, 'spell-picks'), name = `spell-${++groups}`, fold = el('details'), title = el('summary'), now = el('span'), names = new Map(choices), inputs = new Map();
+    // Sur téléphone, chaque liste se replie : son titre dit le choix en cours.
+    fold.open = !matchMedia('(max-width: 700px)').matches;
+    title.append(el('span', legend, 'label'), now);
+    const select = key => { inputs.get(key).checked = true; now.textContent = names.get(key); };
+    const listed = new Set(families.flatMap(([, keys]) => keys)), rows = [[null, [...names.keys()].filter(key => !listed.has(key))], ...families];
+    box.append(el('legend', legend, 'sr-only'), fold);
+    fold.append(title);
+    for (const [family, keys] of rows) {
+      const row = el('div', null, 'spell-row');
+      if (family) fold.append(el('p', tr.given(family)));
+      if (keys.length) fold.append(row);
+      for (const key of keys) row.append(option(key));
+    }
+    select(value);
+    function option(key) {
+      const text = names.get(key);
       const label = el('label'), input = el('input');
       Object.assign(input, { type: 'radio', name, value: key, checked: key === value });
-      input.addEventListener('change', () => change(key));
+      input.addEventListener('change', () => { now.textContent = text; change(key); });
+      inputs.set(key, input);
       const mark = draw?.(key);
       label.append(input, ...(mark ? [mark] : []), el('span', text));
-      row.append(label);
+      return label;
     }
-    return box;
+    return { box, select };
   }
   const range = (label, [min, max], value, unit, change) => {
     const view = field(label, 'range'), shown = el('span', unit(value));
@@ -180,16 +214,29 @@
     view.control.setAttribute('aria-valuetext', unit(value));
     view.wrapper.firstChild.append(shown);
     shown.setAttribute('aria-hidden', 'true');
-    view.control.addEventListener('input', () => { const next = Number(view.control.value); shown.textContent = unit(next); view.control.setAttribute('aria-valuetext', unit(next)); change(next); });
-    return view.wrapper;
+    const show = next => { shown.textContent = unit(next); view.control.setAttribute('aria-valuetext', unit(next)); };
+    view.control.addEventListener('input', () => { const next = Number(view.control.value); show(next); change(next); });
+    return { wrapper: view.wrapper, set(next) { view.control.value = next; show(next); } };
   };
+  /** « Partir d'un sort connu » : remplit les réglages, que l'on peut ensuite changer. */
+  function presetField(choose) {
+    const view = selectField(tr('Partir d’un sort connu'), [['', tr('Aucun, je compose')]]);
+    for (const [family, spells] of SpellParts.PRESETS) {
+      const group = el('optgroup');
+      group.label = tr.given(family);
+      group.append(...spells.map(preset => { const option = el('option', preset.name); option.value = preset.name; return option; }));
+      view.control.append(group);
+    }
+    view.control.addEventListener('change', () => { const preset = SpellParts.PRESETS.flatMap(([, spells]) => spells).find(item => item.name === view.control.value); if (preset) choose(preset); });
+    return view.wrapper;
+  }
   /** Scène d'essai : où placer le lanceur et la cible pour que tout se voie. */
   function sample(spell) {
     const radius = spell.size * Grid.CELL / 2, seed = 7, base = { ...spell, name: null, seed };
-    const span = { projectile: 340, ray: 340, circle: radius + 90, wall: 190, teleport: radius * 2 + 80, cone: radius * 2 }[spell.form] || 0;
-    const reach = ['projectile', 'ray'].includes(spell.form) ? Math.max(35, radius) : spell.form === 'cone' ? 0 : radius;
-    const spread = reach * (spell.ending === 'none' ? 1.1 : 1.6) + 20, tall = Math.max(spell.form === 'cone' ? radius * 1.2 : 0, spread, 70);
-    return { cast: { ...base, from: { x: 0, y: 0 }, to: { x: span, y: 0 } }, left: -Math.max(70, span ? 0 : spread, spell.form === 'teleport' ? spread : 0), right: span + (spell.form === 'cone' ? 40 : spread), tall };
+    const span = { projectile: 340, ray: 340, circle: radius + 90, wall: 190, teleport: radius * 2 + 80, cone: radius * 2, volley: 340, dome: radius + 90, sky: radius + 90, square: radius + 90, weapon: Math.max(170, radius * 1.6), chain: 400 }[spell.form] || 0;
+    const reach = ['projectile', 'ray', 'volley', 'weapon', 'chain'].includes(spell.form) ? Math.max(35, radius) : spell.form === 'cone' ? 0 : radius;
+    const spread = reach * (spell.ending === 'none' ? 1.1 : 1.6) + 20, tall = Math.max({ cone: radius * 1.2, volley: 130, sky: radius + 110, weapon: Math.max(95, radius * 1.75), chain: spread + 45 }[spell.form] || 0, spread, 70);
+    return { cast: { ...base, from: { x: 0, y: 0 }, to: { x: spell.form === 'chain' ? 130 : span, y: spell.form === 'chain' ? -40 : 0 }, ...(spell.form === 'chain' && { more: [{ x: 260, y: 40 }, { x: 400, y: -30 }] }) }, left: -Math.max(70, span ? 0 : spread, spell.form === 'teleport' ? spread : 0), right: span + (spell.form === 'cone' ? 40 : spread), tall };
   }
   window.composeSpell = (target, spell = null) => {
     const d = dialog(spell ? tr('Modifier le sort') : tr('Nouveau sort')), gm = CURRENT_ROLE === 'mj';
@@ -213,13 +260,21 @@
     };
     let waiting = null;
     const set = (key, value) => { draft[key] = sent[key] = value; clearTimeout(waiting); waiting = setTimeout(replay, 120); syncColor(); };
+    const known = spell ? null : presetField(preset => {
+      const { name: called, en, ...parts } = preset;
+      for (const [key, value] of Object.entries(parts)) set(key, value);
+      name.control.value = sent.name = called;
+      forms.select(draft.form); matters.select(draft.matter); endings.select(draft.ending);
+      size.set(draft.size); duration.set(draft.duration);
+      d.status.textContent = tr`${called} : tout reste modifiable.`;
+    });
 
     const name = field(tr('Nom du sort'));
     Object.assign(name.control, { maxLength: SpellParts.MAX_NAME, value: draft.name, placeholder: tr('Sort sans nom') });
     name.control.addEventListener('input', () => { sent.name = name.control.value; });
-    const forms = picks(tr('Forme'), Object.entries(SpellParts.FORMS), draft.form, key => { const mark = el('span', null, 'spell-icon'); mark.innerHTML = Icons.html(FORM_ICONS[key]); return mark; }, value => set('form', value));
-    const matters = picks(tr('Matière'), Object.entries(SpellParts.MATTERS).map(([key, matter]) => [key, key === 'none' ? tr('Aucune') : matter.name]), draft.matter, key => swatch({ matter: key, color: null }), value => set('matter', value));
-    const endings = picks(tr('Effet final'), Object.entries(SpellParts.ENDINGS), draft.ending, null, value => set('ending', value));
+    const forms = picks(tr('Forme'), Object.entries(SpellParts.FORMS), SpellParts.FAMILIES.form, draft.form, key => { const mark = el('span', null, 'spell-icon'); mark.innerHTML = Icons.html(FORM_ICONS[key]); return mark; }, value => set('form', value));
+    const matters = picks(tr('Matière'), Object.entries(SpellParts.MATTERS).map(([key, matter]) => [key, key === 'none' ? tr('Aucune') : matter.name]), SpellParts.FAMILIES.matter, draft.matter, key => swatch({ matter: key, color: null }), value => set('matter', value));
+    const endings = picks(tr('Effet final'), Object.entries(SpellParts.ENDINGS), SpellParts.FAMILIES.ending, draft.ending, null, value => set('ending', value));
     const color = field(tr('Couleur'), 'color'), natural = button(tr('Celle de la matière'), () => set('color', null));
     color.control.addEventListener('input', () => set('color', color.control.value));
     const colors = el('div', null, 'spell-color');
@@ -253,8 +308,8 @@
     }));
     save.classList.add('btn-primary');
     const settings = el('div', null, 'cols');
-    settings.append(size, duration);
-    d.body.append(preview, name.wrapper, forms, matters, endings, colors, settings, ...extras, el('p', tr('Un sort est une image : il ne change ni les points de vie, ni les états, ni les jets.'), 'hint'), save);
+    settings.append(size.wrapper, duration.wrapper);
+    d.body.append(preview, ...(known ? [known] : []), name.wrapper, forms.box, matters.box, endings.box, colors, settings, ...extras, el('p', tr('Un sort est une image : il ne change ni les points de vie, ni les états, ni les jets.'), 'hint'), save);
     d.box.addEventListener('close', () => { clearTimeout(again); clearTimeout(waiting); stage.clear(); });
     replay();
   };

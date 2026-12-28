@@ -185,8 +185,12 @@ Sur l'accueil, « Essayer une partie d'exemple » crée « Le Donjon bleu », do
 - **Sans tricherie :** le serveur tire le résultat ; la force ne change que l'élan. Toute la table et l'écran de table voient le même lancer.
 
 ### 21. Sorts en briques & pions vivants
-- **Composer :** sur la fiche, « Nouveau sort » assemble une forme (8), une matière (12) et un effet final (7), avec couleur, taille et durée. L'aperçu se met à jour aussitôt. Sans réglage : un cercle de runes neutre. Image au choix ; le MJ peut ajouter un de ses bruitages.
+- **Composer :** sur la fiche, « Nouveau sort » assemble une forme (15), une matière (17) et un effet final (12), avec couleur, taille et durée. L'aperçu se met à jour aussitôt. Sans réglage : un cercle de runes neutre. Image au choix ; le MJ peut ajouter un de ses bruitages.
 - **Lancer :** « Sorts » sur le téléphone, ou l'orbe du rail. Touchez la cible puis « Lancer » ; à la souris, un clic ; au clavier, flèches puis `Entrée`, `Échap` annule.
+- **Liste complète :** formes, matières, effets finaux et modèles sont décrits dans [SORTS.md](SORTS.md).
+- **Partir d'un sort connu :** vingt modèles (Boule de feu, Bouclier, Esprits gardiens, etc.) remplissent les réglages. Tout reste modifiable.
+- **Chaîne :** touchez jusqu'à quatre cibles, puis « Lancer ». « Retirer la dernière » corrige ; au clavier, `Espace` choisit et `Entrée` lance.
+- **Gardiens :** ils partent sans viser et suivent le pion. Ils s'effacent s'il disparaît de la vue.
 - **Partager :** « Exporter » enregistre le sort et son image dans un petit fichier ; « Importer un sort » l'ajoute à une autre fiche. Le bruitage reste dans la campagne.
 - **Sans effet sur les règles :** un sort ne change ni PV, ni état, ni jet. Un lanceur caché ou une cible hors de vue ne se devinent pas.
 - **Pions vivants :** ils tressaillent sous un coup, s'éclairent avec un soin, signalent un nouvel état et se couchent à 0 PV.

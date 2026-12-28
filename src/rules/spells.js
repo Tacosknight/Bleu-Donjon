@@ -21,7 +21,7 @@ function readSpells(list) {
 /** Pour un joueur : il sait qu'un son est posé, pas lequel. */
 const publicSpells = list => (list || []).map(({ soundId, ...spell }) => ({ ...spell, hasSound: Boolean(soundId) }));
 
-const LEAVES_CASTER = new Set(['projectile', 'ray', 'cone']);
+const LEAVES_CASTER = new Set(['projectile', 'volley', 'ray', 'cone']);
 /** Dernier point vu en allant de `from` vers `to`. */
 function lastSeen(from, to, sees) {
   const steps = Math.min(60, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 25));
@@ -34,10 +34,26 @@ function lastSeen(from, to, sees) {
   return seen;
 }
 /**
+ * Chaîne : un saut n'est montré que si ses deux bouts sont vus. `null` dans `more` marque une coupure,
+ * une seule quel que soit le nombre de cibles cachées ; `loose` : la première cible vue n'est pas reliée au lanceur.
+ */
+function chainFor(cast, { seesCaster, sees }) {
+  const points = [cast.to, ...(cast.more || [])].map(point => (sees(point) ? point : null)), path = points.filter((point, i) => point || points[i - 1]);
+  while (path.length && !path.at(-1)) path.pop();
+  const loose = !points[0], [to = null, ...more] = path;
+  if (!to) return seesCaster ? { ...cast, to: null, more: [], ending: 'none', imageUrl: null } : null;
+  if (seesCaster) return { ...cast, to, more, ...(loose && { loose }) };
+  const { tokenId, name, ...rest } = cast;
+  return { ...rest, to, more, from: null, angle: (cast.seed % 8) * Math.PI / 4 };
+}
+/**
  * Un lancer tel que ce spectateur peut le voir, ou null. `seesCaster` : le pion du lanceur est sur sa carte ;
  * `sees` : cet endroit est dans sa vue. Ni un lanceur caché ni une cible hors de vue ne doivent se deviner.
  */
 function castFor(cast, { seesCaster, sees }) {
+  if (cast.form === 'chain') return chainFor(cast, { seesCaster, sees });
+  // Lancé sur soi : le montrer sans le pion dirait où se tient le lanceur.
+  if (!seesCaster && !Parts.needsAim(cast.form)) return null;
   const seesTarget = sees(cast.to);
   if (!seesCaster && !seesTarget) return null;
   if (!seesCaster) {

@@ -161,3 +161,72 @@ test('un sort suit la campagne : point de sauvegarde, archive, PNJ copié ; l’
   await ok(gm, 'map:undo');
   assert.equal(room.sheets.npcs[0].spells[0].name, 'Racines');
 });
+
+test('chaîne : un saut ne se montre que si ses deux bouts sont vus, sans compter les cibles cachées', () => {
+  const spot = x => ({ x, y: 0 }), chain = (...xs) => ({ id: 'x', seed: 5, form: 'chain', ending: 'bless', name: 'Lien', tokenId: 't', from: spot(0), to: spot(xs[0]), more: xs.slice(1).map(spot) });
+  const all = { seesCaster: true, sees: () => true }, near = { seesCaster: true, sees: point => point.x < 500 };
+  assert.deepEqual(castFor(chain(100, 200), all).more, [spot(200)]);
+  assert.equal('loose' in castFor(chain(100, 200), all), false);
+  // Une ou deux cibles cachées au milieu donnent le même message ; à la fin, rien ne les annonce.
+  assert.deepEqual(castFor(chain(100, 900, 200), near), castFor(chain(100, 900, 950, 200), near));
+  assert.deepEqual(castFor(chain(100, 900, 200), near).more, [null, spot(200)]);
+  assert.deepEqual(castFor(chain(100, 900, 950), near).more, []);
+  const first = castFor(chain(900, 100, 200), near);
+  assert.deepEqual([first.to, first.more, first.loose], [spot(100), [spot(200)], true]);
+  const none = castFor(chain(900, 950), near);
+  assert.deepEqual([none.to, none.more, none.ending], [null, [], 'none']);
+  // Lanceur caché : ni sa place, ni son pion, ni son nom.
+  const hidden = castFor(chain(900, 100), { ...near, seesCaster: false });
+  assert.deepEqual([hidden.from, hidden.to, 'tokenId' in hidden, 'name' in hidden, 'loose' in hidden], [null, spot(100), false, false, false]);
+  assert.equal(JSON.stringify(hidden).includes('900'), false);
+  assert.equal(castFor(chain(900, 950), { ...near, seesCaster: false }), null);
+});
+
+test('nouvelles formes : lanceur caché et cible cachée restent secrets', () => {
+  const cast = form => ({ id: 'x', seed: 5, form, ending: 'pull', name: 'N', tokenId: 't', from: { x: 7, y: 7 }, to: { x: 900, y: 0 } });
+  for (const form of ['dome', 'sky', 'weapon', 'square']) {
+    assert.equal(castFor(cast(form), { seesCaster: true, sees: () => false }).to, null, form);
+    const hidden = castFor(cast(form), { seesCaster: false, sees: () => true });
+    assert.deepEqual([hidden.from, 'tokenId' in hidden], [null, false], form);
+  }
+  const cut = castFor(cast('volley'), { seesCaster: true, sees: point => point.x < 400 });
+  assert.ok(cut.to.x < 400 && cut.to.x > 300);
+  // Lancé sur soi par un pion caché mais dans un lieu visible : rien, l'effet dirait où il est.
+  for (const form of ['guardians', 'aura', 'self']) assert.equal(castFor({ ...cast(form), to: { x: 7, y: 7 } }, { seesCaster: false, sees: () => true }), null, form);
+});
+
+test('chaque brique a sa famille ; les vingt modèles sont valides et leurs noms viennent du SRD', () => {
+  for (const [kind, all] of [['form', Parts.FORMS], ['matter', Parts.MATTERS], ['ending', Parts.ENDINGS]]) {
+    const listed = Parts.FAMILIES[kind].flatMap(([, keys]) => keys);
+    assert.deepEqual([...listed].sort(), Object.keys(all).filter(key => key !== 'none').sort(), kind);
+  }
+  const presets = Parts.PRESETS.flatMap(([, spells]) => spells), names = new Set(require('../src/data/srd/fr.json').spells.map(spell => spell.name));
+  assert.equal(presets.length, 20);
+  for (const { name, en, ...parts } of presets) {
+    assert.deepEqual(Parts.readParts(parts), parts, name);
+    assert.ok(names.has(name), name);
+  }
+});
+
+test('le serveur borne les cibles d’une chaîne et ignore celles des autres sorts', async t => {
+  const { gm, ada, bob, hero } = await table(t), mine = { slot: hero.slot };
+  await ok(gm, 'map:update_settings', { fogEnabled: false });
+  await ok(gm, 'campaign:update_settings', { settings: { vision: false } });
+  const { spellId } = await ok(ada, 'spell:save', { target: mine, spell: { form: 'chain', matter: 'lightning' } });
+  const to = { x: 300, y: 200 }, spot = { x: 350.4, y: 200, hp: 0 };
+  for (const more of [[spot, spot, spot, spot], [null], [{ x: 'a', y: 0 }], [{ x: 1e9, y: 0 }], 'x', { length: 1 }]) await refused(ada, 'spell:cast', { target: mine, spellId, to, more });
+  await ok(ada, 'spell:cast', { target: mine, spellId, to, more: [spot, spot, spot] });
+  await settle(bob);
+  assert.deepEqual(casts(bob)[0].more, Array(3).fill({ x: 350, y: 200 }));
+  await ok(ada, 'spell:save', { target: mine, spell: { id: spellId, form: 'dome' } });
+  await pause();
+  await ok(ada, 'spell:cast', { target: mine, spellId, to, more: [spot] });
+  await settle(bob);
+  assert.equal('more' in casts(bob).at(-1), false);
+});
+
+test('la fiche docs/SORTS.md nomme chaque brique et chaque modèle', () => {
+  const page = require('node:fs').readFileSync(require('node:path').join(__dirname, '../docs/SORTS.md'), 'utf8');
+  for (const all of [Parts.FORMS, Parts.MATTERS, Parts.ENDINGS]) for (const [key, value] of Object.entries(all)) if (key !== 'none') assert.ok(page.includes(`- ${value.name || value} (\`${key}\`) :`), key);
+  for (const { name } of Parts.PRESETS.flatMap(([, spells]) => spells)) assert.ok(page.includes(`- ${name} : `), name);
+});

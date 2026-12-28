@@ -304,11 +304,14 @@
   const VOICES = {
     none: [[600, 1400], [392, 523], 'sine'], fire: [[300, 900], [110, 70], 'sawtooth'], ice: [[2600, 5200], [1320, 1760], 'sine'], lightning: [[1800, 5000], [90, 45], 'square'],
     brambles: [[500, 1300], [150, 110], 'triangle'], stone: [[160, 90], [80, 45], 'triangle'], water: [[500, 1100], [300, 180], 'sine'], wind: [[400, 1600], [220, 330], 'sine'],
-    light: [[1500, 3800], [660, 990], 'sine'], shadow: [[260, 120], [98, 73], 'triangle'], poison: [[700, 380], [180, 130], 'triangle'], blood: [[420, 200], [120, 80], 'sine'], arcane: [[800, 2200], [440, 660], 'triangle']
+    light: [[1500, 3800], [660, 990], 'sine'], shadow: [[260, 120], [98, 73], 'triangle'], poison: [[700, 380], [180, 130], 'triangle'], blood: [[420, 200], [120, 80], 'sine'], arcane: [[800, 2200], [440, 660], 'triangle'],
+    force: [[1200, 3000], [294, 588], 'triangle'], thunder: [[240, 60], [70, 38], 'sawtooth'], mind: [[900, 1900], [370, 554], 'sine'], spirit: [[380, 900], [196, 147], 'sine'], web: [[2200, 900], [130, 98], 'triangle']
   };
   const CLOSINGS = {
     explosion: { noise: [420, 60], length: 1, volume: 1.5, q: 0.5 }, wave: { noise: [200, 1500], length: 0.7, volume: 0.6, rise: 0.2 }, heal: { tone: [660, 990], length: 0.9, volume: 0.35 }, bind: { tone: [240, 120], type: 'square', length: 0.35, volume: 0.18 },
-    summon: { tone: [110, 440], type: 'triangle', length: 0.9, volume: 0.5, rise: 0.4 }, vanish: { tone: [990, 160], length: 0.6, volume: 0.3 }, mark: { noise: [900, 300], length: 0.5, volume: 0.4 }
+    summon: { tone: [110, 440], type: 'triangle', length: 0.9, volume: 0.5, rise: 0.4 }, vanish: { tone: [990, 160], length: 0.6, volume: 0.3 }, mark: { noise: [900, 300], length: 0.5, volume: 0.4 },
+    bless: { tone: [523, 1047], length: 1.2, volume: 0.35, rise: 0.25 }, shatter: { noise: [5200, 1400], length: 0.5, volume: 0.8, q: 2, rise: 0.005 }, target: { tone: [330, 247], type: 'triangle', length: 0.5, volume: 0.45 },
+    pull: { noise: [1500, 70], length: 1.2, volume: 0.9, rise: 0.6 }, ash: { noise: [3200, 700], length: 1.4, volume: 0.4, rise: 0.15 }
   };
   /** Son d'un sort sans fichier du MJ. */
   window.soundSpell = cast => {
