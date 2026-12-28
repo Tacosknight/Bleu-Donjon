@@ -1,5 +1,6 @@
 'use strict';
 const { publicBoss } = require('../rules/bosses');
+const { publicCharge } = require('../rules/strikes');
 // Ordinateur « discret » : le MJ a gardé ses secrets sur son téléphone lié. Le serveur ne les envoie plus
 // aux autres navigateurs de la même identité, donc rien ne peut s'y afficher par mégarde.
 
@@ -24,6 +25,8 @@ function maskSecrets(value) {
     if (key === 'gmNotes' || key === 'secretNotes') continue;
     if (key === 'name' && value.secret) { result[key] = null; continue; } // sort posé d'un PNJ dont la fiche est réservée
     if (key === 'bosses' && Array.isArray(item)) { result[key] = item.map(publicBoss); continue; }
+    if (key === 'charges' && Array.isArray(item)) { result[key] = item.map(publicCharge); continue; }
+    if (key === 'blows' || key === 'spent' || key === 'fight') continue; // la fiche d'attaque reste au téléphone
     if (value.secret && (key === 'concentration' || key === 'checks')) continue; // un lanceur réservé ne se trahit pas
     if (disguised && ['before', 'npcId', 'hp', 'maxHp'].includes(key)) continue; // qui se cache sous cette forme
     result[key] = key === 'notes' && Array.isArray(item) ? [] : key === 'shown' && item?.to ? null : maskSecrets(item);

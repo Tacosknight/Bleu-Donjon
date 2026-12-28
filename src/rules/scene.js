@@ -7,6 +7,7 @@ const { normalizeTriggers } = require('./triggers');
 const { readImages } = require('./sceneImages');
 const { readLasting } = require('./lastingSpells');
 const { readBosses } = require('./bosses');
+const { readCharges, readBlows } = require('./strikes');
 const { normalizeTokens } = require('./forms');
 const { isLevel, readLock } = require('./locks');
 const { readBoard } = require('../../public/js/shared/rooms');
@@ -83,6 +84,8 @@ function normalizeScene(scene) {
   scene.spells = readLasting(scene.spells);
   normalizeTokens(scene.tokens);
   scene.bosses = readBosses(scene.bosses);
+  scene.charges = readCharges(scene.charges);
+  scene.blows = readBlows(scene.blows);
   // Plan des salles assemblées, pour repartir du même.
   if (scene.layout !== undefined && !(scene.layout = readBoard(scene.layout))) delete scene.layout;
   for (const wall of scene.walls || []) if (wall.lockLevel !== undefined && !isLevel(wall.lockLevel)) delete wall.lockLevel;
@@ -104,6 +107,7 @@ function moveWithBackground(scene, from, to, portals = []) {
   for (const key of ['tokens', 'lights', 'traps', 'teleporters', 'props', 'notes', 'images', 'spells']) (scene[key] || []).forEach(move);
   // Une zone annoncée tient à la grille : elle ne suit pas l'image. Le MJ replace ses refuges.
   for (const boss of scene.bosses || []) Object.assign(boss, { pending: null, result: null, refuges: [], arena: [Math.max(0, Math.floor(x(boss.arena[0] * 50) / 50)), Math.max(0, Math.floor(y(boss.arena[1] * 50) / 50))] });
+  scene.charges = [];
   for (const image of scene.images || []) for (const side of ['w', 'h']) image[side] = Math.max(10, Math.round(image[side] * k));
   for (const wall of scene.walls || []) Object.assign(wall, { x1: x(wall.x1), y1: y(wall.y1), x2: x(wall.x2), y2: y(wall.y2) });
   for (const zone of scene.zones || []) {

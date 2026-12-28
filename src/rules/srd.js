@@ -97,7 +97,7 @@ function creatureNpc(creature, language) {
     values[sections[name]] = [intro, ...list.map(entry => `${entry.name}. ${entry.text.replace(/\*\*/g, '')}`)].filter(Boolean).join('\n\n');
   }
   return {
-    name: creature.name, folder: '', templateId: CREATURE, icon: NAMED.find(([word]) => words.includes(word))?.[1] || ICONS[creature.kind] || 'pawn', color: '#dc2626',
+    name: creature.name, folder: '', templateId: CREATURE, srd: creature.id, icon: NAMED.find(([word]) => words.includes(word))?.[1] || ICONS[creature.kind] || 'pawn', color: '#dc2626',
     size: SIZES[creature.size], hp: creature.hp, maxHp: creature.hp, attributes: { force: str[0], dexterite: dex[0], intelligence: int[0], charisme: cha[0] }, values
   };
 }
@@ -195,4 +195,10 @@ function inventoryItem(item) {
   const text = item.text.filter(part => !part.startsWith('|')).join(' ');
   return { name: item.name, desc: `${item.type}. ${short(text, 500)}`.trim(), qty: 1, icon: FORM_ICONS[item.form] || ITEM_ICONS[item.category] };
 }
-module.exports = { LANGUAGES, languageOf, file, index, find, creatureNpc, attackRows, spellRows, itemRows, armorRow, inventoryItem, short };
+/** Identifiant d'une créature d'après son nom, français ou anglais ; null si elle n'est pas dans le SRD. */
+async function creatureNamed(name) {
+  const wanted = String(name || '').trim().toLowerCase();
+  for (const language of LANGUAGES) for (const entry of (await index(language)).creatures.values()) if (entry.name.toLowerCase() === wanted) return entry.id;
+  return null;
+}
+module.exports = { damageIn, creatureNamed, LANGUAGES, languageOf, file, index, find, creatureNpc, attackRows, spellRows, itemRows, armorRow, inventoryItem, short };

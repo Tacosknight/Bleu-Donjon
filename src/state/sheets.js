@@ -10,6 +10,7 @@ const { heroAt } = require('../rules/party');
 const { assetIds } = require('../services/imageUrls');
 const { storedForm, storedForms } = require('../rules/forms');
 const { readSpells, publicSpells } = require('../rules/spells');
+const { isFight } = require('../rules/monsterAttacks');
 
 const MAX_TEMPLATES = 40, MAX_SECTIONS = 20, MAX_FIELDS = 150, MAX_NPCS = 500, MAX_ROWS = 80, MAX_LONG = 10000, MAX_VALUES = 200000;
 const ID = /^[a-zA-Z0-9_-]{1,64}$/;
@@ -199,7 +200,9 @@ function normalizeNpc(npc, templates) {
     hp: finite(npc.hp), maxHp: finite(npc.maxHp), energy: finite(npc.energy), maxEnergy: finite(npc.maxEnergy),
     attributes: Object.fromEntries(Object.entries(npc.attributes || {}).filter(([key, value]) => Rules.BINDS[key]?.attribute && Number.isInteger(value))),
     values: fitValues(Rules.templateOf(templates, templateId), npc.values),
-    ...(npc.spells?.length && { spells: readSpells(npc.spells) })
+    ...(npc.spells?.length && { spells: readSpells(npc.spells) }),
+    // Bloc 5E dont il vient, ou corps et force choisis par le MJ : ses attaques en dépendent.
+    ...(bareId(npc.srd) && { srd: npc.srd }), ...(isFight(npc.fight) && { fight: { body: npc.fight.body, might: npc.fight.might } })
   };
 }
 function normalizeSheets(input) {
@@ -242,7 +245,7 @@ function sheetsFor(room, viewer, discreet = false) {
   if (viewer.role === 'mj') return structuredClone({ templates, offered, npcs: discreet ? npcs.filter(npc => npc.sheetShared).map(npc => discreetSheet(room, npc)) : npcs });
   if (viewer.role === 'screen') return { templates: [], offered: [], npcs: [] };
   return { templates: templates.map(withoutSecrets), offered, npcs: npcs.filter(npc => npc.sheetShared).map(npc => {
-    const { folder, sheetShared, ...shown } = npc;
+    const { folder, sheetShared, srd, fight, ...shown } = npc;
     return { ...shown, values: readable(room, npc), spells: publicSpells(npc.spells) };
   }) };
 }

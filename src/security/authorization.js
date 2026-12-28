@@ -1,6 +1,7 @@
 'use strict';
 const Concentration = require('../rules/concentration');
 const BossRules = require('../rules/bosses');
+const Strikes = require('../rules/strikes');
 const { captureBefore } = require('./commandJournal');
 const { heroesOf } = require('../rules/party');
 const { settingsOf } = require('../rules/settings');
@@ -89,6 +90,7 @@ function installGuard(socket, services, project = value => value, afterCommand =
         const before = captureBefore(event, data, room);
         const undoable = services.undo?.capture(event, data, room, socket.data.identityId);
         const fighting = BossRules.before(room);
+        const charging = Strikes.before(room);
         const concentrating = Concentration.before(room);
         if (args.length === 0) await handler(reply);
         else await handler(data, reply);
@@ -96,6 +98,12 @@ function installGuard(socket, services, project = value => value, afterCommand =
         const notes = room ? BossRules.after(room, fighting, event) : null;
         if (notes) {
           for (const note of notes) services.live?.bossEvent(room.id, note);
+          services.roomManager._touch(room);
+        }
+        // Attaques des monstres : une charge part au tour du monstre, ou s'arrête avec lui.
+        const strikes = room ? Strikes.after(room, charging, event) : null;
+        if (strikes) {
+          for (const note of strikes) services.live?.monsterEvent(room.id, note);
           services.roomManager._touch(room);
         }
         // Une blessure peut rompre un sort : fait ici, une seule fois, pour toutes les façons de perdre des PV.

@@ -309,7 +309,9 @@ const RPG_CONDITIONS_CATALOGUE = [
   { id: 'blessed', name: tr('Béni'), icon: '[✦]', color: '#eab308', desc: tr('Protégé par une bénédiction.') },
   { id: 'asleep', name: tr('Endormi'), icon: '[Zz]', color: '#6366f1', desc: tr('Ne peut ni agir ni bouger.') },
   { id: 'charmed', name: tr('Amoureux'), icon: '[<3]', color: '#ec4899', desc: tr('N’attaque plus celui qui l’a charmé.') },
-  { id: 'confused', name: tr('Confus'), icon: '[~?]', color: '#e11d48', desc: tr('Désorienté.') }
+  { id: 'confused', name: tr('Confus'), icon: '[~?]', color: '#e11d48', desc: tr('Désorienté.') },
+  { id: 'frightened', name: tr('Effrayé'), icon: '[!]', color: '#7c3aed', desc: tr('N’ose plus approcher ce qui l’effraie.') },
+  { id: 'paralyzed', name: tr('Paralysé'), icon: '[=]', color: '#0f766e', desc: tr('Ne peut ni agir ni bouger.') }
 ];
 
 function hasTokenCondition(token, conditionId) {

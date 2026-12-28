@@ -1,0 +1,82 @@
+'use strict';
+const srd = require('../rules/srd');
+const Monsters = require('../rules/monsterAttacks');
+const Strikes = require('../rules/strikes');
+const { CREATURE } = require('../../public/js/shared/sheet-rules');
+const { isDown } = require('../../public/js/shared/bosses');
+
+/** Attaques des monstres. Le MJ choisit l'attaque et la cible ; le serveur fait le reste. */
+const monsterMethods = {
+  _monster(roomId, tokenId) {
+    const room = this.getRoom(roomId), token = Strikes.tokenAt(room.map, tokenId);
+    if (!token || token.type === 'player') throw new Error('Monstre introuvable sur la carte.');
+    if ((room.map.bosses || []).some(boss => boss.tokenId === token.id)) throw new Error('Ce boss a son propre panneau d’attaque.');
+    return { room, token, npc: token.npcId ? (room.sheets?.npcs || []).find(item => item.id === token.npcId) : null };
+  },
+  /** D'où viennent ses attaques : sa forme du moment, son bloc 5E, ou le corps choisi à la main. */
+  async monsterAttacks(roomId, tokenId, language) {
+    const { room, token, npc } = this._monster(roomId, tokenId), bare = String(token.name || '').replace(/\s+(?:n°\s*)?\d+$/, ''), shape = token.form && (token.form.name || token.name.replace(/ \([^)]*\)$/, ''));
+    const id = (shape && await srd.creatureNamed(shape)) || (npc?.srd && Object.hasOwn(Monsters.BODY_OF, npc.srd) ? npc.srd : null) || (npc?.templateId === CREATURE && await srd.creatureNamed(npc.name))
+      || (!npc && !token.form && !token.fight && await srd.creatureNamed(bare)) || null;
+    if (id) return { room, token, npc, hand: false, ...await Monsters.creatureAttacks(id, language) };
+    const fight = npc?.fight || token.fight, chosen = Monsters.isFight(fight) ? fight : Monsters.guess({ icon: npc?.icon || token.icon, maxHp: token.maxHp });
+    return { room, token, npc, hand: true, ...Monsters.handAttacks(chosen, token, srd.languageOf(language)) };
+  },
+  /** Corps et force d'un monstre fait à la main. Ils suivent sa fiche, ou son pion s'il n'en a pas. */
+  setMonsterBody(roomId, { tokenId, body, might }) {
+    const { room, token, npc } = this._monster(roomId, tokenId);
+    if (!Monsters.isFight({ body, might })) throw new Error('Corps ou force inconnus.');
+    (npc || token).fight = { body, might };
+    this._touch(room);
+  },
+  /** L'attaque part, ou commence à se charger. Rend l'annonce pour la table. */
+  monsterStrike(roomId, { room, token }, attack, input) {
+    const why = Strikes.stops(token);
+    if (why) throw new Error(why === 'down' ? 'Ce monstre est à terre, à 0 PV.' : 'Ce monstre ne peut pas agir.');
+    if (Object.hasOwn(token.spent || {}, attack.id)) throw new Error('Cette attaque se recharge.');
+    const { section: _section, text: _text, added: _added, uses: _uses, reach: _reach, ranged: _ranged, ...kept } = attack, ready = Strikes.readAttack(kept);
+    if (!ready) throw new Error('Attaque illisible.');
+    const note = ready.charged ? Strikes.charge(room, token, ready, input) : Strikes.launch(room, token, ready, Strikes.readAim(room.map, token, ready, input));
+    this._touch(room);
+    return note;
+  },
+  _charge(roomId, chargeId) {
+    const room = this.getRoom(roomId), pending = (room.map.charges || []).find(item => item.id === chargeId);
+    if (!pending) throw new Error('Cette attaque n’est plus en charge.');
+    return { room, pending };
+  },
+  releaseMonster(roomId, chargeId) { const { room, pending } = this._charge(roomId, chargeId), note = Strikes.release(room, pending); this._touch(room); return note; },
+  cancelMonster(roomId, chargeId) {
+    const { room, pending } = this._charge(roomId, chargeId);
+    room.map.charges = room.map.charges.filter(item => item !== pending);
+    this._touch(room);
+    return { type: 'cancelled', tokenId: pending.tokenId, cells: pending.cells, why: 'gm' };
+  },
+  /** Le MJ a choisi les PV perdus par chaque héros touché : { tokenId: PV }. `effect` : héros qui reçoivent aussi l'état. */
+  resolveMonster(roomId, { blowId, lost = {}, effect = [] }) {
+    const room = this.getRoom(roomId), { map } = room, blow = (map.blows || []).find(item => item.id === blowId);
+    if (!blow) throw new Error('Cette attaque est déjà réglée.');
+    if (blow.slot !== undefined) return this._hurtFoes(room, blow, lost);
+    const rows = blow.rows.filter(row => Strikes.tokenAt(map, row.tokenId)), marked = Array.isArray(effect) ? effect : [];
+    for (const { tokenId } of rows) if (!Number.isInteger(lost?.[tokenId]) || lost[tokenId] < 0 || lost[tokenId] > 9999) throw new Error('PV perdus : entier entre 0 et 9999 attendu.');
+    map.blows = map.blows.filter(item => item !== blow);
+    this.woundHeroes(roomId, rows.map(({ tokenId }) => ({ token: Strikes.tokenAt(map, tokenId), lost: lost[tokenId] })));
+    for (const { tokenId } of rows) if (blow.effect && marked.includes(tokenId) && Strikes.tokenAt(map, tokenId)) this.setTokenCondition(roomId, tokenId, blow.effect, 1);
+    this._touch(room);
+  },
+  /** Attaque d'un héros : le MJ peut avoir changé d'ennemi. Un boss garde sa règle de garde. */
+  _hurtFoes(room, blow, lost) {
+    const { map } = room, hits = Object.entries(lost || {}).map(([tokenId, amount]) => ({ token: Strikes.tokenAt(map, tokenId), amount }));
+    if (hits.length > 64 || hits.some(({ token, amount }) => !token || token.type === 'player' || !Number.isInteger(amount) || amount < 0 || amount > 9999)) throw new Error('PV perdus : entier entre 0 et 9999 attendu.');
+    map.blows = map.blows.filter(item => item !== blow);
+    const attacker = Strikes.tokenAt(map, blow.tokenId);
+    for (const { token, amount } of hits) {
+      const boss = (map.bosses || []).find(item => item.tokenId === token.id);
+      if (!amount) continue;
+      if (!boss) this.adjustCreature(room.id, token.id, -amount);
+      else if (!isDown(token)) this.hurtBoss(room.id, { bossId: boss.id, amount, from: attacker?.id ?? null });
+    }
+    this._touch(room);
+  }
+};
+module.exports = { monsterMethods };

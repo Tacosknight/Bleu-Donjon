@@ -19,6 +19,7 @@ const { readLock } = require('../rules/locks');
 const { spellMethods } = require('./spells');
 const { formMethods } = require('./forms');
 const { bossMethods } = require('./bosses');
+const { monsterMethods } = require('./monsterAttacks');
 const { roomsMethods } = require('./rooms');
 const { absorb, follow } = require('../rules/forms');
 
@@ -29,7 +30,7 @@ const DEFAULT_DEBOUNCE_DELAY_MS = 1000;
 const SHARED_COLORS_FROM = 7;
 
 /**
- * Catalogue des 11 altérations d'état et bénédictions tactiques
+ * Catalogue des 13 altérations d'état et bénédictions tactiques
  */
 const RPG_CONDITIONS = {
   blinded: { id: 'blinded', name: 'Aveuglé', icon: '[x_x]', color: '#64748b', desc: 'Vision réduite à 0 case. Obscurité totale.' },
@@ -42,7 +43,9 @@ const RPG_CONDITIONS = {
   blessed: { id: 'blessed', name: 'Béni', icon: '[✦]', color: '#eab308', desc: 'Grâce et éclat divin protecteur.' },
   asleep: { id: 'asleep', name: 'Endormi', icon: '[Zz]', color: '#6366f1', desc: 'Sommeil magique profond. Incapable d\'agir.' },
   charmed: { id: 'charmed', name: 'Amoureux', icon: '[<3]', color: '#ec4899', desc: 'Envoûté et pacifié par le charme.' },
-  confused: { id: 'confused', name: 'Confus', icon: '[~?]', color: '#e11d48', desc: 'Vertige et désorientation mentale.' }
+  confused: { id: 'confused', name: 'Confus', icon: '[~?]', color: '#e11d48', desc: 'Vertige et désorientation mentale.' },
+  frightened: { id: 'frightened', name: 'Effrayé', icon: '[!]', color: '#7c3aed', desc: 'N’ose plus approcher ce qui l’effraie.' },
+  paralyzed: { id: 'paralyzed', name: 'Paralysé', icon: '[=]', color: '#0f766e', desc: 'Ne peut ni agir ni bouger.' }
 };
 
 class RoomManager {
@@ -2245,7 +2248,7 @@ class RoomManager {
   }
 }
 
-Object.assign(RoomManager.prototype, turnMethods, tableOptionMethods, sceneMethods, journalMethods, sheetMethods, spellMethods, formMethods, bossMethods, roomsMethods);
+Object.assign(RoomManager.prototype, turnMethods, tableOptionMethods, sceneMethods, journalMethods, sheetMethods, spellMethods, formMethods, bossMethods, monsterMethods, roomsMethods);
 
 const instance = new RoomManager();
 module.exports = instance;
