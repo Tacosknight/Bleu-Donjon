@@ -979,6 +979,7 @@ body:not(.is-joined) :is(.shown-image, .shown-again), body.is-screen .shown-imag
 .table-shown { font-weight: 600; }
 .table-entry { grid-template-columns: 1fr auto; }
 .table-entry .actions { grid-column: auto; }
+@media (max-width: 600px) { .table-entry { grid-template-columns: 1fr; } }
 .table-check { margin: 0; font-weight: 600; }
 .table-check.is-wrong { color: var(--blood); }
 .table-help { margin: 8px 0 0; padding-left: 1.2em; }
@@ -1041,6 +1042,39 @@ body:not(.is-joined) :is(.shown-image, .shown-again), body.is-screen .shown-imag
   .has-panel .srd-panel { order: 1; position: sticky; top: 16px; align-self: start; max-height: calc(100dvh - 160px); overflow-y: auto; }
 }
 @media (min-width: 900px) and (pointer: fine) { .srd-panel .srd-list > li { cursor: grab; } .srd-panel .srd-entry { cursor: inherit; } }
+
+/* Préparer une rencontre ---------------------------------------------------------- */
+.encounter-split { display: grid; gap: 22px; }
+.encounter-split > * { min-width: 0; align-content: start; }
+.encounter h3 { margin: 0; padding-bottom: 4px; border-bottom: var(--line-strong); }
+.encounter .stack:empty { display: none; }
+.encounter .stack > .btn { justify-self: start; }
+.encounter .actions { align-items: center; gap: 8px 16px; }
+.encounter-party { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 8px 14px; }
+.encounter-hero { display: flex; align-items: end; gap: 4px; min-width: 0; }
+.encounter-hero .field { flex: 1; min-width: 0; }
+.encounter-hero .btn-icon, .encounter .dialog-row .btn-icon { flex: none; border: var(--line-strong); background: var(--paper); }
+.encounter .dialog-row > span { min-width: 7rem; }
+.encounter .dialog-row small { display: block; color: var(--ink-soft); }
+.encounter .dialog-row output { min-width: 1.6em; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
+.encounter-verdict { margin: 0; }
+.encounter-verdict b { display: block; font: 400 var(--title-s, 1.25rem) / 1.2 var(--font-title); }
+.encounter-bar { position: relative; height: 14px; border: var(--line-strong); background: var(--paper); }
+.encounter-fill { position: absolute; inset: 0 auto 0 0; background: var(--plan); transition: width 160ms; }
+.encounter-fill.is-high, .encounter-fill.is-beyond { background: var(--blood); }
+.encounter-bar i { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--ink); }
+.encounter-meter .hint { margin: 8px 0 0; }
+.encounter-hints { display: grid; gap: 4px; margin: 0; padding-left: 1.2em; }
+.encounter-hints:empty { display: none; }
+.srd-picker { display: grid; gap: 10px; }
+.srd-picker .srd-list > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.srd-picker .srd-more { grid-column: 1 / -1; display: grid; gap: 8px; padding: 4px 8px 12px; }
+.srd-picker .srd-more.hidden { display: none; }
+@media (min-width: 900px) {
+  .encounter.dialog-wide { width: min(96vw, 70rem); }
+  .encounter-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .encounter-plan { position: sticky; top: 0; align-self: start; }
+}
 
 /* Partie d'exemple : le guide du MJ, posé sur la carte -------------------------- */
 .guide {

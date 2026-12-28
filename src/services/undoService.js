@@ -6,7 +6,7 @@ const { isDeepStrictEqual } = require('node:util');
 const MAX_ACTIONS = 30;
 const TRACKED = {
   tokens: { 'map:move_token': 'déplacement', 'map:update_token': 'modification du pion', 'map:adjust_hp': 'PV de la créature', 'map:remove_token': 'pion retiré', 'map:add_token': 'pion ajouté',
-    'map:duplicate_token': 'copies de pion', 'map:spawn_player_token': 'héros placé', 'map:spawn_all_players': 'héros placés', 'map:toggle_torch': 'torche', 'npc:place': 'PNJ placé', 'srd:place': 'créature posée',
+    'map:duplicate_token': 'copies de pion', 'map:spawn_player_token': 'héros placé', 'map:spawn_all_players': 'héros placés', 'map:toggle_torch': 'torche', 'npc:place': 'PNJ placé', 'srd:place': 'créature posée', 'encounter:place': 'rencontre posée',
     'token:set_condition': 'état ajouté', 'token:remove_condition': 'état retiré', 'token:clear_conditions': 'états retirés',
     'group:move': 'déplacement du groupe', 'group:adjust_hp': 'PV du groupe', 'group:hide': 'visibilité du groupe', 'group:set_condition': 'état du groupe', 'group:remove_condition': 'état retiré du groupe',
     'group:remove': 'groupe retiré', 'group:paste': 'groupe collé' },
@@ -23,7 +23,7 @@ const TRACKED = {
 };
 const COMMANDS = new Map(Object.entries(TRACKED).flatMap(([list, events]) => Object.entries(events).map(([event, label]) => [event, { list, label }])));
 // Les PV d'un groupe touchent des pions et des fiches de héros ; une créature posée entre aussi dans le recueil.
-const ALSO = { 'group:adjust_hp': ['characters'], 'srd:place': ['npcs'] };
+const ALSO = { 'group:adjust_hp': ['characters'], 'srd:place': ['npcs'], 'encounter:place': ['npcs'] };
 const listOf = (room, sceneId, list) => list === 'characters' ? room.characters : list === 'npcs' ? room.sheets?.npcs : room.scenes.find(s => s.id === sceneId)?.[list];
 
 function changesBetween(before, after) {

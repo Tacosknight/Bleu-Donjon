@@ -269,7 +269,15 @@
   window.spellList = (target, status) => {
     const node = el('section', null, 'sheet-section'), list = el('ul', null, 'spell-list'), empty = el('p', tr('Aucun sort. Composez-en un : forme, matière et effet final.'), 'hint');
     const add = button(tr('Nouveau sort'), () => window.composeSpell(target));
-    node.append(el('h3', tr('Sorts')), empty, list, add);
+    const receive = window.importButton(tr('Importer un sort'), status, async text => {
+      const { spell, image } = ShareFiles.readSpell(text);
+      const imageUrl = image && await window.uploadImage(window.textToImage(image), { maxSide: 512 });
+      await ask('spell:save', { target, spell: { ...spell, imageUrl } });
+      status.textContent = tr`Ajout : ${spell.name || tr('Sort sans nom')}.`;
+    });
+    const foot = el('div', null, 'actions');
+    foot.append(add, receive.node);
+    node.append(el('h3', tr('Sorts')), empty, list, foot);
     let drawn = null;
     const row = spell => {
       const item = el('li'), text = el('div'), actions = el('div', null, 'actions');
@@ -277,7 +285,10 @@
       const cast = button(tr('Lancer'), () => window.castSpell(target, spell));
       cast.setAttribute('aria-label', tr`Lancer ${spell.name}`);
       const link = (label, act) => { const control = el('button', label, 'link'); control.type = 'button'; control.setAttribute('aria-label', `${label} ${spell.name}`); control.addEventListener('click', act); return control; };
-      actions.append(cast, link(tr('Modifier'), () => window.composeSpell(target, spellOf(target, spell.id) || spell)), link(tr('Supprimer'), run(status, async () => {
+      actions.append(cast, link(tr('Modifier'), () => window.composeSpell(target, spellOf(target, spell.id) || spell)), link(tr('Exporter'), run(status, async () => {
+        window.saveFile('sort', spell.name, ShareFiles.packSpell(spell, spell.imageUrl && await window.imageToText(spell.imageUrl)));
+        status.textContent = spell.soundId || spell.hasSound ? tr('Fichier enregistré, sans le bruitage : il reste dans la campagne.') : tr('Fichier enregistré.');
+      })), link(tr('Supprimer'), run(status, async () => {
         if (confirm(tr`Supprimer le sort « ${spell.name} » ?`)) await ask('spell:delete', { target, spellId: spell.id });
       })));
       item.append(swatch(spell), text, actions);
@@ -289,7 +300,7 @@
       drawn = signature;
       list.replaceChildren(...spells.map(row));
       empty.classList.toggle('hidden', spells.length > 0);
-      add.disabled = spells.length >= SpellParts.MAX_SPELLS;
+      add.disabled = receive.control.disabled = spells.length >= SpellParts.MAX_SPELLS;
     };
     sync();
     return { node, sync };

@@ -4,6 +4,33 @@ Toutes les modifications notables apportées à Bleu Donjon sont consignées dan
 
 ---
 
+## [v2.9.0] - 2026-12-27
+
+Préparation de rencontre : choisir des créatures, estimer la difficulté, tout poser d'un coup. Et des sorts et des tables aléatoires à partager.
+
+### Ajouté
+- « Préparer une rencontre », dans le menu Campagne et dans « Diriger » sur téléphone. On compose un groupe parmi les 330 créatures du SRD.
+- Difficulté estimée en direct avec le budget de PX du SRD 5.2.1 : faible, modérée, élevée, ou au-delà. Le niveau de chaque héros vient de sa fiche quand elle en a un, et se corrige.
+- Conseils quand une créature dépasse le niveau du groupe, quand elles sont trop nombreuses ou trop variées.
+- « Poser sur la carte » : les pions arrivent serrés autour du centre de la vue, sans se chevaucher ni passer derrière un mur, cachés aux joueurs si on le souhaite. Une seule annulation retire tout.
+- Une rencontre se garde dans la bibliothèque et ressert dans toutes les campagnes.
+- « Ajouter à une rencontre » depuis la page d'une créature, dans « Contenu 5E ».
+- Partager un sort : « Exporter » l'enregistre dans un petit fichier, avec son image. « Importer un sort » l'ajoute à une fiche, sur ordinateur ou téléphone.
+- Partager une table aléatoire : le fichier emporte aussi les tables qu'elle cite. À l'import, rien n'est remplacé : une table identique ressert, un nom déjà pris devient « Butin (2) ».
+
+### Corrigé
+- Interface anglaise : les erreurs d'une table en cours d'écriture s'affichaient en français.
+
+### Compatibilité
+- Rien à migrer. Une version plus ancienne ne sait pas importer une bibliothèque qui contient une rencontre préparée.
+
+### Limites
+- Créatures du SRD seulement : un PNJ écrit à la main se pose toujours depuis les PNJ de la campagne.
+- Le bruitage d'un sort ne part pas dans le fichier : il appartient à la campagne.
+- La difficulté est une estimation : elle ignore le terrain, l'équipement et l'état des héros.
+
+---
+
 ## [v2.8.0] - 2026-12-27
 
 Fiches 5E reliées au SRD : un sort ou une arme arrive sur la fiche avec ses jets prêts à lancer.

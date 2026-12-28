@@ -11,8 +11,9 @@ const { DEFAULT_QUOTA, fail, urlFor, validId } = require('./assetService');
 const { packNpc, validPack, unpackNpc } = require('../state/sheets');
 const { CELL } = require('../../public/js/shared/grid');
 const RandomTables = require('../../public/js/shared/random-tables');
+const Encounters = require('../../public/js/shared/encounters');
 
-const TYPES = ['map', 'token', 'encounter', 'image', 'npc', 'table'];
+const TYPES = ['map', 'token', 'encounter', 'image', 'npc', 'table', 'plan']; // encounter : pions déjà posés ; plan : créatures 5E choisies d'avance
 const MAX_ENTRIES = 2000, MAX_TAGS = 12;
 const text = (value, max, label) => {
   if (value === undefined || value === null) return '';
@@ -27,9 +28,10 @@ const tagsOf = value => {
 };
 const libraryUrl = id => `/api/library/images/${id}`;
 const validTable = data => { try { return Boolean(RandomTables.parse(data.source)); } catch { return false; } };
+const validPlan = data => { try { return Boolean(Encounters.read(data.creatures)); } catch { return false; } };
 const validData = (type, data) => Boolean(data) && typeof data === 'object' && (type === 'encounter'
   ? Array.isArray(data) && data.length > 0 && data.every(t => t && typeof t === 'object' && !Array.isArray(t) && t.type !== 'player')
-  : type === 'npc' ? validPack(data) : type === 'table' ? validTable(data) : !Array.isArray(data) && !(type === 'token' && data.type === 'player') && !(type === 'image' && !assetIds(data.url).size));
+  : type === 'npc' ? validPack(data) : type === 'table' ? validTable(data) : type === 'plan' ? validPlan(data) : !Array.isArray(data) && !(type === 'token' && data.type === 'player') && !(type === 'image' && !assetIds(data.url).size));
 
 class LibraryService {
   constructor({ directory, roomManager, assetService, quota = DEFAULT_QUOTA, fs = nodeFs }) {
@@ -190,6 +192,7 @@ class LibraryService {
     const tokens = entry.type === 'encounter' ? data : entry.type === 'map' ? (data.tokens || []).filter(t => t.type !== 'player') : [];
     const image = { map: data.backgroundUrl, token: data.imageUrl, image: data.url, npc: data.npc?.portraitUrl, encounter: tokens.find(t => t.imageUrl)?.imageUrl }[entry.type] || null;
     if (entry.type === 'table') return { ...entry, image: null, ...this.outline(data) };
+    if (entry.type === 'plan') return { ...entry, image: null, creatures: data.creatures };
     return { ...entry, image, ...(entry.type === 'npc' ? { icon: data.npc.icon || null, color: data.npc.color } : entry.type === 'token' ? { icon: data.icon || null, color: data.color || null } : tokens.length && { tokens: tokens.map(t => String(t.name || 'Pion')).slice(0, 30) }) };
   }
   /** Une table en bref : son dé et le nombre de résultats. */
@@ -214,6 +217,7 @@ class LibraryService {
     if (type === 'image') data = { url };
     if (type === 'npc') data = packNpc(room, npcId);
     if (type === 'table') { RandomTables.parse(data?.source); data = { source: data.source }; } // dit quelle ligne corriger
+    if (type === 'plan') data = { creatures: Encounters.read(data?.creatures) };
     if (type === 'encounter' || (type === 'token' && data === undefined)) {
       const scene = requireEntry(room.scenes, sceneId || room.activeSceneId);
       if (!Array.isArray(tokenIds) || !tokenIds.length || new Set(tokenIds).size !== tokenIds.length) throw fail(400, 'Choisissez au moins un pion.');
@@ -248,6 +252,10 @@ class LibraryService {
         RandomTables.parse(fields.source);
         next.data = { source: fields.source };
       }
+      if (fields.creatures !== undefined) {
+        if (entry.type !== 'plan') throw fail(400, 'Ce modèle n’est pas une rencontre préparée.');
+        next.data = { creatures: Encounters.read(fields.creatures) };
+      }
       library.entries[library.entries.indexOf(entry)] = next;
       return this.summary(next);
     });
@@ -260,6 +268,7 @@ class LibraryService {
     if (center && ![center.x, center.y].every(Number.isFinite)) throw fail(400, 'Position invalide');
     const library = this.of(identityId), entry = requireEntry(library.entries, entryId);
     if (entry.type === 'table') throw fail(400, 'Une table se tire, elle ne se pose pas.');
+    if (entry.type === 'plan') throw fail(400, 'Ouvrez cette rencontre dans « Préparer une rencontre » pour la poser.');
     const scene = ['token', 'encounter'].includes(entry.type) ? requireEntry(room.scenes, sceneId || room.activeSceneId) : null;
     const before = { ...room.assets }, sheets = room.sheets;
     const data = await this.giveImages(library, room, entry.data);

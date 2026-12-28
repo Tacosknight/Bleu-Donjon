@@ -23,6 +23,7 @@ Les utilisateurs attendent d'un VTT gratuit et léger six choses : **rejoindre p
 | **v2.6** | Contenu 5E | Créatures, sorts et objets du SRD 5.2.1 en français et en anglais, prêts à poser ou à donner | 2-3 | 68-118 |
 | **v2.7** | Démarrage facile | Lanceur à double-cliquer sans installer Node.js, partie d'exemple et guide du MJ | 1-2 | 69-120 |
 | **v2.8** | Fiches 5E reliées au SRD | Sorts et objets glissés sur la fiche, jets d'attaque, de dégâts et de soins prêts à lancer | 1-2 | 70-122 |
+| **v2.9** | Préparation de rencontre | Choix de créatures, difficulté estimée, pose de tout le groupe en une fois ; sorts et tables à partager dans un fichier | 1-2 | 71-124 |
 
 *Portée des preuves.* La plupart des forums et sites officiels étaient bloqués : ils n'ont été lus qu'à travers des extraits de moteur de recherche, donc leurs chiffres sont à revérifier (signalés **†**). Les pages GitHub ont été ouvertes. Aucun fil Reddit n'a été lu pour les attentes générales ou les concurrents. Les votes sont petits, non représentatifs et non comparables entre plateformes. Aucune source ne mesure l'usage réel de chaque fonction. La répartition par version est mon jugement, pas un résultat de sondage.
 
@@ -221,6 +222,13 @@ Chaque version contient au plus un gros chantier (L). Échelle d'effort, tests c
 **Contraintes.** Aucune règle appliquée d'office : chaque ligne reste modifiable. Mêmes jets dans les deux langues.
 **Prérequis.** Contenu 5E (v2.6), fiches (v2.0).
 **Terminé quand.** Un joueur glisse une épée et un sort sur sa fiche, puis lance attaque et dégâts sans écrire de formule.
+**État.** Développée ; à essayer avec un vrai groupe.
+
+### v2.9 : préparation de rencontre (1-2 semaines)
+**Contenu.** Composition d'un groupe de créatures ; difficulté selon le budget de PX du SRD ; pose en une fois, cachée ou non ; rencontres gardées dans la bibliothèque. Sort ou table aléatoire à exporter et importer dans un petit fichier.
+**Contraintes.** L'estimation conseille, elle n'interdit rien. Les pions cachés ne partent jamais chez les joueurs.
+**Prérequis.** Contenu 5E (v2.6), bibliothèque (v1.9).
+**Terminé quand.** Un MJ prépare une rencontre avant la séance, puis la pose en un geste pendant la partie.
 **État.** Développée ; à essayer avec un vrai groupe.
 
 ### Pourquoi deux estimations différentes circulaient

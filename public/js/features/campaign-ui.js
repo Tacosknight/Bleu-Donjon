@@ -52,7 +52,7 @@
   };
   const run = (status, action) => async () => {
     status.textContent = '';
-    try { await action(); } catch (error) { status.textContent = error.message || tr('Une erreur est survenue.'); }
+    try { await action(); } catch (error) { status.textContent = tr.server(error.message, 10) || tr('Une erreur est survenue.'); }
   };
   const dialog = (title) => {
     const box = el('dialog', null, 'dialog');

@@ -342,3 +342,35 @@ test('crochetage à la souris, au clavier et aux dés ; un coffre montre son con
   await expect.poll(async () => { const now = room().map.walls[0]; return now.isOpen || (await lock(ada))?.left === 2; }).toBe(true);
   expect(problems).toEqual([]);
 });
+
+test('un sort passe d’une fiche à l’autre dans un fichier, avec son image', async ({ browser }) => {
+  const { pc, ada, problems, hero } = await tableOf(browser), adaOf = () => room().characters.find(c => c.name === 'Ada');
+  await ada.evaluate(async slot => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 64;
+    canvas.getContext('2d').fillRect(10, 10, 40, 40);
+    const image = new File([await new Promise(done => canvas.toBlob(done))], 'x.png', { type: 'image/png' });
+    const imageUrl = await window.uploadImage(image, { maxSide: 512 });
+    await window.VttUI.ask('spell:save', { target: { slot }, spell: { name: 'Nuée noire', form: 'cone', matter: 'poison', ending: 'mark', color: '#123456', size: 4, duration: 3, imageUrl } });
+    window.openSpells({ slot });
+  }, hero.slot);
+  const mine = ada.getByRole('dialog', { name: 'Sorts de Ada' });
+  await expect(mine.getByText('Nuée noire')).toBeVisible();
+  await shot(ada, 'partage-sort');
+  const [file] = await Promise.all([ada.waitForEvent('download'), mine.getByRole('button', { name: 'Exporter Nuée noire' }).tap()]);
+  expect(file.suggestedFilename()).toBe('sort-nuee-noire.json');
+  await expect(mine.getByText('Fichier enregistré.')).toBeVisible();
+  await accessible(ada);
+  // Le MJ le range chez un PNJ.
+  const { npc } = await ask(pc, 'npc:save', { fields: { name: 'Sorcière' } });
+  await expect.poll(() => pc.evaluate(() => sheetState().npcs.length)).toBe(1);
+  await pc.evaluate(npcId => window.openSpells({ npcId }), npc.id);
+  const hers = pc.getByRole('dialog', { name: 'Sorts de Sorcière' });
+  await hers.locator('input[type=file]').setInputFiles(await file.path());
+  await expect(hers.getByText('Ajout : Nuée noire.')).toBeVisible();
+  const [{ id: _a, imageUrl: before, ...sent }] = adaOf().spells, [{ id: _b, imageUrl: after, ...got }] = room().sheets.npcs[0].spells;
+  expect(got).toEqual(sent);
+  expect(after).toBeTruthy();
+  expect(after).not.toBe(before);
+  expect(problems).toEqual([]);
+});

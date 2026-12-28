@@ -184,6 +184,7 @@ Sur l'accueil, « Essayer une partie d'exemple » crée « Le Donjon bleu », do
 ### 21. Sorts en briques & pions vivants
 - **Composer :** sur la fiche, « Nouveau sort » assemble une forme (8), une matière (12) et un effet final (7), avec couleur, taille et durée. L'aperçu se met à jour aussitôt. Sans réglage : un cercle de runes neutre. Image au choix ; le MJ peut ajouter un de ses bruitages.
 - **Lancer :** « Sorts » sur le téléphone, ou l'orbe du rail. Touchez la cible puis « Lancer » ; à la souris, un clic ; au clavier, flèches puis `Entrée`, `Échap` annule.
+- **Partager :** « Exporter » enregistre le sort et son image dans un petit fichier ; « Importer un sort » l'ajoute à une autre fiche. Le bruitage reste dans la campagne.
 - **Sans effet sur les règles :** un sort ne change ni PV, ni état, ni jet. Un lanceur caché ou une cible hors de vue ne se devinent pas.
 - **Pions vivants :** ils tressaillent sous un coup, s'éclairent avec un soin, signalent un nouvel état et se couchent à 0 PV.
 
@@ -197,6 +198,7 @@ Sur l'accueil, « Essayer une partie d'exemple » crée « Le Donjon bleu », do
 - **Écrire :** menu Campagne, « Tables aléatoires » (sur téléphone : Diriger, « Tables »). Un résultat par ligne. Sans nombre, chances égales ; avec « 1-3 : », « 4 : », chacun choisit son poids. Une liste copiée d'un tableur se colle telle quelle.
 - **Enrichir :** « 2d6 pièces d'or » lance les dés, « [Butin] » tire aussi dans la table Butin.
 - **Tirer :** le résultat ne s'affiche que pour le MJ. « Montrer à la table » lance la machine à sous chez tout le monde : trois rouleaux s'arrêtent sur le nombre tiré, puis un ticket donne le résultat. « Cacher le nom de la table » affiche « Tirage du MJ ».
+- **Partager :** « Exporter » enregistre la table et celles qu'elle cite dans un petit fichier ; « Importer une table » les ajoute sans remplacer les vôtres.
 - **Sans animation :** la machine apparaît déjà arrêtée, avec le ticket. Le résultat reste dans le journal.
 
 ### 24. Plusieurs pions à la fois (MJ)
@@ -218,6 +220,13 @@ Sur l'accueil, « Essayer une partie d'exemple » crée « Le Donjon bleu », do
 - **Depuis la fiche d'un héros (modèle 5E) :** « Sorts et objets 5E » ouvre un volet. Glissez une ligne sur la fiche, ou touchez son bouton +. Cliquez sur un nom pour lire le texte.
 - **Jets d'une arme :** « toucher », dégâts, et une ligne à deux mains si elle est polyvalente. Ils suivent le niveau, la Force ou la Dextérité. L'arme va aussi dans le sac.
 - **Jets d'un sort :** l'attaque s'il en demande une, puis son premier jet de dégâts ou de soins. Ajustez-le pour un niveau supérieur. Si le DD des sorts est à 0, la fiche propose de le remplir.
+
+### 27. Préparer une rencontre 5E
+- **Ouvrir :** menu Campagne, « Préparer une rencontre » (sur téléphone : Diriger, « Rencontre »).
+- **Les héros :** leur niveau vient de leur fiche. Corrigez-le, retirez un absent ou ajoutez un personnage.
+- **Choisir :** touchez + à droite d'une créature, puis réglez leur nombre. La difficulté se met à jour aussitôt.
+- **Poser :** centrez la vue, puis « Poser sur la carte ». « Poser cachée aux joueurs » laisse les pions invisibles : sélectionnez le groupe pour les montrer.
+- **Garder :** donnez un nom, puis « Garder ». La rencontre se retrouve ici et dans la bibliothèque, pour toutes vos campagnes.
 
 ## Raccourcis clavier
 | Raccourci | Rôle | Action |

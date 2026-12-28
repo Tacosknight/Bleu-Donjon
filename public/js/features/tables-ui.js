@@ -57,8 +57,15 @@
       const item = el('li', null, 'library-entry table-entry'), name = el('span'), actions = el('div', null, 'actions');
       name.append(el('b', table.name), el('small', `${outline(table)}${table.folder ? tr`, dans ${table.folder}` : ''}`));
       const draw = button(tr('Tirer'), roll(table.id)), change = button(tr('Modifier'), run(d.status, () => edit(table.id)));
-      for (const node of [draw, change]) node.setAttribute('aria-label', tr`${node.textContent} : ${table.name}`);
-      actions.append(draw, change);
+      const share = button(tr('Exporter'), run(d.status, async () => {
+        const known = new Map(tables.map(item => [RandomTables.key(item.name), item.id]));
+        known.set(RandomTables.key(table.name), table.id);
+        const found = await ShareFiles.withCited(table.name, async name => { const id = known.get(RandomTables.key(name)); return id ? (await emit('library:table', { id })).result : null; });
+        window.saveFile('table', table.name, ShareFiles.packTables(found));
+        d.status.textContent = found.length > 1 ? tr`Fichier enregistré, avec les tables citées : ${found.slice(1).map(item => item.name).join(', ')}.` : tr('Fichier enregistré.');
+      }));
+      for (const node of [draw, change, share]) node.setAttribute('aria-label', tr`${node.textContent} : ${table.name}`);
+      actions.append(draw, change, share);
       item.append(name, actions);
       return item;
     };
@@ -69,6 +76,20 @@
       if (tables.length && !shown.length) rows.append(el('li', tr('Aucune table ne correspond.'), 'hint'));
     }
     search.control.addEventListener('input', fill);
+    /** Ajoute les tables d'un fichier, toutes ou aucune. */
+    const receive = window.importButton(tr('Importer une table'), d.status, async text => {
+      const received = ShareFiles.readTables(text), names = new Set(received.map(table => RandomTables.key(table.name))), mine = [];
+      for (const { id, name } of (await emit('table:list')).tables) mine.push(names.has(RandomTables.key(name)) ? (await emit('library:table', { id })).result : { name, source: '' });
+      const ready = ShareFiles.merge(received, mine), fresh = ready.filter(table => !table.same), made = [];
+      try {
+        for (const { name, source } of fresh) made.push((await emit('library:create', { type: 'table', name, data: { source } })).result.id);
+      } catch (error) {
+        for (const id of made) await emit('library:delete', { id }).catch(() => {});
+        throw error;
+      }
+      await refresh();
+      d.status.textContent = fresh.length ? tr`Ajout : ${fresh.map(table => table.name).join(', ')}.` : tr`« ${ready[0].name} » est déjà dans vos tables.`;
+    });
 
     function list() {
       const parts = [];
@@ -83,7 +104,9 @@
       const create = button(tr('Nouvelle table'), run(d.status, () => edit()));
       if (!tables.length) create.classList.add('btn-primary');
       if (tables.length > 6) parts.push(search.wrapper);
-      parts.push(rows, create);
+      const foot = el('div', null, 'actions');
+      foot.append(create, receive.node);
+      parts.push(rows, foot);
       if (draws.length > 1) {
         const past = el('details'), lines = el('ul', null, 'dialog-list');
         for (const draw of draws.slice(1)) {
@@ -117,7 +140,7 @@
         try {
           const parsed = RandomTables.parse(source.value), missing = RandomTables.references(parsed).filter(ref => !known.has(RandomTables.key(ref)) && RandomTables.key(ref) !== RandomTables.key(name.control.value));
           check.textContent = `${outline({ ...RandomTables.span(parsed), rows: parsed.length })}.${missing.length ? tr` Tables citées qui n’existent pas encore : ${missing.slice(0, 5).join(', ')}.` : ''}`;
-        } catch (error) { check.textContent = error.message; check.classList.add('is-wrong'); }
+        } catch (error) { check.textContent = tr.server(error.message); check.classList.add('is-wrong'); }
       };
       source.addEventListener('input', review);
       name.control.addEventListener('input', review);

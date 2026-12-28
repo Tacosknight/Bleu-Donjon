@@ -143,3 +143,25 @@ test('le MJ entoure des pions, les déplace, les blesse et les copie dans une au
   await expect.poll(() => spot('Loup')[0]).toBe(before + 50);
   expect(problems).toEqual([]);
 });
+
+test('une table se partage dans un fichier, avec celles qu’elle cite', async ({ browser }) => {
+  const problems = [], gm = await host(browser, problems, 'Partage'), other = await host(browser, problems, 'Voisine', { viewport: { width: 390, height: 844 } });
+  for (const [name, source] of [['Forêt', 'Un marchand : [Butin]\nRien'], ['Butin', 'Une clé']]) await ask(gm, 'library:create', { type: 'table', name, data: { source } });
+  await ask(other, 'library:create', { type: 'table', name: 'Butin', data: { source: 'Un os' } });
+  for (const page of [gm, other]) await page.evaluate(() => window.tablesUI());
+  const [file] = await Promise.all([gm.waitForEvent('download'), box(gm).getByRole('button', { name: 'Exporter : Forêt' }).click()]);
+  expect(file.suggestedFilename()).toBe('table-foret.json');
+  await expect(box(gm).getByText('Fichier enregistré, avec les tables citées : Butin.')).toBeVisible();
+  await shot(gm, 'partage-table');
+  const input = box(other).locator('input[type=file]');
+  await input.setInputFiles(await file.path());
+  await expect(box(other).getByText('Ajout : Forêt, Butin (2).')).toBeVisible();
+  const { tables } = await ask(other, 'table:list');
+  const { result } = await ask(other, 'library:table', { id: tables.find(table => table.name === 'Forêt').id });
+  expect(result.source).toBe('Un marchand : [Butin (2)]\nRien');
+  await shot(other, 'partage-table-telephone');
+  expect(await box(other).evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+  await input.setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('non') });
+  await expect(box(other).getByText('Ce fichier n’est pas une table aléatoire Bleu Donjon.')).toBeVisible();
+  expect(problems).toEqual([]);
+});
