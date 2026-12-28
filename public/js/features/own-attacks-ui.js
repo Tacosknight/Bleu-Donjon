@@ -18,21 +18,22 @@
     const place = { single: () => (range > 1 ? tr`Un héros à ${cellsText(range)}` : tr('Un héros au contact')) + (far ? tr`, ${far} au plus` : ''), cone: () => (arc > 60 ? tr`Cône de ${range} cases, ${arc}°` : tr`Cône de ${range} cases`), line: () => tr`Couloir de ${range} × ${width} cases`,
       ring: () => (inner ? tr`Anneau, de ${inner} à ${range} cases` : range > 15 ? tr('Tous ceux qui l’entendent') : tr`Autour de lui, ${cellsText(range)}`), disc: () => tr`Cercle de ${cellsText(radius)}, visé à ${cellsText(range)}`,
       cross: () => tr`Croix, bras de ${arm} cases, à ${range} cases`, arena: () => tr('Toute l’arène, sauf les refuges'),
-      seeds: () => tr`${attack.count} bourgeons au plus, à ${range} cases, cercle de ${cellsText(radius)}` }[shape]();
+      seeds: () => (attack.count > 1 ? tr`${attack.count} bourgeons au plus, à ${range} cases, cercle de ${cellsText(radius)}` : tr`Un bourgeon, à ${range} cases, cercle de ${cellsText(radius)}`) }[shape]();
     return [place, kind === 'hit' ? `${DICE.dodge} ${tr`contre ${attack.bonus + 12}`}` : `${SAVES[save]} ${tr`contre ${attack.dc}`}`, damage && `${damage}${type ? ` ${TYPES[type]}` : ''}`, effect && stateName(effect), attack.echo && tr`puis un écho, ${attack.echo.damage}`,
       recharge && (recharge < 6 ? tr`recharge ${recharge} à 6` : tr('recharge 6')), uses && tr`${uses} par jour`].filter(Boolean).join(', ');
   }
   window.StrikeWords = { TYPES, DICE, SAVES, stateName, cellsText, facts };
 
-  const SHAPES = { single: tr('Un héros'), cone: tr('Cône devant lui'), line: tr('Couloir devant lui'), ring: tr('Autour de lui'), disc: tr('Cercle visé'), cross: tr('Croix visée'), arena: tr('Toute l’arène, sauf les refuges') };
+  const SHAPES = { single: tr('Un héros'), cone: tr('Cône devant lui'), line: tr('Couloir devant lui'), ring: tr('Autour de lui'), disc: tr('Cercle visé'), cross: tr('Croix visée'), arena: tr('Toute l’arène, sauf les refuges'), seeds: tr('Bourgeons à couper') };
   const GESTURES = { bite: tr('Morsure'), claw: tr('Griffes'), slam: tr('Coup lourd'), tail: tr('Coup de queue'), charge: tr('Charge'), gore: tr('Cornes'), stomp: tr('Piétinement'), sting: tr('Dard'), tentacle: tr('Tentacule'), grip: tr('Étreinte'), swallow: tr('Engloutissement'),
     blade: tr('Lame'), thrust: tr('Pointe'), shoot: tr('Tir'), throw: tr('Jet d’un objet'), web: tr.given('Toile'), ray: tr.given('Rayon'), bolt: tr('Trait magique'), gaze: tr('Regard'), touch: tr('Contact magique'), swarm: tr('Nuée'), breath: tr('Souffle'), burst: tr.given('Onde'), roar: tr('Cri'),
-    dragon_claw: tr('Grandes griffes'), golem_fist: tr.given('Poing de pierre'), golem_rebuttal: tr.given('Rebond runique'), dragon_breath: tr('Grand souffle'), dragon_tail: tr('Grand balayage'), golem_slam: tr('Fracas au sol'), dragon_dive: tr.given('Passage rasant'), golem_ring: tr('Séisme'), golem_cross: tr.given('Croix de fractures'), dragon_inferno: tr('Fournaise') };
+    dragon_claw: tr('Grandes griffes'), golem_fist: tr.given('Poing de pierre'), golem_rebuttal: tr.given('Rebond runique'), dragon_breath: tr('Grand souffle'), dragon_tail: tr('Grand balayage'), golem_slam: tr('Fracas au sol'), dragon_dive: tr.given('Passage rasant'), golem_ring: tr('Séisme'), golem_cross: tr.given('Croix de fractures'), dragon_inferno: tr('Fournaise'),
+    ...Object.fromEntries(['roncevieille', 'liche'].flatMap(key => Bosses.BOSSES[key].attacks.map(({ id, name }) => [id, tr.given(name)]))) };
   const DAMAGE = { slashing: tr('Tranchant'), piercing: tr('Perforant'), bludgeoning: tr('Contondant'), fire: tr.given('Feu'), cold: tr('Froid'), lightning: tr('Foudre'), acid: tr('Acide'), poison: tr('Poison'), thunder: tr.given('Tonnerre'), necrotic: tr('Nécrotique'), radiant: tr('Radiant'), psychic: tr('Psychique'), force: tr('Force magique') };
   const ROLLS = [['', tr('Esquive, contre un coup')], ['DEX', tr('Esquive, contre une zone (Dextérité)')], ['STR', tr('Force')], ['CON', tr('Résistance (Constitution)')], ['WIS', tr('Volonté (Sagesse)')], ['INT', tr('Volonté (Intelligence)')], ['CHA', tr('Volonté (Charisme)')], ['PER', tr('Perception')]];
   const KINDS = [['strike', tr('Immédiate, à son tour')], ['major', tr('Annoncée un tour avant')], ['legendary', tr('Légendaire, après le tour d’un héros')]];
   const MEASURES = { single: { range: tr('Portée, en cases') }, cone: { range: tr('Longueur, en cases'), arc: tr('Ouverture, en degrés') }, line: { range: tr('Longueur, en cases'), width: tr('Largeur, en cases') }, ring: { range: tr('Étendue, en cases') },
-    disc: { radius: tr('Rayon, en cases'), range: tr('Portée, en cases') }, cross: { arm: tr('Bras, en cases'), range: tr('Portée, en cases') }, arena: {} };
+    disc: { radius: tr('Rayon, en cases'), range: tr('Portée, en cases') }, cross: { arm: tr('Bras, en cases'), range: tr('Portée, en cases') }, arena: {}, seeds: { count: tr('Bourgeons par lancer'), radius: tr('Rayon de l’éclosion, en cases'), range: tr('Portée, en cases') } };
 
   const checkbox = (text, on = false) => { const wrapper = el('label', null, 'check'), control = el('input'); control.type = 'checkbox'; control.checked = on; wrapper.append(control, el('span', text)); return { wrapper, control }; };
   const fold = (text, ...nodes) => { const box = el('details', null, 'attack-more'); box.append(el('summary', text), ...nodes); return box; };
@@ -49,22 +50,30 @@
     const view = () => { const zoom = Math.min(above.clientWidth / (scene.right - scene.left), above.clientHeight / (scene.bottom - scene.top), 1.4) || 1; return { zoom, x: above.clientWidth / 2 - (scene.left + scene.right) / 2 * zoom, y: above.clientHeight / 2 - (scene.top + scene.bottom) / 2 * zoom }; };
     const stage = window.SpellFx.stage(above, view);
     function show(attack, { size, color }) {
-      const from = { ...HOME, size }, edge = size / 2, reach = attack.shape === 'single' ? Math.min(attack.range, 6) : { cone: attack.range / 2, line: attack.range / 2, ring: ((attack.inner || 0) + attack.range + 1) / 2, disc: Math.min(attack.range, 5), cross: Math.min(attack.range, 5), arena: 4 }[attack.shape];
+      const from = { ...HOME, size }, edge = size / 2, reach = attack.shape === 'single' ? Math.min(attack.range, 6) : { cone: attack.range / 2, line: attack.range / 2, ring: ((attack.inner || 0) + attack.range + 1) / 2, disc: Math.min(attack.range, 5), cross: Math.min(attack.range, 5), arena: 4, seeds: Math.min(attack.range, 4) }[attack.shape];
       const hero = { x: HOME.x + edge + Math.max(0.6, reach) * CELL, y: HOME.y, size: 40 }, aim = ['cross', 'disc'].includes(attack.shape) ? Bosses.centerOf(Bosses.cellAt(hero)) : hero;
-      const cells = attack.shape === 'single' ? [] : Bosses.zone(attack, { boss: from, aim, arena: Bosses.arenaAround(from) }).cells;
+      const sown = attack.shape === 'seeds', [column, row] = Bosses.cellAt(hero), buds = sown ? [[column, row], [column + 2, row + 2], [column + 1, row - 3]].slice(0, attack.count) : [], circles = buds.map(cell => ({ cell, cells: Bosses.seedCells(attack, cell, { boss: from, walls: [] }) }));
+      const cells = attack.shape === 'single' ? [] : sown ? Bosses.union(circles) : Bosses.zone(attack, { boss: from, aim, arena: Bosses.arenaAround(from) }).cells;
       const xs = [from.x - edge, hero.x + 20, ...cells.flatMap(([x]) => [x * CELL, (x + 1) * CELL])], ys = [from.y - edge - 60, from.y + edge, hero.y - 90, ...cells.flatMap(([, y]) => [y * CELL, (y + 1) * CELL])];
       scene = { left: Math.min(...xs) - 30, right: Math.max(...xs) + 30, top: Math.min(...ys) - 10, bottom: Math.max(...ys) + 20 };
       const ratio = Math.min(devicePixelRatio || 1, 2), ctx = ground.getContext('2d'), { zoom, x, y } = view();
       ground.width = ground.clientWidth * ratio;
       ground.height = ground.clientHeight * ratio;
       ctx.setTransform(ratio * zoom, 0, 0, ratio * zoom, ratio * x, ratio * y);
-      window.drawDanger(ctx, cells, false);
+      if (sown) for (const item of circles) window.drawSeedPreview(ctx, item.cells, item.cell);
+      else window.drawDanger(ctx, cells, false);
       for (const [spot, fill] of [[from, color], [hero, '#ffffff']]) { ctx.beginPath(); ctx.arc(spot.x, spot.y, spot.size / 2, 0, Math.PI * 2); ctx.fillStyle = fill; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = MAP_THEME.ink; ctx.stroke(); }
-      stage.clear();
-      const note = { type: 'strike', id: 'apercu', key: Bosses.OWN, attack: Bosses.OWN, look: { name: attack.name, act: attack.act, shape: attack.shape, type: attack.type }, cells, safe: [], from, aim, angle: 0, targets: [{ tokenId: null, ...hero, die: attack.save ? { DEX: 'dodge', STR: 'strength', CON: 'endurance', PER: 'perception' }[attack.save] || 'will' : 'dodge', natural: 8, total: 8, out: 'hit' }] };
-      window.bossFx.play(note, { show: act => stage.act(act), zoom });
+      clear();
+      const note = { type: 'strike', id: 'apercu', key: Bosses.OWN, attack: Bosses.OWN, look: { name: attack.name, act: attack.act, shape: attack.shape, type: attack.type }, cells: sown ? buds : cells, safe: [], from, aim, angle: 0, targets: sown ? [] : [{ tokenId: null, ...hero, die: attack.save ? { DEX: 'dodge', STR: 'strength', CON: 'endurance', PER: 'perception' }[attack.save] || 'will' : 'dodge', natural: 8, total: 8, out: 'hit' }] };
+      const play = more => window.bossFx.play({ ...note, ...more }, { show: act => stage.act(act), zoom });
+      play();
+      // Ce qui vient au tour suivant : l'éclosion, ou l'écho.
+      const next = Bosses.laterOf(attack);
+      if (next) later = setTimeout(() => play({ look: { name: next.name, act: next.act, shape: next.shape, type: next.type }, attack: next.id, cells, spots: sown ? buds : [cells[0]], aim: null }), 2100);
     }
-    return { node, show, clear: () => stage.clear() };
+    let later = null;
+    function clear() { clearTimeout(later); stage.clear(); }
+    return { node, show, clear };
   }
 
   // --- Formulaire ------------------------------------------------------------------------------------
@@ -91,11 +100,18 @@
     effect.control.value = OwnAttacks.EFFECTS.includes(draft.effect) ? draft.effect : '';
     recharge.control.value = draft.recharge || '';
     // Un boss décide aussi quand son attaque sert.
-    const kind = selectField(tr('Quand'), KINDS), phases = el('fieldset', null, 'attack-phases'), after = selectField(tr('Elle suit'), [['near', tr('un héros proche')], ['guarded', tr('un coup sur sa garde')]]), near = field(tr('Distance du héros, en cases'), 'number');
+    const kind = selectField(tr('Quand'), KINDS), phases = el('fieldset', null, 'attack-phases'), after = selectField(tr('Elle suit'), [['near', tr('un héros proche')], ...(boss?.guard ? [['guarded', tr('un coup sur sa garde')]] : []), ...(boss && OwnAttacks.leavesMarks(boss) ? [['cut', tr('un bourgeon ou un sablier détruit')]] : [])]), near = field(tr('Distance du héros, en cases'), 'number');
     const cover = checkbox(tr('Les murs et les refuges protègent'), draft.cover !== false), inner = field(tr('Centre sûr, en cases'), 'number'), rest = selectField(tr('Repos avant de resservir'), [['', tr('Aucun')], ...[1, 2, 3, 4, 5, 6].map(turns => [turns, turns > 1 ? tr`${turns} tours` : tr('1 tour')])]);
+    const echo = checkbox(tr('Laisse un écho : ses cases frappent encore au tour suivant'), Boolean(draft.echo)), echoHurt = field(tr('Dégâts de l’écho')), echoType = selectField(tr('Nature de l’écho'), OwnAttacks.TYPES.map(key => [key, DAMAGE[key]])), later = field(tr('Nom de ce qui suit'));
+    echoHurt.control.value = draft.echo?.damage || '2d6';
+    echoHurt.control.placeholder = '2d6';
+    echoType.control.value = draft.echo?.type || 'force';
+    Object.assign(later.control, { maxLength: 60, value: draft.later || '' });
+    let titled = Boolean(draft.later);
     const boxes = boss ? Array.from({ length: boss.phases }, (_, i) => checkbox(tr`Phase ${i + 1}`, draft.phases?.includes(i + 1))) : [];
     kind.control.value = draft.kind || 'strike';
     after.control.value = draft.after || 'near';
+    if (!after.control.value) after.control.value = 'near';
     Object.assign(near.control, { min: 1, max: 30, value: draft.reach || 2, inputMode: 'numeric' });
     Object.assign(inner.control, { min: 0, max: 14, value: draft.inner || 0, inputMode: 'numeric' });
     rest.control.value = draft.rest || '';
@@ -123,7 +139,7 @@
         ...(attack?.id && { id: attack.id }), name: name.control.value, text: text.control.value, shape: shape.control.value, act: act.control.value, ...Object.fromEntries(Object.entries(rulers).map(([key, view]) => [key, integer(view)])),
         damage: damage.control.value, type: type.control.value, effect: effect.control.value, half: half.control.checked, ...(save && { save })
       };
-      return boss ? { ...attackNow, kind: kind.control.value, phases: boxes.flatMap(({ control }, i) => (control.checked ? [i + 1] : [])), cover: cover.control.checked, inner: integer(inner), rest: Number(rest.control.value), after: after.control.value, reach: integer(near) }
+      return boss ? { ...attackNow, kind: kind.control.value, phases: boxes.flatMap(({ control }, i) => (control.checked ? [i + 1] : [])), cover: cover.control.checked, inner: integer(inner), rest: Number(rest.control.value), later: later.control.value, ...(echo.control.checked && { echo: { damage: echoHurt.control.value, type: echoType.control.value, save: draft.echo?.save } }), after: after.control.value, reach: integer(near) }
         : { ...attackNow, [save ? 'dc' : 'bonus']: integer(level), charged: charged.control.checked, recharge: Number(recharge.control.value) };
     }
     const read = () => OwnAttacks.readAttack(raw(), { boss });
@@ -131,12 +147,12 @@
       clearTimeout(waiting);
       if (!node.isConnected) return;
       let ready;
-      try { ready = OwnAttacks.readAttack({ ...raw(), name: name.control.value || '…', damage: '1', phases: [1] }, { boss }); } catch { return; } // mesure en cours de frappe
+      try { ready = OwnAttacks.readAttack({ ...raw(), name: name.control.value || '…', damage: '1', phases: [1], ...(echo.control.checked && { echo: { damage: '1', type: 'force' } }) }, { boss }); } catch { return; } // mesure en cours de frappe
       stage.node.setAttribute('aria-label', tr`Aperçu : ${GESTURES[ready.act]}, ${facts({ ...ready, damage: '', kind: 'hit', bonus: 0 }).split(', ')[0]}`);
       stage.show(ready, look);
     }
     function sync() {
-      const now = shape.control.value, saved = roll.control.value !== '', legendary = kind.control.value === 'legendary', hide = (view, gone) => (view.wrapper || view).classList.toggle('hidden', gone);
+      const now = shape.control.value, saved = roll.control.value !== '', legendary = kind.control.value === 'legendary', hide = (view, gone) => (view.wrapper || view).classList.toggle('hidden', gone), sown = now === 'seeds', echoes = Boolean(boss) && kind.control.value === 'major' && OwnAttacks.ECHOES.includes(now);
       if (!typed) damage.control.value = OwnAttacks.suggest(force, { effect: effect.control.value, range: integer(rulers.range || level), shape: now, charged: charged.control.checked || (boss && kind.control.value === 'major') });
       let average = null;
       try { average = OwnAttacks.average(OwnAttacks.readDamage(damage.control.value)); } catch { /* en cours de frappe */ }
@@ -151,14 +167,25 @@
       hide(cover, !['cone', 'line', 'disc'].includes(now));
       hide(inner, now !== 'ring');
       hide(rest, kind.control.value !== 'major');
-      hide(after, !legendary || !boss?.guard);
+      hide(after, !legendary || after.control.options.length < 2);
+      hide(echo, !echoes);
+      hide(echoRow, !echoes || !echo.control.checked);
+      hide(later, !sown && !(echoes && echo.control.checked));
+      if (!titled) later.control.value = sown ? tr('Éclosion') : tr('Écho');
+      damage.wrapper.querySelector('.label').textContent = sown ? tr('Dégâts de l’éclosion') : tr('Dégâts');
       hide(near, !legendary);
     }
     const changed = (view, more) => view.control.addEventListener('input', () => { more?.(); sync(); clearTimeout(waiting); waiting = setTimeout(replay, 250); });
-    shape.control.addEventListener('input', () => { drawMeasures(); if (!tuned && !boss) roll.control.value = shape.control.value === 'single' ? '' : 'DEX'; if (!attack && boss) roll.control.value = shape.control.value === 'single' ? '' : 'DEX'; });
+    const echoRow = el('div', null, 'cols');
+    echoRow.append(echoHurt.wrapper, echoType.wrapper);
+    // Des bourgeons se sèment à son tour, et demandent toujours un dé.
+    const fitSeeds = () => { const sown = shape.control.value === 'seeds'; for (const option of kind.control.options) option.disabled = sown && option.value !== 'strike'; roll.control.options[0].disabled = sown; if (sown) { kind.control.value = 'strike'; roll.control.value ||= 'CON'; } };
+    shape.control.addEventListener('input', () => { drawMeasures(); fitSeeds(); if (!tuned && !boss) roll.control.value = shape.control.value === 'single' ? '' : 'DEX'; if (!attack && boss) roll.control.value = { single: '', seeds: 'CON' }[shape.control.value] ?? 'DEX'; });
     drawMeasures();
+    fitSeeds();
     changed(shape);
-    for (const view of [act, type, effect, charged, half, kind, after, near, cover, inner, rest, recharge]) changed(view);
+    for (const view of [act, type, effect, charged, half, kind, after, near, cover, inner, rest, recharge, echo, echoHurt, echoType]) changed(view);
+    later.control.addEventListener('input', () => { titled = true; });
     changed(roll, () => { tuned = false; });
     changed(level, () => { tuned = true; });
     changed(damage, () => { typed = damage.control.value.trim() !== ''; });
@@ -166,7 +193,7 @@
 
     const cols = (...views) => { const box = el('div', null, 'cols'); box.append(...views.map(view => view.wrapper || view)); return box; };
     node.append(stage.node, name.wrapper, ...(boss ? [cols(kind, rest), phases, cols(after, near)] : []), cols(shape, act), measures, ...(boss ? [cover.wrapper, inner.wrapper] : []), again,
-      boss ? roll.wrapper : cols(roll, level), reach, cols(damage, type), mean, half.wrapper, effect.wrapper, ...(boss ? [] : [charged.wrapper, recharge.wrapper]), text.wrapper);
+      boss ? roll.wrapper : cols(roll, level), reach, cols(damage, type), mean, half.wrapper, effect.wrapper, ...(boss ? [echo.wrapper, echoRow, later.wrapper] : [charged.wrapper, recharge.wrapper]), text.wrapper);
     sync();
     requestAnimationFrame(replay);
     return { node, read, name: name.control, stop: () => { clearTimeout(waiting); stage.clear(); } };

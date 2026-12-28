@@ -1,6 +1,7 @@
 'use strict';
 const { test, expect } = require('@playwright/test');
-const { fight, ask, at, room, boss, shot, accessible, useTable } = require('./boss-table');
+const path = require('node:path');
+const { fight, ask, at, room, boss, shot, accessible, useTable, folder } = require('./boss-table');
 
 useTable();
 
@@ -108,5 +109,69 @@ test('Liche : l’écho attend, se brise au clavier, se déplace et se diffère'
   await ada.waitForTimeout(450);
   await shot(ada, 'echo-anime');
   expect(boss().marks).toEqual([]);
+  expect(problems).toEqual([]);
+});
+
+test('composer un boss avec des bourgeons et un écho, le partager et le jouer', async ({ browser }) => {
+  const { master, ada, problems, bossId, next, hero } = await fight(browser, 'brasecime', { player: { viewport: { width: 1200, height: 800 } } });
+  await ask(master, 'boss:end', { bossId });
+  await master.evaluate(() => window.editBoss({}));
+  const dialog = master.locator('dialog[open]').last();
+  await dialog.getByLabel('Nom', { exact: true }).fill('Reine des spores');
+  await dialog.getByLabel('Symbole').selectOption('witch');
+  const attack = async (name, fill) => {
+    await dialog.getByRole('button', { name: 'Ajouter une attaque' }).click();
+    await dialog.getByLabel('Nom', { exact: true }).fill(name);
+    await fill();
+    await dialog.getByRole('button', { name: 'Garder cette attaque' }).click();
+    await expect(dialog.getByRole('listitem').filter({ hasText: name })).toBeVisible();
+  };
+  await attack('Pluie de spores', async () => {
+    await dialog.getByLabel('Cible').selectOption('seeds');
+    await expect(dialog.getByLabel('Quand').locator('option[value="major"]')).toBeDisabled();
+    await expect(dialog.getByLabel('Dé du héros')).toHaveValue('CON');
+    await dialog.getByLabel('Bourgeons par lancer').fill('3');
+    await dialog.getByLabel('Nom de ce qui suit').fill('Brume de spores');
+    await master.waitForTimeout(1300);
+    await shot(master, 'editeur-bourgeons');
+    await accessible(master);
+  });
+  await attack('Gong des heures', async () => {
+    await dialog.getByLabel('Quand').selectOption('major');
+    await dialog.getByLabel('Cible').selectOption('disc');
+    await dialog.getByLabel('Laisse un écho').check();
+    await dialog.getByLabel('Dégâts de l’écho').fill('1d8');
+    await expect(dialog.getByLabel('Nom de ce qui suit')).toHaveValue('Écho');
+    await shot(master, 'editeur-echo');
+    await accessible(master);
+  });
+  await attack('Griffe des heures', async () => { await dialog.getByLabel('Quand').selectOption('legendary'); await dialog.getByLabel('Elle suit').selectOption('cut'); });
+  await dialog.getByRole('button', { name: 'Enregistrer ce boss' }).click();
+  await expect(dialog.getByRole('combobox', { name: 'Boss' })).toContainText('Reine des spores');
+  const [download] = await Promise.all([master.waitForEvent('download'), dialog.getByRole('button', { name: 'Enregistrer dans un fichier' }).click()]);
+  const file = path.join(folder(), 'spores.json');
+  await download.saveAs(file);
+  await dialog.locator('input[type="file"]').setInputFiles(file);
+  await expect(dialog.locator('.dialog-status')).toContainText('Ajout : Reine des spores.');
+  const { result } = await ask(master, 'library:list'), [first, second] = result.entries.filter(({ type }) => type === 'boss');
+  expect(second.boss).toEqual(first.boss);
+  expect(first.boss.attacks[0]).toMatchObject({ shape: 'seeds', count: 3, later: 'Brume de spores' });
+  await dialog.getByRole('button', { name: 'Poser sur la carte' }).click();
+  await expect.poll(() => boss()?.key).toBe('own');
+  await ask(master, 'map:move_token', { tokenId: boss().tokenId, x: 825, y: 825 });
+  if (!room().map.turnSystem.turnOrder.some(({ id }) => id === boss().tokenId)) await ask(master, 'turn:roll_initiative');
+  const order = [`player:${hero('Ada').slot}`, `player:${hero('Bob').slot}`, boss().tokenId];
+  room().map.turnSystem.turnOrder.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  await ask(master, 'turn:set', { id: boss().tokenId });
+  await ask(master, 'boss:sow', { bossId: boss().id, attackId: 'own_1', cells: [[12, 16], [10, 14]] });
+  await expect(ada.locator('.attack-banner')).toHaveText('Reine des sporesPluie de spores');
+  await next();
+  const seen = await ada.evaluate(() => JSON.stringify(tacticalMapState.bosses));
+  for (const secret of ['Brume', 'damage', '"dc"', '"own":']) expect(seen).not.toContain(secret);
+  while (room().map.currentTurn?.tokenId !== boss().tokenId) await next();
+  await expect(master.locator('#boss-panel')).toContainText('Brume de spores');
+  await master.locator('#boss-panel').getByRole('button', { name: 'Faire éclore' }).click();
+  await expect(ada.locator('.attack-banner')).toHaveText('Reine des sporesBrume de spores');
+  await expect.poll(() => ada.evaluate(() => spellStatus().acts.length)).toBeGreaterThan(0);
   expect(problems).toEqual([]);
 });

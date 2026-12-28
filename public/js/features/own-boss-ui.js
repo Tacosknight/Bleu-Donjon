@@ -4,7 +4,7 @@
 // puis se pose depuis « Combat de boss ». Le serveur contrôle tout avant de l'enregistrer.
 (() => {
   const { el, button, field, selectField, dialog, emit, run, imageField, TOKEN_SIZES, checkbox } = window.VttUI;
-  const ICONS = [['dragon', tr('Dragon')], ['statue', tr('Statue')], ['skeleton', tr('Squelette')], ['ghost', tr('Spectre')], ['imp', tr('Démon')], ['troll', tr('Troll')], ['wolf', tr('Bête')], ['spider', tr('Araignée')], ['bat', tr('Chauve-souris')], ['fire', tr('Flamme')], ['person', tr('Humanoïde')], ['cloud', tr('Nuage')]];
+  const ICONS = [['dragon', tr('Dragon')], ['statue', tr('Statue')], ['skeleton', tr('Squelette')], ['ghost', tr('Spectre')], ['imp', tr('Démon')], ['witch', tr('Sorcière')], ['lich', tr('Liche')], ['troll', tr('Troll')], ['wolf', tr('Bête')], ['spider', tr('Araignée')], ['bat', tr('Chauve-souris')], ['fire', tr('Flamme')], ['person', tr('Humanoïde')], ['cloud', tr('Nuage')]];
   const KINDS = { strike: tr('Attaque'), major: tr('Annoncée un tour avant'), legendary: tr('Légendaire') };
   const START = { name: '', title: '', icon: 'dragon', color: '#7a2f3a', size: 140, hp: 140, ac: 16, bonus: 7, dc: 15, phases: 2, attacks: [] };
   const phasesText = phases => (phases.length > 1 ? tr`phases ${new Intl.ListFormat(LANGUAGE, { type: 'conjunction' }).format(phases.map(String))}` : tr`phase ${phases[0]}`);
