@@ -51,6 +51,17 @@
     return value === undefined || value === null ? defaultOf(field) : value;
   }
 
+  /** Qui change ce champ : 'gm' le MJ seul, 'ask' le joueur avec son accord, 'free' le joueur seul. */
+  const accessOf = field => (field.gm ? 'gm' : ['free', 'ask'].includes(field.access) ? field.access : ['text', 'portrait'].includes(field.type) ? 'free' : 'ask');
+  /** Un joueur peut-il faire ce changement seul ? Perdre, dépenser, retirer, ou porter ce qu'on possède : toujours. */
+  function freeChange(field, before, after) {
+    if (accessOf(field) === 'free') return true;
+    if (field.type === 'counter') return after.max === before.max && after.value <= before.value;
+    if (field.type !== 'list') return JSON.stringify(before) === JSON.stringify(after);
+    const bare = ({ worn, ...row }) => JSON.stringify(Object.entries(row).sort(([a], [b]) => (a < b ? -1 : 1))), left = before.map(bare);
+    return after.every(row => { const at = left.indexOf(bare(row)); if (at === -1) return false; left.splice(at, 1); return true; });
+  }
+
   /** Range une valeur là où `stored` la lit. */
   function keep(field, actor, value) {
     const bind = BINDS[field.bind];
@@ -185,7 +196,7 @@
       { name: 'Notes', fields: [f('carnet', 'Notes', 'text', { multiline: true })] }
     ] },
     { id: FIVE, name: '5E minimal', builtin: true, sections: [
-      { name: 'Identité', fields: [f('portrait', 'Portrait', 'portrait'), f('classe', 'Classe', 'text'), f('niveau', 'Niveau', 'number', { min: 1, max: 20, default: 1 }), f('espece', 'Espèce', 'text'), f('historique', 'Historique', 'text')] },
+      { name: 'Identité', fields: [f('portrait', 'Portrait', 'portrait'), f('classe', 'Classe', 'text', { access: 'ask' }), f('niveau', 'Niveau', 'number', { min: 1, max: 20, default: 1 }), f('espece', 'Espèce', 'text'), f('historique', 'Historique', 'text')] },
       { name: 'Caractéristiques', fields: [
         ...ABILITIES.map(([key, label]) => f(key, label, 'number', { min: 1, max: 30, default: 10, roll: `1d20+${mod(key)}`, ...(BINDS[key] && { bind: key }) })),
         ...ABILITIES.map(([key, label, short]) => f(`mod_${short}`, `Mod. ${label}`, 'calc', { formula: `(@${key}-10)/2` }))
@@ -194,14 +205,14 @@
         f('pv', 'Points de vie', 'counter', { bind: 'hp', default: 10 }), f('ca', 'Classe d’armure', 'number', { min: 0, max: 99, default: 10 }), f('vitesse', 'Vitesse (m)', 'number', { min: 0, max: 99, default: 9 }),
         f('initiative', 'Initiative', 'calc', { bind: 'initiative', formula: '@mod_dex' }), f('maitrise', 'Bonus de maîtrise', 'calc', { formula: '2+(@niveau-1)/4' }),
         f('perception_passive', 'Perception passive', 'calc', { bind: 'perception', formula: '10+@mod_sag+@perception*@maitrise' }),
-        f('des_de_vie', 'Dés de vie', 'counter', { default: 1 }), f('mort_reussites', 'Mort : réussites', 'counter', { default: 0, defaultMax: 3 }), f('mort_echecs', 'Mort : échecs', 'counter', { default: 0, defaultMax: 3 }), f('mort', 'Jet contre la mort', 'roll', { formula: '1d20' }),
+        f('des_de_vie', 'Dés de vie', 'counter', { default: 1 }), f('mort_reussites', 'Mort : réussites', 'counter', { access: 'free', default: 0, defaultMax: 3 }), f('mort_echecs', 'Mort : échecs', 'counter', { access: 'free', default: 0, defaultMax: 3 }), f('mort', 'Jet contre la mort', 'roll', { formula: '1d20' }),
         f('protections', 'Armures et protections', 'list', { armor: true }),
         f('attaques', 'Attaques et dégâts', 'list', { rolls: true })
       ] },
       { name: 'Jets de sauvegarde', fields: ABILITIES.map(([, label, short]) => f(`sauv_${short}`, label, 'check', { roll: `1d20+@mod_${short}+[@sauv_${short}*@maitrise]` })) },
       { name: 'Compétences', fields: SKILLS.map(([label, short]) => { const key = keyFor(label); return f(key, label, 'check', { roll: `1d20+@mod_${short}+[@${key}*@maitrise]` }); }) },
       { name: 'Emplacements de sorts', fields: [f('lanceur', 'Type de lanceur', 'choice', { options: [...Object.keys(CASTERS), BY_HAND] }), ...SLOT_LEVELS.map(level => f(slotKey(level), `Niveau ${level}`, 'counter', { default: 0 }))] },
-      { name: 'Magie et capacités', fields: [f('dd_sorts', 'DD des sorts', 'number', { min: 0, max: 99 }), f('sorts', 'Sorts', 'list', { rolls: true }), f('capacites', 'Capacités', 'text', { multiline: true })] },
+      { name: 'Magie et capacités', fields: [f('dd_sorts', 'DD des sorts', 'number', { min: 0, max: 99 }), f('sorts', 'Sorts', 'list', { rolls: true }), f('capacites', 'Capacités', 'text', { multiline: true, access: 'ask' })] },
       { name: 'Notes', fields: [f('carnet', 'Notes', 'text', { multiline: true })] }
     ] },
     // Les nombres d'une créature sont ceux de son bloc : rien n'est recalculé.
@@ -222,5 +233,5 @@
   const templateOf = (custom, id) => BUILTIN.find(t => t.id === id) || (custom || []).find(t => t.id === id) || null;
   /** Modèle d'une fiche. Sans modèle : un héros d'avant la v2.0. */
   const templateFor = (custom, actor) => templateOf(custom, actor?.templateId || CLASSIC) || templateOf(null, GENERIC);
-  return { WORN, BY_HAND, SLOT_LEVELS, slotKey, slotsFor, armorClass, raise, CLASSIC, GENERIC, FIVE, CREATURE, TYPES, BINDS, BUILTIN, validKey, keyFor, fieldsOf, fieldAt, boundTo, defaultOf, stored, keep, calculate, refsIn, numberOf, expand, amount, templateOf, templateFor };
+  return { accessOf, freeChange, WORN, BY_HAND, SLOT_LEVELS, slotKey, slotsFor, armorClass, raise, CLASSIC, GENERIC, FIVE, CREATURE, TYPES, BINDS, BUILTIN, validKey, keyFor, fieldsOf, fieldAt, boundTo, defaultOf, stored, keep, calculate, refsIn, numberOf, expand, amount, templateOf, templateFor };
 });

@@ -149,6 +149,8 @@
     ['sceneAmbience', tr('Lancer la musique et la lumière prévues en changeant de scène')],
     ['moments', tr('Souligner les réussites critiques et la chute d’un héros')],
     ['spells', tr('Laisser les joueurs lancer des sorts animés')],
+    ['approvals', tr('Les joueurs demandent avant de gagner quelque chose')],
+    ['turnActions', tr('Compter les actions en combat, réactions à demander')],
     ['movementPaused', tr('Suspendre les déplacements des joueurs')]
   ];
   const settingsUI = () => {

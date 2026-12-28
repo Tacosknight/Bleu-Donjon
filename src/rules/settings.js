@@ -1,7 +1,7 @@
 'use strict';
 // Automatisations et affichages réglables par campagne. Les valeurs par défaut
 // reproduisent le comportement des versions sans réglages.
-const DEFAULT_SETTINGS = Object.freeze({
+const DEFAULT_SETTINGS = {
   speedLimit: true,      // vitesse des héros limitée par le serveur
   traps: true,           // déclenchement et détection automatiques des pièges
   damage: true,          // dégâts et états appliqués par pièges et zones
@@ -12,8 +12,10 @@ const DEFAULT_SETTINGS = Object.freeze({
   movementPaused: false, // déplacements des joueurs suspendus
   sceneAmbience: true,   // musique et lumière prévues lancées au changement de scène
   moments: true,         // réussites critiques et chutes de héros soulignées
-  spells: true           // les joueurs peuvent lancer les effets de leurs sorts
-});
+  spells: true,          // les joueurs peuvent lancer les effets de leurs sorts
+  approvals: true,       // un joueur demande avant de gagner quelque chose
+  turnActions: true      // actions comptées en combat, réactions à demander
+};
 const isFlag = (input, key) => Boolean(input) && typeof input === 'object' && typeof input[key] === 'boolean';
 
 function normalizeSettings(input, base = DEFAULT_SETTINGS) {

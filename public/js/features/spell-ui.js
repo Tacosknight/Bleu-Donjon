@@ -315,7 +315,7 @@
     const { target, spell, tokenId, picked } = aim, [to, ...more] = picked.length ? picked : [aim.to];
     aim.sending = true;
     try { await ask('spell:cast', { target, spellId: spell.id, tokenId, to: to && { x: to.x, y: to.y }, ...(spell.form === 'chain' && { more: more.map(({ x, y }) => ({ x, y })) }) }); if (mapActiveTool === 'spell') setMapTool('select'); else aim = null; }
-    catch (error) { notify(error.message); if (mapActiveTool === 'spell' && aim) aim.sending = false; else aim = null; }
+    catch (error) { notify(error.message); if (error.response?.pending && mapActiveTool === 'spell') setMapTool('select'); else if (mapActiveTool === 'spell' && aim) aim.sending = false; else aim = null; }
   }
   /** Gestes sur la carte, appelés par map-input.js. */
   window.spellAim = {

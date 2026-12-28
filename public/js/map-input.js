@@ -55,7 +55,7 @@ function useDoor(door) {
       requestMapRender();
     } else if (res?.locked) {
       notify(tr('La porte est verrouillée.'));
-    }
+    } else if (res?.error) notify(res.error);
   });
 }
 

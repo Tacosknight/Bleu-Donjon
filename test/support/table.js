@@ -20,7 +20,8 @@ const refused = async (socket, event, data, why) => {
 };
 
 // Une table : MJ, Ada (héros placé en 200,200) et Bob. `received` contient tout ce que reçoit chaque navigateur.
-async function table(t, options) {
+// `asking` : garder les demandes au MJ et le compteur d'actions, coupés ici pour les tests qui ne parlent pas d'eux.
+async function table(t, { asking = false, ...options } = {}) {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'foundry-options-'));
   const app = await createServer({ dataDirectory: directory, ...options });
   await new Promise(resolve => app.server.listen(0, '127.0.0.1', resolve));
@@ -41,6 +42,7 @@ async function table(t, options) {
   const gm = await client(), ada = await client(), bob = await client();
   await ok(gm, 'room:create', { roomId: 'table' });
   await ok(gm, 'room:join', { roomId: 'table', username: 'MJ' });
+  if (!asking) await ok(gm, 'campaign:update_settings', { settings: { approvals: false, turnActions: false } });
   const joined = {};
   for (const [name, socket] of [['Ada', ada], ['Bob', bob]]) {
     const { code } = await ok(gm, 'room:invite');

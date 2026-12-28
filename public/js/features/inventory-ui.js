@@ -148,10 +148,6 @@ function initInventoryUI() {
     // 3. Modifier la quantité (+/-)
     const changeQtyBtn = event.target.closest('button[data-action="change-item-qty"]');
     if (changeQtyBtn) {
-      if (CURRENT_ROLE !== 'mj') {
-        notify(tr('Seul le MJ peut modifier les quantités.'));
-        return;
-      }
       const slot = changeQtyBtn.getAttribute('data-slot');
       const itemId = changeQtyBtn.getAttribute('data-item-id');
       const delta = parseInt(changeQtyBtn.getAttribute('data-delta'), 10);
@@ -161,7 +157,7 @@ function initInventoryUI() {
           slot: Number(slot),
           itemId,
           delta
-        });
+        }, (response) => { if (response?.error) notify(response.error); });
       }
       return;
     }
@@ -208,6 +204,9 @@ function initInventoryUI() {
 
           if (response?.success) {
             closeAddItemModal();
+          } else if (response?.pending) {
+            closeAddItemModal();
+            notify(response.error);
           } else {
             notify(tr`Erreur : ${response?.error || tr('Échec de l\'ajout de l\'objet')}`);
           }

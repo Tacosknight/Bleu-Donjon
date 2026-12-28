@@ -159,8 +159,8 @@ function readCharges(list) {
   }).filter(Boolean);
 }
 function readBlows(list) {
-  return listed(list, MAX_BLOWS).map(({ id, tokenId, name, formula, type, effect, rows, slot, total, natural, cast }) => (whole(slot, 0, 999) ? {
-    id, slot, tokenId, name: word(name, 120) ? name : '', formula: word(formula, 60) ? formula : '', type: null, ...(cast === true && { cast }), ...(whole(total, -99, 9999) && { total, natural: whole(natural, 1, 20) ? natural : null }),
+  return listed(list, MAX_BLOWS).map(({ id, tokenId, name, formula, type, effect, rows, slot, total, natural, cast, byHand }) => (whole(slot, 0, 999) ? {
+    id, slot, tokenId, name: word(name, 120) ? name : '', formula: word(formula, 60) ? formula : '', type: null, ...(cast === true && { cast }), ...(byHand === true && { byHand }), ...(whole(total, -99, 9999) && { total, natural: whole(natural, 1, 20) ? natural : null }),
     rows: (Array.isArray(rows) ? rows : []).filter(row => isId(row?.tokenId) && whole(row.lost, 0, 9999)).slice(0, 64).map(row => ({ tokenId: row.tokenId, lost: row.lost, ...(whole(row.ac, 0, 99) && { ac: row.ac }) }))
   } : {
     id, tokenId, name: word(name, 120) ? name : '', formula: word(formula, 60) ? formula : '', type: word(type, 20) ? type : null, ...(isId(effect) && { effect }),

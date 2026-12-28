@@ -288,7 +288,7 @@ function initTacticalMapUI() {
           targetToken.hasTorch = res.hasTorch;
           updateMapSettingsUI();
           requestMapRender();
-        }
+        } else if (res?.error) notify(res.error);
       });
     });
   }

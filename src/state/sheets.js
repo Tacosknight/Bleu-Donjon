@@ -44,6 +44,7 @@ function normalizeTemplate(input) {
       const field = { key, label, type };
       if (raw.gm === true) field.gm = true;
       if (raw.secret === true) field.secret = true;
+      if (!field.gm && ['free', 'ask'].includes(raw.access)) field.access = raw.access;
       if (type === 'text' && raw.multiline === true) field.multiline = true;
       if (type === 'number') {
         for (const name of ['min', 'max']) if (raw[name] !== undefined && raw[name] !== null) field[name] = integer(raw[name], `${label}, limite`);
@@ -221,6 +222,8 @@ function normalizeHeroSheet(hero, templates) {
   if (hero.spells !== undefined) hero.spells = readSpells(hero.spells);
   if (hero.form !== undefined) { const form = storedForm(hero.form); if (form) hero.form = form; else delete hero.form; }
   if (hero.forms !== undefined) hero.forms = storedForms(hero.forms);
+  if (hero.sheetOpen !== true) delete hero.sheetOpen;
+  if (!(Number.isInteger(hero.attacks) && hero.attacks > 1 && hero.attacks <= 4)) delete hero.attacks;
   hero.sheetShared = hero.sheetShared === true;
   if (!hero.sheetShared) delete hero.sheetShared;
   return hero;
@@ -236,7 +239,7 @@ function readable(room, actor) {
 /** Partie « fiche » d'un héros pour ce participant : la sienne, ou une fiche montrée. */
 function heroSheetFor(room, hero, viewer) {
   const mine = Boolean(viewer.identityId) && viewer.role === 'player' && hero.ownerId === viewer.identityId;
-  return { templateId: hero.templateId || Rules.CLASSIC, ...(viewer.role !== 'screen' && { sheetShared: hero.sheetShared === true, ...((mine || hero.sheetShared) && { values: readable(room, hero), spells: publicSpells(hero.spells) }), ...(mine && structuredClone({ form: hero.form || null, forms: hero.forms || [] })) }) };
+  return { templateId: hero.templateId || Rules.CLASSIC, ...(mine && hero.sheetOpen && { sheetOpen: true }), ...(viewer.role !== 'screen' && hero.attacks && { attacks: hero.attacks }), ...(viewer.role !== 'screen' && { sheetShared: hero.sheetShared === true, ...((mine || hero.sheetShared) && { values: readable(room, hero), spells: publicSpells(hero.spells) }), ...(mine && structuredClone({ form: hero.form || null, forms: hero.forms || [] })) }) };
 }
 /** Fiche telle qu'un ordinateur « discret » du MJ la reçoit : sans les champs cachés aux joueurs. */
 const discreetSheet = (room, actor) => (actor?.values ? { ...actor, values: readable(room, actor) } : actor);
@@ -262,7 +265,7 @@ const sheetMethods = {
     return { actor, npc };
   },
   /** `expect` : ce qu'affichait la fiche. Un texte changé entre-temps n'est pas écrasé. */
-  setSheetValues(roomId, target, { changes, expect }, { gm = false, secrets = gm, canUse = () => true } = {}) {
+  setSheetValues(roomId, target, { changes, expect }, { gm = false, secrets = gm, canUse = () => true, dry = false } = {}) {
     const room = this.getRoom(roomId), { actor } = this.findActor(room, target), template = templateFor(room, actor);
     if (!changes || typeof changes !== 'object' || Array.isArray(changes) || !Object.keys(changes).length) throw new Error('Rien à enregistrer.');
     const next = [];
@@ -283,6 +286,8 @@ const sheetMethods = {
     for (const { field, after } of next) Rules.keep(field, draft, after);
     for (const made of derive(template, actor, draft, next.map(({ field }) => field.key))) { Rules.keep(made.field, draft, made.after); next.push(made); }
     if (JSON.stringify(draft.values).length > MAX_VALUES) throw new Error('Fiche trop volumineuse.');
+    // Essai à blanc : ce que la demande changerait, et ce que le joueur peut faire seul.
+    if (dry) return { steps: next.filter(({ field }) => Object.hasOwn(changes, field.key)).map(({ field, before, after }) => ({ key: field.key, label: field.label, type: field.type, before, after, free: Rules.freeChange(field, before, after) })) };
     Object.assign(actor, draft);
     this._touch(room);
     return { name: actor.name, changed: next.filter(({ quiet }) => !quiet).map(({ field, before, after }) => ({ label: field.label, type: field.type, before, after, ...(field.secret && { secret: true }) })) };

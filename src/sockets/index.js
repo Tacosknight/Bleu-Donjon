@@ -17,6 +17,7 @@ const registerBossHandlers = require('./boss.handler');
 const registerMonsterHandlers = require('./monster.handler');
 const registerFormHandlers = require('./form.handler');
 const registerRandomTableHandlers = require('./randomTable.handler');
+const registerRequestHandlers = require('./request.handler');
 const registerTools = require('./tools.handler');
 const { installGuard } = require('../security/authorization');
 const { createCampaignSync } = require('./campaignSync');
@@ -56,7 +57,7 @@ function initSocketServer(httpServer, services, { isAllowedOrigin = origin => !o
     if (!room) return;
     if (event === 'campaign:sync') return sync.reset(room, socket);
     // Un jet ou un sort bref ne change pas la carte, sauf s'il laisse des PV à régler au MJ.
-    const waiting = JSON.stringify(room.map.blows || []), due = waiting !== (settled.get(room) || '[]');
+    const waiting = JSON.stringify([room.map.blows || [], room.requests || [], room.map.currentTurn?.used, room.map.turnSystem?.reactions]), due = waiting !== (settled.get(room) || '[[],[],null,null]');
     settled.set(room, waiting);
     if (due) return sync.push(room, socket);
     if (event === 'spell:cast' && !result?.stays) return; // un sort bref ne laisse rien sur la carte
@@ -76,7 +77,7 @@ function initSocketServer(httpServer, services, { isAllowedOrigin = origin => !o
       }
     });
     const guarded = outbound.socketFor(socket);
-    for (const register of [registerRoomHandlers, registerCharHandlers, registerChatHandlers, registerInvHandlers, registerMapHandlers, registerTurnHandlers, registerTableHandlers, registerJournalHandlers, registerSoundHandlers, registerSheetHandlers, registerSrdHandlers, registerSpellHandlers, registerLockHandlers, registerFormHandlers, registerBossHandlers, registerMonsterHandlers, registerRandomTableHandlers, registerTools]) register(outbound, guarded, services);
+    for (const register of [registerRoomHandlers, registerRequestHandlers, registerCharHandlers, registerChatHandlers, registerInvHandlers, registerMapHandlers, registerTurnHandlers, registerTableHandlers, registerJournalHandlers, registerSoundHandlers, registerSheetHandlers, registerSrdHandlers, registerSpellHandlers, registerLockHandlers, registerFormHandlers, registerBossHandlers, registerMonsterHandlers, registerRandomTableHandlers, registerTools]) register(outbound, guarded, services);
     guarded.on('campaign:sync', () => {});
     // Écran fermé : l'ordinateur qui l'affichait reprend le son.
     socket.on('disconnect', () => { if (socket.data.asScreen) services.live.refresh(socket.data.roomId); });
@@ -99,6 +100,11 @@ function initSocketServer(httpServer, services, { isAllowedOrigin = origin => !o
       outbound.to(roomId).emit('room:restored', { roomId, ...result });
       sync.push(services.roomManager.rooms.get(roomId));
     },
+    /** La réponse du MJ, ou l'abandon d'une demande, ne va qu'à son auteur. */
+    requestAnswered(roomId, { ownerId, what, title, reason, lines }, accepted, why = null) {
+      outbound.toIdentities(roomId, [ownerId]).emit('request:answered', { accepted, what, ...(title && { title }), ...(reason && { reason }), ...(lines && { labels: lines.map(line => line.label) }), ...(why && { why }) });
+    },
+    playerSocket: (roomId, identityId) => [...io.sockets.sockets.values()].find(s => s.data.roomId === roomId && s.data.identityId === identityId && services.roomService.roleOf(s) === 'player') || null,
     monsterEvent(roomId, note) { outbound.to(roomId).emit('monster:event', note); },
     bossEvent(roomId, note) { outbound.to(roomId).emit('boss:event', note); },
     spellEnded(roomId, spell) { outbound.to(roomId).emit('spell:ended', { spell }); },
