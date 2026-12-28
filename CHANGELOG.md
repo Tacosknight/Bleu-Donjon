@@ -4,6 +4,28 @@ Toutes les modifications notables apportées à Bleu Donjon sont consignées dan
 
 ---
 
+## [v2.23.0] - 2026-12-28
+
+### Ajouté
+- Attaques des monstres, pour le MJ : au moins trois pour chacune des 330 créatures 5E. Les attaques officielles restent telles quelles ; celles écrites pour Bleu Donjon portent la mention « ajoutée ».
+- Pendant un combat, un clic sur le monstre ouvre sa fiche d'attaque : portée, défense, dégâts, effet. Un clic sur l'attaque, un clic sur le héros, et elle part. Le héros le plus proche est proposé d'avance.
+- Le dé du héros (Esquive, Perception, Résistance…) se lance seul et se voit au-dessus de son pion. Raté : la partie continue. Touché : le MJ règle les PV perdus dans un petit panneau.
+- Vingt-quatre animations, du coup de griffes au souffle, avec leurs sons et la couleur des dégâts.
+- Attaques chargées : un « ! » au-dessus du monstre, la zone au sol, puis l'attaque part seule au début de son prochain tour. Hors combat, le MJ la lâche quand il veut.
+- Quand un joueur attaque ou lance un sort sur un ennemi, le même panneau s'ouvre chez le MJ : ennemi, CA, dégâts lancés. Un clic sur un autre ennemi corrige la cible.
+- Un monstre fait à la main reçoit des attaques selon son corps et sa force, réglables sur sa fiche d'attaque.
+- États « Effrayé » et « Paralysé ».
+- Les joueurs voient l'animation et le « ! », jamais la fiche, les chiffres du monstre ni le nom d'une attaque en charge.
+
+### Corrigé
+- Combat de boss : la CA des héros est de nouveau lue. Le panneau propose d'avance « touché » ou « évité ».
+
+### Compatibilité
+- Rien à migrer : une partie d'avant se lit telle quelle.
+- L'équilibre des attaques ajoutées n'a pas encore été éprouvé en partie.
+
+---
+
 ## [v2.22.0] - 2026-12-28
 
 ### Ajouté
