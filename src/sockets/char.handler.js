@@ -48,7 +48,8 @@ const CLASS_STARTING_PACKAGES = {
 function registerCharHandlers(io, socket, { roomManager, roomService, tools }) {
   /**
    * Création et personnalisation d'un personnage joueur (char:create)
-   * data: { roomId: string, name: string, raceId: string, classId: string, title?: string, attributes?: object }
+   * data: { roomId: string, name: string, raceId: string, classId: string, title?: string, attributes?: object, memberId?: string }
+   * `memberId` : le joueur à qui le MJ confie ce héros ; sans lui, le héros du MJ attend un joueur.
    */
   socket.on('char:create', (data, callback) => {
     try {
@@ -75,8 +76,11 @@ function registerCharHandlers(io, socket, { roomManager, roomService, tools }) {
         }
       }
 
+      const byGM = roomService.roleOf(socket) === 'mj';
+      const { ownerId, socketId } = !byGM ? { ownerId: socket.data.identityId, socketId: socket.id } : data.memberId ? roomService.holder(roomId, data.memberId) : { ownerId: null, socketId: null };
+
       // Calcul des stats réelles et enregistrement côté serveur
-      const character = roomManager.createOrUpdatePlayerCharacter(roomId, socket.id, {
+      const character = roomManager.createOrUpdatePlayerCharacter(roomId, socketId, {
         name: name.trim(),
         raceId: classic ? String(raceId).trim() : null,
         classId: classic ? String(classId).trim() : null,
@@ -84,11 +88,12 @@ function registerCharHandlers(io, socket, { roomManager, roomService, tools }) {
         title: title ? String(title).trim() : '',
         attributes: attributes || null,
         color: color || null,
-        ownerId: socket.data.identityId
+        ownerId,
+        fresh: byGM
       });
 
       character.id ||= require('node:crypto').randomUUID();
-      character.ownerId = socket.data.identityId;
+      character.ownerId = ownerId;
 
       // Attribution automatique du paquetage de départ strict selon la classe choisie
       const cleanClassId = classic ? String(classId).toLowerCase().trim() : '';

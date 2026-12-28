@@ -203,3 +203,77 @@ test('toute la table : co-MJ, observateur, plusieurs héros, écran et test de c
     await fs.rm(directory, { recursive: true, force: true });
   }
 });
+
+test('le MJ crée un héros et le confie à une joueuse', async ({ browser }) => {
+  test.setTimeout(90000);
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'foundry-heros-')), origins = [];
+  const app = await createServer({ dataDirectory: directory, allowedOrigins: origins });
+  await new Promise(resolve => app.server.listen(0, '127.0.0.1', resolve));
+  const url = `http://127.0.0.1:${app.server.address().port}`;
+  origins.push(url);
+  const errors = [], contexts = [];
+  const open = async (options) => {
+    const context = await browser.newContext(options);
+    contexts.push(context);
+    const page = await context.newPage();
+    page.on('pageerror', error => errors.push(error.message));
+    return page;
+  };
+  try {
+    const gm = await open();
+    await gm.goto(url);
+    await gm.fill('#roomId', 'héros du mj');
+    await gm.fill('#username', 'MJ');
+    await gm.check('#campaign-create');
+    await gm.click('#btn-join');
+    await expect(gm.locator('#view-map')).toBeVisible();
+    const { code } = await ask(gm, 'room:invite', { as: 'player' });
+    const ada = await open();
+    await ada.goto(url);
+    expect((await ada.evaluate(invitationCode => new Promise(done => socket.emit('room:join', { roomId: 'héros du mj', username: 'Ada', invitationCode }, done)), code)).success).toBe(true);
+    await ada.reload();
+    await ada.fill('#roomId', 'héros du mj');
+    await ada.fill('#username', 'Ada');
+    await ada.click('#btn-join');
+    await expect(ada.locator('#view-create-char')).toBeVisible();
+    await expect(ada.getByLabel('Confier à')).toBeHidden();
+
+    // Un premier héros, sans joueur.
+    await gm.click('#nav-tab-forge');
+    await expect(gm.getByLabel('Confier à')).toHaveValue('');
+    await gm.fill('#char-name-input', 'Orphée');
+    await gm.click('#btn-roll-stats');
+    await shot(gm, 'mj-cree-un-heros');
+    await gm.click('#btn-forge-destiny');
+    await expect(gm.locator('#toasts')).toContainText('Orphée est créé.');
+    await expect(gm.locator('#characters-grid')).toContainText('Orphée');
+    await expect(ada.locator('#view-create-char')).toBeVisible();
+    expect(await gm.evaluate(() => [CURRENT_USER_NAME, mySlots.length])).toEqual(['MJ', 0]);
+
+    // Le second, depuis l'onglet Équipe, pour Ada : sa table s'ouvre.
+    await gm.click('#btn-team-new-hero');
+    await expect(gm.locator('#char-name-input')).toBeFocused();
+    await expect(gm.locator('#char-name-input')).toHaveValue('');
+    await gm.fill('#char-name-input', 'Ysolde');
+    await gm.getByLabel('Confier à').selectOption({ label: 'Ada' });
+    await gm.click('#btn-roll-stats');
+    await gm.click('#btn-forge-destiny');
+    await expect(gm.locator('#toasts')).toContainText('Ysolde est créé et confié à Ada.');
+    await expect(ada.locator('#view-map')).toBeVisible();
+    expect(await ada.evaluate(() => getMyCharacter().name)).toBe('Ysolde');
+    await shot(gm, 'mj-equipe');
+
+    // Au téléphone, le bouton de l'onglet Équipe remplace l'onglet.
+    await gm.setViewportSize({ width: 390, height: 844 });
+    await expect(gm.locator('#nav-tab-forge')).toBeHidden();
+    await expect(gm.locator('#btn-team-new-hero')).toBeVisible();
+    await shot(gm, 'mj-equipe-telephone');
+    await gm.click('#btn-team-new-hero');
+    await shot(gm, 'mj-cree-un-heros-telephone');
+    expect(errors).toEqual([]);
+  } finally {
+    for (const context of contexts) await context.close();
+    await app.close();
+    await fs.rm(directory, { recursive: true, force: true });
+  }
+});

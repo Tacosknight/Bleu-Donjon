@@ -204,6 +204,7 @@ function switchView(tabId) {
   });
 
   if (tabId !== 'create-char' && forgingAnother) { forgingAnother = false; updateForgeModeUI(); }
+  if (tabId === 'create-char') fillForgeHolder();
   if (tabId === 'map') initOrRefreshTacticalMap();
   if (tabId === 'investigation') refreshInvestigationBoardUI();
   window.onViewChanged?.();

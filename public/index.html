@@ -134,6 +134,10 @@
               <input type="text" id="char-name-input" name="charName" class="input input-l" required maxlength="30" autocomplete="off" placeholder="Valérian Brise-Fer">
             </div>
             <p id="rename-notice-box" class="hint hidden">Vos anciens messages prendront aussi le nouveau nom.</p>
+            <div id="forge-holder-field" class="field gm-only">
+              <label for="forge-holder">Confier à</label>
+              <select id="forge-holder" class="input"></select>
+            </div>
             <button type="button" id="btn-forge-another" class="link hidden">Créer un autre héros</button>
           </div>
 
@@ -202,6 +206,7 @@
     </section>
 
     <section id="view-team" class="spa-view hidden">
+      <div class="team-tools gm-only"><button type="button" id="btn-team-new-hero" class="btn">Créer un héros</button></div>
       <div id="characters-grid" class="team"><p id="no-players-message" class="empty">Aucun héros pour l’instant.</p></div>
     </section>
 

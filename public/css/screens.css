@@ -441,6 +441,7 @@ body.is-screen .screen-strip:not(:has(strong:not(:empty), .screen-lost:not(.hidd
 .create.is-rename .create-sheet { position: static; margin-top: 16px; }
 
 /* Équipe ------------------------------------------------------------------ */
+.team-tools { padding: 14px 28px; border-bottom: var(--line-strong); }
 .team > .empty { padding: 28px 32px; }
 .hero { display: grid; grid-template-columns: minmax(230px, 1.1fr) minmax(200px, 1fr) minmax(260px, 1.5fr); gap: 32px; padding: 22px 28px 22px 22px; border-bottom: var(--line-strong); border-left: 10px solid var(--hero); }
 .hero header { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
@@ -578,6 +579,8 @@ body.is-screen .screen-strip:not(:has(strong:not(:empty), .screen-lost:not(.hidd
   .phone-only { display: block; }
   .tab-narrow { display: inline; }
   .tab-wide { display: none; }
+  /* Six onglets suffisent à cette largeur : le MJ crée un héros depuis « Équipe ». */
+  .is-gm #nav-tab-forge { display: none; }
   .my-hero { display: grid; }
   #btn-toggle-dock { display: none; }
 

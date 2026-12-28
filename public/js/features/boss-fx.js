@@ -1,11 +1,12 @@
 'use strict';
 
-// Attaques de boss : vingt-deux animations et quatre changements de phase, tracés par le code sur le canevas des sorts.
+// Attaques de boss : trente-trois animations et six changements de phase, tracés par le code sur le canevas des sorts.
 // L'image remplit exactement les cases touchées : ce que l'on voit est ce que le serveur a compté.
 window.bossFx = (() => {
   const { TAU, CELL, clamp, ease, rgba, sequence, halo, image, strand, sigil, turned, glyph, sow, drawGrains, STUFF } = window.SpellFx.tools, Feel = window.GameFeel;
   const FIRE = ['#d9480f', '#ffd166'], CLAW = ['#b4532a', '#fff1c9'], DUST = ['#8a6f55', '#e8d9c0'], WIND = ['#5b7f95', '#ffffff'], STONE = ['#66737d', '#9ff0e2'], RUNE = ['#0f8f83', '#b8fff2'];
   const VINE = ['#4c6b2f', '#d3e89a'], BLOOM = ['#93479b', '#f7c1ea'], NIGHT = ['#5b4a86', '#dccfff'], PALE = ['#7f8fc4', '#eef2ff'];
+  const STEEL = ['#7f8d99', '#ffffff'], HIDE = ['#7a4a2b', '#f0d5ad'], WATER = ['#2a7d94', '#d9f5fb'], VENOM = ['#5a962a', '#e2f7a3'], BONE = ['#9a8a6c', '#f6eeda'];
   const INK = '#14242e', SAFE = '#1f7a4d';
   const spot = (x, y, distance, angle) => ({ x: x + Math.cos(angle) * distance, y: y + Math.sin(angle) * distance });
   const span = (t, from, length) => clamp((t - from) / length);
@@ -130,6 +131,64 @@ window.bossFx = (() => {
       for (let i = 0; i < Math.min(12, ticks); i++) { const a = i * TAU / 12, inner = radius * (i % 3 ? 0.84 : 0.76); ctx.moveTo(Math.cos(a) * inner, Math.sin(a) * inner); ctx.lineTo(Math.cos(a) * radius * 0.95, Math.sin(a) * radius * 0.95); }
       ctx.stroke();
     }
+    ctx.restore();
+  }
+  /** Lame courbe : un croissant de `from` à `to`, effilé aux deux bouts. */
+  function crescent(ctx, act, { x, y }, radius, from, to, thick, alpha) {
+    if (!(alpha > 0) || Math.abs(to - from) < 0.06) return;
+    const steps = 16, outer = [], inner = [];
+    for (let i = 0; i <= steps; i++) { const u = i / steps, a = from + (to - from) * u, wide = thick * Math.sin(Math.PI * Math.min(1, u * 0.82 + 0.02)); outer.push(spot(x, y, radius, a)); inner.unshift(spot(x, y, radius - wide, a)); }
+    ctx.globalAlpha = clamp(alpha);
+    ctx.beginPath(); for (const at of [...outer, ...inner]) ctx.lineTo(at.x, at.y); ctx.closePath();
+    ctx.lineJoin = 'round'; ctx.fillStyle = act.colors[0]; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.stroke();
+    ctx.beginPath(); for (const at of outer) ctx.lineTo(at.x, at.y); ctx.strokeStyle = act.colors[1]; ctx.lineWidth = 3.5; ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+  /** Deux mâchoires dentelées autour d'un point. `open` : de 1, grande ouverte, à 0, refermée. */
+  function jaws(ctx, act, { x, y }, size, open, turn, alpha) {
+    if (!(alpha > 0)) return;
+    ctx.save();
+    ctx.translate(x, y); ctx.rotate(turn); ctx.globalAlpha = clamp(alpha); ctx.lineJoin = 'round'; ctx.strokeStyle = INK;
+    for (const side of [-1, 1]) {
+      ctx.save(); ctx.scale(1, side); ctx.translate(0, -size * (0.06 + 0.75 * open)); ctx.rotate(-0.12 * open);
+      ctx.beginPath(); ctx.moveTo(-size, 0); ctx.quadraticCurveTo(-size * 0.75, -size * 0.85, 0, -size * 0.8); ctx.quadraticCurveTo(size * 0.8, -size * 0.72, size, 0); ctx.closePath();
+      ctx.fillStyle = act.colors[0]; ctx.fill(); ctx.lineWidth = 4; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-size * 0.92, -size * 0.06);
+      for (let i = 0; i < 6; i++) { ctx.lineTo(size * (-0.77 + i * 0.307), size * (i % 2 ? 0.24 : 0.34)); ctx.lineTo(size * (-0.614 + i * 0.307), -size * 0.06); }
+      ctx.closePath(); ctx.fillStyle = act.colors[1]; ctx.fill(); ctx.lineWidth = 2.5; ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+  /** Corne recourbée, de son pied vers sa pointe. */
+  function horn(ctx, act, { x, y }, angle, length, bend, alpha) {
+    if (length < 6 || !(alpha > 0)) return;
+    ctx.save();
+    ctx.translate(x, y); ctx.rotate(angle); ctx.globalAlpha = clamp(alpha);
+    ctx.beginPath(); ctx.moveTo(0, -length * 0.15); ctx.quadraticCurveTo(length * 0.55, bend * length - length * 0.12, length, 0); ctx.quadraticCurveTo(length * 0.5, bend * length + length * 0.16, 0, length * 0.15); ctx.closePath();
+    ctx.fillStyle = act.colors[1]; ctx.fill(); ctx.lineJoin = 'round'; ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.stroke();
+    ctx.restore();
+  }
+  /** Crête d'eau : un cercle ondulé, son écume du côté où il avance. */
+  function crest(ctx, act, { x, y }, radius, high, alpha, turn = 0) {
+    if (radius < 6 || !(alpha > 0)) return;
+    const waves = Math.max(8, Math.round(radius / 15)), path = new Path2D();
+    for (let i = 0; i <= waves * 6; i++) { const a = i * TAU / (waves * 6), r = radius + Math.abs(Math.sin(a * waves / 2 + turn)) * high, at = spot(x, y, r, a); path.lineTo(at.x, at.y); }
+    path.closePath();
+    ctx.lineJoin = 'round'; ctx.globalAlpha = clamp(alpha);
+    for (const [color, width] of [[INK, 10], [act.colors[0], 7], [act.colors[1], 2.8]]) { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke(path); }
+    ctx.globalAlpha = 1;
+  }
+  /** Tête et épaules du taureau vues de haut, cornes en avant. */
+  function bull(ctx, act, { x, y }, angle, size, alpha) {
+    if (!(alpha > 0)) return;
+    ctx.save();
+    ctx.translate(x, y); ctx.rotate(angle); ctx.scale(size / 60, size / 60); ctx.globalAlpha = clamp(alpha);
+    ctx.lineJoin = 'round'; ctx.fillStyle = INK; ctx.strokeStyle = act.colors[1]; ctx.lineWidth = 3.5;
+    ctx.beginPath(); ctx.ellipse(-26, 0, 30, 46, 0, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-10, -18); ctx.lineTo(26, -12); ctx.quadraticCurveTo(38, 0, 26, 12); ctx.lineTo(-10, 18); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = act.colors[1]; ctx.strokeStyle = INK; ctx.lineWidth = 3;
+    for (const side of [-1, 1]) { ctx.beginPath(); ctx.moveTo(4, 13 * side); ctx.quadraticCurveTo(6, 50 * side, 54, 34 * side); ctx.quadraticCurveTo(22, 34 * side, 17, 12 * side); ctx.closePath(); ctx.fill(); ctx.stroke(); }
     ctx.restore();
   }
   /** Nappe unie dans les cases touchées. */
@@ -412,6 +471,195 @@ window.bossFx = (() => {
       for (let i = 0; i < 3; i++) { const own = span(t, 0.35 + i * 0.2, 0.6); if (own > 0) Feel.ring(ctx, from.x, from.y, radius * (1.25 - 0.8 * ease(own)), 8 * (1 - own), i % 2 ? act.colors[1] : INK, 1 - own); }
       if (t < 1) seed(act, 90, seconds, room, random => { const turn = random() * TAU, at = spot(from.x, from.y, radius, turn); sow(act, at.x, at.y, -Math.cos(turn) * 120, -Math.sin(turn) * 120, 1.3); });
     } },
+    // --- Brise-Fer ---
+    minotaur_axe: { colors: STEEL, matter: 'light', length: 1, draw(ctx, act, t, seconds, room) {
+      const { from, aim, angle } = act, hit = 0.26, k = Feel.ease.in(span(t, 0.08, hit - 0.08)), fade = 1 - span(t, 0.4, 0.35), far = Math.hypot(aim.x - from.x, aim.y - from.y), head = angle - 1.5 + 1.75 * k;
+      crescent(ctx, act, from, far + 26, Math.max(angle - 1.5, head - 1.25), head, 44, fade);
+      if (t < hit) return;
+      slash(ctx, act, aim, angle + Math.PI / 2 + 0.25, 54, 0, span(t, hit, 0.09), fade);
+      Feel.ring(ctx, aim.x, aim.y, 16 + 46 * ease(span(t, hit, 0.35)), 8 * (1 - span(t, hit, 0.35)), HIDE[1], 1 - span(t, hit, 0.35));
+      if (t < hit + 0.12) seed(act, 190, seconds, room, random => { const turn = angle + Math.PI / 2 + (random() - 0.5) * 1.5; sow(act, aim.x, aim.y, Math.cos(turn) * 260, Math.sin(turn) * 260, 0.8); });
+    } },
+    minotaur_charge: { colors: HIDE, matter: 'stone', length: 1.6, draw(ctx, act, t, seconds, room) {
+      const { from, angle, far } = act, hit = 0.72, start = from.size * 0.3, run = start + (far - start) * Feel.ease.in(span(t, 0.12, hit - 0.12)), at = spot(from.x, from.y, run, angle), fade = 1 - span(t, 1.05, 0.5), side = { x: -Math.sin(angle), y: Math.cos(angle) };
+      inCells(ctx, act, () => {
+        // Traîne de poussière, puis les sabots qui restent un instant.
+        ctx.save(); ctx.translate(from.x, from.y); ctx.rotate(angle);
+        const shade = ctx.createLinearGradient(Math.max(0, run - far * 0.8), 0, run, 0);
+        shade.addColorStop(0, rgba(act.colors[1], 0.12)); shade.addColorStop(1, rgba(act.colors[0], 0.68));
+        ctx.globalAlpha = clamp(fade); ctx.fillStyle = shade; ctx.fillRect(0, -CELL * 1.7, run, CELL * 3.4);
+        ctx.fillStyle = INK;
+        for (let i = 0, d = from.size * 0.6; d < run - 20; d += 34, i++) for (const own of [-4, 4]) { ctx.beginPath(); ctx.ellipse(d, (i % 2 ? 26 : -26) + own, 10, 3.4, 0, 0, TAU); ctx.fill(); }
+        ctx.restore();
+        for (const own of [-1, 1]) for (let i = 0; i < 3; i++) { const back = spot(at.x, at.y, -30 - i * 46, angle), wide = 30 + i * 13; ctx.globalAlpha = clamp(fade * (0.5 - i * 0.12)); image(ctx, halo(act.colors[1]), back.x + side.x * own * wide, back.y + side.y * own * wide, 34 + i * 8, clamp(fade * (0.7 - i * 0.15))); }
+        ctx.globalAlpha = 1;
+        if (t > hit) for (let i = 0; i < 7; i++) crack(ctx, act, spot(from.x, from.y, far - 14, angle), angle + Math.PI + (i / 6 - 0.5) * 2.6, 74, span(t, hit, 0.12), fade, i);
+      });
+      bull(ctx, act, at, angle, 58, span(t, 0.02, 0.12) * (1 - span(t, hit + 0.06, 0.2)));
+      if (t > hit) for (let i = 0; i < 2; i++) { const k = span(t, hit + i * 0.08, 0.4), end = spot(from.x, from.y, far - 14, angle); Feel.ring(ctx, end.x, end.y, 20 + 70 * ease(k), 11 * (1 - k), i ? act.colors[1] : INK, 1 - k); }
+      if (t > 0.14 && t < hit + 0.15) seed(act, t > hit ? 220 : 90, seconds, room, random => { const own = (random() - 0.5) * 120, turn = angle + Math.PI + (random() - 0.5) * 1.8; sow(act, at.x + side.x * own, at.y + side.y * own, Math.cos(turn) * 160, Math.sin(turn) * 160 - 40, 1.2); });
+    } },
+    minotaur_rebuff: { colors: BONE, matter: 'stone', length: 0.85, draw(ctx, act, t, seconds, room) {
+      const { from, aim, angle } = act, hit = 0.2, far = Math.hypot(aim.x - from.x, aim.y - from.y), k = Feel.ease.in(span(t, 0.05, hit - 0.05)), back = ease(span(t, 0.3, 0.25)), fade = 1 - span(t, 0.45, 0.25), foot = spot(from.x, from.y, from.size * 0.3 + (far - from.size * 0.3 - 44) * k * (1 - back * 0.5), angle);
+      for (const side of [-1, 1]) horn(ctx, act, { x: foot.x - Math.sin(angle) * 17 * side, y: foot.y + Math.cos(angle) * 17 * side }, angle - side * 0.16, 62, side * 0.34, fade);
+      if (t < hit) return;
+      // Le coup est bref, et finit en pointe.
+      ctx.save(); ctx.translate(aim.x, aim.y); ctx.rotate(angle); ctx.globalAlpha = clamp(1 - span(t, hit + 0.05, 0.3)); ctx.fillStyle = act.colors[1]; ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.lineJoin = 'round';
+      const long = 34 + 40 * ease(span(t, hit, 0.18)); ctx.beginPath(); ctx.moveTo(long, 0); ctx.lineTo(4, 13); ctx.lineTo(-14, 28); ctx.lineTo(-6, 0); ctx.lineTo(-14, -28); ctx.lineTo(4, -13); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+      Feel.ring(ctx, aim.x, aim.y, 14 + 36 * ease(span(t, hit, 0.3)), 7 * (1 - span(t, hit, 0.3)), INK, 1 - span(t, hit, 0.3));
+      if (t < hit + 0.1) seed(act, 170, seconds, room, random => { const turn = angle + (random() - 0.5) * 1.2; sow(act, aim.x, aim.y, Math.cos(turn) * 230, Math.sin(turn) * 230, 0.8); });
+    } },
+    minotaur_sweep: { colors: STEEL, matter: 'light', length: 1.15, draw(ctx, act, t, seconds, room) {
+      const { from, angle, far } = act, half = 75 * Math.PI / 180, k = Feel.ease.out(span(t, 0.12, 0.36)), head = angle - half + 2 * half * k, fade = 1 - span(t, 0.52, 0.45);
+      inCells(ctx, act, () => {
+        for (let i = 1; i < 10; i++) { const back = head - i * 0.17; if (back < angle - half - 0.1) break; ctx.globalAlpha = clamp(fade * (1 - i / 10) * 0.75); ctx.fillStyle = '#b3282d'; ctx.beginPath(); ctx.moveTo(from.x, from.y); ctx.arc(from.x, from.y, far, back - 0.18, back); ctx.fill(); }
+        ctx.globalAlpha = 1;
+        crescent(ctx, act, from, far * 0.86, angle - half, head, far * 0.32, fade);
+      });
+      // Le manche et le fer, au bout de l'élan.
+      const grip = spot(from.x, from.y, from.size * 0.4, head), tip = spot(from.x, from.y, far * 0.8, head);
+      ctx.globalAlpha = clamp(1 - span(t, 0.45, 0.25)); ctx.lineCap = 'round';
+      for (const [color, width] of [[INK, 15], [HIDE[0], 8]]) { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath(); ctx.moveTo(grip.x, grip.y); ctx.lineTo(tip.x, tip.y); ctx.stroke(); }
+      ctx.save(); ctx.translate(tip.x, tip.y); ctx.rotate(head); ctx.fillStyle = act.colors[1]; ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.lineJoin = 'round';
+      for (const side of [-1, 1]) { ctx.beginPath(); ctx.moveTo(-10, 5 * side); ctx.quadraticCurveTo(-24, 34 * side, -32, 42 * side); ctx.quadraticCurveTo(0, 56 * side, 30, 40 * side); ctx.quadraticCurveTo(18, 30 * side, 10, 5 * side); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+      ctx.restore(); ctx.globalAlpha = 1;
+      if (t > 0.12 && t < 0.5) seed(act, 130, seconds, room, random => { const at = spot(from.x, from.y, far * (0.55 + random() * 0.4), head); sow(act, at.x, at.y, Math.cos(head + 1.5) * 170, Math.sin(head + 1.5) * 170, 0.9); });
+    } },
+    minotaur_crack: { colors: ['#8f5a35', '#ffd9a0'], matter: 'stone', length: 1.6, draw(ctx, act, t, seconds, room) {
+      const { from, angle, far, seed: number } = act, hit = 0.14, k = ease(span(t, hit, 0.42)), close = ease(span(t, 1.05, 0.45)), random = sequence(number), begin = from.size * 0.45, steps = 13, top = [], low = [];
+      for (let i = 0; i <= steps; i++) {
+        const u = i / steps, d = begin + (far - begin) * u, off = (random() - 0.5) * 15, wide = (5 + random() * 11) * Math.min(1, (1 - u) * 4 + 0.15) * clamp((k * 1.25 - u) * 5) * (1 - close);
+        top.push([d, off - wide]); low.unshift([d, off + wide]);
+      }
+      if (t < hit) { Feel.ring(ctx, from.x, from.y, from.size * (0.75 - 0.2 * span(t, 0, hit)), 7, act.colors[1], span(t, 0, hit)); return; }
+      ctx.save(); ctx.translate(from.x, from.y); ctx.rotate(angle); ctx.globalAlpha = clamp(1 - span(t, 1.35, 0.25)); ctx.lineJoin = 'round';
+      ctx.beginPath(); for (const [x, y] of [...top, ...low]) ctx.lineTo(x, y); ctx.closePath();
+      ctx.strokeStyle = act.colors[1]; ctx.lineWidth = 11; ctx.stroke(); ctx.strokeStyle = act.colors[0]; ctx.lineWidth = 6; ctx.stroke(); ctx.fillStyle = INK; ctx.fill();
+      // Des éclats se soulèvent de chaque côté quand la faille passe.
+      for (let i = 1; i < steps; i++) { const u = i / steps, own = span(t, hit + 0.42 * u, 0.5), side = i % 2 ? -1 : 1; if (own <= 0 || own >= 1) continue; ctx.save(); ctx.translate(begin + (far - begin) * u, side * (14 + 20 * Math.sin(Math.PI * own))); ctx.rotate(own * 3 * side); ctx.fillStyle = act.colors[0]; ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-9, 6); ctx.lineTo(-4, -9); ctx.lineTo(9, -4); ctx.lineTo(6, 8); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); }
+      ctx.restore();
+      if (t < hit + 0.46) seed(act, 120, seconds, room, random => { const at = spot(from.x, from.y, begin + (far - begin) * k * (0.75 + random() * 0.25), angle); sow(act, at.x, at.y, (random() - 0.5) * 90, -130, 1.1); });
+    } },
+    // --- Hydre des Eaux mortes ---
+    hydra_body: { colors: WATER, matter: 'water', length: 1.15, draw(ctx, act, t, seconds, room) {
+      const { aim } = act, hit = 0.24, k = span(t, hit, 0.4), fade = 1 - span(t, 0.65, 0.45), drop = Feel.ease.in(span(t, 0, hit));
+      if (t < hit) { image(ctx, halo(INK), aim.x, aim.y, 84 - 30 * drop, 0.25 + drop * 0.6); return; }
+      // La boue s'étale, puis la couronne d'eau retombe autour.
+      ctx.globalAlpha = clamp(fade); ctx.fillStyle = '#5a4a33'; ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.lineJoin = 'round';
+      ctx.beginPath(); for (let i = 0; i <= 14; i++) { const a = i * TAU / 14, r = (i % 2 ? 52 : 36) * ease(span(t, hit, 0.16)), at = spot(aim.x, aim.y, r, a); ctx.lineTo(at.x, at.y); } ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.globalAlpha = 1;
+      for (let i = 0; i < 9; i++) { const a = i * TAU / 9 + 0.2, foot = spot(aim.x, aim.y, 26 + 34 * ease(k), a), high = 54 * Math.sin(Math.PI * clamp(k * 1.05)); if (high < 4) continue; ctx.save(); ctx.translate(foot.x, foot.y); ctx.rotate(Math.cos(a) * 0.55); ctx.globalAlpha = clamp(fade); ctx.beginPath(); ctx.moveTo(-9, 4); ctx.quadraticCurveTo(-7, -high * 0.6, 0, -high); ctx.quadraticCurveTo(7, -high * 0.6, 9, 4); ctx.closePath(); ctx.fillStyle = act.colors[0]; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke(); ctx.beginPath(); ctx.moveTo(-2, 0); ctx.lineTo(0, -high * 0.75); ctx.strokeStyle = act.colors[1]; ctx.lineWidth = 3; ctx.stroke(); ctx.restore(); }
+      crest(ctx, act, aim, 24 + 48 * ease(k), 8, (1 - k) * 0.9, t * 3);
+      if (t < hit + 0.14) seed(act, 200, seconds, room, random => { const turn = random() * TAU; sow(act, aim.x, aim.y, Math.cos(turn) * 170, Math.sin(turn) * 170 - 110, 1); });
+    } },
+    hydra_bite: { colors: ['#3f7d6e', '#ffffff'], matter: 'blood', length: 1.05, draw(ctx, act, t, seconds, room) {
+      const { from, aim, angle } = act, hit = 0.3, far = Math.hypot(aim.x - from.x, aim.y - from.y), k = Feel.ease.in(span(t, 0.05, hit - 0.08)), back = ease(span(t, 0.55, 0.35)), begin = from.size * 0.5, at = spot(from.x, from.y, begin + (far - begin) * k * (1 - 0.6 * back), angle), root = spot(from.x, from.y, from.size * 0.4, angle), fade = 1 - span(t, 0.75, 0.28);
+      ctx.globalAlpha = clamp(fade); ctx.lineCap = 'round';
+      const bend = spot((root.x + at.x) / 2, (root.y + at.y) / 2, 22 * (1 - k), angle - Math.PI / 2), end = spot(at.x, at.y, -30, angle);
+      for (const [color, width] of [[INK, 26], [act.colors[0], 18]]) { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath(); ctx.moveTo(root.x, root.y); ctx.quadraticCurveTo(bend.x, bend.y, end.x, end.y); ctx.stroke(); }
+      ctx.globalAlpha = 1;
+      jaws(ctx, act, at, 44, t < hit ? 0.35 + 0.65 * span(t, 0.05, 0.14) - 1 * Feel.ease.in(span(t, hit - 0.07, 0.07)) : 0, angle, fade);
+      if (t > hit) Feel.ring(ctx, aim.x, aim.y, 34 + 28 * ease(span(t, hit, 0.3)), 8 * (1 - span(t, hit, 0.3)), INK, 1 - span(t, hit, 0.3));
+      if (t > hit && t < hit + 0.12) seed(act, 190, seconds, room, random => { const turn = random() * TAU; sow(act, aim.x, aim.y, Math.cos(turn) * 150, Math.sin(turn) * 150 - 30, 0.9); });
+    } },
+    hydra_venom: { colors: VENOM, matter: 'poison', length: 1.6, draw(ctx, act, t, seconds, room) {
+      const { from, angle, far } = act, k = ease(span(t, 0.14, 0.5)), fade = 1 - span(t, 1.05, 0.5), mouth = spot(from.x, from.y, from.size * 0.5, angle);
+      image(ctx, halo(act.colors[0]), mouth.x, mouth.y, 46, span(t, 0, 0.14) * (1 - span(t, 0.6, 0.3)));
+      inCells(ctx, act, () => {
+        front(ctx, act, from, far * k, far * 0.75, fade * 0.55);
+        // Sept jets en éventail ; chacun finit en goutte et laisse une flaque.
+        for (let i = 0; i < 7; i++) {
+          const own = ease(span(t, 0.12 + (i % 3) * 0.05, 0.42)), turn = angle + (i / 6 - 0.5) * 1.05, long = (far - from.size * 0.5) * (0.56 + (i * 0.37 % 1) * 0.22), tip = spot(mouth.x, mouth.y, long * own, turn), sway = spot(mouth.x, mouth.y, long * own * 0.5, turn + (i % 2 ? 0.14 : -0.14)), thin = 1 - span(t, 0.62, 0.3);
+          if (own <= 0) continue;
+          ctx.lineCap = 'round'; ctx.globalAlpha = clamp(fade * thin);
+          for (const [color, width] of [[INK, 15], [act.colors[0], 10], [act.colors[1], 3.5]]) { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath(); ctx.moveTo(mouth.x, mouth.y); ctx.quadraticCurveTo(sway.x, sway.y, tip.x, tip.y); ctx.stroke(); }
+          ctx.globalAlpha = clamp(fade); ctx.beginPath(); ctx.arc(tip.x, tip.y, 9 + 15 * ease(span(t, 0.5, 0.3)), 0, TAU); ctx.fillStyle = act.colors[0]; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke(); ctx.beginPath(); ctx.arc(tip.x - 4, tip.y - 4, 4, 0, TAU); ctx.fillStyle = act.colors[1]; ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      });
+      if (t > 0.14 && t < 1.1) seed(act, 110, seconds, room, random => { const turn = angle + (random() - 0.5) * 1.1, at = spot(from.x, from.y, from.size * 0.5 + random() * far * 0.8 * k, turn); sow(act, at.x, at.y, Math.cos(turn) * 60, Math.sin(turn) * 60, 1.3); });
+    } },
+    hydra_sweep: { colors: WATER, matter: 'water', length: 1.05, draw(ctx, act, t, seconds, room) {
+      const { from, angle, far } = act, half = Math.PI / 3, k = Feel.ease.out(span(t, 0.1, 0.3)), head = angle + half - 2 * half * k, fade = 1 - span(t, 0.5, 0.42), tip = spot(from.x, from.y, far * 0.82, head), bend = spot(from.x, from.y, far * 0.6, head + 0.5);
+      inCells(ctx, act, () => {
+        for (let i = 1; i < 9; i++) { const back = head + i * 0.17; if (back > angle + half + 0.1) break; ctx.globalAlpha = clamp(fade * (1 - i / 11) * 0.85); ctx.fillStyle = i % 3 ? act.colors[1] : act.colors[0]; ctx.beginPath(); ctx.moveTo(from.x, from.y); ctx.arc(from.x, from.y, far, back, back + 0.18); ctx.fill(); }
+        ctx.globalAlpha = 1;
+      });
+      ctx.globalAlpha = clamp(fade); ctx.lineCap = 'round';
+      for (const [color, width] of [[INK, 28], ['#2f5d57', 19]]) { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath(); ctx.moveTo(from.x, from.y); ctx.quadraticCurveTo(bend.x, bend.y, tip.x, tip.y); ctx.stroke(); }
+      for (const side of [-1, 1]) horn(ctx, { colors: BONE }, spot(tip.x, tip.y, 10, head + side), head + side * 0.55, 36, side * 0.3, fade);
+      ctx.globalAlpha = clamp(fade); ctx.beginPath(); ctx.arc(tip.x, tip.y, 19, 0, TAU); ctx.fillStyle = BONE[1]; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.stroke(); ctx.globalAlpha = 1;
+      if (t > 0.1 && t < 0.46) seed(act, 150, seconds, room, random => { const at = spot(from.x, from.y, far * (0.5 + random() * 0.45), head); sow(act, at.x, at.y, Math.cos(head - 1.5) * 150, Math.sin(head - 1.5) * 150, 1); });
+    } },
+    hydra_triple: { colors: ['#3f7d6e', '#ffffff'], matter: 'water', length: 1.4, draw(ctx, act, t, seconds, room) {
+      const { from } = act, spots = act.spots.length ? act.spots : [act.aim];
+      spots.forEach((at, i) => {
+        const hit = 0.4 + i * 0.13, turn = from ? Math.atan2(at.y - from.y, at.x - from.x) : 0, seen = span(t, 0.02 + i * 0.08, 0.16), fade = 1 - span(t, hit + 0.3, 0.35), after = span(t, hit, 0.35);
+        Feel.ring(ctx, at.x, at.y, CELL * 1.45, 5, act.colors[1], seen * (1 - span(t, hit, 0.2)));
+        // La gueule s'ouvre sur le cercle annoncé, puis claque.
+        jaws(ctx, act, at, 54, t < hit ? 1 - Feel.ease.in(span(t, hit - 0.09, 0.09)) : 0, turn, seen * fade);
+        if (after <= 0) return;
+        crest(ctx, { colors: WATER }, at, CELL * (0.7 + 0.75 * ease(after)), 9, 1 - after, t);
+        if (after < 0.35) seed(act, 130, seconds, room, random => { const a = random() * TAU; sow(act, at.x, at.y, Math.cos(a) * 150, Math.sin(a) * 150 - 50, 1); });
+      });
+    } },
+    hydra_flood: { colors: WATER, matter: 'water', length: 1.8, draw(ctx, act, t, seconds, room) {
+      const { from, far } = act, k = ease(span(t, 0.15, 0.85)), reach = far * (0.25 + 0.72 * k), fade = 1 - span(t, 1.2, 0.55);
+      inCells(ctx, act, () => {
+        wash(ctx, act, act.colors[0], 0.22 * span(t, 0, 0.2) * fade);
+        front(ctx, act, from, reach, far * 0.5, fade * 0.85 * span(t, 0.1, 0.15));
+        for (let i = 0; i < 3; i++) { const own = span(t, 0.12 + i * 0.2, 0.8); if (own > 0) crest(ctx, act, from, far * (0.22 + 0.74 * ease(own)), 13 - i * 3, (1 - own * own) * (i ? 0.75 : 1), t * 2 + i); }
+        // De petites vagues dans les cases déjà couvertes.
+        ctx.lineCap = 'round'; ctx.strokeStyle = act.colors[1]; ctx.lineWidth = 3; ctx.globalAlpha = clamp(fade * 0.8); ctx.beginPath();
+        for (const [x, y] of act.cells) { if ((x * 3 + y * 5) % 7) continue; const at = Bosses.centerOf([x, y]); if (Math.hypot(at.x - from.x, at.y - from.y) > reach) continue; const sway = Math.sin(t * 6 + x) * 5; ctx.moveTo(at.x - 18 + sway, at.y); ctx.quadraticCurveTo(at.x - 9 + sway, at.y - 9, at.x + sway, at.y); ctx.quadraticCurveTo(at.x + 9 + sway, at.y + 9, at.x + 18 + sway, at.y); }
+        ctx.stroke(); ctx.globalAlpha = 1;
+      });
+      if (t > 0.15 && t < 1.1) seed(act, 130, seconds, room, random => { const a = random() * TAU, at = spot(from.x, from.y, reach * 0.95, a); sow(act, at.x, at.y, Math.cos(a) * 90, Math.sin(a) * 90 - 60, 1.2); });
+    } },
+    brisefer: { colors: HIDE, matter: 'stone', length: 1.6, draw(ctx, act, t, seconds, room) {
+      const { from } = act, fade = 1 - span(t, 1.05, 0.5), open = ease(span(t, 0, 0.35));
+      image(ctx, halo('#b3282d'), from.x, from.y, from.size * 1.35, fade * open * 0.7);
+      // Il souffle par les naseaux et frappe trois fois du sabot.
+      for (let i = 0; i < 3; i++) { const own = span(t, 0.18 + i * 0.22, 0.5); if (own > 0) Feel.ring(ctx, from.x, from.y, from.size * (0.5 + 0.95 * ease(own)), 11 * (1 - own), i % 2 ? act.colors[1] : INK, 1 - own); }
+      for (let i = 0; i < 10; i++) crack(ctx, act, spot(from.x, from.y, from.size * 0.55, i * TAU / 10 + 0.2), i * TAU / 10 + 0.2, from.size * 0.5, span(t, 0.2, 0.25), fade, i);
+      for (const side of [-1, 1]) horn(ctx, { colors: BONE }, spot(from.x, from.y, from.size * 0.42, -Math.PI / 2 + side * 0.75), -Math.PI / 2 + side * (1.05 - 0.55 * open), from.size * 0.8 * open, side * -0.34, fade);
+      if (t < 0.9) seed(act, 110, seconds, room, random => { const side = random() < 0.5 ? -1 : 1, at = spot(from.x, from.y, from.size * 0.5, Math.PI / 2 - side * 0.5); sow(act, at.x, at.y, side * 150, 40, 1.3); });
+    } },
+    hydre: { colors: WATER, matter: 'water', length: 1.7, draw(ctx, act, t, seconds, room) {
+      const { from } = act, fade = 1 - span(t, 1.15, 0.5), up = ease(span(t, 0.1, 0.45));
+      image(ctx, halo(act.colors[0]), from.x, from.y, from.size * 1.5, fade * up * 0.6);
+      for (let i = 0; i < 3; i++) { const own = span(t, 0.05 + i * 0.22, 0.75); if (own > 0) crest(ctx, act, from, from.size * (0.5 + 0.95 * ease(own)), 10, 1 - own, t * 2 + i); }
+      // Trois cous se dressent, gueules ouvertes.
+      for (let i = 0; i < 3; i++) { const a = -Math.PI / 2 + (i - 1) * 0.95, root = spot(from.x, from.y, from.size * 0.4, a), head = spot(from.x, from.y, from.size * (0.4 + 0.75 * up), a + Math.sin(t * 5 + i * 2) * 0.07), bend = spot(from.x, from.y, from.size * 0.85, a + 0.3); ctx.globalAlpha = clamp(fade); ctx.lineCap = 'round'; for (const [color, width] of [[INK, 23], ['#2f5d57', 15]]) { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath(); ctx.moveTo(root.x, root.y); ctx.quadraticCurveTo(bend.x, bend.y, head.x, head.y); ctx.stroke(); } ctx.globalAlpha = 1; jaws(ctx, { colors: ['#3f7d6e', '#ffffff'] }, head, 26 * up, 0.35 + 0.35 * Math.sin(t * 9 + i), a, fade); }
+      if (t < 0.9) seed(act, 110, seconds, room, random => { const a = random() * TAU, at = spot(from.x, from.y, from.size * 0.6, a); sow(act, at.x, at.y, Math.cos(a) * 120, Math.sin(a) * 120 - 80, 1.3); });
+    } },
+    // --- Un poteau se brise, une tête tombe, se referme ou repousse ---
+    post_broken: { colors: ['#8a5f38', '#f0d5ad'], matter: 'stone', length: 1.6, draw(ctx, act, t, seconds, room) {
+      const { aim } = act, hit = 0.72, k = ease(span(t, hit, 0.45)), fade = 1 - span(t, hit + 0.4, 0.45);
+      if (t < hit) return;
+      for (let i = 0; i < 9; i++) { const a = i * TAU / 9 + 0.3, at = spot(aim.x, aim.y, 14 + (46 + (i * 17) % 30) * k, a); ctx.save(); ctx.translate(at.x, at.y - 26 * Math.sin(Math.PI * k)); ctx.rotate(a + k * (i % 2 ? 5 : -4)); ctx.globalAlpha = clamp(fade); ctx.beginPath(); ctx.moveTo(-15, -4); ctx.lineTo(13, -6); ctx.lineTo(18, 1); ctx.lineTo(9, 5); ctx.lineTo(-15, 4); ctx.closePath(); ctx.fillStyle = act.colors[i % 2]; ctx.fill(); ctx.lineJoin = 'round'; ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke(); ctx.restore(); }
+      for (let i = 0; i < 2; i++) { const own = span(t, hit + i * 0.09, 0.4); Feel.ring(ctx, aim.x, aim.y, 16 + 58 * ease(own), 10 * (1 - own), i ? act.colors[1] : INK, 1 - own); }
+      if (t < hit + 0.12) seed(act, 200, seconds, room, random => { const turn = random() * TAU; sow(act, aim.x, aim.y, Math.cos(turn) * 190, Math.sin(turn) * 190 - 60, 1); });
+    } },
+    head_cut: { colors: ['#3f7d6e', '#ffffff'], matter: 'blood', length: 0.95, draw(ctx, act, t, seconds, room) {
+      const { aim, angle } = act, hit = 0.1, k = ease(span(t, hit, 0.5)), fade = 1 - span(t, 0.5, 0.4), at = spot(aim.x, aim.y, 46 * k, angle);
+      slash(ctx, { ...act, colors: CLAW }, aim, angle + Math.PI / 2, 46, 0, span(t, 0.01, 0.1), 1 - span(t, 0.22, 0.3));
+      jaws(ctx, act, { x: at.x, y: at.y - 34 * Math.sin(Math.PI * k) }, 21, 0.5, angle + k * 2.4, fade);
+      if (t > hit && t < 0.28) seed(act, 170, seconds, room, random => { const turn = angle + (random() - 0.5) * 2; sow(act, aim.x, aim.y, Math.cos(turn) * 140, Math.sin(turn) * 140 - 30, 1); });
+    } },
+    head_sealed: { colors: ['#b0782b', '#fff0c4'], matter: 'light', length: 0.95, draw(ctx, act, t, seconds, room) {
+      const { aim } = act, k = ease(span(t, 0, 0.35)), fade = 1 - span(t, 0.5, 0.42);
+      Feel.ring(ctx, aim.x, aim.y, 58 - 38 * k, 6 + 4 * k, act.colors[1], fade); Feel.ring(ctx, aim.x, aim.y, 44 - 26 * k, 5, act.colors[0], fade);
+      ctx.save(); ctx.translate(aim.x, aim.y); ctx.globalAlpha = clamp(fade * span(t, 0.25, 0.12)); ctx.lineCap = 'round'; for (const [color, width] of [[INK, 12], [act.colors[1], 6]]) { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath(); ctx.moveTo(-15, -15); ctx.lineTo(15, 15); ctx.moveTo(15, -15); ctx.lineTo(-15, 15); ctx.stroke(); } ctx.restore();
+      if (t < 0.35) seed(act, 100, seconds, room, random => { const turn = random() * TAU, at = spot(aim.x, aim.y, 44, turn); sow(act, at.x, at.y, -Math.cos(turn) * 100, -Math.sin(turn) * 100, 0.9); });
+    } },
+    head_grown: { colors: ['#3f7d6e', '#ffffff'], matter: 'poison', length: 1.15, draw(ctx, act, t, seconds, room) {
+      const { aim, angle } = act, k = ease(span(t, 0.05, 0.5)), fade = 1 - span(t, 0.75, 0.35);
+      image(ctx, halo(VENOM[0]), aim.x, aim.y, 60, fade * k * 0.8);
+      jaws(ctx, act, spot(aim.x, aim.y, 8 * k, angle), 25 * k, 0.45 + 0.3 * Math.sin(t * 14), angle, fade);
+      for (let i = 0; i < 2; i++) { const own = span(t, 0.2 + i * 0.16, 0.5); if (own > 0) Feel.ring(ctx, aim.x, aim.y, 18 + 40 * ease(own), 7 * (1 - own), i ? VENOM[1] : INK, 1 - own); }
+      if (t < 0.6) seed(act, 90, seconds, room, random => { const turn = random() * TAU; sow(act, aim.x, aim.y, Math.cos(turn) * 80, Math.sin(turn) * 80 - 30, 1); });
+    } },
     // --- Un objet détruit ---
     cut_seed: { colors: BLOOM, matter: 'brambles', length: 0.7, draw(ctx, act, t, seconds, room) {
       const { aim } = act, fade = 1 - span(t, 0.3, 0.38), apart = 16 * ease(span(t, 0.12, 0.35));
@@ -469,21 +717,28 @@ window.bossFx = (() => {
   }
   /** Événement confirmé par le serveur, déjà réduit à ce que cet appareil a le droit de voir. */
   function play(note, { show = null, zoom = null } = {}) {
-    const { type, key, attack: id0, look: own, tokenId, cells = [], safe = [], from, aim, angle, id, phase = 2, targets = [], spots = [], kind, cell } = note;
+    const { type, key, attack: id0, look: own, tokenId, cells = [], safe = [], id, phase = 2, targets = [], spots = [], kind, cell } = note;
+    let { from, aim, angle } = note;
+    // Une tête se voit à sa place autour du pion, dans le sens de son cou.
+    if (type === 'head') {
+      const owner = (tacticalMapState.tokens || []).find(item => item.id === tokenId);
+      if (!owner) return;
+      aim = Bosses.headAt(owner, note.head); angle = Bosses.angleTo(owner, aim);
+    }
     // Un boss composé par le MJ : une grande animation, à la couleur de ses dégâts, ou un geste de monstre.
-    const attack = type === 'cut' ? `cut_${kind}` : own?.act || Bosses.attackOf(key, id0)?.act || id0;
+    const attack = type === 'cut' ? `cut_${kind}` : type === 'post' ? 'post_broken' : type === 'head' ? `head_${note.state}` : own?.act || Bosses.attackOf(key, id0)?.act || id0;
     if (type === 'strike' && own && !ACTS[own.act]) { window.monsterFx.play({ ...note, act: own.act, matter: own.type, shape: { cross: 'disc', arena: 'ring' }[own.shape] || own.shape }, { show, zoom }); return; }
-    if (!['strike', 'phase', 'cut'].includes(type) || (type === 'cut' && !cell)) return;
+    if (!['strike', 'phase', 'cut', 'post', 'head'].includes(type) || (type === 'cut' && !cell)) return;
     const look = type === 'phase' ? ACTS[key] || ACTS.basalte : attack ? ACTS[attack] : UNSEEN, token = type === 'phase' && (tacticalMapState.tokens || []).find(item => item.id === tokenId);
     if (!look || (type === 'phase' && !token) || (type === 'strike' && !cells.length && !from)) return;
-    const matter = own ? window.monsterFx.matterOf(own.type) : look.matter, colors = own ? SpellParts.colorsOf({ matter }) : key === Bosses.OWN && token ? [token.color || '#66737d', '#ffffff'] : look.colors, { length } = look, origin = token ? { x: token.x, y: token.y, size: token.size } : from, centred = ['golem_cross', 'lich_arc', 'lich_clock'].includes(attack), focus = type === 'cut' ? Bosses.centerOf(cell) : centred && aim ? Bosses.centerOf(Bosses.cellAt(aim)) : aim || (spots[0] && Bosses.centerOf(spots[0]));
+    const matter = own ? window.monsterFx.matterOf(own.type) : look.matter, colors = own ? SpellParts.colorsOf({ matter }) : key === Bosses.OWN && token ? [token.color || '#66737d', '#ffffff'] : look.colors, { length } = look, origin = token ? { x: token.x, y: token.y, size: token.size } : from, centred = ['golem_cross', 'lich_arc', 'lich_clock'].includes(attack) || (own && attack === 'hydra_triple'), focus = cell ? Bosses.centerOf(cell) : centred && aim ? Bosses.centerOf(Bosses.cellAt(aim)) : aim || (spots[0] && Bosses.centerOf(spots[0]));
     const number = [...`${id}${attack}`].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) >>> 0, 7), { fill, edge } = outline(cells), start = centred ? focus : origin;
     const act = {
       name: attack || key || '', cells, safe, from: origin, aim: focus || origin, angle: angle ?? 0, colors, matter, stuff: STUFF[matter], seed: number % 9973, random: sequence(number), grains: [], owed: 0, share: Feel.prefs().intensity,
-      fill, edge, shelter: outline(safe).edge, length, spots: spots.map(Bosses.centerOf), wide: ['cone', 'line', 'ring', 'arena', 'bloom', 'echo'].includes(own?.shape || Bosses.attackOf(key, id0)?.shape),
+      fill, edge, shelter: outline(safe).edge, length, spots: spots.map(Bosses.centerOf), wide: ['cone', 'line', 'ring', 'arena', 'bloom', 'echo', 'discs'].includes(own?.shape || Bosses.attackOf(key, id0)?.shape),
       far: start ? Math.max(CELL, ...cells.flatMap(([x, y]) => [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]].map(([cx, cy]) => Math.hypot(cx * CELL - start.x, cy * CELL - start.y)))) : 0
     };
-    const frozen = still(act, type === 'phase' ? tr`Phase ${phase}` : type === 'cut' || !attack ? '' : own ? own.name : tr.given(Bosses.attackOf(key, id0).name));
+    const frozen = still(act, type === 'phase' ? tr`Phase ${phase}` : ['cut', 'post', 'head'].includes(type) || !attack ? '' : own ? own.name : tr.given(Bosses.attackOf(key, id0).name));
     const dice = window.monsterFx.verdicts(targets, number, zoom);
     (show || window.showAct)({ ...act, length: Math.max(length, dice.length),
       // Les grains restent dans les cases touchées, sauf pour un coup sur un seul héros.
@@ -501,7 +756,8 @@ window.bossFx = (() => {
       },
       still(ctx, seen) { ctx.save(); frozen(ctx, seen); ctx.restore(); dice.still(ctx, seen); }
     });
-    if (key && !show) window.soundBoss?.(attack || (key === Bosses.OWN ? 'basalte' : key));
+    if (note.post && !show) play({ type: 'post', cell: note.post, id });
+    if ((key || ['post', 'head'].includes(type)) && !show) window.soundBoss?.(attack || (key === Bosses.OWN ? 'basalte' : key));
   }
   return { play, tools: { front, crack, slash, seed, somewhere, inCells, outline, spot, span, INK } };
 })();

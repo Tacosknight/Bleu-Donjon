@@ -780,7 +780,7 @@ function changeRole(role) {
   setMapTool('select');
   applyRolePermissions();
   setConnectionStatus(socket.connected);
-  if (role !== 'player' && document.body.dataset.view === 'create-char') switchView('map');
+  if (!['player', 'mj'].includes(role) && document.body.dataset.view === 'create-char') switchView('map');
   if (role === 'screen') centerMapCamera();
   else notify(tr`Votre rôle à cette table : ${ROLE_LABELS[role]}.`);
   window.dispatchEvent(new Event('campaign-options'));
