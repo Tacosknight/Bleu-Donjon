@@ -158,7 +158,7 @@
   }
 
   // --- Lancer --------------------------------------------------------------------------------------
-  const STEP = 1 / 180, FRAME = 3, GRAVITY = 46, LIMIT = 6; // 60 images par seconde
+  const STEP = 1 / 180, FRAME = 3, GRAVITY = 46, LIMIT = 6, LONGEST = 3.5; // 60 images par seconde ; durées en secondes
   const BOUNCE = 0.48, FRICTION = 0.36, SLOP = 0.012;
   const arena = count => 3.4 + 1.35 * Math.sqrt(count);
 
@@ -299,13 +299,16 @@
   function simulate(dice, { seed = 1, force = 0.5, angle = [0, 1] } = {}) {
     const size = Math.sqrt(angle[0] * angle[0] + angle[1] * angle[1]) || 1;
     const throwing = { force: Math.max(0, Math.min(1, force)), angle: [angle[0] / size, angle[1] / size, 0] };
+    const lengthOf = ({ bodies }) => Math.max(...bodies.map(b => b.frames.length));
     let run, tries = 0;
+    // Un dé peut glisser longtemps avant de s'arrêter : on garde alors un essai plus court, le résultat n'attend pas.
     for (let i = 0; i < 8; i++) {
-      run = attempt(dice, { ...throwing, seed: (seed + i * 7919) >>> 0 });
+      const next = attempt(dice, { ...throwing, seed: (seed + i * 7919) >>> 0 });
       tries++;
-      if (run.flat) break;
+      if (!run || (next.flat && (!run.flat || lengthOf(next) < lengthOf(run)))) run = next;
+      if (run.flat && lengthOf(run) <= LONGEST * 60) break;
     }
-    const count = Math.max(...run.bodies.map(b => b.frames.length));
+    const count = lengthOf(run);
     const rolls = run.bodies.map((body, i) => {
       const { form, q, frames } = body;
       const heights = form.readings.map(d => turn(q, d)[2]), up = heights.indexOf(Math.max(...heights));

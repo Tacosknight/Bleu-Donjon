@@ -366,8 +366,8 @@ window.SpellBricks = tools => {
       ctx.globalAlpha = 1;
     },
     /** Une seule montée de lumière, bornée à la zone, puis un long fondu : jamais de clignotement. */
-    dazzle(ctx, { at, reach, colors: [main, core], seed }, k) {
-      const shine = k < 0.22 ? ease(k / 0.22) : (1 - (k - 0.22) / 0.78) ** 1.4, r = Math.max(40, reach) * 1.5;
+    dazzle(ctx, { at, reach, colors: [main, core], seed, light }, k) {
+      const shine = (k < 0.22 ? ease(k / 0.22) : (1 - (k - 0.22) / 0.78) ** 1.4) * (light === false ? 0.4 : 1), r = Math.max(40, reach) * 1.5;
       image(ctx, halo(main), at.x, at.y, r, shine * 0.8);
       ctx.save(); ctx.translate(at.x, at.y); ctx.rotate(seed % 6);
       for (const [color, wide, far] of [[main, 0.1, 1], [core, 0.045, 0.94]]) for (let i = 0; i < 12; i++) { const a = i * TAU / 12, long = r * far * (i % 2 ? 0.62 : 0.96) * (0.45 + 0.55 * ease(k * 4)); ctx.globalAlpha = clamp(shine * 0.85); ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(Math.cos(a) * long, Math.sin(a) * long); ctx.lineTo(Math.cos(a + 1.5) * r * wide, Math.sin(a + 1.5) * r * wide); ctx.lineTo(Math.cos(a - 1.5) * r * wide, Math.sin(a - 1.5) * r * wide); ctx.fill(); }

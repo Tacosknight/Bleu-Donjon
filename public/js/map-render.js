@@ -113,8 +113,10 @@ function renderTacticalMap() {
 
   mapCtx.save();
   // Application de la transformation caméra (Pan & Zoom)
-  mapCtx.translate(mapCamera.x, mapCamera.y);
+  const shaken = GameFeel.shakeOffset(performance.now());
+  mapCtx.translate(mapCamera.x + shaken.x, mapCamera.y + shaken.y);
   mapCtx.scale(mapCamera.zoom, mapCamera.zoom);
+  if (shaken.x || shaken.y) requestAnimationFrame(requestMapRender);
 
   // 1. Fond : image du MJ, sinon plan bleu quadrillé (1 case = 50 px)
   if (bgImage && bgImage.complete && bgImage.naturalWidth > 0) {
@@ -192,7 +194,8 @@ function renderTacticalMap() {
     }
     const isHovered = hoveredToken && hoveredToken.id === token.id;
     const isDragged = draggedToken && draggedToken.id === token.id;
-    drawToken(mapCtx, window.groupUI.placed(token), isHovered, isDragged);
+    const placed = window.groupUI.placed(token);
+    drawToken(mapCtx, window.glideToken(placed, isDragged || placed !== token), isHovered, isDragged);
   });
   drawLiveDrags(mapCtx);
   window.groupUI.draw(mapCtx);
@@ -400,33 +403,33 @@ function drawAnimatedPings(ctx, now) {
     const elapsed = now - ping.createdAt;
     const maxAge = ping.maxAge || 3500;
     const progress = Math.min(1, elapsed / maxAge);
-    const globalAlpha = Math.max(0, 1 - progress);
+    const globalAlpha = Math.min(1, (1 - progress) * 4);
 
     ctx.save();
     ctx.translate(ping.x, ping.y);
 
     const baseColor = ping.color || MAP_THEME.line;
 
-    // 1. Ondes concentriques en expansion
-    const numRings = 3;
-    for (let rIdx = 0; rIdx < numRings; rIdx++) {
-      const ringOffset = rIdx * 0.33;
-      const ringProgress = (progress + ringOffset) % 1;
-      const radius = 8 + ringProgress * 70;
-      const ringAlpha = (1 - ringProgress) * globalAlpha;
+    // 1. Ondes concentriques au départ, puis un repère fixe. Sans animation : seulement le repère.
+    const moving = window.motionAllowed();
+    for (let rIdx = 0; moving && rIdx < 2; rIdx++) {
+      const ringProgress = GameFeel.clamp((elapsed - rIdx * 140) / 500);
+      if (ringProgress <= 0 || ringProgress >= 1) continue;
+      const radius = 8 + GameFeel.ease.out(ringProgress) * 70;
+      const ringAlpha = 1 - ringProgress;
 
       ctx.save();
       ctx.beginPath();
       ctx.arc(0, 0, radius, 0, Math.PI * 2);
       ctx.strokeStyle = baseColor;
-      ctx.lineWidth = 3 * (1 - ringProgress);
+      ctx.lineWidth = 5 * (1 - ringProgress);
       ctx.globalAlpha = ringAlpha * 0.9;
       ctx.stroke();
       ctx.restore();
     }
 
-    // 2. Balise centrale en losange clignotant
-    const pulseScale = 1 + 0.25 * Math.sin(progress * Math.PI * 8);
+    // 2. Balise centrale en losange : elle se pose, puis ne bouge plus
+    const pulseScale = moving ? Math.max(0.2, GameFeel.ease.settle(elapsed / 350)) : 1;
     const diamondSize = 9 * pulseScale;
 
     ctx.save();
@@ -447,7 +450,7 @@ function drawAnimatedPings(ctx, now) {
     // 3. 4 rayons cardinaux de visée
     ctx.strokeStyle = baseColor;
     ctx.lineWidth = 2;
-    const rayLen = 14 + 5 * Math.sin(progress * Math.PI * 6);
+    const rayLen = 14;
     ctx.beginPath(); ctx.moveTo(0, -diamondSize - 2); ctx.lineTo(0, -diamondSize - rayLen); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(0, diamondSize + 2); ctx.lineTo(0, diamondSize + rayLen); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(-diamondSize - 2, 0); ctx.lineTo(-diamondSize - rayLen, 0); ctx.stroke();
@@ -998,6 +1001,7 @@ function drawToken(ctx, token, isHovered, isDragged) {
   ctx.save();
   // Un pion invisible n'est transmis qu'au MJ et à son propriétaire
   if (hasTokenCondition(token, 'invisible')) ctx.globalAlpha = 0.45;
+  ctx.globalAlpha *= window.revealOf(token.id);
 
   // Tour actif : large anneau moutarde
   const isCurrentTurn = isTurnOfToken(tacticalMapState.currentTurn, token);
@@ -1357,7 +1361,9 @@ function drawWalls(ctx, walls, isGM) {
     ctx.strokeStyle = MAP_THEME.ink;
     ctx.fillStyle = hovered ? MAP_THEME.danger : (isLocked && !isOpen ? MAP_THEME.ink : MAP_THEME.line);
     ctx.lineWidth = 3;
-    if (isOpen) {
+    // Le battant tourne jusqu'à sa nouvelle place ; la porte, elle, a déjà changé.
+    const swing = window.doorSwing(w);
+    if (swing > 0) {
       const leaf = Math.min(len * 0.9, 48);
       ctx.save();
       ctx.strokeStyle = MAP_THEME.line;
@@ -1367,7 +1373,7 @@ function drawWalls(ctx, walls, isGM) {
       ctx.arc(0, 0, leaf, 0, Math.PI * 0.42);
       ctx.stroke();
       ctx.restore();
-      ctx.rotate(Math.PI * 0.42);
+      ctx.rotate(Math.PI * 0.42 * swing);
       ctx.beginPath();
       ctx.rect(0, -5, leaf, 10);
       ctx.fill();
@@ -1533,6 +1539,7 @@ function drawTraps(ctx, traps, isGM) {
     const isHovered = hoveredTrap && hoveredTrap.id === t.id;
 
     ctx.save();
+    ctx.globalAlpha *= window.revealOf(`trap:${t.id}`);
     ctx.beginPath();
     ctx.arc(t.x, t.y, r, 0, Math.PI * 2);
     ctx.fillStyle = t.triggered ? color : (isHidden ? 'rgba(255, 255, 255, 0.65)' : MAP_THEME.line);
@@ -1627,6 +1634,7 @@ function drawProps(ctx, props, isGM) {
     const isActive = (hoveredProp && hoveredProp.id === prop.id) || (draggedProp && draggedProp.id === prop.id);
 
     ctx.save();
+    ctx.globalAlpha *= window.revealOf(`prop:${prop.id}`);
     if (isActive) {
       ctx.beginPath();
       ctx.arc(x, y, prop.interactionRadius || 120, 0, Math.PI * 2);

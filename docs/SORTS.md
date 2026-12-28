@@ -1,6 +1,6 @@
 # Système de sorts de Bleu Donjon
 
-Fiche de référence pour une IA ou un nouveau contributeur. État : v2.15.0.
+Fiche de référence pour une IA ou un nouveau contributeur. État : v2.16.0.
 
 ## En bref
 - Bleu Donjon est une table de jeu de rôle dans le navigateur. Un **MJ** (maître du jeu) dirige, les joueurs ont chacun un pion sur la carte.
@@ -29,6 +29,8 @@ Une fiche garde 40 sorts au plus. Un sort s'exporte et s'importe dans un petit f
 2. Le serveur vérifie, puis envoie à chacun ce qu'il a le droit de voir.
 3. Chaque écran joue la même animation : l'énergie se rassemble, la forme se déploie, la matière l'habite, l'effet final conclut.
 
+- **Rythme :** la rune se resserre, un bref éclat marque le départ, la forme accélère, puis un contact la conclut. La durée totale reste celle réglée.
+- **Intensité du contact :** discrète pour aucun effet final, Soin, Bénédiction, Sommeil, Disparition et Cible marquée ; forte pour Explosion et Rupture ; normale pour les autres. Elle dépend seulement de l'effet final, jamais de la taille.
 - **Sans visée :** Aura, Sur soi et Gardiens partent du lanceur.
 - **Chaîne :** quatre cibles au plus.
 - **Le MJ** peut couper les sorts des joueurs ; il garde les siens.
@@ -168,8 +170,9 @@ Noms tirés du SRD 5.2.1. Ils remplissent les réglages, tout reste modifiable.
 ## Règles à respecter pour toute évolution
 - **Secret :** un lanceur caché ou une cible hors de vue ne doivent jamais se deviner. Le serveur filtre, pas le navigateur. Un trait s'arrête au dernier point vu ; un saut de chaîne se montre seulement si ses deux bouts sont vus ; un lien sans cible visible ne montre que l'incantation, et sans lanceur visible, que la boucle sur la cible.
 - **Animations réduites :** chaque brique doit avoir une image fixe lisible.
-- **Flashs :** une montée de lumière au plus par effet, jamais de clignotement.
-- **Légèreté :** six sorts et 420 particules à la fois au plus ; huit sorts posés, 120 particules et environ 15 images par seconde ; aucune image ni aucun son à télécharger, tout est calculé.
+- **Flashs :** une montée de lumière au plus par effet, deux éclats par seconde au plus tous effets confondus, jamais de clignotement. « Sans éclats de lumière » les atténue.
+- **Durée :** le rythme peut changer, pas la durée totale d'un sort.
+- **Légèreté :** six sorts, huit coups et 420 particules à la fois au plus, coups compris ; près de cette limite, les traînes s'arrêtent d'abord ; huit sorts posés, 120 particules et environ 15 images par seconde ; aucune image ni aucun son à télécharger, tout est calculé.
 - **Compatibilité :** les clés entre parenthèses sont enregistrées dans les parties : ne pas les renommer. Une valeur inconnue reprend celle par défaut.
 - **Noms :** contenu du SRD seulement, pour des raisons de licence.
 
@@ -183,9 +186,11 @@ Noms tirés du SRD 5.2.1. Ils remplissent les réglages, tout reste modifiable.
 | :--- | :--- |
 | `public/js/shared/spell-parts.js` | Listes, limites et modèles : la source de vérité |
 | `public/js/features/spell-fx.js`, `spell-shapes.js`, `spell-bricks.js` | Dessin et animation |
+| `public/js/shared/game-feel.js` | Courbes, intensités, contacts et coups, limite d'éclats, secousse |
+| `public/js/features/token-life.js` | Coups, soins, états, chutes, glissement des pions, portes |
 | `public/js/features/spell-ui.js` | Compositeur, visée, liste des sorts |
 | `public/js/features/sound-ui.js` | Bruits des matières et des effets finaux |
 | `src/rules/spells.js` | Ce que chacun a le droit de voir d'un lancer |
 | `src/rules/lastingSpells.js` | Sorts posés : lecture, décompte, retrait, ce que chacun en sait |
 | `src/state/spells.js`, `src/sockets/spell.handler.js` | Enregistrement et lancer |
-| `test/spells.test.js`, `test/lasting-spells.test.js`, `test/e2e/spells.spec.js` | Tests |
+| `test/spells.test.js`, `test/lasting-spells.test.js`, `test/gamefeel.test.js`, `test/e2e/spells.spec.js`, `test/e2e/gamefeel.spec.js` | Tests |

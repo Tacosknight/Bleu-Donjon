@@ -157,6 +157,10 @@ Si E1 échoue, regarde d'abord : pare-feu, Wi-Fi « invité », lien en `localho
 | G5h | TÉL : composer Pluie, glace, rupture, puis Nuage, insectes ; les lancer | Grêle, puis essaim ; fluide |
 | G5i | PC : composer Lien, tentacules, entrave, puis Croissant, métal, tranchage ; viser un pion | Le fil relie les deux pions ; la lame balaie devant le héros |
 | G5j | TÉL, son activé : une forme au choix avec Tentacules, Insectes, Cristal, Sable, Brume, Musique, Métal | Sept bruits différents, aucun désagréable |
+| G5k | PC : retirer 3 PV puis 12 PV à une créature de 20 PV, la soigner, l'amener à 0. Regarder le TÉL | Coup, coup plus lourd, soin et chute se distinguent sans lire le chiffre |
+| G5l | TÉL : lancer Boule de feu sur la créature ; PC : lui retirer aussitôt des PV | Une seule explosion, puis le chiffre ; pas de second coup |
+| G5m | TÉL : « Aa », essayer l'intensité à 0, 50 et 100 %, puis la secousse à 100 % ; relancer Boule de feu | Le réglage se voit ; la carte reste facile à toucher |
+| G5n | À plusieurs : lancer un soin, un projectile de glace et une explosion ; demander à chacun lequel est le plus fort | Les trois intensités se reconnaissent, aucune ne gêne |
 | G6 | PC : « Contenu 5E », poser trois créatures | Trois pions, chacun avec ses PV |
 | G7 | PC : « Préparer une rencontre », poser cachée aux joueurs | Difficulté affichée ; pions visibles du MJ, absents du téléphone |
 | G8 | PC : verrouiller une porte avec une difficulté. TÉL : la crocheter | La serrure tourne au doigt, tremble, casse ou s'ouvre |
@@ -209,6 +213,7 @@ Réutilise le téléphone du joueur dans une fenêtre de navigation privée, ou 
 | K3 | Régler, puis couper le son du téléphone seul | L'ordinateur continue |
 | K4 | Passer à une autre musique avec un fondu | Pas de coupure sèche |
 | K5 | Lancer plusieurs dés de matières différentes | Le choc change selon la matière, sans saturer |
+| K5b | TÉL : dix coups de suite, puis ouvrir et fermer une porte ; régler « Sorts, coups et portes » | On s'entend toujours parler ; le réglage ne change pas la musique |
 | K6 | « Tout couper » | Silence partout |
 
 ### L. Garder et retrouver sa partie (PC)

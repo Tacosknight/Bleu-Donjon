@@ -73,7 +73,12 @@ function diceEntry(result) {
   if (result.seq) rollEl.dataset.seq = result.seq;
   return rollEl;
 }
-function appendDiceResult(result) { if (tableLog) appendLogEntry(diceEntry(result)); }
+function appendDiceResult(result) {
+  if (!tableLog) return;
+  const entry = diceEntry(result);
+  appendLogEntry(entry);
+  accent(entry.querySelector('.roll-total'), result.isCriticalSuccess ? 'crit' : result.isCriticalFailure ? 'fumble' : 'total');
+}
 
 /**
  * Déclenche l'animation de suspense au centre de l'écran lors du tirage de dé

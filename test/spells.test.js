@@ -96,7 +96,8 @@ test('un lanceur caché et une cible hors de vue ne se devinent pas ; un PNJ gar
   await settle(ada, gm);
   const shown = casts(ada).at(-1);
   assert.equal(shown.from, null);
-  assert.equal(JSON.stringify(shown).includes(lich.id) || JSON.stringify(shown).includes('330'), false);
+  const { id, seed, ...rest } = shown; // tirés au hasard : ils peuvent contenir « 330 »
+  assert.equal(JSON.stringify(shown).includes(lich.id) || JSON.stringify(rest).includes('330'), false);
 
   // Ada vise très loin, au-delà d'un mur : la cible exacte reste chez elle et chez le MJ.
   await ok(gm, 'map:add_wall', { wall: { x1: 500, y1: 0, x2: 500, y2: 800, wallType: 'wall' } });

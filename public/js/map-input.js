@@ -15,6 +15,7 @@ function tokenAt(worldX, worldY) {
 }
 
 function chooseToken(token) {
+  if (chosenTokenId !== token.id) window.feelChoice(token.id);
   chosenTokenId = token.id;
   if (isMyPlayerToken(token)) selectHero(token.slot);
 }

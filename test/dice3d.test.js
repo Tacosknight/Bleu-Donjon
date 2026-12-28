@@ -170,3 +170,13 @@ test('toute la table reçoit le style de la personne qui lance ; un jet secret p
   for (const { cast } of hidden) if (cast) assert.deepEqual([cast.element, cast.tray], ['stone', 'none']);
   assert.equal(JSON.stringify(hidden).match(/pearl|deck/), null);
 });
+
+test('le résultat n’attend pas un dé qui n’en finit pas de glisser', () => {
+  const dice = Physics.diceOf([{ sides: 6, dice: Array.from({ length: 10 }, (_, i) => ({ value: 1 + i % 6, kept: true })) }]);
+  // Ces graines faisaient rouler les dés près de six secondes.
+  for (const seed of [289857482, 240425394, 158648240, 274478514]) {
+    const run = Physics.simulate(dice, { seed, force: 0.5, angle: [0, 1] });
+    assert.ok(run.flat && run.duration <= 3.5, `${seed} : ${run.duration} s`);
+    assert.deepEqual(run.dice.map(Physics.read), dice.map(die => die.value));
+  }
+});

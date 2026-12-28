@@ -29,7 +29,14 @@
     ctx.fillText(effect.name, 0, -12);
     ctx.restore();
   }
-  const scene = window.SpellFx.stage(canvas, () => mapCamera, { over: caption, follow: ({ tokenId }) => (tacticalMapState.tokens || []).find(token => token.id === tokenId && isTokenVisibleToCurrentClient(token)) });
+  const scene = window.SpellFx.stage(canvas, () => { const { x, y } = GameFeel.shakeOffset(performance.now()); return { x: mapCamera.x + x, y: mapCamera.y + y, zoom: mapCamera.zoom }; }, {
+    over: caption,
+    follow: ({ tokenId }) => { const token = (tacticalMapState.tokens || []).find(item => item.id === tokenId && isTokenVisibleToCurrentClient(item)); return token && (window.tokenPlace(tokenId) || token); },
+    // Explosion ou rupture en vue : la carte tremble, si cet appareil l'a demandé.
+    onStrong: ({ at }) => { const px = at.x * mapCamera.zoom + mapCamera.x, py = at.y * mapCamera.zoom + mapCamera.y; if (px > 0 && py > 0 && px < canvas.clientWidth && py < canvas.clientHeight) { GameFeel.shake(performance.now()); requestMapRender(); } }
+  });
+  window.showBlow = blow => scene.strike(blow);
+  window.spellReached = (x, y) => scene.reached(x, y);
   const drawn = window.onMapDrawn;
   window.onMapDrawn = () => { drawn(); scene.redraw(); };
   window.spellStatus = () => ({ ...scene.status(), aim: aim && { ...aim.to } });
