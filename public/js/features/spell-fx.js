@@ -445,8 +445,8 @@ window.SpellFx = (() => {
       }
       const clock = still ? 0 : t;
       effect.clock = clock;
-      // L'arme reste levée : frapper pendant des manches fatiguerait l'œil.
-      body(ctx, effect, 1, PALE * leaving * (still ? 1 : clamp(t / 0.4)), effect.form === 'weapon' ? effect.gather + 0.6 : clock);
+      // L'arme se tient près de sa cible, entre deux coups : frapper pendant des manches fatiguerait l'œil.
+      body(ctx, effect, 1, PALE * leaving * (still ? 1 : clamp(t / 0.4)), effect.form === 'weapon' ? effect.gather + 1.42 : clock);
       if (!still) {
         if (!item.gone && placed.reduce((sum, { effect: { grains } }) => sum + grains.length, 0) < SPARSE * density) spawn(effect, 'hold', 1, seconds, density * 0.35);
         drawGrains(ctx, effect, seconds);
