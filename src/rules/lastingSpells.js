@@ -14,6 +14,11 @@ const follows = spell => !Parts.needsAim(spell.form);
 /** Orientation donnée à qui n'a pas vu le lanceur : la vraie le désignerait. */
 const strayAngle = seed => (seed % 8) * Math.PI / 4;
 
+/** Jets de concentration en attente : leurs DD. */
+function checksOf({ checks }, { concentration }) {
+  const list = concentration && Array.isArray(checks) ? checks.filter(dc => Number.isInteger(dc) && dc >= 10 && dc <= 30).slice(0, 8) : [];
+  return list.length ? { checks: list } : {};
+}
 /** Sorts lus d'un fichier : une entrée illisible est écartée. */
 const readLasting = list => (Array.isArray(list) ? list : []).filter(item => item && isId(item.id) && Parts.LASTING.includes(item.form) && isPlace(item.x) && isPlace(item.y)).slice(0, MAX_LASTING).map(item => {
   const { duration, ...look } = Parts.readParts(item);
@@ -22,7 +27,7 @@ const readLasting = list => (Array.isArray(list) ? list : []).filter(item => ite
     x: Math.round(item.x), y: Math.round(item.y), angle: Number.isFinite(item.angle) ? item.angle : 0, seed: Number.isInteger(item.seed) && item.seed >= 0 ? item.seed : 0,
     tokenId: isId(item.tokenId) ? item.tokenId : null, by: isId(item.by?.npcId) ? { npcId: item.by.npcId } : Number.isInteger(item.by?.slot) ? { slot: item.by.slot } : {},
     imageUrl: typeof item.imageUrl === 'string' && assetIds(item.imageUrl).size === 1 ? item.imageUrl : null,
-    seenBy: (Array.isArray(item.seenBy) ? item.seenBy : []).filter(who => typeof who === 'string').slice(0, 64), ...(item.secret && { secret: true }), ...(item.turned === true && { turned: true })
+    seenBy: (Array.isArray(item.seenBy) ? item.seenBy : []).filter(who => typeof who === 'string').slice(0, 64), ...(item.secret && { secret: true }), ...(item.turned === true && { turned: true }), ...checksOf(item, look)
   };
 }).filter((item, i, all) => all.findIndex(other => other.id === item.id) === i);
 
@@ -86,7 +91,7 @@ function lastingFor(spell, { mine, witness, tokens, sees, near }) {
   const { id, seed, form, matter, ending, color, size, imageUrl, rounds, name, tokenId, x, y } = spell;
   return {
     id, seed, form, matter, ending, color, size, imageUrl, angle: witness || mine || spell.turned ? spell.angle : strayAngle(seed), name: mine || (witness && !spell.secret) ? name : null,
-    ...(attached ? { tokenId } : { x, y }), ...(mine && { mine: true, rounds }), ...(!seen && { unseen: true })
+    ...(attached ? { tokenId } : { x, y }), ...(mine && { mine: true, rounds, ...(spell.concentration && { concentration: true, by: { ...spell.by }, checks: spell.checks || [] }) }), ...(!seen && { unseen: true })
   };
 }
 module.exports = { MAX_LASTING, readLasting, checkRoom, placeLasting, findLasting, endLasting, reduceLasting, moveLasting, tickLasting, clearLasting, dropOrphans, lastingFor };

@@ -890,10 +890,12 @@ body:not(.is-joined) :is(.shown-image, .shown-again), body.is-screen .shown-imag
 
 /* Sorts ------------------------------------------------------------------- */
 .spells { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.spell-bar { position: absolute; z-index: 25; bottom: 12px; left: 50%; display: flex; flex-wrap: wrap; align-items: end; gap: 8px 10px; width: max-content; max-width: calc(100% - 24px); padding: 10px 14px; border: var(--line-strong); background: var(--paper); transform: translateX(-50%); }
-.spell-bar.hidden, .spell-bar .hidden { display: none; }
-.spell-bar p { flex: 1 1 100%; margin: 0; font-weight: 600; }
+.spell-bar, .concentration-bar { position: absolute; z-index: 25; bottom: 12px; left: 50%; display: flex; flex-wrap: wrap; align-items: end; gap: 8px 10px; width: max-content; max-width: calc(100% - 24px); padding: 10px 14px; border: var(--line-strong); background: var(--paper); transform: translateX(-50%); }
+.spell-bar.hidden, .spell-bar .hidden, .concentration-bar.hidden, .concentration-bar .hidden { display: none; }
+.spell-bar p, .concentration-bar p { flex: 1 1 100%; margin: 0; font-weight: 600; }
 .spell-bar .field { flex: 1 1 10rem; }
+.concentration-bar { z-index: 26; top: 12px; bottom: auto; width: 27rem; }
+.concentration-bar small { flex: 1 1 100%; }
 .spell-bar .label span { margin-left: 8px; }
 .spell-preview { position: sticky; z-index: 1; top: 0; width: 100%; height: 210px; background: var(--plan); }
 .spell-picks { min-width: 0; margin: 0; padding: 0; border: 0; }

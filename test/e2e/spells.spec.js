@@ -440,6 +440,60 @@ test('au téléphone, le MJ déplace un sort au doigt ; animations coupées, il 
   expect(problems).toEqual([]);
 });
 
+test('concentration : la case, la marque, le jet au téléphone et au PC, puis le remplacement', async ({ browser }) => {
+  const { pc, ada, problems, hero } = await tableOf(browser, { player: { ...devices['Pixel 7'], reducedMotion: 'reduce' } });
+  const target = { slot: hero.slot }, mapOf = page => page.evaluate(() => { document.querySelectorAll('dialog[open]').forEach(box => box.close()); switchView('map'); showTable(false); });
+  await ada.evaluate(slot => composeSpell({ slot }), hero.slot);
+  const composer = ada.locator('dialog[open]'), box = composer.getByRole('checkbox', { name: 'Demande de la concentration' });
+  await expect(box).toBeHidden(); // un sort bref n'en demande pas
+  await composer.getByLabel('Partir d’un sort connu').selectOption({ label: 'Toile d’araignée' });
+  await expect(box).toBeChecked();
+  await box.scrollIntoViewIfNeeded();
+  await shot(ada, 'concentration-case');
+  await accessible(ada);
+  await composer.getByRole('button', { name: 'Ajouter à la fiche' }).tap();
+  await expect(composer).toBeHidden();
+  const [web] = room().characters.find(c => c.slot === hero.slot).spells;
+  expect(web.concentration).toBe(true);
+  await ask(ada, 'spell:cast', { target, spellId: web.id, to: { x: 400, y: 300 } });
+  await mapOf(ada);
+  for (const page of [ada, pc]) await expect.poll(() => page.evaluate(() => tacticalMapState.tokens.filter(isConcentrating).length)).toBe(1);
+  // Deux blessures : deux jets, le même pour les deux.
+  await ask(pc, 'char:update_full', { slot: hero.slot, fields: { maxHp: 90, hp: 90 } });
+  await ask(pc, 'char:update_vitals', { slot: hero.slot, hpChange: -26 });
+  await ask(pc, 'char:update_vitals', { slot: hero.slot, hpChange: -4 });
+  const phoneBar = ada.getByRole('group', { name: 'Concentration', exact: true }), pcBar = pc.getByRole('group', { name: 'Concentration', exact: true });
+  await expect(phoneBar).toContainText('Toile d’araignée : jet de concentration, DD 13');
+  await expect(phoneBar).toContainText('Encore 1 jet ensuite.');
+  await expect(pcBar).toContainText('DD 13');
+  await shot(ada, 'concentration-tel');
+  await shot(pc, 'concentration-pc');
+  await accessible(ada);
+  await accessible(pc);
+  await phoneBar.getByRole('button', { name: 'Maintenir' }).tap();
+  await expect(pcBar).toContainText('DD 10');
+  await expect(pcBar).not.toContainText('Encore');
+  // Lancer un autre sort à concentration annonce ce qu'il remplace.
+  const { spellId } = await ask(pc, 'spell:save', { target, spell: { name: 'Lune', form: 'sky', matter: 'light', rounds: 5, concentration: true } });
+  await expect.poll(() => ada.evaluate(slot => charactersCache.get(slot).spells.length, hero.slot)).toBe(2);
+  await ada.evaluate(([slot, id]) => castSpell({ slot }, charactersCache.get(slot).spells.find(spell => spell.id === id)), [hero.slot, spellId]);
+  await expect(ada.getByRole('group', { name: 'Viser' })).toContainText('Remplace : Toile d’araignée.');
+  await shot(ada, 'concentration-remplace');
+  await ada.getByRole('group', { name: 'Viser' }).getByRole('button', { name: 'Lancer' }).tap();
+  await expect.poll(() => room().map.spells.map(spell => spell.name)).toEqual(['Lune']);
+  await expect(pcBar).toBeHidden();
+  // Au clavier, le MJ rompt : le sort s'efface partout et la carte reprend la main.
+  await ask(pc, 'char:update_vitals', { slot: hero.slot, hpChange: -2 });
+  await pcBar.getByRole('button', { name: 'Rompre' }).focus();
+  await pc.keyboard.press('Enter');
+  await expect(phoneBar).toBeHidden();
+  await expect(pcBar).toBeHidden();
+  await expect.poll(() => pc.evaluate(() => document.activeElement === mapCanvas)).toBe(true);
+  await expect.poll(async () => (await spells(ada)).placed.length).toBe(0);
+  expect(await ada.evaluate(() => tacticalMapState.tokens.some(isConcentrating))).toBe(false);
+  expect(problems).toEqual([]);
+});
+
 test('huit sorts posés : cadence réduite, peu de grains, et une image fixe quand les animations sont coupées', async ({ browser }) => {
   const { pc, ada, problems, hero } = await tableOf(browser, { player: { viewport: { width: 1280, height: 860 }, reducedMotion: 'reduce' } });
   const forms = [['guardians', 'spirit'], ['circle', 'fire'], ['square', 'web'], ['wall', 'force'], ['dome', 'arcane'], ['sky', 'light'], ['weapon', 'light'], ['aura', 'ice']];

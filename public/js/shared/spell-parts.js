@@ -42,14 +42,14 @@
     matter: [['Éléments', ['fire', 'ice', 'lightning', 'thunder', 'water', 'wind', 'mist']], ['Minéral', ['stone', 'sand', 'crystal', 'metal']], ['Nature et corps', ['brambles', 'web', 'tentacles', 'insects', 'poison', 'blood']], ['Magie', ['arcane', 'force', 'light', 'shadow', 'mind', 'spirit', 'music']]],
     ending: [['Choc', ['explosion', 'wave', 'shatter', 'slash', 'dazzle', 'ash']], ['Aide', ['heal', 'bless']], ['Contrôle', ['bind', 'target', 'pull', 'mark']], ['Altération', ['freeze', 'petrify', 'sleep', 'corrupt']], ['Passage', ['summon', 'vanish']]]
   };
-  // Sorts connus, prêts à lancer : [nom du SRD 5.2.1, forme, matière, effet final, taille, durée, couleur, manches, anglais].
+  // Sorts connus, prêts à lancer : [nom du SRD 5.2.1, forme, matière, effet final, taille, durée, couleur, manches, anglais, concentration].
   // `en`, ici et dans MATTERS : mot qui a déjà un autre sens dans l'interface (la Force d'un héros, soigner).
   const PRESETS = [
     ['Attaque', [['Boule de feu', 'projectile', 'fire', 'explosion', 8, 2], ['Projectile magique', 'volley', 'force', 'none', 2, 1], ['Rayon ardent', 'volley', 'fire', 'explosion', 1, 1], ['Éclair', 'ray', 'lightning', 'none', 3, 1], ['Désintégration', 'ray', 'force', 'ash', 2, 1, '#5fd13a']]],
-    ['Foudre et ciel', [['Chaîne d’éclairs', 'chain', 'lightning', 'explosion', 2, 1], ['Appel de la foudre', 'sky', 'lightning', 'explosion', 3, 1], ['Rayon de lune', 'sky', 'light', 'none', 2, 5, '#a9c4ff', 10], ['Colonne de flamme', 'sky', 'fire', 'explosion', 4, 2], ['Vague tonnante', 'square', 'thunder', 'wave', 3, 1]]],
-    ['Protection et soin', [['Bouclier', 'dome', 'force', 'none', 2, 2, null, 1], ['Bénédiction', 'chain', 'light', 'bless', 1, 1], ['Soins', 'circle', 'light', 'heal', 2, 2, null, 0, 'Cure Wounds'], ['Contresort', 'ray', 'arcane', 'shatter', 2, 1], ['Globe d’invulnérabilité', 'dome', 'arcane', 'none', 4, 6, null, 10]]],
-    ['Contrôle et présence', [['Esprits gardiens', 'guardians', 'spirit', 'none', 6, 10, null, 20], ['Arme spirituelle', 'weapon', 'light', 'none', 2, 3, null, 10], ['Toile d’araignée', 'square', 'web', 'bind', 4, 4, null, 20], ['Marque du chasseur', 'projectile', 'blood', 'target', 2, 3], ['Foulée brumeuse', 'teleport', 'wind', 'vanish', 2, 1]]]
-  ].map(([family, spells]) => [family, spells.map(([name, form, matter, ending, size, duration, color = null, rounds = 0, en]) => ({ name, en, form, matter, ending, size, duration, color, rounds }))]);
+    ['Foudre et ciel', [['Chaîne d’éclairs', 'chain', 'lightning', 'explosion', 2, 1], ['Appel de la foudre', 'sky', 'lightning', 'explosion', 3, 1], ['Rayon de lune', 'sky', 'light', 'none', 2, 5, '#a9c4ff', 10, undefined, true], ['Colonne de flamme', 'sky', 'fire', 'explosion', 4, 2], ['Vague tonnante', 'square', 'thunder', 'wave', 3, 1]]],
+    ['Protection et soin', [['Bouclier', 'dome', 'force', 'none', 2, 2, null, 1], ['Bénédiction', 'chain', 'light', 'bless', 1, 1], ['Soins', 'circle', 'light', 'heal', 2, 2, null, 0, 'Cure Wounds'], ['Contresort', 'ray', 'arcane', 'shatter', 2, 1], ['Globe d’invulnérabilité', 'dome', 'arcane', 'none', 4, 6, null, 10, undefined, true]]],
+    ['Contrôle et présence', [['Esprits gardiens', 'guardians', 'spirit', 'none', 6, 10, null, 20, undefined, true], ['Arme spirituelle', 'weapon', 'light', 'none', 2, 3, null, 10, undefined, true], ['Toile d’araignée', 'square', 'web', 'bind', 4, 4, null, 20, undefined, true], ['Marque du chasseur', 'projectile', 'blood', 'target', 2, 3], ['Foulée brumeuse', 'teleport', 'wind', 'vanish', 2, 1]]]
+  ].map(([family, spells]) => [family, spells.map(([name, form, matter, ending, size, duration, color = null, rounds = 0, en, concentration = false]) => ({ name, en, form, matter, ending, size, duration, color, rounds, ...(concentration && { concentration }) }))]);
   const MAX_TARGETS = 4; // cibles d'une chaîne
   const SIZE = [1, 12], DURATION = [1, 10], ROUNDS = [0, 20]; // cases, secondes, manches
   /** Formes qui peuvent rester sur la carte plusieurs manches. Les autres ne font que passer. */
@@ -66,11 +66,13 @@
     const raw = input && typeof input === 'object' ? input : {};
     const among = (key, choices) => (Object.hasOwn(choices, raw[key]) ? raw[key] : base[key]);
     const within = (key, [min, max]) => (Number.isInteger(raw[key]) && raw[key] >= min && raw[key] <= max ? raw[key] : base[key]);
-    const form = among('form', FORMS);
+    const form = among('form', FORMS), rounds = LASTING.includes(form) ? within('rounds', ROUNDS) : 0;
     return {
       form, matter: among('matter', MATTERS), ending: among('ending', ENDINGS),
       color: raw.color === null || COLOR.test(raw.color) ? raw.color : base.color,
-      size: within('size', SIZE), duration: within('duration', DURATION), rounds: LASTING.includes(form) ? within('rounds', ROUNDS) : 0
+      size: within('size', SIZE), duration: within('duration', DURATION), rounds,
+      // Elle n'a de sens que pour un sort qui reste.
+      ...(rounds > 0 && (typeof raw.concentration === 'boolean' ? raw.concentration : base.concentration) && { concentration: true })
     };
   }
   const mix = (hex, other, k) => `#${[1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - k) + parseInt(other.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('')}`;

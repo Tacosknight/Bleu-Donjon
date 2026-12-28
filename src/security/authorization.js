@@ -1,4 +1,5 @@
 'use strict';
+const Concentration = require('../rules/concentration');
 const { captureBefore } = require('./commandJournal');
 const { heroesOf } = require('../rules/party');
 const { settingsOf } = require('../rules/settings');
@@ -9,7 +10,7 @@ const MEMBER_EVENTS = new Set([
   'token:get_conditions_catalogue', 'scene:list', 'scene:trigger_teleporter', 'investigation:get',
   'investigation:add_clue', 'investigation:add_deduction', 'investigation:add_link',
   'draw:stroke', 'draw:erase', 'draw:clear', 'dice:roll', 'dice:saved_list', 'dice:save', 'dice:delete', 'map:ping', 'prop:trigger_door', 'prop:export_investigation', 'history:list', 'safety:raise',
-  'journal:read', 'journal:save', 'sheet:set', 'sheet:share', 'spell:save', 'spell:delete', 'spell:cast', 'spell:end', 'srd:give', 'form:take', 'form:leave',
+  'journal:read', 'journal:save', 'sheet:set', 'sheet:share', 'spell:save', 'spell:delete', 'spell:cast', 'spell:end', 'spell:hold', 'srd:give', 'form:take', 'form:leave',
   'lock:begin', 'lock:turn', 'lock:release', 'lock:leave', 'lock:roll'
 ]);
 // Un observateur lit et écrit dans le chat ; un écran de table ne fait que recevoir.
@@ -86,8 +87,15 @@ function installGuard(socket, services, project = value => value, afterCommand =
         const room = services.roomManager.rooms.get(socket.data.roomId);
         const before = captureBefore(event, data, room);
         const undoable = services.undo?.capture(event, data, room, socket.data.identityId);
+        const concentrating = Concentration.before(room);
         if (args.length === 0) await handler(reply);
         else await handler(data, reply);
+        // Une blessure peut rompre un sort : fait ici, une seule fois, pour toutes les façons de perdre des PV.
+        const { ended, changed } = room ? Concentration.after(room, concentrating, event) : { ended: [] };
+        if (changed) {
+          for (const spell of ended) services.live?.spellEnded(room.id, spell);
+          services.roomManager._touch(room);
+        }
         if (undoable) services.undo.commit(undoable, result, room, socket.data.identityId);
         try { await afterCommand({ event, data, result, before }); }
         catch (error) {

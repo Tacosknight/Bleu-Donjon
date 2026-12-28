@@ -1,6 +1,6 @@
 # Système de sorts de Bleu Donjon
 
-Fiche de référence pour une IA ou un nouveau contributeur. État : v2.19.0.
+Fiche de référence pour une IA ou un nouveau contributeur. État : v2.20.0.
 
 ## En bref
 - Bleu Donjon est une table de jeu de rôle dans le navigateur. Un **MJ** (maître du jeu) dirige, les joueurs ont chacun un pion sur la carte.
@@ -43,6 +43,7 @@ Avec `rounds` supérieur à 0, le sort reste posé sur la scène après son lanc
 - **Retirer :** le MJ, ou le joueur dont le héros a lancé le sort. **Diminuer** (manches, taille) : le MJ seul, jamais à la hausse. **Déplacer**, et pivoter un mur ou un carré : le MJ seul ; les manches ne changent pas. Un sort qui suit un pion ne se déplace pas.
 - **Pion retiré ou parti :** le sort qui le suivait s'efface. **Limite :** huit par scène.
 - **Copie :** modifier ou supprimer le sort de la fiche ne change pas celui qui est posé.
+- **Concentration (`concentration`) :** facultative, seulement si le sort reste. Un seul sort par héros, ou par pion pour un PNJ. Des PV perdus, forme comprise, ajoutent un DD à `checks` (moitié des dégâts, de 10 à 30) ; le MJ ou le lanceur répond par `spell:hold` ou `spell:end`. 0 PV, « Endormi », pion retiré ou nouveau sort à concentration : il s'efface. Seuls le MJ et le lanceur reçoivent `checks` ; le pion porte `concentrating` pour les autres, sauf PNJ réservé ou créature déguisée.
 - **Secret :** un joueur reçoit un sort posé s'il voit un point de sa zone, ou le pion suivi. Le nom et la vraie orientation ne vont qu'à ceux qui voyaient le lanceur (orientation montrée à tous si le MJ a pivoté le sort) ; les manches restantes, au MJ et au lanceur.
 
 ## Formes (20)
@@ -149,7 +150,7 @@ Noms tirés du SRD 5.2.1. Ils remplissent les réglages, tout reste modifiable.
 **Foudre et ciel**
 - Chaîne d’éclairs : Chaîne, foudre, explosion ; 2 cases, 1 s.
 - Appel de la foudre : Colonne du ciel, foudre, explosion ; 3 cases, 1 s.
-- Rayon de lune : Colonne du ciel, lumière ; 2 cases, 5 s, couleur #a9c4ff ; 10 manches.
+- Rayon de lune : Colonne du ciel, lumière ; 2 cases, 5 s, couleur #a9c4ff ; 10 manches, concentration.
 - Colonne de flamme : Colonne du ciel, feu, explosion ; 4 cases, 2 s.
 - Vague tonnante : Carré, tonnerre, onde ; 3 cases, 1 s.
 
@@ -158,12 +159,12 @@ Noms tirés du SRD 5.2.1. Ils remplissent les réglages, tout reste modifiable.
 - Bénédiction : Chaîne, lumière, bénédiction ; 1 case, 1 s.
 - Soins : Cercle, lumière, soin ; 2 cases, 2 s.
 - Contresort : Rayon, arcane, rupture ; 2 cases, 1 s.
-- Globe d’invulnérabilité : Dôme, arcane ; 4 cases, 6 s ; 10 manches.
+- Globe d’invulnérabilité : Dôme, arcane ; 4 cases, 6 s ; 10 manches, concentration.
 
 **Contrôle et présence**
-- Esprits gardiens : Gardiens, spectre ; 6 cases, 10 s ; 20 manches.
-- Arme spirituelle : Arme spectrale, lumière ; 2 cases, 3 s ; 10 manches.
-- Toile d’araignée : Carré, toile, entrave ; 4 cases, 4 s ; 20 manches.
+- Esprits gardiens : Gardiens, spectre ; 6 cases, 10 s ; 20 manches, concentration.
+- Arme spirituelle : Arme spectrale, lumière ; 2 cases, 3 s ; 10 manches, concentration.
+- Toile d’araignée : Carré, toile, entrave ; 4 cases, 4 s ; 20 manches, concentration.
 - Marque du chasseur : Projectile, sang, cible marquée ; 2 cases, 3 s.
 - Foulée brumeuse : Téléportation, vent, disparition ; 2 cases, 1 s.
 
@@ -177,7 +178,7 @@ Noms tirés du SRD 5.2.1. Ils remplissent les réglages, tout reste modifiable.
 - **Noms :** contenu du SRD seulement, pour des raisons de licence.
 
 ## Pas encore possible
-- Suivre la concentration du lanceur, ou faire avancer un sort tout seul à chaque manche.
+- Lancer soi-même le jet de concentration, ou faire avancer un sort tout seul à chaque manche.
 - Appliquer des dégâts ou un ralentissement dans la zone : les zones de danger du MJ le font.
 - Transformer un pion : la métamorphose est une commande à part, sans lien avec les briques (`form-ui.js`, `src/rules/forms.js`).
 
@@ -193,5 +194,6 @@ Noms tirés du SRD 5.2.1. Ils remplissent les réglages, tout reste modifiable.
 | `public/js/features/sandbox-ui.js` | Bac à sable de l'accueil : sorts gardés dans le navigateur, ennemi immobile, aucun échange avec le serveur |
 | `src/rules/spells.js` | Ce que chacun a le droit de voir d'un lancer |
 | `src/rules/lastingSpells.js` | Sorts posés : lecture, décompte, retrait, ce que chacun en sait |
+| `src/rules/concentration.js` | Compare la partie avant et après chaque commande : jets à faire, sorts rompus |
 | `src/state/spells.js`, `src/sockets/spell.handler.js` | Enregistrement et lancer |
-| `test/spells.test.js`, `test/lasting-spells.test.js`, `test/gamefeel.test.js`, `test/e2e/spells.spec.js`, `test/e2e/gamefeel.spec.js`, `test/e2e/sandbox.spec.js` | Tests |
+| `test/spells.test.js`, `test/lasting-spells.test.js`, `test/concentration.test.js`, `test/gamefeel.test.js`, `test/e2e/spells.spec.js`, `test/e2e/gamefeel.spec.js`, `test/e2e/sandbox.spec.js` | Tests |

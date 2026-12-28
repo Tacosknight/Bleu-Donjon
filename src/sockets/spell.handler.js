@@ -3,6 +3,7 @@ const { heroesOf } = require('../rules/party');
 const { isDiscreet } = require('../security/discreet');
 const { settingsOf } = require('../rules/settings');
 const { checkRoom, placeLasting, findLasting, endLasting, reduceLasting, moveLasting } = require('../rules/lastingSpells');
+const Concentration = require('../rules/concentration');
 const { witnessesOf } = require('../security/projections');
 
 const PAUSE = 700; // ms entre deux lancers d'un même appareil
@@ -25,7 +26,13 @@ function registerSpellHandlers(io, socket, { roomManager, assetService, sounds, 
     if (!gm && !settingsOf(room).spells) throw new Error('Le MJ a coupé les effets de sorts.');
     if (Date.now() - last < PAUSE) throw new Error('Un instant : le sort précédent part encore.');
     const { cast, soundId, lasting } = roomManager.readCast(room.id, target, aim);
-    if (lasting) checkRoom(room);
+    // Un seul sort à concentration par lanceur : le nouveau remplace l'ancien.
+    const caster = { by: lasting?.by, tokenId: cast.tokenId }, former = lasting?.spell.concentration ? Concentration.heldBy(room, caster) : null;
+    if (lasting?.spell.concentration) {
+      const why = Concentration.barred(room, caster);
+      if (why) throw new Error(why === 'asleep' ? 'Un lanceur endormi ne peut pas se concentrer.' : 'Un lanceur à 0 PV ne peut pas se concentrer.');
+    }
+    if (lasting && !former) checkRoom(room);
     last = Date.now();
     let sound = null;
     try { if (soundId && sounds.find(room, soundId).kind === 'effect') sound = sounds.play(room, soundId); } catch { /* bruitage supprimé depuis : le son d'origine le remplace */ }
@@ -33,6 +40,7 @@ function registerSpellHandlers(io, socket, { roomManager, assetService, sounds, 
     io.to(room.id).emit('spell:cast', { ...cast, ...(sound && { sound: { url: sound.url, volume: sound.volume, output: sound.output } }) });
     if (!lasting) return;
     // Ici seulement, le lancer laisse une trace : le sort reste posé sur la scène.
+    if (former) { io.to(room.id).emit('spell:ended', { spell: former }); endLasting(room, former.id); }
     placeLasting(room, { cast, ...lasting }, witnessesOf(room, cast.tokenId));
     roomManager._touch(room);
     return { stays: true };
@@ -48,7 +56,8 @@ function registerSpellHandlers(io, socket, { roomManager, assetService, sounds, 
       callback?.({ success: true });
     } catch (error) { callback?.({ success: false, error: error.message }); }
   });
-  onPlaced('spell:end', (room, spell) => { io.to(room.id).emit('spell:ended', { spell }); endLasting(room, spell.id); });
+  onPlaced('spell:hold', (room, spell, { left }) => Concentration.hold(spell, left));
+  onPlaced('spell:end', (room, spell, { left }) => { Concentration.checkAnswer(spell, left); io.to(room.id).emit('spell:ended', { spell }); endLasting(room, spell.id); });
   onPlaced('spell:reduce', (room, spell, { rounds, size }, role) => {
     if (role !== 'mj') throw new Error('Seul le MJ diminue un sort.');
     reduceLasting(room, spell.id, { rounds, size });

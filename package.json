@@ -1,6 +1,6 @@
 {
   "name": "bleu-donjon",
-  "version": "2.19.0",
+  "version": "2.20.0",
   "description": "Table virtuelle de jeu de rôle, gratuite, légère et auto-hébergée",
   "main": "server.js",
   "scripts": {

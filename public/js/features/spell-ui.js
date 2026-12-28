@@ -81,7 +81,34 @@
     const count = mastered().length;
     placedButton.classList.toggle('hidden', !count);
     placedButton.textContent = tr`Sorts : ${count}`;
+    syncChecks();
     window.dispatchEvent(new Event('placed-spells'));
+  }
+  // Un lanceur concentré a été blessé : la table lance le dé, puis le MJ ou le lanceur répond ici.
+  const checks = el('div', null, 'concentration-bar hidden'), asked = el('p'), more = el('small');
+  checks.setAttribute('role', 'group');
+  checks.setAttribute('aria-label', tr('Concentration'));
+  let check = null, told = ''; // { spell, left } : le jet affiché
+  const answer = event => async () => {
+    const { spell, left } = check;
+    try { await ask(event, { spellId: spell.id, left }); }
+    catch (error) { notify(error.message); }
+  };
+  const keep = button(tr('Maintenir'), answer('spell:hold')), lose = button(tr('Rompre'), answer('spell:end'));
+  keep.classList.add('btn-primary');
+  checks.append(asked, more, keep, lose);
+  document.getElementById('map-canvas-container').append(checks);
+  function syncChecks() {
+    const waiting = mastered().filter(spell => spell.checks?.length), [spell] = waiting, focused = checks.contains(document.activeElement);
+    check = spell ? { spell, left: spell.checks.length } : null;
+    checks.classList.toggle('hidden', !spell);
+    if (!spell) { told = ''; if (focused) mapCanvas.focus({ preventScroll: true }); return; }
+    const tokens = tacticalMapState.tokens || [], caster = tokens.find(token => (spell.by?.slot !== undefined ? token.type === 'player' && token.slot === spell.by.slot : token.id === spell.tokenId)) || charactersCache.get(Number(spell.by?.slot));
+    const others = waiting.reduce((sum, { checks: list }) => sum + list.length, 0) - 1, next = `${spell.id} ${check.left}`;
+    asked.textContent = tr`${caster?.name || tr('Lanceur')}, ${nameOf(spell)} : jet de concentration, DD ${spell.checks[0]}`;
+    more.textContent = others ? tr`Encore ${others} jet${others > 1 ? 's' : ''} ensuite.` : '';
+    more.classList.toggle('hidden', !others);
+    if (told !== next) { told = next; window.announce(asked.textContent); }
   }
   socket.on('spell:ended', ({ id }) => {
     const spell = placedSpells().find(item => item.id === id);
@@ -127,7 +154,7 @@
       drawn = sign;
       list.replaceChildren(...spells.map(spell => {
         const item = el('li'), text = el('div');
-        text.append(el('strong', nameOf(spell)), el('small', `${SpellParts.describe(spell)}, ${spell.size} ${spell.size > 1 ? tr('cases') : tr('case')}, ${tr`encore ${roundsText(spell.rounds)}`}`));
+        text.append(el('strong', nameOf(spell)), el('small', `${SpellParts.describe(spell)}, ${spell.size} ${spell.size > 1 ? tr('cases') : tr('case')}, ${tr`encore ${roundsText(spell.rounds)}`}${spell.concentration ? `, ${tr('concentration')}` : ''}`));
         item.append(swatch(spell), text, placedActions(spell, d.status));
         return item;
       }));
@@ -192,6 +219,9 @@
       title.textContent = `${formatDistance(far)}, ${cells} ${cells >= 2 ? tr('cases') : tr('case')}. ${help}`;
     } else if (several) title.textContent = `${aim.spell.name}. ${count ? tr`${count} cible${count > 1 ? 's' : ''} sur ${SpellParts.MAX_TARGETS}.` : matchMedia('(pointer: coarse)').matches ? tr('Touchez jusqu’à 4 cibles, puis « Lancer ».') : tr('Cliquez jusqu’à 4 cibles, puis « Lancer ». Au clavier : Espace, puis Entrée.')}`;
     else title.textContent = `${aim.spell.name}. ${matchMedia('(pointer: coarse)').matches ? tr('Touchez la cible ou glissez le doigt.') : tr('Cliquez sur la cible, ou flèches puis Entrée.')}`;
+    // Un lanceur ne tient qu'un sort à concentration à la fois.
+    const held = !move && aim.spell.concentration && aim.spell.rounds > 0 && from && mastered().find(({ concentration, by, tokenId }) => concentration && (by?.slot !== undefined ? from.type === 'player' && by.slot === from.slot : tokenId === from.id));
+    if (held) title.textContent += ` ${tr`Remplace : ${nameOf(held)}.`}`;
     const fill = (control, items, value) => {
       const signature = JSON.stringify(items);
       if (control.dataset.items !== signature) { control.dataset.items = signature; control.replaceChildren(...items.map(([id, text]) => { const option = el('option', text); option.value = id; return option; })); }
@@ -410,13 +440,18 @@
     let waiting = null;
     const set = (key, value) => { draft[key] = sent[key] = value; clearTimeout(waiting); waiting = setTimeout(replay, 120); syncColor(); syncForm(); };
     /** Un projectile ou une chaîne ne font que passer : rien à laisser sur la carte. */
-    function syncForm() { rounds.wrapper.classList.toggle('hidden', !SpellParts.LASTING.includes(draft.form)); }
+    function syncForm() {
+      const lasting = SpellParts.LASTING.includes(draft.form);
+      rounds.wrapper.classList.toggle('hidden', !lasting);
+      focus.wrapper.classList.toggle('hidden', !lasting || !draft.rounds);
+    }
     const known = spell ? null : presetField(preset => {
-      const { name: called, en, ...parts } = preset;
+      const { name: called, en, concentration = false, ...parts } = preset;
       for (const [key, value] of Object.entries(parts)) set(key, value);
       name.control.value = sent.name = called;
       forms.select(draft.form); matters.select(draft.matter); endings.select(draft.ending);
       size.set(draft.size); duration.set(draft.duration); rounds.set(draft.rounds);
+      set('concentration', focus.control.checked = concentration);
       d.status.textContent = tr`${called} : tout reste modifiable.`;
     });
 
@@ -435,6 +470,10 @@
     const size = range(tr('Taille'), SpellParts.SIZE, draft.size, n => `${n} ${n > 1 ? tr('cases') : tr('case')}`, value => set('size', value));
     const duration = range(tr('Durée'), SpellParts.DURATION, draft.duration, n => `${n} s`, value => set('duration', value));
     const rounds = range(tr('Reste sur la carte'), SpellParts.ROUNDS, draft.rounds, n => (n ? roundsText(n) : tr('Non')), value => set('rounds', value));
+    const focus = { wrapper: el('label', null, 'check'), control: el('input') };
+    Object.assign(focus.control, { type: 'checkbox', checked: draft.concentration === true });
+    focus.wrapper.append(focus.control, el('span', tr('Demande de la concentration')));
+    focus.control.addEventListener('change', () => set('concentration', focus.control.checked));
 
     const image = window.VttUI.imageField(tr('Image au centre du sort (facultatif)')), remove = button(tr('Retirer l’image'), () => { set('imageUrl', null); syncImage(); });
     const syncImage = () => remove.classList.toggle('hidden', !draft.imageUrl);
@@ -461,7 +500,7 @@
     }));
     save.classList.add('btn-primary');
     const settings = el('div', null, 'cols');
-    settings.append(size.wrapper, duration.wrapper, rounds.wrapper);
+    settings.append(size.wrapper, duration.wrapper, rounds.wrapper, focus.wrapper);
     syncForm();
     d.body.append(preview, ...(known ? [known] : []), name.wrapper, forms.box, matters.box, endings.box, colors, settings, ...extras, el('p', tr('Un sort est une image : il ne change ni les points de vie, ni les états, ni les jets.'), 'hint'), save);
     d.box.addEventListener('close', () => { clearTimeout(again); clearTimeout(waiting); stage.clear(); });
