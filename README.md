@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/Tacosknight/Bleu-Donjon/actions/workflows/ci.yml"><img src="https://github.com/Tacosknight/Bleu-Donjon/actions/workflows/ci.yml/badge.svg?branch=main" alt="État des tests"></a>
-  <img src="https://img.shields.io/badge/version-2.12.1-1f5f8b" alt="Version 2.11.0">
+  <img src="https://img.shields.io/badge/version-2.13.0-1f5f8b" alt="Version 2.11.0">
   <img src="https://img.shields.io/badge/Node.js-20.9%2B-1f5f8b" alt="Node.js 20.9 ou plus récent">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-ISC-1f5f8b" alt="Licence ISC"></a>
 </p>
@@ -72,10 +72,11 @@ Déplacer son pion, lancer les dés, viser un sort, forcer une serrure : tout se
 
 ## Des dés que l'on a envie de lancer
 
-Des dés de pierre gravée qui roulent, rebondissent et s'entrechoquent. Chacun choisit sa matière et peut secouer son téléphone pour charger le lancer. Le serveur tire toujours le résultat.
+Des dés gravés qui roulent, rebondissent et s'entrechoquent. Chacun choisit parmi dix matières et cinq plateaux de lancer, visibles de toute la table, et peut secouer son téléphone pour charger le lancer. Le serveur tire toujours le résultat.
 
 <p align="center">
   <img src="docs/images/des.webp" alt="Cinq lancers de dés en 3D : pierre, braise, glace, foudre et ronces." width="100%">
+  <img src="docs/images/plateaux.webp" alt="Cinq plateaux de lancer : os gravé sur l'autel nocturne, verre étoilé sur le feutre de taverne, métal de forge sur la dalle de runes, bois et mousse sur la carte ancienne, nacre sur le pont de bateau." width="100%">
 </p>
 
 <p align="center"><i>Pierre, Braise, Glace, Foudre, Ronces.</i></p>

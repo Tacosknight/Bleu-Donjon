@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/Tacosknight/Bleu-Donjon/actions/workflows/ci.yml"><img src="https://github.com/Tacosknight/Bleu-Donjon/actions/workflows/ci.yml/badge.svg?branch=main" alt="Test status"></a>
-  <img src="https://img.shields.io/badge/version-2.12.1-1f5f8b" alt="Version 2.11.0">
+  <img src="https://img.shields.io/badge/version-2.13.0-1f5f8b" alt="Version 2.11.0">
   <img src="https://img.shields.io/badge/Node.js-20.9%2B-1f5f8b" alt="Node.js 20.9 or later">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-ISC-1f5f8b" alt="ISC license"></a>
 </p>
@@ -73,10 +73,11 @@ Move your token, roll dice, aim a spell, pick a lock: everything works by touch.
 
 ## Dice you want to roll
 
-Carved stone dice that roll, bounce and knock together. Everyone picks a material, and can shake their phone to charge the throw. The server always draws the result.
+Carved dice that roll, bounce and knock together. Everyone picks one of ten materials and one of five dice trays, seen by the whole table, and can shake their phone to charge the throw. The server always draws the result.
 
 <p align="center">
   <img src="docs/images/des.webp" alt="Five 3D dice rolls: stone, ember, ice, lightning and brambles." width="100%">
+  <img src="docs/images/plateaux.webp" alt="Five dice trays: carved bone on the night altar, starry glass on tavern felt, forged metal on the rune slab, wood and moss on the old map, mother-of-pearl on the ship's deck." width="100%">
 </p>
 
 <p align="center"><i>Stone, Ember, Ice, Lightning, Brambles.</i></p>

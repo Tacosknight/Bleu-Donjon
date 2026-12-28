@@ -239,12 +239,16 @@
     if (kind === 'critical') [523, 659, 784, 1047].forEach((hertz, i) => { note('triangle', hertz, hertz, i * 0.09, 1.1, 0.35); note('sine', hertz * 2, hertz * 2, i * 0.09, 0.7, 0.12); });
     else { note('sine', 130, 38, 0, 1.3, 0.9); note('triangle', 98, 92, 0.25, 1.9, 0.35); note('triangle', 117, 110, 0.25, 1.9, 0.3); }
   };
-  const STRIKES = { stone: [190, 900, 0.09], ember: [150, 700, 0.11], frost: [620, 3200, 0.14], storm: [240, 1700, 0.1], thorn: [130, 520, 0.08] };
+  const STRIKES = { stone: [190, 900, 0.09], ember: [150, 700, 0.11], frost: [620, 3200, 0.14], storm: [240, 1700, 0.1], thorn: [130, 520, 0.08],
+    bone: [410, 2100, 0.05], glass: [940, 4600, 0.2], forge: [330, 2600, 0.26], wood: [175, 760, 0.06], pearl: [560, 2900, 0.08] };
+  /** Sol : part du volume, part de l'éclat. Le feutre étouffe, la pierre claque. */
+  const GROUNDS = { felt: [0.55, 0.45], chart: [0.7, 0.7], deck: [0.95, 0.75], slab: [1.05, 1.15], altar: [1.05, 1.1] };
   let lastStrike = 0, grit = null;
-  /** Choc d'un dé : un claquement bref, plus sourd ou plus cristallin selon sa matière. */
-  window.soundImpact = (element, speed, together) => {
+  /** Choc d'un dé : un claquement bref, plus sourd ou plus cristallin selon sa matière et le plateau. */
+  window.soundImpact = (element, speed, together, tray) => {
     if (!audible() || !audio || audio.ctx.state !== 'running') return;
-    const { ctx } = audio, at = ctx.currentTime, loud = level(state.effectVolume ?? 80) * Math.min(1, speed / 22) ** 1.3;
+    const [soft, dull] = GROUNDS[tray] || [1, 1];
+    const { ctx } = audio, at = ctx.currentTime, loud = level(state.effectVolume ?? 80) * Math.min(1, speed / 22) ** 1.3 * (together ? 1 : soft);
     if (at - lastStrike < 0.022 || loud < 0.01) return;
     lastStrike = at;
     audio.effects.gain.value = level(device().volume);
@@ -253,11 +257,11 @@
     const noise = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), snap = ctx.createGain(), body = ctx.createOscillator(), ring = ctx.createGain();
     noise.buffer = grit;
     Object.assign(filter, { type: 'bandpass' });
-    filter.frequency.value = bright * sway * (together ? 1.7 : 1);
+    filter.frequency.value = bright * sway * (together ? 1.7 : dull);
     filter.Q.value = 1.1;
     snap.gain.setValueAtTime(loud * 1.4, at);
     snap.gain.exponentialRampToValueAtTime(0.0001, at + 0.05 + tail * 0.4);
-    body.type = element === 'frost' ? 'sine' : 'triangle';
+    body.type = ['frost', 'glass', 'forge', 'pearl'].includes(element) ? 'sine' : 'triangle';
     body.frequency.setValueAtTime(tone * sway * (together ? 1.5 : 1), at);
     body.frequency.exponentialRampToValueAtTime(tone * sway * 0.6, at + tail);
     ring.gain.setValueAtTime(loud * 0.7, at);
