@@ -14,6 +14,17 @@ const check = (value, message) => { if (!value) throw new Error(message); consol
   try {
     await new Promise(resolve => app.server.listen(0, resolve));
     const { internet } = app.services, started = Date.now(), closed = new Promise(resolve => { internet.onChange = state => { if (['open', 'closed'].includes(state.status)) resolve(state); }; });
+    // Chaque étape, avec son heure : un relais lent se comprend sans relancer l'essai.
+    const log = text => console.log(`  ${((Date.now() - started) / 1000).toFixed(1)} s  ${text}`), { fetch: ask, run } = internet;
+    internet.run = (program, args, options) => {
+      const child = run(program, args, options);
+      child.stderr?.on('data', chunk => { for (const line of String(chunk).split('\n')) if (/ ERR |Registered|has been created|Initial protocol/.test(line)) log(line.slice(21, 180)); });
+      return child;
+    };
+    internet.fetch = async (url, options) => {
+      try { const response = await ask(url, options); log(`${new URL(url).hostname} ${response.status}${String(url).includes('dns-query') ? ` ${(await response.clone().text()).slice(0, 60)}` : ''}`); return response; }
+      catch (error) { log(`${new URL(url).hostname} ${error.cause?.code || error.message}`); throw error; }
+    };
     internet.open();
     const state = await closed;
     console.log(`${state.status} après ${Math.round((Date.now() - started) / 1000)} s`, state.error || '');

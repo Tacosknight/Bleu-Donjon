@@ -25,7 +25,7 @@ const api = (socket, method, route, { body, cookie = socket.cookie, host, origin
 /** Table dont le relais est faux, programme déjà installé. */
 async function online(t, mode) {
   const fake = relay(mode), port = { url: null };
-  const all = await table(t, { allowLan: true, internet: { ...fake, platform: 'linux', arch: 'x64', fetch: url => (String(url).startsWith(ORIGIN) ? fetch(port.url + String(url).slice(ORIGIN.length)) : Promise.reject(new TypeError('hors ligne'))) } });
+  const all = await table(t, { allowLan: true, groupFiles: false, internet: { ...fake, platform: 'linux', arch: 'x64', fetch: url => (String(url).startsWith(ORIGIN) ? fetch(port.url + String(url).slice(ORIGIN.length)) : Promise.reject(new TypeError('hors ligne'))) } });
   port.url = all.gm.url;
   const folder = path.join(all.directory, 'relay');
   await fs.mkdir(folder);
