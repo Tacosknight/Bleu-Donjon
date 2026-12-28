@@ -14,14 +14,16 @@ function getMyCharacter() {
  * Génère le HTML de la grille des objets de l'inventaire
  */
 function renderInventoryItemsHTML(slot, inventory = []) {
+  if (!inventory || inventory.length === 0) gainedItems(slot, []);
   if (!inventory || inventory.length === 0) return `<li class="hint">${tr`Sac vide`}</li>`;
 
+  const gained = gainedItems(slot, inventory);
   return inventory.map((item) => {
     const name = escapeHtml(tr.given(item.name));
     const data = `data-slot="${slot}" data-item-id="${escapeHtml(item.id || '')}"`;
     const qty = item.qty || 1;
     return `
-      <li class="item">
+      <li class="item${gained.has(item.id) ? ' feel-item' : ''}">
         ${item.imgUrl ? `<img src="${escapeHtml(item.imgUrl)}" alt="">` : Icons.html(item.icon || 'crate')}
         <div><b>${name}</b>${item.desc ? `<small>${escapeHtml(tr.server(item.desc))}</small>` : ''}</div>
         <div class="stepper stepper-s">
@@ -32,6 +34,16 @@ function renderInventoryItemsHTML(slot, inventory = []) {
         <button type="button" class="btn-icon btn-icon-s" data-action="remove-item" ${data} aria-label="${tr`Jeter : ${name}`}" title="${tr`Jeter`}">${Icons.html('close')}</button>
       </li>`;
   }).join('');
+}
+
+const bags = new Map(); // héros → { place, items : objet → quantité, fresh : objet → instant du gain }
+/** Objets reçus à l'instant : la fiche se redessine plusieurs fois, leur ligne reste en valeur. */
+function gainedItems(slot, inventory) {
+  const place = `${CURRENT_ROOM}|${CURRENT_EPOCH}`, now = performance.now(), items = new Map(inventory.map(item => [item.id, item.qty || 1])), before = bags.get(Number(slot));
+  const known = before?.place === place, fresh = new Map(known ? [...before.fresh].filter(([, at]) => now - at < 1200) : []);
+  if (known) for (const [id, qty] of items) if (qty > (before.items.get(id) || 0)) fresh.set(id, now);
+  bags.set(Number(slot), { place, items, fresh });
+  return window.motionAllowed() && window.vttDisplay.feel().intensity > 0 ? fresh : new Map();
 }
 
 function percentOf(value, max) {

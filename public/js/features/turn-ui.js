@@ -116,6 +116,18 @@ function updateTurnDisplay(currentTurn) {
   });
   renderPartyList();
   window.renderScreenTurn?.();
+  accentTurn(currentTurn);
+}
+
+let turnShown = null; // dernier tour affiché : { place, key, round }
+/** Tour, manche, début ou fin de combat : ce qui vient de changer se voit. Rien à l'arrivée sur une table. */
+function accentTurn(turn) {
+  const now = { place: `${CURRENT_ROOM}|${CURRENT_EPOCH}|${tacticalMapState.activeSceneId}`, key: turn ? String(turn.id ?? turn.tokenId ?? turn.slot) : null, round: turn ? tacticalMapState.turnRound || turn.round || 1 : null }, before = turnShown;
+  turnShown = now;
+  if (!before || before.place !== now.place || (before.key === now.key && before.round === now.round)) return;
+  if (!before.key || !now.key) return accent(document.getElementById('map-turn-banner'), 'combat');
+  accent(document.querySelector('.initiative-list .is-turn') || document.getElementById('turn-active-name'), 'turn');
+  if (before.round !== now.round) accent(document.getElementById('turn-round-badge'), 'round');
 }
 
 let turnAlertTimeout = null;

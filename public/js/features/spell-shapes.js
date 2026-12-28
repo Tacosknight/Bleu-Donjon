@@ -93,7 +93,8 @@ window.SpellShapes = tools => {
   }
 
   // --- Volée ---------------------------------------------------------------------------------------
-  const GAP = 0.13; // secondes entre deux traits
+  const GAP = 0.13; // place gardée pour chaque trait dans la durée du sort
+  const SHIFT = 0.09; // secondes entre deux départs
   const darts = size => (size > 6 ? 5 : size > 3 ? 4 : 3);
   /** Position d'un trait sur sa courbe. Un sur deux passe de l'autre côté. */
   function curve({ from, to, distance, angle }, i, k) {
@@ -101,8 +102,10 @@ window.SpellShapes = tools => {
     return { x: u * u * from.x + 2 * u * k * mx + k * k * to.x, y: u * u * from.y + 2 * u * k * my + k * k * to.y };
   }
   const flight = distance => clamp(distance / 750, 0.35, 0.9);
+  /** Le dernier trait part avec SHIFT de retard et arrive juste à la fin du trajet. */
+  const airtime = effect => effect.deploy - (darts(effect.size) - 1) * SHIFT;
   /** Avancée de chaque trait, de 0 à 1 et au-delà une fois arrivé. */
-  const steps = (effect, k) => Array.from({ length: darts(effect.size) }, (_, i) => (k * effect.deploy - i * GAP) / flight(effect.distance));
+  const steps = (effect, k) => Array.from({ length: darts(effect.size) }, (_, i) => { const at = (k * effect.deploy - i * SHIFT) / airtime(effect); return at > 0 && at < 1 ? at ** 1.35 : at; });
 
   // --- Dôme ------------------------------------------------------------------------------------------
   /** Coque vue de dessus : bord vif, centre clair, facettes qui se resserrent vers le bord. */
@@ -174,7 +177,7 @@ window.SpellShapes = tools => {
   const BLOW = 1.5; // secondes par coup
 
   // --- Chaîne ------------------------------------------------------------------------------------------
-  const HOP = 0.16; // secondes par saut
+  const HOP = 0.14; // secondes par saut
   /** Points touchés dans l'ordre. Un `null` coupe le trait : une cible que ce joueur ne voit pas. */
   const pathOf = ({ to, more }) => [to, ...(more || [])];
   const linksOf = effect => { const path = pathOf(effect); return path.map((point, i) => [i ? path[i - 1] : effect.loose ? null : effect.from, point]); };
@@ -199,7 +202,7 @@ window.SpellShapes = tools => {
       if (!from) return;
       steps(effect, k).forEach((at, i) => {
         if (at <= 0) return;
-        if (at >= 1) { const since = (at - 1) * flight(effect.distance) / 0.28; if (since < 1) image(ctx, halo(colors[1]), to.x, to.y, 22 + 34 * ease(since), 1 - since); return; }
+        if (at >= 1) { const since = (at - 1) * airtime(effect) / 0.28; if (since < 1) image(ctx, halo(colors[1]), to.x, to.y, 22 + 34 * ease(since), 1 - since); return; }
         for (let j = 7; j > 0; j--) { const back = at - j * 0.032; if (back > 0) { const p = curve(effect, i, back); image(ctx, halo(colors[0]), p.x, p.y, (13 + size) * (1 - j * 0.09), 0.75 - j * 0.09); } }
         const p = curve(effect, i, at), next = curve(effect, i, Math.min(1, at + 0.02)), heading = Math.atan2(next.y - p.y, next.x - p.x);
         image(ctx, halo(colors[1]), p.x, p.y, 15 + size, 1);

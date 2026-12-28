@@ -11,11 +11,11 @@
   let linked = false;
   function device() {
     // L'écran de table suit seulement le volume choisi par le MJ : il n'a pas de commandes.
-    if (CURRENT_ROLE === 'screen') return { volume: 100, muted: false };
+    if (CURRENT_ROLE === 'screen') return { volume: 100, muted: false, game: 100 };
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* réglage illisible */ }
     // Le téléphone du MJ est une télécommande : muet tant qu'on ne lui demande pas de jouer.
-    return { volume: Number.isFinite(saved.volume) ? saved.volume : 100, muted: saved.muted ?? linked };
+    return { volume: Number.isFinite(saved.volume) ? saved.volume : 100, muted: saved.muted ?? linked, game: Number.isFinite(saved.game) ? saved.game : 100 };
   }
   function setDevice(next) {
     localStorage.setItem(KEY, JSON.stringify({ ...device(), ...next }));
@@ -298,6 +298,16 @@
     source.stop(at + length + 0.05);
   }
   let hiss = null;
+  /** Volume des sons fabriqués ici pour les sorts, les coups et les portes, réglable sur chaque appareil. */
+  const gameLevel = () => level(state.effectVolume ?? 80) * level(device().game);
+  let recent = [];
+  /** Plusieurs sons rapprochés baissent chacun : une salve ne couvre pas la conversation. */
+  function crowd() {
+    const now = performance.now();
+    recent = recent.filter(at => now - at < 350);
+    recent.push(now);
+    return 1 / Math.sqrt(recent.length);
+  }
   /** Un son ne part que si l'appareil a déjà le droit d'en jouer. */
   const canSynth = () => audible() && Boolean(context()) && audio.ctx.state === 'running';
   // Voix de chaque matière : souffle, puis note.
@@ -320,21 +330,41 @@
   /** Son d'un sort sans fichier du MJ. */
   window.soundSpell = cast => {
     if (!canSynth()) return;
-    const { matter, ending, from } = cast;
-    const loud = level(state.effectVolume ?? 80), [noise, tone, type] = VOICES[matter] || VOICES.none, wait = from ? 0.4 : 0;
+    const { matter, ending, from, to, seed = 0 } = cast, { gather, contact, last } = window.SpellFx.rhythm(cast);
+    // Le timbre varie un peu d'un lancer à l'autre, de la même façon sur tous les écrans.
+    const sway = 0.94 + (seed % 13) / 100, tuned = pair => pair.map(hertz => hertz * sway);
+    const loud = gameLevel() * crowd(), [noise, tone, type] = VOICES[matter] || VOICES.none, wait = from ? gather : 0;
     audio.effects.gain.value = level(device().volume);
-    if (from) synth({ noise: [noise[0] * 0.6, noise[0]], length: 0.5, volume: 0.35 * loud, rise: 0.35 });
-    synth({ noise, start: wait, length: 0.8, volume: 0.8 * loud, rise: 0.06 });
-    synth({ tone, type, start: wait, length: 0.9, volume: (type === 'square' || type === 'sawtooth' ? 0.16 : 0.42) * loud });
+    if (from) synth({ noise: tuned([noise[0] * 0.6, noise[0]]), length: Math.max(0.2, gather + 0.05), volume: 0.35 * loud, rise: gather * 0.8 });
+    if (!to) return; // cible hors de vue : seulement l'incantation
+    synth({ noise: tuned(noise), start: wait, length: 0.8, volume: 0.8 * loud, rise: 0.04 });
+    synth({ tone: tuned(tone), type, start: wait, length: 0.9, volume: (type === 'square' || type === 'sawtooth' ? 0.16 : 0.42) * loud });
     const closing = CLOSINGS[ending];
-    if (closing && !cast.stays) synth({ ...closing, start: window.SpellFx.beforeEnd(cast), volume: closing.volume * loud });
+    // Le contact s'entend quand il se voit ; un effet final proche le remplace.
+    if (contact > gather + 0.05 && !(closing && !cast.stays && last - contact < 0.15)) synth({ noise: tuned([noise[1] * 0.7, noise[0] * 0.45]), start: contact, length: 0.16, volume: 0.45 * loud, rise: 0.004 });
+    if (closing && !cast.stays) synth({ ...closing, start: last, volume: closing.volume * loud });
   };
   /** Fin d'un sort posé : seulement son effet final. */
   window.soundSpellEnd = ({ ending }) => {
     const closing = CLOSINGS[ending];
     if (!closing || !canSynth()) return;
     audio.effects.gain.value = level(device().volume);
-    synth({ ...closing, volume: closing.volume * level(state.effectVolume ?? 80) });
+    synth({ ...closing, volume: closing.volume * gameLevel() * crowd() });
+  };
+  let lastStrikes = {};
+  /** Coup, soin ou porte, quand la partie le confirme. Plusieurs pions touchés ensemble ne font qu'un son. */
+  window.soundStrike = (kind, strong = false) => {
+    const now = performance.now();
+    if (!canSynth() || now - (lastStrikes[kind] || 0) < 120) return;
+    lastStrikes[kind] = now;
+    const loud = gameLevel() * crowd(), sway = 0.94 + Math.random() * 0.12;
+    audio.effects.gain.value = level(device().volume);
+    if (kind === 'hit') {
+      synth({ noise: [900 * sway, 2600 * sway], length: 0.12, volume: 0.3 * loud, rise: 0.08 });
+      synth({ noise: [1500 * sway, 300 * sway], start: window.GameFeel.CONTACT, length: strong ? 0.22 : 0.12, volume: (strong ? 1.1 : 0.7) * loud, q: 0.8, rise: 0.003 });
+      synth({ tone: [(strong ? 120 : 170) * sway, 55], type: 'triangle', start: window.GameFeel.CONTACT, length: strong ? 0.28 : 0.14, volume: (strong ? 0.75 : 0.45) * loud, rise: 0.003 });
+    } else if (kind === 'heal') { synth({ tone: [587 * sway, 784 * sway], length: 0.6, volume: 0.22 * loud, rise: 0.12 }); synth({ noise: [1800, 3600], length: 0.5, volume: 0.1 * loud, rise: 0.2 }); }
+    else if (kind === 'door') { synth({ tone: [(strong ? 190 : 240) * sway, (strong ? 260 : 170) * sway], type: 'sawtooth', length: 0.2, volume: 0.05 * loud, rise: 0.05 }); synth({ noise: [420, 160], start: strong ? 0.02 : 0.22, length: 0.13, volume: 0.6 * loud, rise: 0.004 }); }
   };
   /** Machine à sous : le levier, les rouleaux qui défilent, puis chacun qui s'arrête. */
   window.soundSlots = ({ reels, duration }) => {
@@ -404,6 +434,7 @@
     const d = dialog(tr('Son de cet appareil'));
     d.body.append(checkbox(tr('Couper musiques et bruitages'), device().muted, muted => setDevice({ muted })),
       slider(tr('Volume'), device().volume, volume => setDevice({ volume })).wrapper,
+      slider(tr('Sorts, coups et portes'), device().game, game => setDevice({ game })).wrapper,
       checkbox(tr('Signaux de tour et de ping'), soundsEnabled(), on => localStorage.setItem('vtt-sounds', on ? 'on' : 'off')));
     const why = state.elsewhere ? tr('L’écran de table est ouvert dans ce navigateur : c’est lui qui joue le son.')
       : CURRENT_ROLE === 'mj' && state.output === 'screen' ? tr('Les sons sortent seulement sur l’écran de table.') : tr('Ces réglages ne concernent que cet appareil.');

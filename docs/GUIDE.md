@@ -169,13 +169,14 @@ Sur l'accueil, « Essayer une partie d'exemple » crée « Le Donjon bleu », do
 - **Préparer (Campagne, Sons) :** musiques et bruitages du MJ, en MP3, OGG, WAV ou M4A.
 - **Lancer (Diriger, Sons) :** bruitages en un appui, une musique en boucle, pour toute la table ou l'écran de table seul.
 - **Listes de lecture :** dans l'ordre ou en aléatoire, morceau suivant, fondu réglable entre deux musiques.
-- **Chez soi :** chaque participant règle ou coupe le son de son appareil.
+- **Chez soi :** chaque participant règle ou coupe le son de son appareil. « Sorts, coups et portes » règle à part les sons fabriqués par l'application.
 
 ### 19. Ambiance des scènes et images sur la carte
 - **Ambiance (Diriger, Scènes) :** chaque scène a sa liste de lecture, sa lumière et sa météo (pluie, neige, brume). Ouvrir une scène depuis le téléphone suffit : l'écran de table et les joueurs suivent, avec un fondu au noir et le nom du lieu.
 - **Moments forts :** un 20 naturel public ou un héros qui tombe est souligné par une image et un son.
 - **Images :** glissez un fichier sur la carte, ou « Ajouter une image » au téléphone ; déplacez, redimensionnez, pivotez, cachez ou supprimez sur place.
 - **Animations :** chacun peut les couper sur son appareil (bouton « Aa »).
+- **Retours visuels (bouton « Aa », propres à chaque appareil) :** « Intensité des effets » de 0 à 100 % ; « Secousse de la carte », à 0 au départ, seulement pour un coup lourd, une explosion ou une rupture en vue ; « Sans éclats de lumière ».
 
 ### 20. Dés runiques en 3D
 - **Mes dés :** l'icône à côté des dés rapides ouvre le choix de la matière : Pierre, Braise, Glace, Foudre, Ronces, Os gravé, Verre étoilé, Métal de forge, Bois et mousse ou Nacre.
@@ -195,7 +196,10 @@ Sur l'accueil, « Essayer une partie d'exemple » crée « Le Donjon bleu », do
 - **Gardiens :** ils partent sans viser et suivent le pion. Ils s'effacent s'il disparaît de la vue.
 - **Partager :** « Exporter » enregistre le sort et son image dans un petit fichier ; « Importer un sort » l'ajoute à une autre fiche. Le bruitage reste dans la campagne.
 - **Sans effet sur les règles :** un sort ne change ni PV, ni état, ni jet. Un lanceur caché ou une cible hors de vue ne se devinent pas.
-- **Pions vivants :** ils tressaillent sous un coup, s'éclairent avec un soin, signalent un nouvel état et se couchent à 0 PV.
+- **Pions vivants :** des PV perdus montrent un coup et un léger recul ; à partir de 40 % des PV d'un seul coup, il est plus lourd (si les barres de PV sont montrées). Un soin, un état gagné ou perdu et une chute à 0 PV ont chacun leur signe.
+- **D'où vient le coup :** du pion dont c'est le tour, si vous le voyez. Sinon, le contact n'indique aucune direction.
+- **Sort puis PV retirés :** si un sort vient de toucher le pion, seul le chiffre s'ajoute, sans second coup.
+- **Déplacements et portes :** un pion glisse vers sa place confirmée et le battant d'une porte tourne. La partie, elle, est déjà à jour.
 
 ### 22. Crochetage
 - **Jouer :** cliquez sur une porte verrouillée proche, ou ouvrez un coffre. Orientez le crochet, maintenez pour tourner : plus la serrure tourne, plus l'angle est bon. Relâchez quand elle tremble, sinon le crochet casse.

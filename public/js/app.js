@@ -248,8 +248,19 @@ function notify(message) {
   const toast = document.createElement('p');
   toast.textContent = message;
   stack.append(toast);
+  accent(toast, 'notice');
   while (stack.children.length > 3) stack.firstElementChild.remove();
   setTimeout(() => toast.remove(), 6000);
+}
+
+/** Met brièvement un élément en valeur (`feel-…` dans screens.css). Sans animation ou sans effets : rien. */
+function accent(node, kind) {
+  if (!node || !window.motionAllowed() || !(window.vttDisplay.feel().intensity > 0)) return;
+  const name = `feel-${kind}`;
+  node.classList.remove(name);
+  void node.offsetWidth; // relance l'animation si elle était en cours
+  node.classList.add(name);
+  node.addEventListener('animationend', event => { if (event.target === node) node.classList.remove(name); });
 }
 
 function escapeHtml(str) {

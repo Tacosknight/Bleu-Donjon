@@ -26,7 +26,10 @@
   applyMotion();
   apply();
 
+  const share = (value, base) => (Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : base) / 100;
   window.vttDisplay = {
+    /** Accents des actions : intensité et secousse de 0 à 1, éclats de lumière permis ou non. */
+    feel: () => ({ intensity: share(saved.intensity, 100), shake: share(saved.shake, 0), flash: saved.flash !== 'off' }),
     get: () => ({ language: ['fr', 'en'].includes(saved.language) ? saved.language : 'auto', text: SIZES[saved.text] === undefined ? 'normal' : saved.text, contrast: ['more', 'normal'].includes(saved.contrast) ? saved.contrast : 'auto', motion: saved.motion === 'off' ? 'off' : 'auto' }),
     set(changes) {
       saved = { ...saved, ...changes };

@@ -4,6 +4,26 @@ Toutes les modifications notables apportées à Bleu Donjon sont consignées dan
 
 ---
 
+## [v2.16.0] - 2026-12-28
+
+### Ajouté
+- Coups : des PV perdus montrent un balayage, un contact et un léger recul du pion, avec un son bref. Un coup d'au moins 40 % des PV est plus lourd, si les barres de PV sont montrées.
+- Soin, état gagné ou perdu, chute à 0 PV : un signe différent pour chacun.
+- Déplacement : le pion glisse vers sa place confirmée. Porte : le battant tourne, avec un bruit de bois si elle est en vue.
+- Accents brefs : pion choisi, tour, manche, début et fin de combat, total des dés, 20 et 1 naturels, objet reçu, message, piège déclenché, pion ou objet qui apparaît.
+- Réglages de chaque appareil : « Intensité des effets », « Secousse de la carte » (à 0 au départ), « Sans éclats de lumière » et, pour le son, « Sorts, coups et portes ».
+
+### Modifié
+- Sorts : préparation, départ, accélération et contact sont mieux marqués. Trois intensités selon l'effet final. Chaque sort garde sa durée.
+- Les bruits des sorts suivent le départ, le contact et la fin ; plusieurs sons rapprochés baissent d'eux-mêmes.
+- Deux éclats de lumière par seconde au plus, tous effets confondus.
+- Un signal sur la carte : une onde brève, puis un repère fixe.
+
+### Compatibilité
+- Rien à migrer : aucun changement du serveur ni des parties enregistrées. Les sorts posés et les images fixes sont identiques à la v2.15.0.
+
+---
+
 ## [v2.15.0] - 2026-12-28
 
 ### Ajouté

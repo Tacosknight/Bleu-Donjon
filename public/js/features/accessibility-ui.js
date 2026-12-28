@@ -125,9 +125,26 @@
     language.control.addEventListener('change', () => { window.vttDisplay.set({ language: language.control.value }); location.reload(); });
     text.control.value = current.text;
     contrast.control.value = current.contrast;
+    const feel = window.vttDisplay.feel();
+    const slider = (label, key) => {
+      const wrapper = el('label', null, 'field sound-slider'), control = el('input'), shown = el('span'), head = el('span', label, 'label');
+      const show = () => { shown.textContent = `${control.value} %`; };
+      shown.setAttribute('aria-hidden', 'true'); // le curseur annonce déjà sa valeur
+      Object.assign(control, { type: 'range', min: 0, max: 100, step: 5, value: Math.round(feel[key] * 100) });
+      control.addEventListener('input', show);
+      control.addEventListener('change', () => window.vttDisplay.set({ [key]: Number(control.value) }));
+      show();
+      head.append(shown);
+      wrapper.append(head, control);
+      return wrapper;
+    };
+    const calm = el('label', null, 'check'), box = el('input');
+    Object.assign(box, { type: 'checkbox', checked: !feel.flash });
+    box.addEventListener('change', () => window.vttDisplay.set({ flash: box.checked ? 'off' : 'on' }));
+    calm.append(box, el('span', tr('Sans éclats de lumière')));
     text.control.addEventListener('change', () => window.vttDisplay.set({ text: text.control.value }));
     contrast.control.addEventListener('change', () => window.vttDisplay.set({ contrast: contrast.control.value }));
-    d.body.append(language.wrapper, text.wrapper, contrast.wrapper, motion.wrapper, el('p', tr('Animations coupées : météo, sorts et pions immobiles, scènes et dés sans mouvement. Ces réglages ne concernent que cet appareil.'), 'hint'), button(tr('Mes dés'), () => { d.box.close(); window.diceSettings(); }));
+    d.body.append(language.wrapper, text.wrapper, contrast.wrapper, motion.wrapper, slider(tr('Intensité des effets'), 'intensity'), slider(tr('Secousse de la carte'), 'shake'), calm, el('p', tr('Animations coupées : météo, sorts et pions immobiles, scènes et dés sans mouvement. Ces réglages ne concernent que cet appareil.'), 'hint'), button(tr('Mes dés'), () => { d.box.close(); window.diceSettings(); }));
   }
   const other = document.getElementById('btn-language');
   if (LANGUAGE !== 'fr') Object.assign(other, { lang: 'fr', textContent: 'Français' });

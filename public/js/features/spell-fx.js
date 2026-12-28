@@ -3,7 +3,7 @@
 // Dessin des sorts : une forme, une matière, un effet final. Tout est tracé ici, sans fichier d'image.
 // Chaque scène a son propre canevas : animer un sort ne redessine jamais la carte.
 window.SpellFx = (() => {
-  const TAU = Math.PI * 2, CELL = 50;
+  const TAU = Math.PI * 2, CELL = 50, Feel = window.GameFeel;
   const clamp = (value, low = 0, high = 1) => Math.max(low, Math.min(high, value));
   const ease = k => 1 - (1 - clamp(k)) ** 3;
   const rgba = (hex, alpha) => `rgba(${[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(',')},${alpha})`;
@@ -159,7 +159,7 @@ window.SpellFx = (() => {
   const DEPLOY = { ray: 0.14, cone: 0.35, wall: 0.4, circle: 0.35, aura: 0.35, self: 0.35, teleport: 0.4 };
   function prepare(cast) {
     const { from, to } = cast, colors = SpellParts.colorsOf(cast), radius = cast.size * CELL / 2;
-    const effect = { ...cast, colors, radius, stuff: STUFF[cast.matter], random: sequence(cast.seed), inlay: LAST.inlay, grains: [], motifs: 0, owed: 0, marks: null };
+    const effect = { ...cast, colors, radius, stuff: STUFF[cast.matter], random: sequence(cast.seed), inlay: LAST.inlay, grains: [], motifs: 0, owed: 0, marks: null, lit: {} };
     const distance = from && to ? Math.hypot(to.x - from.x, to.y - from.y) : 0;
     effect.distance = distance;
     effect.angle = distance > 1 ? Math.atan2(to.y - from.y, to.x - from.x) : cast.angle ?? -Math.PI / 2;
@@ -169,13 +169,19 @@ window.SpellFx = (() => {
     effect.at = cast.form === 'cone' ? { x: (from || to).x + Math.cos(effect.angle) * cast.size * CELL * (from ? 0.65 : 0), y: (from || to).y + Math.sin(effect.angle) * cast.size * CELL * (from ? 0.65 : 0) } : LAST.landing[cast.form]?.(effect) || to;
     effect.deploy = cast.form === 'projectile' ? (from ? clamp(distance / 900, 0.25, 0.95) : 0) : MORE.deploy[cast.form]?.(effect, distance) ?? DEPLOY[cast.form];
     const thrown = cast.form === 'projectile' || cast.form === 'volley'; // arrivé, il n'en reste que l'effet final
-    effect.hold = thrown ? 0 : cast.duration;
+    effect.hold = thrown ? 0 : cast.duration + (cast.form === 'chain' ? 0.02 * MORE.pathOf(effect).length : 0);
     effect.end = cast.ending === 'none' ? 0.5 : cast.ending === 'mark' ? Math.max(4, cast.duration) : Math.max(MORE.lasting[cast.ending] || 1.1, thrown ? cast.duration : 0);
     // Il va rester posé : l'image du lancer s'efface pendant que l'autre apparaît, sans effet final.
     if (cast.stays) { effect.hold = 0; effect.end = 0.4; effect.ending = 'none'; }
+    effect.contact = effect.gather + effect.deploy;
     effect.reach = thrown || ['ray', 'weapon', 'chain'].includes(cast.form) ? Math.max(35, radius) : cast.form === 'wall' ? radius * 0.7 : LAST.spans[cast.form]?.(effect) || radius;
     return effect;
   }
+  /** Le sort fait un trajet : il touche en arrivant. Les autres se déploient sur place. */
+  const TRAVELS = ['projectile', 'volley', 'ray', 'chain', 'cone', 'tether', 'sky'];
+  const thrownForm = form => form === 'projectile' || form === 'volley';
+  /** Endroits touchés : chaque cible d'une chaîne, sinon le point d'impact. */
+  const placesOf = effect => (effect.form === 'chain' && effect.to ? MORE.pathOf(effect).filter(Boolean) : [effect.at]);
   const lasts = effect => effect.gather + effect.deploy + effect.hold + effect.end;
 
   function image(ctx, picture, x, y, radius, alpha) {
@@ -205,8 +211,8 @@ window.SpellFx = (() => {
     const line = (color, thick, path) => { ctx.strokeStyle = color; ctx.lineWidth = thick; ctx.beginPath(); path(); ctx.stroke(); };
     if (MORE.strands[style]) MORE.strands[style](ctx, line, { body, core, length, width, clock, alpha, seed: effect.seed, picture: variant => grain(effect.matter, effect.colors, variant % 8) });
     else if (style === 'bolt') {
-      // Un éclair se retrace plusieurs fois par seconde.
-      const random = sequence(effect.seed + Math.floor(clock * 14)), steps = Math.max(3, Math.round(length / 28)), points = [];
+      // Un éclair change de tracé, sans clignoter.
+      const random = sequence(effect.seed + Math.floor(clock * 8)), steps = Math.max(3, Math.round(length / 28)), points = [];
       for (let i = 0; i <= steps; i++) points.push([length * i / steps, i && i < steps ? (random() - 0.5) * width * 2.2 : 0]);
       const main = () => points.forEach(([x, y]) => ctx.lineTo(x, y));
       line(rgba(body, 0.35), width, main); line(body, width * 0.4, main); line(core, width * 0.17, main);
@@ -247,7 +253,7 @@ window.SpellFx = (() => {
     const due = perSecond => { effect.owed += perSecond * rate * seconds; const n = Math.min(12, Math.floor(effect.owed)); effect.owed -= n; return n; };
     if (phase === 'gather') { for (let n = due(26); n--;) { const a = random() * TAU, d = 24 + random() * 26; sow(effect, from.x + Math.cos(a) * d, from.y + Math.sin(a) * d, -Math.cos(a) * d * 1.6, -Math.sin(a) * d * 1.6, 0.6); } return; }
     if (MORE.sprinkle[form]) return MORE.sprinkle[form](effect, phase, k, due, effect);
-    if (form === 'projectile') { if (phase === 'deploy') { const x = from.x + (to.x - from.x) * k, y = from.y + (to.y - from.y) * k; for (let n = due(80); n--;) sow(effect, x, y, -Math.cos(angle) * 90, -Math.sin(angle) * 90, 0.7 + effect.size * 0.08); } return; }
+    if (form === 'projectile') { if (phase === 'deploy') { const go = Feel.ease.launch(k), x = from.x + (to.x - from.x) * go, y = from.y + (to.y - from.y) * go; for (let n = due(80); n--;) sow(effect, x, y, -Math.cos(angle) * 90, -Math.sin(angle) * 90, 0.7 + effect.size * 0.08); } return; }
     if (form === 'ray') { const start = from || to; for (let n = due(24 + effect.distance / 12); n--;) { const at = random() * (phase === 'deploy' ? k : 1); sow(effect, start.x + (to.x - start.x) * at, start.y + (to.y - start.y) * at, 0, 0, 0.8); } return; }
     if (form === 'cone') { const start = from || to; for (let n = due(28 + effect.size * 10); n--;) { const a = angle + (random() - 0.5) * 0.9, speed = effect.size * CELL * (0.7 + random() * 0.5); sow(effect, start.x + Math.cos(a) * 18, start.y + Math.sin(a) * 18, Math.cos(a) * speed, Math.sin(a) * speed, 0.9); } return; }
     if (form === 'wall') { for (let n = due(16 + effect.size * 8); n--;) { const at = (random() - 0.5) * effect.size * CELL * (phase === 'deploy' ? k : 1); sow(effect, to.x - Math.sin(angle) * at, to.y + Math.cos(angle) * at, 0, 0, 0.9); } return; }
@@ -287,14 +293,29 @@ window.SpellFx = (() => {
     if (MORE.bodies[form]) MORE.bodies[form](ctx, effect, k, alpha, clock);
     else if (form === 'projectile') {
       if (!from || k >= 1) return;
-      const x = from.x + (to.x - from.x) * k, y = from.y + (to.y - from.y) * k, r = 11 + size * 4;
-      image(ctx, glow, x, y, r * 2.6, 0.95);
+      const go = Feel.ease.launch(k), x = from.x + (to.x - from.x) * go, y = from.y + (to.y - from.y) * go, r = 11 + size * 4, pace = clamp(k * 1.6);
+      // Traîne qui s'amincit, puis tête étirée dans le sens du vol.
+      const long = Math.min(effect.distance * go, r * (2 + pace * 4.5));
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      if (long > 2) {
+        for (const [color, wide, strength] of [['#0a0f14', 0.95, 0.22], [colors[0], 0.8, 0.75], [colors[1], 0.34, 0.9]]) {
+          const shade = ctx.createLinearGradient(0, 0, -long, 0);
+          shade.addColorStop(0, rgba(color, strength)); shade.addColorStop(1, rgba(color, 0));
+          ctx.fillStyle = shade;
+          ctx.beginPath(); ctx.moveTo(0, -r * wide); ctx.quadraticCurveTo(-long * 0.35, -r * wide * 0.7, -long, 0); ctx.quadraticCurveTo(-long * 0.35, r * wide * 0.7, 0, r * wide); ctx.fill();
+        }
+      }
+      ctx.scale(1 + pace * 0.22, 1 - pace * 0.1);
+      image(ctx, glow, 0, 0, r * 2.4, 0.95);
+      ctx.restore();
       image(ctx, halo(colors[1]), x, y, r * 1.1, 1);
       if (effect.picture) image(ctx, effect.picture, x, y, r * 1.3, 1);
       else turned(ctx, grain(effect.matter, colors, seed % GLYPHS.length), x, y, r * 1.15, effect.stuff.shape === 'flame' ? angle - Math.PI / 2 : effect.stuff.shape === 'shard' ? angle + Math.PI / 2 : clock * 9, 1);
     } else if (form === 'ray') {
       const start = from || to;
-      strand(ctx, effect, start, { x: start.x + (to.x - start.x) * grow, y: start.y + (to.y - start.y) * grow }, 8 + size * 2.6, clock, alpha);
+      strand(ctx, effect, start, { x: start.x + (to.x - start.x) * grow, y: start.y + (to.y - start.y) * grow }, (8 + size * 2.6) * (k < 1 ? 0.3 + k * 0.7 : clock < effect.contact ? 1 : 1 + 0.35 * Math.exp((effect.contact - clock) * 9)), clock, alpha);
       image(ctx, glow, start.x + (to.x - start.x) * grow, start.y + (to.y - start.y) * grow, 20 + size * 8, alpha * 0.9);
     } else if (form === 'wall') {
       const half = size * CELL / 2 * grow, dx = -Math.sin(angle) * half, dy = Math.cos(angle) * half;
@@ -354,7 +375,7 @@ window.SpellFx = (() => {
     else if (ending === 'explosion') {
       const grow = ease(k * 1.6);
       image(ctx, halo(main), at.x, at.y, reach * (0.8 + grow * 1.6), fade * 1.1);
-      image(ctx, halo(core), at.x, at.y, reach * (0.5 + grow * 0.7), 1 - k * 1.8);
+      image(ctx, halo(core), at.x, at.y, reach * (0.5 + grow * 0.7), (1 - k * 1.8) * (effect.light === false ? 0.35 : 1));
       ring(reach * (0.3 + grow * 1.2), 12 * fade, core, fade);
     } else if (ending === 'wave') {
       for (let i = 0; i < 3; i++) { const own = clamp(k * 1.5 - i * 0.22); ring(reach * 1.6 * ease(own), 9 * (1 - own), i % 2 ? core : main, (1 - own) * (own > 0 ? 1 : 0)); }
@@ -407,9 +428,10 @@ window.SpellFx = (() => {
    * `over(ctx, sort, secondes)` dessine par-dessus, dans le repère de la carte.
    * `follow(sort)` rend la place actuelle du lanceur, ou null s'il n'est plus visible : les Gardiens et les sorts posés sur un pion le suivent.
    */
-  function stage(canvas, view, { over, follow } = {}) {
+  function stage(canvas, view, { over, follow, onStrong } = {}) {
     const ctx = canvas.getContext('2d');
-    let effects = [], placed = [], timer = 0, loop = 0, before = 0, density = 1, frames = 0, late = 0;
+    let effects = [], placed = [], blows = [], timer = 0, loop = 0, before = 0, density = 1, frames = 0, late = 0;
+    const touched = []; // derniers endroits touchés par un sort, pour ne pas y rejouer un coup
     const ended = new Set(); // terminés ici : un état encore en route ne doit pas les ramener
     function paint(now, seconds) {
       const ratio = Math.min(window.devicePixelRatio || 1, 1.5) * (density < 0.5 ? 0.7 : 1), width = Math.round(canvas.clientWidth * ratio), height = Math.round(canvas.clientHeight * ratio);
@@ -437,6 +459,12 @@ window.SpellFx = (() => {
         return true;
       });
       canvas.dataset.casts = effects.length;
+      blows = blows.filter(blow => {
+        const t = Math.max(0, now - blow.at) / 1000, place = still ? null : t < Feel.LASTS[blow.kind] && (blow.where?.() || blow);
+        if (!place) return false;
+        blow.motifs = Feel.blow(ctx, { image, halo }, { ...blow, x: place.x, y: place.y }, t);
+        return true;
+      });
     }
     /** Un sort posé. Rend false quand il a fini de s'effacer. */
     function drawPlaced(item, now, seconds, still) {
@@ -460,8 +488,33 @@ window.SpellFx = (() => {
       ctx.globalAlpha = 1;
       return true;
     }
+    const load = () => effects.reduce((sum, item) => sum + item.grains.length + item.motifs, 0) + blows.reduce((sum, item) => sum + item.motifs, 0);
+    /** Contacts d'un sort : à l'arrivée s'il a fait un trajet, puis à son effet final. */
+    function touch(effect, t, feel) {
+      const { contact, hold, form, ending } = effect, last = contact + hold, arrives = TRAVELS.includes(form) && !(thrownForm(form) || hold < 0.15);
+      const strike = (key, at, own, rings) => {
+        const since = t - at;
+        if (since < 0 || since >= Feel.HIT) return;
+        if (!(key in effect.lit)) {
+          effect.lit[key] = key === 'end' && effect.light !== undefined ? effect.light : Feel.flash(performance.now());
+          if (key === 'end' && own.shake) onStrong?.(effect);
+          for (const place of placesOf(effect)) touched.push({ ...place, reach: effect.reach, at: performance.now() });
+          if (touched.length > 24) touched.splice(0, touched.length - 24);
+          // Quelques éclats, dans la limite commune.
+          const [low, high] = own.bits, places = placesOf(effect), count = Math.min(Math.round((low + (high - low) * effect.random()) * density / places.length), Math.max(0, Math.floor(DENSE * density) - load()));
+          if (rings !== null) for (const at of places) burst({ ...effect, at }, count, Math.min(effect.reach, 90) * 1.8, 0.7);
+        }
+        for (const { x, y } of placesOf(effect)) Feel.impact(ctx, { image, halo }, { x, y, reach: effect.reach, colors: effect.colors, feel: own, t: since, light: effect.lit[key], rings: rings || 0 });
+      };
+      const quiet = Feel.profile('quiet', Feel.prefs().intensity);
+      if (arrives) strike('arrival', contact, quiet, 0);
+      if (effect.stays) return;
+      if (ending !== 'none') strike('end', last, feel, Feel.RINGED.includes(ending) ? 0 : feel.rings);
+      else if (thrownForm(form)) strike('end', last, quiet, 0);
+    }
     function play(effect, t, seconds) {
-      const { gather, deploy, hold, end } = effect, room = effects.reduce((sum, item) => sum + item.grains.length + item.motifs, 0) < DENSE * density;
+      // Près du plafond, traînes et poussières cessent d'abord : il reste de quoi montrer les contacts.
+      const { gather, deploy, hold, end } = effect, room = load() < DENSE * density * 0.86;
       let phase = 'gather', k = gather ? t / gather : 1;
       if (t >= gather) { phase = 'deploy'; k = deploy ? (t - gather) / deploy : 1; }
       if (t >= gather + deploy) { phase = 'hold'; k = hold ? (t - gather - deploy) / hold : 1; }
@@ -469,7 +522,17 @@ window.SpellFx = (() => {
       if (effect.from && t < gather + 0.35) {
         const own = t / (gather + 0.35), alpha = own < 0.2 ? own * 5 : 1 - (own - 0.2) / 0.8;
         image(ctx, halo(effect.colors[0]), effect.from.x, effect.from.y, 62, alpha * 0.7);
-        turned(ctx, sigil(effect.seed + 2, effect.colors), effect.from.x, effect.from.y, 44, own * 2.4, alpha);
+        // La rune se resserre, puis s'ouvre quand le sort part.
+        const tight = t < gather ? 1.22 - 0.36 * Feel.ease.in(t / gather) : 0.86 + 0.3 * Feel.ease.out((t - gather) / 0.2);
+        turned(ctx, sigil(effect.seed + 2, effect.colors), effect.from.x, effect.from.y, 44 * tight, own * 2.4, alpha);
+      }
+      const feel = Feel.profile(Feel.nameOf(effect.ending), Feel.prefs().intensity);
+      if (effect.from && effect.to && t >= gather && t < gather + 0.13) {
+        // Libération : bref éclat à la source, allongé vers la cible.
+        const own = (t - gather) / 0.13;
+        ctx.save(); ctx.translate(effect.from.x, effect.from.y); ctx.rotate(effect.angle); ctx.scale(SpellParts.needsAim(effect.form) ? 1.5 : 1, 0.85);
+        image(ctx, halo(effect.colors[1]), 0, 0, 20 + 22 * Feel.ease.out(own), (1 - own) * 0.75 * feel.share);
+        ctx.restore();
       }
       if (phase === 'end' && effect.ending === 'mark') finale(ctx, effect, k, t);
       if (effect.to && phase !== 'gather') {
@@ -480,12 +543,16 @@ window.SpellFx = (() => {
       if (phase === 'end') {
         if (!effect.marks) {
           effect.marks = true;
+          if (effect.ending !== 'none') effect.light = Feel.flash(performance.now());
           const amount = { explosion: 46, wave: 14, heal: 16, bind: 10, summon: 34, vanish: 8, mark: 10, none: effect.form === 'projectile' || effect.form === 'volley' ? 12 : 0, ...MORE.amounts }[effect.ending];
-          const places = effect.form === 'chain' && effect.to ? MORE.pathOf(effect).filter(Boolean) : [effect.at];
-          if (room && effect.to) for (const at of places) burst({ ...effect, at }, Math.round(amount * density / places.length), effect.reach * (effect.ending === 'explosion' ? 4.5 : 1.6), 1.1);
+          const places = placesOf(effect), left = Math.max(0, Math.floor(DENSE * density) - load());
+          if (effect.to) for (const at of places) burst({ ...effect, at }, Math.min(Math.round(amount * density / places.length), Math.floor(left / places.length)), effect.reach * (effect.ending === 'explosion' ? 4.5 : 1.6), 1.1);
         }
         if (effect.to && effect.ending !== 'mark') finale(ctx, effect, k, t);
+        // Forme tenue, sans effet final : une dernière pulsation, sans sortir de la zone.
+        if (effect.to && !effect.stays && effect.ending === 'none' && !TRAVELS.includes(effect.form) && !['wall', 'square', 'teleport', 'weapon', 'crescent'].includes(effect.form)) Feel.ring(ctx, effect.at.x, effect.at.y, effect.radius * (0.45 + 0.5 * Feel.ease.out(k)), 5 * (1 - k), effect.colors[1], (1 - k) * 0.6 * feel.share);
       } else if (room) spawn(effect, phase, k, seconds, density);
+      if (effect.to) touch(effect, t, feel);
       drawGrains(ctx, effect, seconds);
     }
     /** Animations coupées : le sort se montre, sans bouger. */
@@ -499,7 +566,7 @@ window.SpellFx = (() => {
     function tick(now) {
       loop = 0;
       clearTimeout(timer);
-      const calm = !effects.length;
+      const calm = !effects.length && !blows.length;
       const since = before ? now - before : 16;
       before = now;
       if (!calm && since < 1000 && window.motionAllowed()) {
@@ -510,7 +577,7 @@ window.SpellFx = (() => {
       }
       paint(now, Math.min(since, calm ? 100 : 60) / 1000);
       const moving = window.motionAllowed();
-      if (!effects.length) {
+      if (!effects.length && !blows.length) {
         // Rien que des sorts posés : cadence réduite. Immobiles, ils attendent que la carte bouge.
         if (placed.length && moving) timer = setTimeout(() => { if (!loop) loop = requestAnimationFrame(tick); }, canvas.clientWidth ? PACE : 500);
         else before = 0;
@@ -519,7 +586,7 @@ window.SpellFx = (() => {
       if (moving) loop = requestAnimationFrame(tick);
       else setTimeout(() => { if (!loop && effects.length) loop = requestAnimationFrame(tick); }, 200);
     }
-    const wake = () => { if (!loop && (effects.length || placed.length)) loop = requestAnimationFrame(tick); };
+    const wake = () => { if (!loop && (effects.length || placed.length || blows.length)) loop = requestAnimationFrame(tick); };
     return {
       cast(spell) {
         const effect = prepare(spell);
@@ -561,15 +628,28 @@ window.SpellFx = (() => {
         }
         if (loop || effects.length) wake(); else paint(performance.now(), 0);
       },
-      clear() { placed = []; effects = []; wake(); paint(performance.now(), 0); },
+      /** Retour d'un événement confirmé : { kind, x, y, radius, angle, heavy, seed, where() }. Il partage le plafond de grains des sorts. */
+      strike(blow) {
+        const now = performance.now(), feel = Feel.profile(blow.heavy ? 'strong' : 'normal', Feel.prefs().intensity);
+        if (!window.motionAllowed() || !(feel.share > 0)) return;
+        const wanted = blow.kind === 'pulse' ? 0 : Math.round(feel.bits[0] + (feel.bits[1] - feel.bits[0]) * sequence(blow.seed || 1)()), motifs = Math.max(0, Math.min(wanted, Math.floor(DENSE * density) - load()));
+        blows = [...blows.slice(-7), { ...blow, feel, bits: motifs, motifs, at: now, light: blow.kind === 'hit' && Feel.flash(now) }]; // huit à la fois au plus
+        wake();
+      },
+      /** Un sort vient-il de toucher cet endroit, ou va-t-il le faire ? */
+      reached(x, y, now = performance.now()) {
+        const near = place => Math.hypot(place.x - x, place.y - y) <= place.reach + 25;
+        return touched.some(place => now - place.at < 2500 && near(place)) || effects.some(effect => effect.to && !effect.stays && placesOf(effect).some(place => near({ ...place, reach: effect.reach })));
+      },
+      clear() { placed = []; effects = []; blows = []; touched.length = 0; wake(); paint(performance.now(), 0); },
       /** Immobiles, ils suivent quand même la carte qu'on déplace. */
       redraw() {
         if (!window.motionAllowed()) { if (effects.length || placed.length) paint(performance.now(), 0); }
         // Entre deux images à cadence réduite, la carte a bougé : les sorts posés la suivent sans retard.
         else if (!effects.length && placed.length && !loop) tick(performance.now());
       },
-      status: () => ({ casts: effects.map(({ id, form, matter, ending, from, to, more, name }) => ({ id, form, matter, ending, from, to, ...(more && { more }), name })), placed: placed.filter(item => !item.gone).map(({ effect: { id, form, size, to } }) => ({ id, form, size, to })), grains: [...effects, ...placed.map(item => item.effect)].reduce((sum, item) => sum + item.grains.length + item.motifs, 0), moving: Boolean(loop) && window.motionAllowed(), density })
+      status: () => ({ casts: effects.map(({ id, form, matter, ending, from, to, more, name }) => ({ id, form, matter, ending, from, to, ...(more && { more }), name })), placed: placed.filter(item => !item.gone).map(({ effect: { id, form, size, to } }) => ({ id, form, size, to })), blows: blows.map(({ kind, heavy = false, angle = null, x, y }) => ({ kind, heavy, angle, x, y })), grains: blows.reduce((sum, item) => sum + item.motifs, 0) + [...effects, ...placed.map(item => item.effect)].reduce((sum, item) => sum + item.grains.length + item.motifs, 0), moving: Boolean(loop) && window.motionAllowed(), density })
     };
   }
-  return { stage, lasts: spell => lasts(prepare(spell)), beforeEnd: spell => { const { gather, deploy, hold } = prepare(spell); return gather + deploy + hold; } };
+  return { stage, lasts: spell => lasts(prepare(spell)), rhythm: spell => { const { gather, contact = gather, hold } = prepare(spell); return { gather, contact, last: contact + hold }; }, beforeEnd: spell => { const { gather, deploy, hold } = prepare(spell); return gather + deploy + hold; } };
 })();
