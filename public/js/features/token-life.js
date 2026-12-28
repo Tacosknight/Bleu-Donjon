@@ -137,8 +137,8 @@
     item.y = item.fromY + (item.toY - item.fromY) * own;
     return { ...token, x: item.x, y: item.y };
   };
-  /** Endroit où ce pion se dessine en ce moment, ou null. */
-  const tokenPlace = id => places.get(id) || null;
+  /** Où se trouve ce pion à l'écran. Animations coupées, il n'y a pas de trajet : sa place change dès la réception. */
+  const tokenPlace = id => (window.motionAllowed() ? places.get(id) : liveDrags.get(id) || (tacticalMapState.tokens || []).find(token => token.id === id)) || null;
   window.tokenPlace = tokenPlace;
   /** Pion choisi : son contour se resserre. */
   window.feelChoice = id => { if (window.motionAllowed()) { reactions = reactions.filter(item => item.kind !== 'choice'); reactions.push({ id, kind: 'choice', at: performance.now() }); if (!loop) loop = requestAnimationFrame(run); } };

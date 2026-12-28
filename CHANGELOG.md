@@ -18,6 +18,7 @@ Toutes les modifications notables apportées à Bleu Donjon sont consignées dan
 - Les bruits des sorts suivent le départ, le contact et la fin ; plusieurs sons rapprochés baissent d'eux-mêmes.
 - Deux éclats de lumière par seconde au plus, tous effets confondus.
 - Un signal sur la carte : une onde brève, puis un repère fixe.
+- Dés 3D : ils se posent en 3,5 secondes au plus. Un lancer de nombreux dés pouvait en prendre six, et le résultat attendait.
 
 ### Compatibilité
 - Rien à migrer : aucun changement du serveur ni des parties enregistrées. Les sorts posés et les images fixes sont identiques à la v2.15.0.

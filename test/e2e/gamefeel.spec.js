@@ -219,8 +219,10 @@ test('animations coupées : le chiffre s’affiche, rien ne bouge', async ({ bro
   const { pc, ada, problems, orc } = await tableOf(browser, { reducedMotion: 'reduce' });
   await ask(pc, 'map:update_token', { tokenId: orc.id, fields: { hp: 5 } });
   await expect.poll(async () => (await token(ada, orc.id)).hp).toBe(5);
+  await ada.evaluate(id => socket.once('map:token_moved', () => { window.placeOnArrival = tokenPlace(id).x; }), orc.id);
   await ask(pc, 'map:move_token', { tokenId: orc.id, x: 600, y: 300 });
-  await expect.poll(async () => (await token(ada, orc.id)).x).toBe(600);
+  // Lu dès la réception, avant que la carte ne se redessine : la place est déjà la bonne.
+  await expect.poll(() => ada.evaluate(() => window.placeOnArrival)).toBe(600);
   expect(await ada.evaluate(() => { GameFeel.shake(performance.now()); return [tokenLife(), spellStatus().blows, tokenPlace(tacticalMapState.tokens[1].id).x, GameFeel.shakeOffset(performance.now()).x]; })).toEqual([{ reactions: [], moving: false }, [], 600, 0]);
   await shot(ada, 'chiffre-fige');
   const picture = () => ada.evaluate(() => mapCanvas.toDataURL());
