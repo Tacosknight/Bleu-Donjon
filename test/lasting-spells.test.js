@@ -38,6 +38,13 @@ test('ce que chacun sait d’un sort posé : jamais la place du lanceur, ni son 
   assert.equal(lastingFor(spell, { ...all, sees: () => false }), null);
   const mine = lastingFor(spell, { ...all, mine: true, sees: () => false });
   assert.deepEqual([mine.rounds, mine.mine, mine.unseen], [6, true, true]);
+  // Pluie, vortex et nuage posés : vus dès qu'un point de leur disque l'est, comme un cercle.
+  for (const form of ['rain', 'vortex', 'cloud', 'circle']) {
+    const zone = { ...spell, form };
+    assert.ok(lastingFor(zone, { ...all, sees: point => point.x > 590 }), form);
+    assert.equal(lastingFor(zone, { ...all, sees: point => point.x > 602 }), null, form);
+    assert.equal(lastingFor(zone, { ...all, sees: point => point.x > 580 && point.y > 380 }), null, `${form} : un coin du carré n’en fait pas partie`);
+  }
   // Suivi d'un pion : le voir, ou rien.
   const aura = { ...spell, form: 'aura' };
   assert.equal(lastingFor(aura, all), null);

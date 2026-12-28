@@ -154,6 +154,9 @@ Si E1 échoue, regarde d'abord : pare-feu, Wi-Fi « invité », lien en `localho
 | G5e | TÉL : relancer la toile, appui long dessus, « Retirer » | Elle disparaît partout |
 | G5f | PC : clic droit sur un sort posé, « Diminuer » la taille | Plus petit sur les deux écrans |
 | G5g | TÉL : cinq sorts posés, déplacer et zoomer la carte pendant quelques minutes | Fluide ; le téléphone ne chauffe pas |
+| G5h | TÉL : composer Pluie, glace, rupture, puis Nuage, insectes ; les lancer | Grêle, puis essaim ; fluide |
+| G5i | PC : composer Lien, tentacules, entrave, puis Croissant, métal, tranchage ; viser un pion | Le fil relie les deux pions ; la lame balaie devant le héros |
+| G5j | TÉL, son activé : une forme au choix avec Tentacules, Insectes, Cristal, Sable, Brume, Musique, Métal | Sept bruits différents, aucun désagréable |
 | G6 | PC : « Contenu 5E », poser trois créatures | Trois pions, chacun avec ses PV |
 | G7 | PC : « Préparer une rencontre », poser cachée aux joueurs | Difficulté affichée ; pions visibles du MJ, absents du téléphone |
 | G8 | PC : verrouiller une porte avec une difficulté. TÉL : la crocheter | La serrure tourne au doigt, tremble, casse ou s'ouvre |

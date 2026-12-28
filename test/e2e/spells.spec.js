@@ -365,6 +365,58 @@ test('huit sorts posés : cadence réduite, peu de grains, et une image fixe qua
   expect(problems).toEqual([]);
 });
 
+test('nouvelles briques : la grêle au téléphone, un nuage qui reste, un lien et un croissant au PC', async ({ browser }) => {
+  const { pc, ada, problems, hero } = await tableOf(browser);
+  await ask(pc, 'map:add_token', { token: { name: 'Orc', type: 'monster', x: 480, y: 420, hp: 9, maxHp: 9 } });
+  await ada.locator('#nav-tab-table').tap();
+  await ada.locator('#my-hero').getByRole('button', { name: 'Sorts' }).tap();
+  await ada.getByRole('dialog', { name: 'Sorts de Ada' }).getByRole('button', { name: 'Nouveau sort' }).tap();
+  const composer = ada.getByRole('dialog', { name: 'Nouveau sort' });
+  for (const list of await composer.locator('summary').all()) await list.tap();
+  await composer.getByRole('textbox', { name: 'Nom du sort' }).fill('Grêle');
+  for (const name of ['Pluie', 'Glace', 'Rupture']) await composer.getByRole('radio', { name, exact: true }).tap();
+  await expect(composer.getByRole('img')).toHaveAttribute('aria-label', 'Aperçu : Pluie, glace, rupture');
+  await expect(composer).toContainText('Minéral');
+  await expect(composer).toContainText('Altération');
+  await expect(composer.getByRole('slider', { name: 'Reste sur la carte' })).toBeVisible();
+  await accessible(ada);
+  await shot(ada, 'briques-composer');
+  await composer.getByRole('radio', { name: 'Lien', exact: true }).tap();
+  await expect(composer.getByRole('slider', { name: 'Reste sur la carte' })).toBeHidden();
+  await composer.getByRole('radio', { name: 'Pluie', exact: true }).tap();
+  await composer.getByRole('button', { name: 'Ajouter à la fiche' }).tap();
+  await ada.getByRole('button', { name: 'Lancer Grêle' }).tap();
+  const spot = await at(ada, 480, 420);
+  await ada.touchscreen.tap(spot.x, spot.y);
+  await ada.getByRole('group', { name: 'Viser', exact: true }).getByRole('button', { name: 'Lancer' }).tap();
+  for (const page of [ada, pc]) await expect.poll(async () => (await spells(page)).casts[0]).toMatchObject({ form: 'rain', matter: 'ice', ending: 'shatter', to: { x: 480, y: 420 } });
+  await ada.waitForTimeout(1100);
+  await shot(ada, 'briques-grele');
+
+  // Le MJ lance pour Ada : un nuage qui reste, puis un lien et un croissant visés à la souris.
+  const target = { slot: hero.slot };
+  const learn = async spell => (await ask(pc, 'spell:save', { target, spell })).spellId;
+  const cloud = await learn({ name: 'Essaim', form: 'cloud', matter: 'insects', size: 5, duration: 1, rounds: 3 });
+  await expect.poll(async () => (await ask(pc, 'spell:cast', { target, spellId: cloud, to: { x: 800, y: 300 } })).success).toBe(true);
+  for (const page of [ada, pc]) await expect.poll(async () => (await spells(page)).placed[0]?.form).toBe('cloud');
+  for (const [name, form, matter, ending] of [['Emprise', 'tether', 'tentacles', 'bind'], ['Fauche', 'crescent', 'metal', 'slash']]) {
+    const id = await learn({ name, form, matter, ending, size: 3, duration: 2 });
+    await expect.poll(() => pc.evaluate(([slot, id]) => Boolean(charactersCache.get(slot).spells?.some(spell => spell.id === id)), [hero.slot, id])).toBe(true);
+    await expect.poll(async () => (await spells(pc)).casts.length, { timeout: 9000 }).toBe(0);
+    await pc.evaluate(([slot, id]) => { mapCamera.zoom = 0.9; mapCamera.x = 40; mapCamera.y = 40; castSpell({ slot }, charactersCache.get(slot).spells.find(spell => spell.id === id)); }, [hero.slot, id]);
+    const orc = await at(pc, 480, 420);
+    await pc.mouse.move(orc.x, orc.y);
+    await settled(pc);
+    await shot(pc, `briques-viser-${form}`);
+    await pc.mouse.click(orc.x, orc.y);
+    for (const page of [ada, pc]) await expect.poll(async () => (await spells(page)).casts.at(-1)).toMatchObject({ form, matter, ending, from: { x: 300, y: 300 }, to: { x: 480, y: 420 } });
+    await pc.waitForTimeout(1300);
+    await shot(pc, `briques-${form}`);
+  }
+  expect((await spells(ada)).placed).toHaveLength(1);
+  expect(problems).toEqual([]);
+});
+
 test('en anglais, les modèles et les familles sont traduits', async ({ browser }) => {
   const { ada, problems, hero } = await tableOf(browser, { player: { viewport: { width: 1280, height: 860 }, locale: 'en-GB' } });
   await ada.locator('#btn-my-spells').click();
@@ -373,7 +425,7 @@ test('en anglais, les modèles et les familles sont traduits', async ({ browser 
   await composer.getByRole('combobox', { name: 'Start from a known spell' }).selectOption('Cure Wounds');
   await expect(composer.getByRole('textbox').first()).toHaveValue('Cure Wounds');
   await expect(composer).toContainText('Self and movement');
-  for (const name of ['Force', 'Spectre', 'Web']) await expect(composer.getByRole('radio', { name, exact: true })).toHaveCount(1);
+  for (const name of ['Force', 'Spectre', 'Web', 'Rain', 'Tether', 'Insects', 'Petrify']) await expect(composer.getByRole('radio', { name, exact: true })).toHaveCount(1);
   await accessible(ada);
   await shot(ada, 'anglais');
   expect(problems).toEqual([]);

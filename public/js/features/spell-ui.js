@@ -3,7 +3,7 @@
 // Sorts d'une fiche : on les compose, on vise, toute la table les voit. Un sort ne change jamais la partie.
 (() => {
   const { el, button, field, selectField, dialog, ask, run } = window.VttUI;
-  const FORM_ICONS = { circle: 'circle', projectile: 'dart', ray: 'beam', cone: 'cone', wall: 'wall', aura: 'sphere', self: 'person', teleport: 'portal', volley: 'volley', dome: 'shield', sky: 'sun', weapon: 'swords', square: 'rect', guardians: 'ghost', chain: 'chain' };
+  const FORM_ICONS = { circle: 'circle', projectile: 'dart', ray: 'beam', cone: 'cone', wall: 'wall', aura: 'sphere', self: 'person', teleport: 'portal', volley: 'volley', dome: 'shield', sky: 'sun', weapon: 'swords', square: 'rect', guardians: 'ghost', chain: 'chain', rain: 'rain', vortex: 'vortex', crescent: 'crescent', tether: 'tether', cloud: 'cloud' };
   const actorOf = target => (target.npcId ? window.sheetState().npcs.find(npc => npc.id === target.npcId) : charactersCache.get(Number(target.slot))) || null;
   const ratioOf = () => Math.min(window.devicePixelRatio || 1, 2);
 
@@ -238,16 +238,17 @@
     ctx.setTransform(ratio * zoom, 0, 0, ratio * zoom, ratio * mapCamera.x, ratio * mapCamera.y);
     const shape = new Path2D();
     if (spell.form === 'cone') { shape.moveTo(from.x, from.y); shape.arc(from.x, from.y, reach * 2, angle - 0.47, angle + 0.47); shape.closePath(); }
+    else if (spell.form === 'crescent') { shape.arc(from.x, from.y, reach * 2, angle - 1.3, angle + 1.3); shape.arc(from.x, from.y, reach * 1.45, angle + 1.3, angle - 1.3, true); shape.closePath(); }
     else if (spell.form === 'wall') { const dx = -Math.sin(angle), dy = Math.cos(angle), ax = Math.cos(angle) * 12, ay = Math.sin(angle) * 12; shape.moveTo(to.x - dx * reach - ax, to.y - dy * reach - ay); shape.lineTo(to.x + dx * reach - ax, to.y + dy * reach - ay); shape.lineTo(to.x + dx * reach + ax, to.y + dy * reach + ay); shape.lineTo(to.x - dx * reach + ax, to.y - dy * reach + ay); shape.closePath(); }
     else if (spell.form === 'square') {
       const cos = Math.cos(angle) * reach, sin = Math.sin(angle) * reach;
       for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) shape.lineTo(to.x + a * cos - b * sin, to.y + a * sin + b * cos);
       shape.closePath();
-    } else for (const point of [...aim.picked, to]) { shape.moveTo(point.x + Math.max(35, reach), point.y); shape.arc(point.x, point.y, ['circle', 'teleport', 'dome', 'sky'].includes(spell.form) ? reach : Math.max(35, reach), 0, Math.PI * 2); }
+    } else for (const point of [...aim.picked, to]) { shape.moveTo(point.x + Math.max(35, reach), point.y); shape.arc(point.x, point.y, ['circle', 'teleport', 'dome', 'sky', 'rain', 'vortex', 'cloud'].includes(spell.form) ? reach : Math.max(35, reach), 0, Math.PI * 2); }
     ctx.fillStyle = `${main}55`;
     ctx.fill(shape);
     const lines = [shape];
-    if (spell.form !== 'cone') { const path = new Path2D(); path.moveTo(from.x, from.y); for (const point of [...aim.picked, to]) path.lineTo(point.x, point.y); lines.push(path); }
+    if (!['cone', 'crescent'].includes(spell.form)) { const path = new Path2D(); path.moveTo(from.x, from.y); for (const point of [...aim.picked, to]) path.lineTo(point.x, point.y); lines.push(path); }
     const cross = new Path2D();
     for (const [x, y] of [[1, 0], [0, 1]]) { cross.moveTo(to.x - x * 14 / zoom, to.y - y * 14 / zoom); cross.lineTo(to.x + x * 14 / zoom, to.y + y * 14 / zoom); }
     lines.push(cross);
@@ -311,9 +312,9 @@
   /** Scène d'essai : où placer le lanceur et la cible pour que tout se voie. */
   function sample(spell) {
     const radius = spell.size * Grid.CELL / 2, seed = 7, base = { ...spell, name: null, seed };
-    const span = { projectile: 340, ray: 340, circle: radius + 90, wall: 190, teleport: radius * 2 + 80, cone: radius * 2, volley: 340, dome: radius + 90, sky: radius + 90, square: radius + 90, weapon: Math.max(170, radius * 1.6), chain: 400 }[spell.form] || 0;
-    const reach = ['projectile', 'ray', 'volley', 'weapon', 'chain'].includes(spell.form) ? Math.max(35, radius) : spell.form === 'cone' ? 0 : radius;
-    const spread = reach * (spell.ending === 'none' ? 1.1 : 1.6) + 20, tall = Math.max({ cone: radius * 1.2, volley: 130, sky: radius + 110, weapon: Math.max(95, radius * 1.75), chain: spread + 45 }[spell.form] || 0, spread, 70);
+    const span = { projectile: 340, ray: 340, circle: radius + 90, wall: 190, teleport: radius * 2 + 80, cone: radius * 2, volley: 340, dome: radius + 90, sky: radius + 90, square: radius + 90, weapon: Math.max(170, radius * 1.6), chain: 400, rain: radius + 90, vortex: radius + 90, cloud: radius + 90, crescent: radius * 2, tether: 320 }[spell.form] || 0;
+    const reach = ['projectile', 'ray', 'volley', 'weapon', 'chain', 'tether'].includes(spell.form) ? Math.max(35, radius) : spell.form === 'cone' ? 0 : radius;
+    const spread = reach * (spell.ending === 'none' ? 1.1 : 1.6) + 20, tall = Math.max({ cone: radius * 1.2, volley: 130, sky: radius + 110, weapon: Math.max(95, radius * 1.75), chain: spread + 45, rain: radius + 90, crescent: radius * 2, tether: 90 }[spell.form] || 0, spread, 70);
     return { cast: { ...base, from: { x: 0, y: 0 }, to: { x: spell.form === 'chain' ? 130 : span, y: spell.form === 'chain' ? -40 : 0 }, ...(spell.form === 'chain' && { more: [{ x: 260, y: 40 }, { x: 400, y: -30 }] }) }, left: -Math.max(70, span ? 0 : spread, spell.form === 'teleport' ? spread : 0), right: span + (spell.form === 'cone' ? 40 : spread), tall };
   }
   window.composeSpell = (target, spell = null) => {

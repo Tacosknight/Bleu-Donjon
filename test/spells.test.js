@@ -3,6 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const sharp = require('sharp');
 const Parts = require('../public/js/shared/spell-parts');
+const ShareFiles = require('../public/js/shared/share-files');
 const { readSpells, castFor } = require('../src/rules/spells');
 const { call, ok, refused, table, settle } = require('./support/table');
 
@@ -223,6 +224,38 @@ test('le serveur borne les cibles d’une chaîne et ignore celles des autres so
   await ok(ada, 'spell:cast', { target: mine, spellId, to, more: [spot] });
   await settle(bob);
   assert.equal('more' in casts(bob).at(-1), false);
+});
+
+test('briques de la v2.15 : acceptées, rangées dans une famille, gardées dans un fichier partagé', () => {
+  const added = { form: ['rain', 'vortex', 'crescent', 'tether', 'cloud'], matter: ['tentacles', 'insects', 'crystal', 'sand', 'mist', 'music', 'metal'], ending: ['freeze', 'petrify', 'sleep', 'dazzle', 'corrupt', 'slash'] };
+  for (const [part, keys] of Object.entries(added)) for (const key of keys) {
+    assert.equal(Parts.readParts({ [part]: key })[part], key);
+    assert.equal(ShareFiles.readSpell(ShareFiles.packSpell({ ...Parts.NEUTRAL, name: 'Essai', [part]: key })).spell[part], key);
+    assert.equal(readSpells([{ id: 'a', [part]: key }])[0][part], key);
+  }
+  for (const [part, all] of [['form', Parts.FORMS], ['matter', Parts.MATTERS], ['ending', Parts.ENDINGS]]) {
+    const filed = Parts.FAMILIES[part].flatMap(([, keys]) => keys);
+    assert.deepEqual(filed.toSorted(), Object.keys(all).filter(key => key !== 'none').toSorted(), part);
+  }
+  assert.equal(Object.keys(Parts.FORMS).length * Object.keys(Parts.MATTERS).length * Object.keys(Parts.ENDINGS).length, 9500);
+  assert.deepEqual(['rain', 'vortex', 'cloud', 'crescent', 'tether'].map(form => Parts.readParts({ form, rounds: 4 }).rounds), [4, 4, 4, 0, 0]);
+});
+
+test('Lien et Croissant : ni bout caché, ni direction, ni trajet hors de vue', () => {
+  const cast = form => ({ id: 'a', seed: 11, form, matter: 'none', ending: 'bind', imageUrl: '/x', name: 'Nom', tokenId: 'lanceur', from: { x: 100, y: 100 }, to: { x: 900, y: 100 } });
+  const left = point => point.x < 400;
+  // Cible cachée : le lien ne montre que l'incantation, pas même jusqu'au dernier point vu.
+  const tether = castFor(cast('tether'), { seesCaster: true, sees: left });
+  assert.deepEqual([tether.to, tether.ending, tether.imageUrl], [null, 'none', null]);
+  const crescent = castFor(cast('crescent'), { seesCaster: true, sees: left });
+  assert.ok(crescent.to.x < 400 && crescent.ending === 'none');
+  for (const form of ['tether', 'crescent', 'rain', 'vortex', 'cloud']) {
+    const hidden = castFor(cast(form), { seesCaster: false, sees: () => true });
+    assert.deepEqual([hidden.from, 'tokenId' in hidden, 'name' in hidden], [null, false, false], form);
+    assert.equal(hidden.angle, castFor({ ...cast(form), from: { x: 900, y: 990 } }, { seesCaster: false, sees: () => true }).angle, form);
+    assert.equal(castFor(cast(form), { seesCaster: false, sees: () => false }), null, form);
+    if (form !== 'crescent') assert.equal(castFor(cast(form), { seesCaster: true, sees: left }).to, null, form);
+  }
 });
 
 test('la fiche docs/SORTS.md nomme chaque brique et chaque modèle', () => {

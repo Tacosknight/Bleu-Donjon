@@ -21,7 +21,7 @@ function readSpells(list) {
 /** Pour un joueur : il sait qu'un son est posé, pas lequel. */
 const publicSpells = list => (list || []).map(({ soundId, ...spell }) => ({ ...spell, hasSound: Boolean(soundId) }));
 
-const LEAVES_CASTER = new Set(['projectile', 'volley', 'ray', 'cone']);
+const LEAVES_CASTER = new Set(['projectile', 'volley', 'ray', 'cone', 'crescent']);
 /** Dernier point vu en allant de `from` vers `to`. */
 function lastSeen(from, to, sees) {
   const steps = Math.min(60, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 25));
