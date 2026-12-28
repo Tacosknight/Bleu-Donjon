@@ -22,7 +22,7 @@ const readLasting = list => (Array.isArray(list) ? list : []).filter(item => ite
     x: Math.round(item.x), y: Math.round(item.y), angle: Number.isFinite(item.angle) ? item.angle : 0, seed: Number.isInteger(item.seed) && item.seed >= 0 ? item.seed : 0,
     tokenId: isId(item.tokenId) ? item.tokenId : null, by: isId(item.by?.npcId) ? { npcId: item.by.npcId } : Number.isInteger(item.by?.slot) ? { slot: item.by.slot } : {},
     imageUrl: typeof item.imageUrl === 'string' && assetIds(item.imageUrl).size === 1 ? item.imageUrl : null,
-    seenBy: (Array.isArray(item.seenBy) ? item.seenBy : []).filter(who => typeof who === 'string').slice(0, 64), ...(item.secret && { secret: true })
+    seenBy: (Array.isArray(item.seenBy) ? item.seenBy : []).filter(who => typeof who === 'string').slice(0, 64), ...(item.secret && { secret: true }), ...(item.turned === true && { turned: true })
   };
 }).filter((item, i, all) => all.findIndex(other => other.id === item.id) === i);
 
@@ -51,6 +51,14 @@ function reduceLasting(room, id, changes) {
   }
   return Object.assign(spell, next);
 }
+/** Le MJ déplace, et peut pivoter. Un pivot est son choix : il ne dit plus rien du lanceur, chacun peut donc le voir. */
+function moveLasting(room, id, { x, y, angle } = {}) {
+  const spell = findLasting(room, id);
+  if (follows(spell)) throw new Error('Ce sort suit son pion : déplacez le pion.');
+  if (!isPlace(x) || !isPlace(y)) throw new Error('Visez un point de la carte.');
+  if (angle !== undefined && !Number.isFinite(angle)) throw new Error('Orientation invalide.');
+  return Object.assign(spell, { x: Math.round(x), y: Math.round(y) }, angle !== undefined && { angle: Math.atan2(Math.sin(angle), Math.cos(angle)), turned: true });
+}
 /** Fin de manche. Rend les sorts terminés. */
 function tickLasting(scene) {
   const spells = scene.spells || [];
@@ -77,8 +85,8 @@ function lastingFor(spell, { mine, witness, tokens, sees, near }) {
   if (!seen && !mine) return null;
   const { id, seed, form, matter, ending, color, size, imageUrl, rounds, name, tokenId, x, y } = spell;
   return {
-    id, seed, form, matter, ending, color, size, imageUrl, angle: witness || mine ? spell.angle : strayAngle(seed), name: mine || (witness && !spell.secret) ? name : null,
+    id, seed, form, matter, ending, color, size, imageUrl, angle: witness || mine || spell.turned ? spell.angle : strayAngle(seed), name: mine || (witness && !spell.secret) ? name : null,
     ...(attached ? { tokenId } : { x, y }), ...(mine && { mine: true, rounds }), ...(!seen && { unseen: true })
   };
 }
-module.exports = { MAX_LASTING, readLasting, checkRoom, placeLasting, findLasting, endLasting, reduceLasting, tickLasting, clearLasting, dropOrphans, lastingFor };
+module.exports = { MAX_LASTING, readLasting, checkRoom, placeLasting, findLasting, endLasting, reduceLasting, moveLasting, tickLasting, clearLasting, dropOrphans, lastingFor };

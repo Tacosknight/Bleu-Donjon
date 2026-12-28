@@ -164,6 +164,7 @@ Si E1 échoue, regarde d'abord : pare-feu, Wi-Fi « invité », lien en `localho
 | G5n | À plusieurs : lancer un soin, un projectile de glace et une explosion ; demander à chacun lequel est le plus fort | Les trois intensités se reconnaissent, aucune ne gêne |
 | G5o | MJ : ouvrir un pion, « Métamorphose », choisir une créature 5E, transformer, puis lui retirer plus de PV que n'en a la forme | L'image, le nom et la taille changent sur chaque écran ; le surplus touche les vrais PV et le pion reprend sa forme |
 | G5p | MJ : « Permettre une forme » sur la fiche d'un héros. Joueur (TÉL) : la prendre, puis « Reprendre sa forme » | Le joueur ne voit que les formes permises ; tout redevient comme avant |
+| G5q | MJ : ouvrir un sort posé, « Déplacer », choisir une autre place ; pivoter un mur. Le refaire au téléphone (TÉL) | Le sort glisse sur chaque écran et garde ses manches ; le doigt vise sans gêne, « Poser ici » valide |
 | G6 | PC : « Contenu 5E », poser trois créatures | Trois pions, chacun avec ses PV |
 | G7 | PC : « Préparer une rencontre », poser cachée aux joueurs | Difficulté affichée ; pions visibles du MJ, absents du téléphone |
 | G8 | PC : verrouiller une porte avec une difficulté. TÉL : la crocheter | La serrure tourne au doigt, tremble, casse ou s'ouvre |

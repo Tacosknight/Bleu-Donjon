@@ -894,6 +894,7 @@ body:not(.is-joined) :is(.shown-image, .shown-again), body.is-screen .shown-imag
 .spell-bar.hidden, .spell-bar .hidden { display: none; }
 .spell-bar p { flex: 1 1 100%; margin: 0; font-weight: 600; }
 .spell-bar .field { flex: 1 1 10rem; }
+.spell-bar .label span { margin-left: 8px; }
 .spell-preview { position: sticky; z-index: 1; top: 0; width: 100%; height: 210px; background: var(--plan); }
 .spell-picks { min-width: 0; margin: 0; padding: 0; border: 0; }
 .spell-picks summary { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }

@@ -182,6 +182,17 @@ window.SpellFx = (() => {
   const thrownForm = form => form === 'projectile' || form === 'volley';
   /** Endroits touchés : chaque cible d'une chaîne, sinon le point d'impact. */
   const placesOf = effect => (effect.form === 'chain' && effect.to ? MORE.pathOf(effect).filter(Boolean) : [effect.at]);
+  const GLIDE = 600; // ms pour rejoindre sa nouvelle place, quand le MJ déplace un sort posé
+  /** Sort posé redessiné à sa nouvelle place, avec ses grains. `was` : son décalage de départ, qui s'efface en glissant. */
+  function carry(next, old, now) {
+    const { to, angle } = next.effect, last = old.effect, turn = Math.atan2(Math.sin(last.angle - angle), Math.cos(last.angle - angle)), cos = Math.cos(-turn), sin = Math.sin(-turn);
+    for (const grain of last.grains) { const dx = grain.x - last.to.x, dy = grain.y - last.to.y; grain.x = to.x + dx * cos - dy * sin; grain.y = to.y + dx * sin + dy * cos; }
+    Object.assign(next.effect, { grains: last.grains, picture: last.picture });
+    // Déplacé de nouveau en plein glissement : il repart de là où on le voit.
+    const left = glideLeft(old, now), was = old.was;
+    next.was = { x: last.to.x + (was ? was.x * left : 0) - to.x, y: last.to.y + (was ? was.y * left : 0) - to.y, turn: turn + (was ? was.turn * left : 0), at: now };
+  }
+  const glideLeft = ({ was }, now) => (was ? 1 - Feel.ease.out(clamp((now - was.at) / GLIDE)) : 0);
   const lasts = effect => effect.gather + effect.deploy + effect.hold + effect.end;
 
   function image(ctx, picture, x, y, radius, alpha) {
@@ -476,7 +487,15 @@ window.SpellFx = (() => {
         if (!place) { effect.grains = []; return true; } // pion hors de vue : il reviendra avec lui
         effect.to = effect.at = { x: place.x, y: place.y };
       }
-      const clock = still ? 0 : t;
+      const clock = still ? 0 : t, left = still ? 0 : glideLeft(item, now);
+      if (still || now - item.was?.at >= GLIDE) delete item.was;
+      ctx.save();
+      if (item.was) {
+        const { x, y } = effect.to;
+        ctx.translate(x + item.was.x * left, y + item.was.y * left);
+        ctx.rotate(item.was.turn * left);
+        ctx.translate(-x, -y);
+      }
       effect.calm = true;
       effect.clock = clock;
       // L'arme se tient près de sa cible, entre deux coups : frapper pendant des manches fatiguerait l'œil.
@@ -485,6 +504,7 @@ window.SpellFx = (() => {
         if (!item.gone && placed.reduce((sum, { effect: { grains, motifs } }) => sum + grains.length + motifs, 0) < SPARSE * density) spawn(effect, 'hold', 1, seconds, density * 0.35);
         drawGrains(ctx, effect, seconds);
       }
+      ctx.restore();
       ctx.globalAlpha = 1;
       return true;
     }
@@ -577,7 +597,7 @@ window.SpellFx = (() => {
       }
       paint(now, Math.min(since, calm ? 100 : 60) / 1000);
       const moving = window.motionAllowed();
-      if (!effects.length && !blows.length) {
+      if (!effects.length && !blows.length && !(moving && placed.some(item => item.was))) {
         // Rien que des sorts posés : cadence réduite. Immobiles, ils attendent que la carte bouge.
         if (placed.length && moving) timer = setTimeout(() => { if (!loop) loop = requestAnimationFrame(tick); }, canvas.clientWidth ? PACE : 500);
         else before = 0;
@@ -602,13 +622,14 @@ window.SpellFx = (() => {
         for (const id of ended) if (!spells.some(spell => spell.id === id)) ended.delete(id);
         for (const spell of spells) {
           if (ended.has(spell.id)) continue;
-          const item = known.get(spell.id), sign = JSON.stringify([spell.size, spell.x, spell.y, spell.angle, spell.imageUrl]);
+          const item = known.get(spell.id), look = JSON.stringify([spell.size, spell.imageUrl]), sign = JSON.stringify([look, spell.x, spell.y, spell.angle]);
           known.delete(spell.id);
           if (item && item.sign === sign && !item.gone) continue;
           const effect = prepare({ ...spell, from: null, to: { x: spell.x || 0, y: spell.y || 0 }, duration: 1 }), cast = effects.find(one => one.id === spell.id);
           if (spell.imageUrl) { const picture = new Image(); picture.onload = () => { effect.picture = picture; wake(); }; picture.src = spell.imageUrl; }
           // Encore en train d'être lancé : il prend la suite.
-          const next = { effect, sign, spell, born: item?.born ?? (cast ? cast.start + (cast.gather + cast.deploy) * 1000 : now) };
+          const next = { effect, look, sign, spell, born: item?.born ?? (cast ? cast.start + (cast.gather + cast.deploy) * 1000 : now) };
+          if (item && item.look === look && !item.gone && SpellParts.needsAim(spell.form) && now > item.born && window.motionAllowed()) carry(next, item, now);
           if (item) placed[placed.indexOf(item)] = next; else placed.push(next);
         }
         for (const item of known.values()) item.gone ||= now;
@@ -648,7 +669,7 @@ window.SpellFx = (() => {
         // Entre deux images à cadence réduite, la carte a bougé : les sorts posés la suivent sans retard.
         else if (!effects.length && placed.length && !loop) tick(performance.now());
       },
-      status: () => ({ casts: effects.map(({ id, form, matter, ending, from, to, more, name }) => ({ id, form, matter, ending, from, to, ...(more && { more }), name })), placed: placed.filter(item => !item.gone).map(({ effect: { id, form, size, to } }) => ({ id, form, size, to })), blows: blows.map(({ kind, heavy = false, angle = null, x, y }) => ({ kind, heavy, angle, x, y })), grains: blows.reduce((sum, item) => sum + item.motifs, 0) + [...effects, ...placed.map(item => item.effect)].reduce((sum, item) => sum + item.grains.length + item.motifs, 0), moving: Boolean(loop) && window.motionAllowed(), density })
+      status: () => ({ casts: effects.map(({ id, form, matter, ending, from, to, more, name }) => ({ id, form, matter, ending, from, to, ...(more && { more }), name })), placed: placed.filter(item => !item.gone).map(({ was, effect: { id, form, size, to, angle } }) => ({ id, form, size, to, angle, ...(was && { gliding: true }) })), blows: blows.map(({ kind, heavy = false, angle = null, x, y }) => ({ kind, heavy, angle, x, y })), grains: blows.reduce((sum, item) => sum + item.motifs, 0) + [...effects, ...placed.map(item => item.effect)].reduce((sum, item) => sum + item.grains.length + item.motifs, 0), moving: Boolean(loop) && window.motionAllowed(), density })
     };
   }
   return { stage, lasts: spell => lasts(prepare(spell)), rhythm: spell => { const { gather, contact = gather, hold } = prepare(spell); return { gather, contact, last: contact + hold }; }, beforeEnd: spell => { const { gather, deploy, hold } = prepare(spell); return gather + deploy + hold; } };

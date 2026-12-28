@@ -17,7 +17,7 @@ const TRACKED = {
   traps: { 'map:add_trap': 'piège posé', 'map:remove_trap': 'piège retiré', 'map:clear_traps': 'pièges retirés', 'map:update_trap': 'réglage du piège' },
   props: { 'prop:add': 'objet posé', 'prop:remove': 'objet retiré' },
   images: { 'image:add': 'image posée', 'image:update': 'modification de l’image', 'image:remove': 'image retirée' },
-  spells: { 'spell:cast': 'sort posé', 'spell:end': 'sort retiré', 'spell:reduce': 'sort diminué' },
+  spells: { 'spell:cast': 'sort posé', 'spell:end': 'sort retiré', 'spell:reduce': 'sort diminué', 'spell:move': 'sort déplacé' },
   notes: { 'note:add': 'note ajoutée', 'note:update': 'note modifiée', 'note:remove': 'note retirée' },
   teleporters: { 'scene:add_teleporter': 'passage posé', 'scene:remove_teleporter': 'passage retiré' },
   characters: { 'char:update_vitals': 'PV ou énergie', 'char:update_full': 'fiche du héros', 'sheet:set': 'fiche', 'sheet:assign': 'modèle de fiche', 'spell:save': 'sort', 'spell:delete': 'sort supprimé', 'srd:give': 'don au héros', 'form:allow': 'forme permise', 'form:forbid': 'forme retirée' },
