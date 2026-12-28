@@ -38,6 +38,7 @@
     onStrong: ({ at }) => { const px = at.x * mapCamera.zoom + mapCamera.x, py = at.y * mapCamera.zoom + mapCamera.y; if (px > 0 && py > 0 && px < canvas.clientWidth && py < canvas.clientHeight) { GameFeel.shake(performance.now()); requestMapRender(); } }
   });
   window.showBlow = blow => scene.strike(blow);
+  window.showAct = act => scene.act(act);
   window.spellReached = (x, y) => scene.reached(x, y);
   const drawn = window.onMapDrawn;
   window.onMapDrawn = () => { drawn(); scene.redraw(); };

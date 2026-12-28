@@ -6,6 +6,7 @@ const { hasVitals } = require('../rules/forms');
 const {eyesOf,heroAt,heroesOf,isConcealed} = require('../rules/party');
 const {memberIdOf} = require('../rules/members');
 const {lastingFor} = require('../rules/lastingSpells');
+const {bossFor,tokenOf} = require('../rules/bosses');
 const {openlyConcentrating} = require('../rules/concentration');
 const pick=(o,keys)=>Object.fromEntries(keys.filter(k=>o && Object.hasOwn(o,k)).map(k=>[k,o[k]]));
 const tokenKeys=['id','type','slot','name','x','y','size','color','image','imageUrl','hp','maxHp','conditions','hasTorch','torchRadius','visionRadius','locked','icon'];
@@ -75,6 +76,7 @@ function projectMap(room,viewer) {
   const near=(map.images||[]).length ? eyesOf(room,viewer).map(t=>({x:t.x,y:t.y})) : [];
   out.images=(map.images||[]).filter(i=>!i.hidden && pointsOn(i,near).some(p=>visible(room,viewer,p))).map(i=>pick(i,['id','imageUrl','x','y','w','h','rotation']));
   out.spells=(map.spells||[]).map(s=>spellSeen(room,viewer,s,out.tokens)).filter(Boolean);
+  out.bosses=(map.bosses||[]).map(b=>bossFor(b,tokenOf(map,b),{tokens:out.tokens,sees:p=>visible(room,viewer,p)})).filter(Boolean);
   out.props=(map.props||[]).filter(p=>!p.hidden && visible(room,viewer,p)).map(p=>{
     const prop=pick(p,['id','x','y','name','type','imageUrl','description','icon','size','stateLabel','interactionRadius','isDocRevealed']);
     if(p.isDocRevealed) prop.revealedDoc=p.revealedDoc;

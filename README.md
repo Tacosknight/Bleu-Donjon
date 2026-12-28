@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/Tacosknight/Bleu-Donjon/actions/workflows/ci.yml"><img src="https://github.com/Tacosknight/Bleu-Donjon/actions/workflows/ci.yml/badge.svg?branch=main" alt="État des tests"></a>
-  <img src="https://img.shields.io/badge/version-2.20.0-1f5f8b" alt="Version 2.20.0">
+  <img src="https://img.shields.io/badge/version-2.21.0-1f5f8b" alt="Version 2.21.0">
   <img src="https://img.shields.io/badge/Node.js-20.9%2B-1f5f8b" alt="Node.js 20.9 ou plus récent">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-ISC-1f5f8b" alt="Licence ISC"></a>
 </p>
@@ -86,7 +86,7 @@ Des dés gravés qui roulent, rebondissent et s'entrechoquent. Chacun choisit pa
 | Pour | Vos outils |
 | :--- | :--- |
 | **Explorer** | Murs, portes, fenêtres, lumières, torches, brouillard, pièges, téléporteurs, import de cartes Universal VTT |
-| **Combattre** | Initiative commune, états, portée de déplacement, zones de danger, pions qui réagissent aux coups |
+| **Combattre** | Initiative commune, états, portée de déplacement, zones de danger, pions qui réagissent aux coups, [combats de boss](docs/BOSS.md) aux attaques annoncées |
 | **Incarner** | Fiches classiques ou à composer sans code, jets reliés à la fiche, sorts en briques |
 | **Mettre en scène** | Musiques, bruitages, météo animée, transitions, machine à sous pour les tirages, écran de table pour la télévision |
 | **Enquêter** | Journal partagé, mur d'indices, images montrées, coffres et serrures à crocheter |

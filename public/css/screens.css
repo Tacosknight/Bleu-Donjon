@@ -922,6 +922,55 @@ body:not(.is-joined) :is(.shown-image, .shown-again), body.is-screen .shown-imag
 .spell-list .actions { gap: 4px 12px; }
 .my-open { display: flex; gap: 6px; }
 
+/* Combat de boss ---------------------------------------------------------- */
+.boss-bar { position: absolute; z-index: 24; top: 12px; left: 50%; width: 27rem; max-width: calc(100% - 24px); padding: 7px 12px 9px; border: var(--line-strong); background: var(--paper); pointer-events: none; transform: translateX(-50%); }
+.boss-bar.hidden, .boss-bar .hidden, .boss-panel.hidden, .boss-aim.hidden, .boss-aim .hidden { display: none; }
+.boss-bar p { margin: 0; }
+.boss-bar-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.boss-bar-head strong { overflow: hidden; font: 400 var(--title-s) / 1.2 var(--font-title); text-overflow: ellipsis; white-space: nowrap; }
+.boss-bar-head span { font-size: var(--text-s); white-space: nowrap; }
+.boss-segments { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 5px; }
+.boss-segments .gauge { height: 12px; }
+/* La phase 2 occupe la moitié gauche : la barre se vide de droite à gauche. */
+.boss-segments .gauge:first-child { order: 2; }
+.boss-bar > p:last-child { margin-top: 7px; font-weight: 700; }
+body.is-screen .boss-bar { width: 40rem; }
+body.is-screen .boss-bar > p:last-child { font-size: var(--title-s); }
+.has-boss :is(.map-notice, .concentration-bar) { top: 112px; }
+.boss-panel { flex: 0 1 auto; min-height: 44px; max-height: 52%; border-bottom: var(--line-strong); background: var(--paper); overflow: auto; }
+.lead .boss-panel { max-height: none; }
+.boss-panel summary { position: sticky; z-index: 1; top: 0; display: flex; align-items: baseline; gap: 10px; min-height: 44px; padding: 10px 14px; background: var(--gm); cursor: pointer; }
+.boss-panel summary strong { flex: 1; overflow: hidden; font: 400 var(--title-s) / 1.2 var(--font-title); text-overflow: ellipsis; white-space: nowrap; }
+.boss-panel summary span { font-size: var(--text-s); font-weight: 600; white-space: nowrap; }
+.boss-body { display: grid; gap: 12px; padding: 12px 14px; }
+.boss-body p { margin: 0; }
+.boss-pending { display: grid; gap: 6px; padding: 10px 12px; border: 2px solid var(--blood); }
+.boss-warning { font-weight: 700; }
+.boss-attacks { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.boss-attacks small { display: block; font-size: var(--text-s); font-weight: 400; }
+.boss-attack { display: block; width: 100%; min-height: 44px; padding: 7px 10px; border: 1px solid #6f95a9; border-radius: var(--radius); background: var(--paper); color: var(--ink); text-align: left; cursor: pointer; }
+.boss-attack:hover:not([aria-disabled]) { background: var(--pale); }
+.boss-attack.is-ready { border: 2px solid var(--ink); background: var(--gm); }
+.boss-attack[aria-disabled] { border-style: dashed; color: var(--ink-soft); cursor: default; }
+.boss-hurt { display: grid; grid-template-columns: 6.5rem 1fr; align-items: end; gap: 8px; }
+.boss-hurt .btn { grid-column: 1 / -1; }
+.boss-numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 12px; margin-top: 12px; }
+.boss-body .form-status:empty { display: none; }
+.boss-row { min-width: 0; margin: 0; padding: 0; border: 0; }
+.boss-row legend { padding: 0 0 4px; font-weight: 700; }
+.boss-row legend small { margin-left: 8px; font-weight: 400; }
+.boss-row .segments label { position: relative; flex: 1; display: grid; place-items: center; min-height: 40px; padding: 4px 8px; font-weight: 600; cursor: pointer; }
+.boss-row .segments label + label { border-left: var(--line-strong); }
+.boss-row .segments input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.boss-row .segments label:has(:checked) { background: var(--plan); color: var(--paper); }
+.boss-row .segments label:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: -3px; }
+.boss-aim { position: absolute; z-index: 25; bottom: 12px; left: 50%; display: flex; flex-wrap: wrap; align-items: end; gap: 8px 10px; width: max-content; max-width: min(40rem, calc(100% - 24px)); padding: 10px 14px; border: var(--line-strong); background: var(--paper); transform: translateX(-50%); }
+.boss-aim p { flex: 1 1 100%; margin: 0; font-weight: 600; }
+.boss-aim .hint { font-weight: 400; }
+.boss-aim .field { flex: 1 1 10rem; }
+.boss-page { margin: 16px 0; }
+.boss-title { font: 400 var(--title-s) / 1.2 var(--font-title); }
+
 /* Bac à sable ------------------------------------------------------------- */
 .dialog.sandbox { width: 100vw; max-width: none; height: 100dvh; max-height: none; padding: 14px 18px; border: 0; }
 .sandbox[open] { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto; align-items: center; gap: 10px 16px; }

@@ -13,6 +13,7 @@ const registerSheetHandlers = require('./sheet.handler');
 const registerSrdHandlers = require('./srd.handler');
 const registerSpellHandlers = require('./spell.handler');
 const registerLockHandlers = require('./lock.handler');
+const registerBossHandlers = require('./boss.handler');
 const registerFormHandlers = require('./form.handler');
 const registerRandomTableHandlers = require('./randomTable.handler');
 const registerTools = require('./tools.handler');
@@ -69,7 +70,7 @@ function initSocketServer(httpServer, services, { isAllowedOrigin = origin => !o
       }
     });
     const guarded = outbound.socketFor(socket);
-    for (const register of [registerRoomHandlers, registerCharHandlers, registerChatHandlers, registerInvHandlers, registerMapHandlers, registerTurnHandlers, registerTableHandlers, registerJournalHandlers, registerSoundHandlers, registerSheetHandlers, registerSrdHandlers, registerSpellHandlers, registerLockHandlers, registerFormHandlers, registerRandomTableHandlers, registerTools]) register(outbound, guarded, services);
+    for (const register of [registerRoomHandlers, registerCharHandlers, registerChatHandlers, registerInvHandlers, registerMapHandlers, registerTurnHandlers, registerTableHandlers, registerJournalHandlers, registerSoundHandlers, registerSheetHandlers, registerSrdHandlers, registerSpellHandlers, registerLockHandlers, registerFormHandlers, registerBossHandlers, registerRandomTableHandlers, registerTools]) register(outbound, guarded, services);
     guarded.on('campaign:sync', () => {});
     // Écran fermé : l'ordinateur qui l'affichait reprend le son.
     socket.on('disconnect', () => { if (socket.data.asScreen) services.live.refresh(socket.data.roomId); });
@@ -92,6 +93,7 @@ function initSocketServer(httpServer, services, { isAllowedOrigin = origin => !o
       outbound.to(roomId).emit('room:restored', { roomId, ...result });
       sync.push(services.roomManager.rooms.get(roomId));
     },
+    bossEvent(roomId, note) { outbound.to(roomId).emit('boss:event', note); },
     spellEnded(roomId, spell) { outbound.to(roomId).emit('spell:ended', { spell }); },
     /** Scène importée par HTTP : même suite que pour une scène créée à la table. */
     sceneAdded(roomId, scene) {

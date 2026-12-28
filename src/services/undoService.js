@@ -18,6 +18,7 @@ const TRACKED = {
   props: { 'prop:add': 'objet posé', 'prop:remove': 'objet retiré' },
   images: { 'image:add': 'image posée', 'image:update': 'modification de l’image', 'image:remove': 'image retirée' },
   spells: { 'spell:cast': 'sort posé', 'spell:end': 'sort retiré', 'spell:reduce': 'sort diminué', 'spell:move': 'sort déplacé', 'spell:hold': 'concentration maintenue' },
+  bosses: { 'boss:place': 'boss posé', 'boss:end': 'combat de boss terminé', 'boss:announce': 'attaque annoncée', 'boss:cancel': 'attaque annulée', 'boss:strike': 'attaque du boss', 'boss:resolve': 'dégâts du boss', 'boss:hurt': 'dégâts au boss', 'boss:refuge': 'refuge', 'boss:arena': 'arène' },
   notes: { 'note:add': 'note ajoutée', 'note:update': 'note modifiée', 'note:remove': 'note retirée' },
   teleporters: { 'scene:add_teleporter': 'passage posé', 'scene:remove_teleporter': 'passage retiré' },
   characters: { 'char:update_vitals': 'PV ou énergie', 'char:update_full': 'fiche du héros', 'sheet:set': 'fiche', 'sheet:assign': 'modèle de fiche', 'spell:save': 'sort', 'spell:delete': 'sort supprimé', 'srd:give': 'don au héros', 'form:allow': 'forme permise', 'form:forbid': 'forme retirée' },
@@ -26,7 +27,7 @@ const TRACKED = {
 const COMMANDS = new Map(Object.entries(TRACKED).flatMap(([list, events]) => Object.entries(events).map(([event, label]) => [event, { list, label }])));
 // Les PV d'un groupe touchent des pions et des fiches de héros ; une créature posée entre aussi dans le recueil ;
 // un pion retiré emporte les sorts qui le suivent.
-const ALSO = { 'map:remove_token': ['spells'], 'group:remove': ['spells'], 'group:adjust_hp': ['characters'], 'form:take': ['characters'], 'form:leave': ['characters'], 'form:hp': ['characters'], 'srd:place': ['npcs'], 'encounter:place': ['npcs'] };
+const ALSO = { 'boss:place': ['tokens', 'npcs'], 'boss:resolve': ['characters', 'tokens'], 'boss:hurt': ['tokens'], 'map:remove_token': ['spells'], 'group:remove': ['spells'], 'group:adjust_hp': ['characters'], 'form:take': ['characters'], 'form:leave': ['characters'], 'form:hp': ['characters'], 'srd:place': ['npcs'], 'encounter:place': ['npcs'] };
 const listOf = (room, sceneId, list) => list === 'characters' ? room.characters : list === 'npcs' ? room.sheets?.npcs : room.scenes.find(s => s.id === sceneId)?.[list];
 
 const onlyChecks = ({ fields }) => Boolean(fields?.every(([key]) => key === 'checks'));
@@ -55,6 +56,8 @@ class UndoService {
     const { label } = command, lists = [command.list === 'characters' && data.target?.npcId !== undefined ? 'npcs' : command.list, ...ALSO[event] || []];
     // Une blessure peut rompre une concentration, ou demander un jet.
     if (!lists.includes('spells') && room.map.spells?.some(spell => spell.concentration)) lists.push('spells');
+    // Des dégâts peuvent changer la phase d'un boss ; un pion retiré ou déplacé, annuler son attaque.
+    if (!lists.includes('bosses') && room.map.bosses?.length) lists.push('bosses');
     return { label, sceneId: room.activeSceneId, epoch: room.epoch, before: lists.map(list => ({ list, items: structuredClone(listOf(room, room.activeSceneId, list) || []) })),
       order: event === 'map:remove_token' || event === 'group:remove' ? structuredClone(room.map.turnSystem?.turnOrder || []) : null };
   }

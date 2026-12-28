@@ -359,6 +359,27 @@
     audio.effects.gain.value = level(device().volume);
     synth({ ...closing, volume: closing.volume * gameLevel() * crowd() });
   };
+  // Boss : quelques bruits par attaque, jamais pour un boss que l'on ne voit pas.
+  const ROARS = {
+    dragon_claw: [{ noise: [3200, 700], start: 0.16, length: 0.22, volume: 0.8, rise: 0.02 }, { tone: [190, 70], type: 'triangle', start: 0.2, length: 0.2, volume: 0.4 }],
+    dragon_breath: [{ noise: [240, 700], length: 1.3, volume: 1, q: 0.6, rise: 0.25 }, { tone: [84, 52], type: 'sawtooth', length: 1.2, volume: 0.18, rise: 0.2 }],
+    dragon_tail: [{ noise: [380, 1500], length: 0.3, volume: 0.7, rise: 0.14 }, { tone: [110, 48], type: 'triangle', start: 0.3, length: 0.3, volume: 0.7, rise: 0.004 }],
+    dragon_dive: [{ noise: [260, 1900], length: 0.8, volume: 0.9, q: 0.8, rise: 0.4 }, { noise: [900, 220], start: 0.6, length: 0.5, volume: 0.5 }],
+    dragon_inferno: [{ tone: [46, 92], type: 'sawtooth', length: 0.5, volume: 0.2, rise: 0.4 }, { noise: [160, 900], start: 0.3, length: 1.7, volume: 1.1, q: 0.5, rise: 0.3 }, { tone: [70, 38], type: 'triangle', start: 0.35, length: 1.3, volume: 0.7 }],
+    golem_fist: [{ tone: [120, 40], type: 'triangle', start: 0.2, length: 0.35, volume: 0.9, rise: 0.003 }, { noise: [700, 180], start: 0.2, length: 0.25, volume: 0.8, rise: 0.004 }],
+    golem_slam: [{ tone: [90, 34], type: 'triangle', start: 0.15, length: 0.6, volume: 1, rise: 0.004 }, { noise: [420, 120], start: 0.15, length: 1, volume: 0.9, q: 0.6, rise: 0.01 }],
+    golem_rebuttal: [{ tone: [523, 784], length: 0.25, volume: 0.4 }, { tone: [784, 392], start: 0.22, length: 0.5, volume: 0.35 }],
+    golem_cross: [{ noise: [1300, 240], length: 0.6, volume: 0.8, q: 1.4, rise: 0.01 }, { tone: [80, 36], type: 'triangle', length: 0.8, volume: 0.9, rise: 0.004 }],
+    golem_ring: [{ tone: [38, 74], type: 'triangle', length: 1.3, volume: 1, rise: 0.3 }, { noise: [130, 380], length: 1.4, volume: 0.9, q: 0.6, rise: 0.35 }],
+    brasecime: [{ tone: [62, 130], type: 'sawtooth', length: 0.9, volume: 0.22, rise: 0.25 }, { noise: [220, 1100], length: 1.1, volume: 0.9, rise: 0.3 }],
+    basalte: [{ tone: [98, 196], type: 'triangle', length: 1.1, volume: 0.6, rise: 0.2 }, { noise: [300, 110], length: 0.9, volume: 0.8, rise: 0.02 }]
+  };
+  window.soundBoss = kind => {
+    if (!ROARS[kind] || !canSynth()) return;
+    const loud = gameLevel() * crowd();
+    audio.effects.gain.value = level(device().volume);
+    for (const voice of ROARS[kind]) synth({ ...voice, volume: voice.volume * loud });
+  };
   let lastStrikes = {};
   /** Coup, soin ou porte, quand la partie le confirme. Plusieurs pions touchés ensemble ne font qu'un son. */
   window.soundStrike = (kind, strong = false) => {

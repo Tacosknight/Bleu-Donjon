@@ -1,5 +1,7 @@
 'use strict';
 const { projectMap, visible, spellSeen } = require('./projections');
+const { tokenOf } = require('../rules/bosses');
+const { centerOf } = require('../../public/js/shared/bosses');
 const { castFor } = require('../rules/spells');
 const { heroesOf } = require('../rules/party');
 const { heroSheetFor, discreetSheet } = require('../state/sheets');
@@ -7,7 +9,7 @@ const { isDiscreet, isPrivate, isPrivateEntry, maskSecrets } = require('./discre
 const pick = (o, keys) => Object.fromEntries(keys.filter(k => o && Object.hasOwn(o, k)).map(k => [k, structuredClone(o[k])]));
 const CHARACTER = ['id','slot','name','title','created','raceId','race','raceIcon','classId','class','classIcon','hp','maxHp','energy','maxEnergy','attributes','stats','color','inventory','portraitUrl','imageUrl','movementSpeed','speed','perception'];
 const CLUE = ['id','type','title','content','author','authorRole','color','x','y','image','status','isSealed','sealedBy','unsealedBy','unsealedAt','deductions','createdAt','updatedAt'];
-const SCREEN_EVENTS = new Set(['campaign:authoritative', 'map:token_dragged', 'map:ping', 'map:measured', 'scene:switched', 'room:restored', 'campaign:settings_updated', 'screen:framed', 'sound:effect', 'sound:hush', 'table:moment', 'dice:result', 'spell:ended', 'spell:cast', 'table:spin']);
+const SCREEN_EVENTS = new Set(['boss:event', 'campaign:authoritative', 'map:token_dragged', 'map:ping', 'map:measured', 'scene:switched', 'room:restored', 'campaign:settings_updated', 'screen:framed', 'sound:effect', 'sound:hush', 'table:moment', 'dice:result', 'spell:ended', 'spell:cast', 'table:spin']);
 function safeClue(c) {
   if (!c || c.hidden) return null;
   const out = pick(c, CLUE);
@@ -46,6 +48,15 @@ function project(value, socket, roomManager, event = '') {
   if (event === 'spell:ended') {
     const seen = viewer.role === 'mj' || spellSeen(room, viewer, value.spell);
     return seen && !seen.unseen ? { id: value.spell.id } : null;
+  }
+  // Boss : chacun n'apprend que ce qui se passe là où il voit. L'origine et le sens d'une attaque ne vont qu'à qui voit le boss.
+  if (event === 'boss:event') {
+    const { boss, excess, ...note } = value, gm = viewer.role === 'mj', { tokens } = gm ? room.map : projectMap(room, viewer), token = tokens.find(item => item.id === boss.tokenId), sees = gm || Boolean(token && !tokenOf(room.map, boss)?.form?.secret);
+    const here = cells => (gm ? cells : cells.filter(cell => visible(room, viewer, centerOf(cell))));
+    const seen = { type: note.type, id: boss.id, ...(note.cells && { cells: here(note.cells), safe: here(note.safe) }), ...(note.why && { why: sees ? note.why : 'lost' }), ...(sees && { key: boss.key, tokenId: boss.tokenId, attack: note.attack, from: note.from, aim: note.aim, angle: note.angle }) };
+    if (note.type === 'phase' && gm && !isDiscreet(socket, room)) seen.excess = excess;
+    if (sees) return seen;
+    return (note.type === 'strike' ? seen.cells.length : note.type === 'cancelled' && here(note.pendingCells || []).length) ? seen : null;
   }
   if (viewer.role === 'mj') {
     const all = stripPrivate(value, true);

@@ -1,5 +1,6 @@
 'use strict';
 const Concentration = require('../rules/concentration');
+const BossRules = require('../rules/bosses');
 const { captureBefore } = require('./commandJournal');
 const { heroesOf } = require('../rules/party');
 const { settingsOf } = require('../rules/settings');
@@ -87,9 +88,16 @@ function installGuard(socket, services, project = value => value, afterCommand =
         const room = services.roomManager.rooms.get(socket.data.roomId);
         const before = captureBefore(event, data, room);
         const undoable = services.undo?.capture(event, data, room, socket.data.identityId);
+        const fighting = BossRules.before(room);
         const concentrating = Concentration.before(room);
         if (args.length === 0) await handler(reply);
         else await handler(data, reply);
+        // Limite de phase, tour du boss, annonce devenue impossible : au même endroit, pour tous les dégâts.
+        const notes = room ? BossRules.after(room, fighting, event) : null;
+        if (notes) {
+          for (const note of notes) services.live?.bossEvent(room.id, note);
+          services.roomManager._touch(room);
+        }
         // Une blessure peut rompre un sort : fait ici, une seule fois, pour toutes les façons de perdre des PV.
         const { ended, changed } = room ? Concentration.after(room, concentrating, event) : { ended: [] };
         if (changed) {
