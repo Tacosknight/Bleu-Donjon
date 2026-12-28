@@ -1,0 +1,225 @@
+# Plan de test : ordinateur et téléphone
+
+Ce fichier s'adresse à une IA qui travaille sur l'ordinateur de la personne, dans ce dossier.
+La personne lui dit seulement : « Suis `docs/PLAN-DE-TEST.md` ».
+
+## 1. Règles pour l'IA
+
+1. **Parle français, en messages courts.** Une seule action demandée à la fois, avec le résultat attendu. Commence par « Test C3, 11 sur 78 » pour situer.
+2. **Fais toi-même tout ce que tu peux.** Demande à la personne seulement ce qui exige ses yeux, ses oreilles, ses doigts ou son téléphone.
+3. **Ne corrige rien.** Ne modifie pas le code, ne crée ni commit, ni PR, ni ticket. Tu constates et tu notes.
+4. **N'invente aucun résultat.** Un test non fait est « non testé ». Un doute est « à revoir ». N'écris « OK » que si toi ou la personne l'avez vu.
+5. **Demande l'accord avant** d'ouvrir la table sur Internet (bloc I), de toucher au pare-feu ou d'installer quelque chose hors de ce dossier.
+6. **N'arrête que les programmes que tu as lancés.** Ne supprime rien hors de ce dossier.
+7. **Écris chaque résultat aussitôt** dans `rapport-de-test.md`, à la racine. Git ignore ce fichier. S'il existe déjà, lis-le et reprends au premier test sans résultat.
+8. **Ne copie jamais** un code d'identité, un QR code ou un lien d'invitation dans le rapport.
+
+La personne peut dire « pause » à la fin de n'importe quel test, « je passe » pour en sauter un, ou « ça bloque » pour que tu cherches la cause.
+
+### Modèle du rapport
+
+```markdown
+# Rapport de test
+Version (package.json) et commit : …
+Date : … | Ordinateur : système, navigateur | Téléphone : modèle, système, navigateur
+
+| Test | Résultat | Ce qui a été vu |
+| :--- | :--- | :--- |
+| A1 | OK / Échec / À revoir / Non testé | … |
+
+## Problèmes
+### P1. Titre court (test C3)
+Gravité : bloquant / gênant / mineur
+Appareil : …
+Étapes : 1. … 2. …
+Attendu : …
+Obtenu : …
+Message exact, capture ou lignes du journal : …
+```
+
+### Quand un test échoue
+
+1. Refais-le une fois, à l'identique, et note si l'échec se reproduit.
+2. Relève le message affiché, la console du navigateur (`F12`) et la fenêtre du serveur.
+3. Écris le problème dans le rapport, puis passe au test suivant. Si l'échec empêche tout le bloc, note les autres tests « Non testé ».
+
+## 2. Préparation
+
+- **P1.** Note la version de `package.json`, le commit (`git rev-parse --short HEAD`), le système et les navigateurs.
+- **P2.** Vérifie qu'aucun autre Bleu Donjon ne tourne : `http://localhost:3000/api/health` ne doit pas répondre. Sinon, demande à la personne de le fermer : le lanceur ouvrirait l'ancienne copie au lieu de celle-ci.
+- **P3.** Crée le dossier `fichiers-de-test/` (ignoré par Git) avec : une image PNG d'environ 800 × 600, un bruitage WAV d'une seconde et une musique WAV d'au moins 20 secondes. Fabrique-les avec un petit script.
+- **P4.** Demande ce dont la personne dispose : un téléphone (Android ou iPhone), un second appareil ou une autre personne, un casque ou des haut-parleurs. Adapte le plan et dis quels tests seront sautés.
+
+**Les rôles.** Le MJ joue dans le navigateur habituel de l'ordinateur. Le joueur utilise le téléphone. Un second joueur peut ouvrir une fenêtre de navigation privée sur l'ordinateur.
+
+## 3. Les tests
+
+« IA » : tu le fais seule. « PC » : la personne regarde l'ordinateur, ou toi si tu pilotes un navigateur. « TÉL » : la personne utilise son vrai téléphone.
+
+### A. Tests automatiques (IA)
+
+Il faut Node.js 20.9 ou plus récent. S'il manque, fais d'abord B1, puis sers-toi du Node.js installé dans `.runtime/`.
+
+| Test | À faire | Attendu |
+| :--- | :--- | :--- |
+| A1 | `npm ci` | Se termine sans erreur |
+| A2 | `npm test` | 0 échec |
+| A3 | `npx playwright install chromium`, puis `npm run test:e2e` | 0 échec |
+
+A3 est long : lance-le en arrière-plan et continue avec B. Le projet ne lance A2 et A3 automatiquement que sous Linux. Sous Windows ou macOS, un échec peut venir du test lui-même : note-le « À revoir » avec son message, sans conclure trop vite.
+
+### B. Démarrage et accueil
+
+| Test | Qui | À faire | Attendu |
+| :--- | :--- | :--- | :--- |
+| B1 | PC | Double-cliquer sur `start.bat` (Windows) ou `start.command` (macOS) ; `bash start.sh` sous Linux | Le navigateur s'ouvre sur l'accueil |
+| B2 | PC | Relancer le même fichier sans fermer le premier | Le navigateur s'ouvre, sans second serveur |
+| B3 | PC | Lien « English », puis « Français » | Tout l'accueil change de langue |
+| B4 | PC | « Tester ma connexion » | Un résultat clair s'affiche |
+| B5 | PC | « Aa » : texte plus grand, contraste, puis retour | La page reste lisible, rien ne se chevauche |
+
+### C. Parties d'exemple, côté MJ (PC)
+
+| Test | À faire | Attendu |
+| :--- | :--- | :--- |
+| C1 | « Essayer une partie d'exemple », suivre les six étapes du guide | Chaque étape se coche quand le geste est fait |
+| C2 | Déplacer un pion, puis `Ctrl + Z` | Il revient à sa place |
+| C3 | Ouvrir et fermer une porte | La porte change, et bloque le passage une fois fermée |
+| C4 | « Lancer l'initiative », passer trois tours, terminer le combat | L'ordre est suivi, le combattant actif est visible |
+| C5 | Clic droit sur une créature, changer ses PV | La barre et l'ordre d'initiative suivent |
+| C6 | Basculer jour et nuit (`N`) | La lumière change, les torches éclairent |
+| C7 | Accueil, « Autres parties d'exemple », « La Cloche du gué » : suivre le guide | Quatre étapes ; le tableau d'enquête a quatre cartes reliées |
+| C8 | « Le Phare des brumes » : suivre le guide | Quatre étapes ; l'île sous la brume, les zones d'embuscade visibles du MJ |
+
+### D. Créer sa propre partie (PC)
+
+| Test | À faire | Attendu |
+| :--- | :--- | :--- |
+| D1 | Créer une campagne, « Créer cette table et en être le MJ » | La table s'ouvre, vide |
+| D2 | Gestionnaire de scènes (`S`) : créer une scène avec l'image de test | L'image devient la carte |
+| D3 | Poser un mur (`W`), une porte (`D`), une lumière (`L`), un piège (`Shift + 1`) | Chacun apparaît ; `Ctrl + Z` les retire un par un |
+| D4 | Poser une zone de feu (`5`) et un déclencheur (`9`) avec un message | Les zones apparaissent chez le MJ |
+| D5 | Glisser l'image de test sur la carte, la tourner, la redimensionner, la cacher | Tout se fait sur place |
+| D6 | Journal : créer une page partagée et une page pour le MJ seul | Les deux pages sont là |
+| D7 | Campagne, « Bibliothèque » : garder une créature et la reposer | Elle revient avec ses valeurs |
+| D8 | Campagne, « Tables aléatoires » : écrire trois lignes, tirer, « Montrer à la table » | La machine à sous tourne et s'arrête sur le résultat |
+
+### E. Rejoindre avec un vrai téléphone, même Wi-Fi (TÉL)
+
+Utilise la campagne du bloc D. Procédure détaillée : [Créer et rejoindre une partie](JOUER-ENSEMBLE.md).
+
+| Test | À faire | Attendu |
+| :--- | :--- | :--- |
+| E1 | PC : Campagne, « Inviter », copier le lien. L'ouvrir sur le téléphone | L'accueil s'ouvre avec l'invitation remplie |
+| E2 | « Rejoindre la table », puis créer un héros | Le héros apparaît chez le MJ |
+| E3 | Rouvrir le même lien d'invitation en navigation privée | Refus clair : le lien ne sert qu'une fois |
+| E4 | Fermer l'onglet du téléphone, rouvrir l'adresse | Même place et même héros, sans nouveau lien |
+| E5 | Verrouiller le téléphone une minute, puis le rouvrir | La partie se reconnecte seule |
+| E6 | Couper puis rallumer le Wi-Fi du téléphone | Coupure annoncée, puis reprise |
+
+Si E1 échoue, regarde d'abord : pare-feu, Wi-Fi « invité », lien en `localhost`.
+
+### F. Jouer au doigt (TÉL)
+
+| Test | À faire | Attendu |
+| :--- | :--- | :--- |
+| F1 | Glisser son pion | Il suit le doigt, le MJ le voit bouger |
+| F2 | Glisser à côté, pincer | La vue se déplace et zoome, sans zoomer la page entière |
+| F3 | Pousser le pion contre un mur | Il est arrêté |
+| F4 | Appui long sur la carte | Un signal lumineux apparaît chez le MJ |
+| F5 | Onglet « Jeu » : lancer un d20 | Le dé 3D roule, même résultat sur les deux appareils |
+| F6 | « Mes dés » : essayer les cinq matières | Chaque matière se distingue, l'animation reste fluide |
+| F7 | « Charger le lancer » en `http://`, puis frotter les dés du doigt | Le message sur `https://` s'affiche et le frottement fonctionne |
+| F8 | Écrire un message, puis chuchoter au MJ | Le chuchotement n'arrive qu'au MJ |
+| F9 | Tourner le téléphone à l'horizontale, puis revenir | Rien n'est coupé ni inaccessible |
+| F10 | Ouvrir le clavier dans le chat et dans la fiche | Le champ reste visible au-dessus du clavier |
+| F11 | Parcourir tous les onglets avec le texte agrandi (« Aa ») | Aucun bouton coupé, tout se touche facilement |
+| F12 | « Carte X » | Toute la table est prévenue, sans nom |
+
+### G. Fiches, sorts et contenu 5E (PC et TÉL)
+
+| Test | À faire | Attendu |
+| :--- | :--- | :--- |
+| G1 | PC : donner au héros une fiche « 5E minimal » ; la remplir sur le téléphone | Les valeurs apparaissent chez le MJ |
+| G2 | TÉL : « Sorts et objets 5E », ajouter une épée longue avec + | Lignes « toucher » et « dégâts » prêtes à lancer |
+| G3 | TÉL : ajouter une armure et un bouclier, puis décocher « Porté » | La classe d'armure se recalcule |
+| G4 | TÉL : choisir un « Type de lanceur », ajouter Boule de feu, la lancer à un niveau supérieur, dépenser l'emplacement | Plus de dés, un emplacement en moins |
+| G5 | TÉL : composer un « Nouveau sort », puis le lancer sur la carte | Même effet sur les deux écrans |
+| G6 | PC : « Contenu 5E », poser trois créatures | Trois pions, chacun avec ses PV |
+| G7 | PC : « Préparer une rencontre », poser cachée aux joueurs | Difficulté affichée ; pions visibles du MJ, absents du téléphone |
+| G8 | PC : verrouiller une porte avec une difficulté. TÉL : la crocheter | La serrure tourne au doigt, tremble, casse ou s'ouvre |
+| G9 | PC : exporter un sort et une table aléatoire, puis les importer | Les deux reviennent sans rien remplacer |
+
+### H. Secrets du MJ (PC et TÉL)
+
+Vérifie à chaque fois ce que montre le **téléphone du joueur**. Tout échec ici est bloquant.
+
+| Test | À faire sur l'ordinateur | Attendu sur le téléphone |
+| :--- | :--- | :--- |
+| H1 | Cacher un pion | Il disparaît |
+| H2 | Poser un piège et un déclencheur | Rien n'apparaît |
+| H3 | Écrire une note du MJ et une page réservée | Rien n'apparaît |
+| H4 | Faire un jet visible du MJ seul | Rien n'apparaît |
+| H5 | Passer de nuit, torche éteinte | Les zones non éclairées restent masquées |
+| H6 | Faire entrer le héros dans le déclencheur, puis sur le piège | Le message arrive, puis le piège se déclenche |
+
+### I. Jouer par Internet (PC et TÉL)
+
+**Demande l'accord de la personne d'abord.** La première ouverture télécharge le programme officiel de Cloudflare, et le trafic de la partie passe par Cloudflare.
+
+| Test | À faire | Attendu |
+| :--- | :--- | :--- |
+| I1 | PC : Campagne, « Jouer par Internet », « Ouvrir la table sur Internet » | Une adresse en `https://` s'affiche |
+| I2 | PC : « Copier son lien » du joueur. TÉL : couper le Wi-Fi, ouvrir le lien en 4G ou 5G | Même place et même héros |
+| I3 | TÉL : déplacer son pion et lancer un dé | Le MJ le voit sans attente gênante |
+| I4 | TÉL : « Charger le lancer », secouer, s'arrêter | Les dés partent quand le téléphone s'arrête. Sur iPhone, l'autorisation est demandée |
+| I5 | PC : « Couper l'accès » | L'adresse ne répond plus ; la table locale continue |
+
+### J. Le téléphone comme second écran du MJ (TÉL)
+
+Réutilise le téléphone du joueur dans une fenêtre de navigation privée, ou un autre appareil.
+
+| Test | À faire | Attendu |
+| :--- | :--- | :--- |
+| J1 | PC : Campagne, « Lier mon téléphone ». Scanner le QR code | Le téléphone devient MJ, sans participant de plus |
+| J2 | « Diriger » : tour suivant, PV, états, pause | L'ordinateur suit aussitôt |
+| J3 | Garder les secrets sur le téléphone, puis lancer un jet caché | L'ordinateur ne le montre pas, même rechargé |
+| J4 | PC : ouvrir l'« Écran de table ». TÉL : le cadrer sur un pion, puis sur toute la carte | L'écran de table suit, sans secret |
+| J5 | « Scènes » : changer de scène, mettre la pluie | Fondu au noir, nom du lieu, puis pluie partout |
+| J6 | PC : retirer le téléphone de la liste des appareils | Il perd l'accès |
+
+### K. Sons (à l'oreille)
+
+| Test | À faire | Attendu |
+| :--- | :--- | :--- |
+| K1 | Campagne, « Sons » : ajouter les deux fichiers de test | Ils s'écoutent dans la fenêtre |
+| K2 | Lancer la musique, puis le bruitage | On entend les deux ensemble, sur l'ordinateur et le téléphone |
+| K3 | Régler, puis couper le son du téléphone seul | L'ordinateur continue |
+| K4 | Passer à une autre musique avec un fondu | Pas de coupure sèche |
+| K5 | Lancer plusieurs dés de matières différentes | Le choc change selon la matière, sans saturer |
+| K6 | « Tout couper » | Silence partout |
+
+### L. Garder et retrouver sa partie (PC)
+
+| Test | À faire | Attendu |
+| :--- | :--- | :--- |
+| L1 | « Enregistrer la partie », fermer la fenêtre noire, relancer | Pions, fiches et journal sont intacts |
+| L2 | Télécharger l'archive ZIP de la campagne, puis la restaurer | Une copie complète, avec images et sons |
+| L3 | Supprimer cette copie, puis la reprendre depuis la corbeille | Elle revient |
+
+### M. Ressenti après une demi-heure de jeu
+
+Demande à la personne, une question à la fois :
+
+- **M1.** Qu'avez-vous cherché sans le trouver ?
+- **M2.** Qu'est-ce qui était lent, trop petit ou pénible au doigt ?
+- **M3.** Le téléphone a-t-il chauffé ou perdu beaucoup de batterie ?
+- **M4.** Un texte était-il difficile à comprendre ?
+
+## 4. Fin
+
+1. Compte les résultats : OK, échecs, à revoir, non testés.
+2. Classe les problèmes du plus grave au plus léger.
+3. Affiche à la personne : ce compte, les trois premiers problèmes et le chemin de `rapport-de-test.md`.
+4. Vérifie que le rapport ne contient ni code, ni lien d'invitation, ni adresse personnelle.
+5. Arrête le serveur que tu as lancé et vérifie que l'accès Internet est coupé.

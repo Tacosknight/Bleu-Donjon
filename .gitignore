@@ -10,3 +10,7 @@ playwright-report/
 
 # Node.js installé par le lanceur
 .runtime/
+
+# Tests à la main (docs/PLAN-DE-TEST.md)
+rapport-de-test.md
+fichiers-de-test/
