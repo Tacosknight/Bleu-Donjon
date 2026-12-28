@@ -825,7 +825,7 @@ body:not(.is-joined) :is(.shown-image, .shown-again), body.is-screen .shown-imag
 @media (max-width: 700px) {
   .sheet-row { flex-wrap: wrap; padding-bottom: 8px; border-bottom: var(--line); }
   .sheet-row .input:first-child, .sheet-row .input:nth-of-type(2) { flex: 1 0 100%; }
-  .sheet-row .sheet-ac { flex-basis: 3.25rem; }
+  .sheet-row .sheet-ac { flex-basis: 3.25rem; padding-inline: 6px; text-align: center; appearance: textfield; }
 }
 
 /* Impression d'une fiche : elle seule, en noir sur blanc. */
