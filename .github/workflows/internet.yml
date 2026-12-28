@@ -29,3 +29,5 @@ jobs:
           cache: npm
       - run: npm ci
       - run: node scripts/try-internet.js
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

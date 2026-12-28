@@ -21,7 +21,10 @@ const check = (value, message) => { if (!value) throw new Error(message); consol
       child.stderr?.on('data', chunk => { for (const line of String(chunk).split('\n')) if (/ ERR |Registered|has been created|Initial protocol/.test(line)) log(line.slice(21, 180)); });
       return child;
     };
+    // Les machines d'essai partagent leur adresse : sans jeton, GitHub finit par refuser leurs demandes.
+    const token = process.env.GITHUB_TOKEN;
     internet.fetch = async (url, options) => {
+      if (token && new URL(url).hostname === 'api.github.com') options = { ...options, headers: { ...options.headers, Authorization: `Bearer ${token}` } };
       try { const response = await ask(url, options); log(`${new URL(url).hostname} ${response.status}${String(url).includes('dns-query') ? ` ${(await response.clone().text()).slice(0, 60)}` : ''}`); return response; }
       catch (error) { log(`${new URL(url).hostname} ${error.cause?.code || error.message}`); throw error; }
     };
