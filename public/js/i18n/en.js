@@ -1320,7 +1320,7 @@ window.VTT_TEXTS = {
     'Échec du renommage du héros': 'Could not rename the hero',
     'Il reste {0} point{1} à répartir.': '{0} {0:point|points} left to spend.',
     '{0} est créé et confié à {1}.': '{0} is created and assigned to {1}.',
-    '{0} est créé. Vous pourrez le confier à un joueur dans « Participants ».': '{0} is created. You can assign it to a player in “Participants”.',
+    '{0} est créé. Vous pourrez le confier à un joueur depuis Campagne, Participants.': '{0} is created. You can assign it to a player from Campaign, Participants.',
     'le héros n’a pas été créé': 'the hero was not created',
     // features/images-ui.js
     '{0} ko': '{0} KB',

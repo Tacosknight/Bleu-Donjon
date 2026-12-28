@@ -1,12 +1,12 @@
 # Combats de boss : fiche du système
 
-Fiche de référence pour un MJ, une IA ou un nouveau contributeur. État : v2.25.0.
+Fiche de référence pour un MJ, une IA ou un nouveau contributeur. État : v2.26.0.
 
 ## En bref
 
 - Un boss annonce ses grandes attaques un tour à l'avance. Les cases dangereuses se hachurent, et les héros ont un tour pour bouger.
 - L'outil calcule les cases et lance le dé de chaque héros. **Le MJ choisit toujours** les PV perdus.
-- Les quatre boss fournis ont deux phases. La seconde commence à la moitié des PV et apporte de nouvelles attaques.
+- Les six boss fournis ont deux phases. La seconde commence à la moitié des PV et apporte de nouvelles attaques.
 - Le MJ peut composer ses propres boss, d'une à trois phases.
 - Tout se fait à la souris, au doigt ou au clavier, sur ordinateur ou depuis « Diriger » au téléphone.
 
@@ -56,6 +56,25 @@ Deux boss laissent au sol un objet que les héros peuvent détruire.
 - « Déplacer le sablier » le met sur une autre case libre du bord. Un écho n'en crée jamais un autre.
 - Un changement de phase laisse les objets en place. Ils partent avec le boss vaincu ou la fin du combat.
 
+## Charge et poteaux
+
+1. La charge s'annonce : un couloir, fixé tout de suite. Il s'arrête au premier mur sur son axe, ou au premier poteau encore debout.
+2. À la résolution, un cercle pointillé marque l'arrêt. Le MJ y déplace le pion. Aucun héros ne bouge.
+3. Un poteau qui arrête la charge se brise. Le boss est **déstabilisé** : le prochain coup qui lui retire des PV fait moitié plus de dégâts. D'ici là, pas d'action légendaire.
+
+- Un poteau ne sert qu'une fois. L'arène en contient trois ; ailleurs, « Placer les poteaux » en pose jusqu'à six, case par case.
+- « Enlever cet état » retire le déséquilibre à la main.
+
+## Têtes
+
+- Croc, Venin et Corne ont 12 PV chacune, en plus de ceux du corps. Frapper une tête ne blesse pas le corps ; le surplus est perdu.
+- Le joueur choisit la partie visée, puis lance ses dés. Le MJ peut la changer avant d'appliquer.
+- Une tête coupée retire son attaque. Une attaque annoncée qui en dépend est annulée.
+- Elle repousse au deuxième début de tour du boss qui suit, une seule fois.
+- Avant cela, un héros voisin neutralise le moignon à son tour, sans jet. Même limite que les bourgeons : une seule action de ce type par tour.
+- « Assaut des têtes » : un cercle par tête vivante au plus. Un héros pris deux fois ne lance qu'un dé.
+- Seuls les PV du corps donnent la victoire.
+
 ## Composer un boss
 
 1. « Combat de boss », « Mes boss », « Créer un boss ». Ou « Copier et modifier » sur un boss fourni.
@@ -68,7 +87,7 @@ Deux boss laissent au sol un objet que les héros peuvent détruire.
 | :--- | :--- |
 | Quand | Immédiate, annoncée un tour avant, légendaire |
 | Cible | Un héros, cône, couloir, autour de lui (avec un centre sûr), cercle visé, croix, toute l'arène, bourgeons |
-| Animation | 24 gestes et 20 grandes attaques, selon la cible |
+| Animation | 24 gestes et 31 grandes attaques, selon la cible |
 | Dé du héros | Esquive, Force, Résistance, Volonté ou Perception |
 | Effet | Dégâts et leur type, état, moitié si le dé est réussi |
 | Suite | « Laisse un écho », sur une attaque annoncée qui touche une zone |
@@ -80,6 +99,7 @@ Deux boss laissent au sol un objet que les héros peuvent détruire.
 - Des bourgeons se sèment toujours à son tour, d'un à trois par lancer, et demandent un dé.
 - Si le boss laisse des bourgeons ou des échos, une action légendaire peut suivre une destruction.
 - Le boss posé garde sa composition : modifier ou supprimer le modèle ne change pas un combat en cours.
+- Une copie de Brise-Fer ou de l'Hydre garde les attaques, sans poteaux ni têtes : la charge devient un couloir simple, l'assaut un seul cercle.
 - La bibliothèque est commune à vos campagnes. « Enregistrer dans un fichier » et « Importer un boss » servent à partager.
 
 ## Brasecime, le dragon des remparts
@@ -147,12 +167,42 @@ Deux boss laissent au sol un objet que les héros peuvent détruire.
 
 - **Sa carte :** « La bibliothèque funéraire », 16 × 16 cases, des rayonnages et plusieurs chemins.
 
+## Brise-Fer, le minotaure de l'arène
+
+145 PV, CA 16, bonus +7, DD 14. Il faut attirer sa charge contre un poteau.
+
+| Attaque | Phase | Zone | Contre | Dégâts |
+| :--- | :--- | :--- | :--- | :--- |
+| Hache de guerre | 1 et 2 | Un héros à 2 cases | Esquive | 2d8+2 tranchants |
+| Charge furieuse | 1 et 2, annoncée | Couloir de 10 × 3 cases, jusqu'au premier obstacle | Dextérité | 3d6+2 contondants |
+| Coup de corne | 1 et 2, légendaire | Un héros à 2 cases, après un héros au contact | Esquive | 1d6+2 perforants |
+| Balayage de rage | 2, annoncée | Secteur de 4 cases, 150° | Dextérité | 3d6 tranchants |
+| Fissure de l'arène | 2, annoncée | Ligne de 8 cases | Dextérité | 4d6 contondants |
+
+- **Sa carte :** « La cour de duel », 18 × 14 cases et trois poteaux.
+
+## Hydre des Eaux mortes, le monstre des marais
+
+135 PV, CA 15, bonus +7, DD 15. Il faut couper ses têtes et les empêcher de repousser.
+
+| Attaque | Phase | Zone | Contre | Dégâts |
+| :--- | :--- | :--- | :--- | :--- |
+| Coup de masse | 1 et 2 | Un héros à 2 cases | Esquive | 2d6+3 contondants |
+| Morsure du Croc | 1 et 2, tête Croc | Un héros à 3 cases | Esquive | 2d8+2 perforants |
+| Jet venimeux | 1 et 2, annoncée, tête Venin | Cône de 6 cases, 70° | Constitution | 3d6 poison |
+| Revers de la Corne | 1 et 2, légendaire, tête Corne | Secteur de 3 cases, 120°, après un héros au contact | Dextérité | 1d6+2 contondants |
+| Assaut des têtes | 2, annoncée | Un à trois cercles d'une case, à 6 cases | Dextérité | 3d6+2 perforants |
+| Onde des marais | 2, annoncée | Anneau de 1 à 5 cases | Dextérité | 3d6 contondants |
+
+- **Sa carte :** « Le bassin en ruine », 16 × 16 cases, accessible tout autour.
+
 ## Ce que voit chacun
 
 | | MJ | Joueur qui voit le boss | Joueur qui ne le voit pas |
 | :--- | :--- | :--- | :--- |
 | Barre de vie | Phase et PV | Phase, sans chiffre | Rien |
 | Zone annoncée | Entière | Les cases qu'il voit | Les cases qu'il voit, sans nom |
+| Poteaux et têtes | Oui, avec les PV des têtes | Oui, sans les PV si la campagne cache ceux des créatures | Les poteaux dont il voit la case |
 | Bourgeons et sabliers | Oui | Ceux dont il voit la case | Ceux dont il voit la case |
 | Dés des héros | Oui | Ceux des héros qu'il voit | Non |
 | CA, DD, recharge, attaques à venir | Oui | Non | Non |
@@ -168,7 +218,7 @@ La barre montre les PV aux joueurs si la campagne affiche ceux des créatures. L
 ## Ce que le système ne fait pas
 
 - Jouer le boss à la place du MJ, ou calculer l'équilibre d'un boss composé.
-- Détruire un abri, ou déplacer le pion d'un boss.
+- Détruire un abri, hors les poteaux de Brise-Fer, ou déplacer le pion d'un boss.
 - Mener deux boss sur une même scène, ou invoquer des créatures.
 
 Les chiffres n'ont pas encore été éprouvés en partie : ajustez les PV et la difficulté selon votre groupe.
@@ -183,8 +233,9 @@ Les chiffres n'ont pas encore été éprouvés en partie : ajustez les PV et la 
 | `src/state/bosses.js`, `src/sockets/boss.handler.js` | Commandes du MJ |
 | `public/js/features/boss-ui.js` | Catalogue, panneau, visée, barre et zones au sol |
 | `public/js/features/boss-marks-ui.js` | Bourgeons et sabliers : boutons du MJ, carte du joueur, dessin au sol |
+| `public/js/features/boss-parts-ui.js` | Poteaux et têtes : panneau du MJ, carte du joueur, dessin sur la carte |
 | `public/js/features/attack-banner.js` | Bandeau avec le nom de l'attaque |
 | `public/js/features/own-attacks-ui.js`, `own-boss-ui.js` | Éditeur d'attaque avec son aperçu, éditeur de boss |
-| `public/js/features/boss-fx.js` | 22 animations, quatre changements de phase, destruction des objets |
+| `public/js/features/boss-fx.js` | 33 animations, six changements de phase, destruction des objets, poteau et têtes |
 | `src/data/bosses/`, `scripts/draw-example-maps.js` | Les arènes et leur dessin |
-| `test/bosses.test.js`, `test/boss-marks.test.js`, `test/e2e/boss.spec.js`, `test/e2e/boss-marks.spec.js` | Tests |
+| `test/bosses.test.js`, `test/boss-marks.test.js`, `test/boss-parts.test.js`, `test/e2e/boss.spec.js`, `test/e2e/boss-marks.spec.js`, `test/e2e/boss-parts.spec.js` | Tests |

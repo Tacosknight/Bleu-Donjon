@@ -644,7 +644,7 @@ function initHeroForge() {
             // Le MJ garde son nom et sa vue : le héros l'attend dans l'onglet Équipe.
             const { slot } = response.character;
             charactersCache.set(slot, response.character);
-            notify(holder?.value ? tr`${name} est créé et confié à ${holder.selectedOptions[0].text}.` : tr`${name} est créé. Vous pourrez le confier à un joueur dans « Participants ».`);
+            notify(holder?.value ? tr`${name} est créé et confié à ${holder.selectedOptions[0].text}.` : tr`${name} est créé. Vous pourrez le confier à un joueur depuis Campagne, Participants.`);
             charNameInput.value = '';
             if (holder) holder.value = '';
             updateCharacterPreview();

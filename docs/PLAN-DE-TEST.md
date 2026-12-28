@@ -185,6 +185,9 @@ Si E1 échoue, regarde d'abord : pare-feu, Wi-Fi « invité », lien en `localho
 | G7p | PC : au tour suivant du boss, « Faire éclore » le bourgeon restant, régler les PV | Un seul dé par héros pris dans la zone ; animation sur les deux écrans |
 | G7q | PC : Liche du Sablier, « Cadran noir », résoudre au tour suivant, puis « Déclencher l'écho » un tour plus tard | Empreinte et sablier au sol ; l'écho frappe les mêmes cases, une seule fois |
 | G7r | PC et TÉL : lancer une attaque de héros, une de monstre et une de boss | Le nom de l'attaque s'affiche sur les deux écrans, plus grand pour le boss, sans gêner les clics |
+| G7s | PC : Brise-Fer, « Créer son arène », initiative, « Charge furieuse » vers un poteau, résoudre au tour suivant, puis 10 dégâts au boss | Le poteau se brise sur les deux écrans ; un cercle pointillé montre l'arrêt ; le boss perd 15 PV, une seule fois |
+| G7t | PC : Hydre des Eaux mortes. TÉL : toucher une tête, lancer les dés. PC : appliquer 12 PV. TÉL : au tour suivant, héros à côté, « Neutraliser » | Le panneau du MJ propose cette tête ; les PV du corps ne bougent pas ; la tête ne repousse plus |
+| G7u | PC en MJ : « Créer un héros », le confier au joueur du TÉL | Le héros apparaît sur le TÉL ; le nom du MJ ne change pas |
 | G8 | PC : verrouiller une porte avec une difficulté. TÉL : la crocheter | La serrure tourne au doigt, tremble, casse ou s'ouvre |
 | G9 | PC : exporter un sort et une table aléatoire, puis les importer | Les deux reviennent sans rien remplacer |
 

@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/Tacosknight/Bleu-Donjon/actions/workflows/ci.yml"><img src="https://github.com/Tacosknight/Bleu-Donjon/actions/workflows/ci.yml/badge.svg?branch=main" alt="État des tests"></a>
-  <img src="https://img.shields.io/badge/version-2.25.0-1f5f8b" alt="Version 2.25.0">
+  <img src="https://img.shields.io/badge/version-2.26.0-1f5f8b" alt="Version 2.26.0">
   <img src="https://img.shields.io/badge/Node.js-20.9%2B-1f5f8b" alt="Node.js 20.9 ou plus récent">
   <img src="https://img.shields.io/badge/sorts-9%C2%A0500-a455f0" alt="9 500 sorts">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-ISC-1f5f8b" alt="Licence ISC"></a>
@@ -103,7 +103,7 @@ Avant même de créer une table, **Essayer les sorts**, à l'accueil, ouvre un b
   </tr>
 </table>
 
-Quatre boss sont prêts, chacun avec son arène et sa façon de se battre :
+Six boss sont prêts, chacun avec son arène et sa façon de se battre :
 
 | Boss | Ce qu'il faut faire |
 | :--- | :--- |
@@ -111,8 +111,10 @@ Quatre boss sont prêts, chacun avec son arène et sa façon de se battre :
 | **Gardien de Basalte**, le colosse aux runes | Contourner sa garde pour frapper ses flancs |
 | **Roncevieille**, la sorcière du verger noir | Couper ses bourgeons avant qu'ils éclatent |
 | **Liche du Sablier**, la gardienne du temps brisé | Briser le sablier avant que l'attaque recommence |
+| **Brise-Fer**, le minotaure de l'arène | Attirer sa charge contre un poteau |
+| **Hydre des Eaux mortes**, le monstre des marais | Couper ses têtes et les empêcher de repousser |
 
-Et vous composez les vôtres : jusqu'à trois phases et douze attaques, parmi 44 animations, avec un aperçu pendant que vous réglez. [Fiche des boss](docs/BOSS.md)
+Et vous composez les vôtres : jusqu'à trois phases et douze attaques, parmi 55 animations, avec un aperçu pendant que vous réglez. [Fiche des boss](docs/BOSS.md)
 
 ## Chacun voit ce qu'il doit voir
 
