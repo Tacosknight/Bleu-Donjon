@@ -328,6 +328,118 @@ test('un sort posé reste sur la carte, se diminue, se retire et finit avec ses 
   expect(problems).toEqual([]);
 });
 
+test('le MJ déplace un sort posé : souris, clavier, Échap, sort terminé en route ; le joueur et l’écran suivent', async ({ browser }) => {
+  const { pc, ada, tv, problems, hero } = await tableOf(browser, { screen: true });
+  const target = { slot: hero.slot }, placed = async page => (await spells(page)).placed[0];
+  await pc.evaluate(() => { mapCamera.zoom = 1; mapCamera.x = mapCamera.y = 0; requestMapRender(); });
+  const { spellId } = await ask(pc, 'spell:save', { target, spell: { name: 'Mur de feu', form: 'wall', matter: 'fire', size: 4, duration: 1, rounds: 5 } });
+  await ask(pc, 'spell:cast', { target, spellId, to: { x: 450, y: 300 } });
+  for (const page of [pc, ada, tv]) await expect.poll(async () => (await placed(page))?.to).toMatchObject({ x: 450, y: 300 });
+  await expect.poll(async () => (await spells(pc)).casts.length, { timeout: 8000 }).toBe(0);
+  const open = async (x, y) => {
+    const spot = await at(pc, x, y);
+    await pc.mouse.click(spot.x, spot.y, { button: 'right' });
+    await pc.getByRole('button', { name: 'Déplacer Mur de feu' }).click();
+    await closed(pc);
+  };
+  const bar = pc.getByRole('group', { name: 'Déplacer Mur de feu' });
+
+  // Échap ne change rien.
+  await open(450, 300);
+  await expect(bar).toContainText('0 m, 0 case.');
+  await pc.keyboard.press('Escape');
+  await expect(bar).toBeHidden();
+  expect(room().map.spells[0].x).toBe(450);
+
+  // Souris et pivot : la distance s'affiche, puis le sort glisse sur tous les écrans.
+  await open(450, 300);
+  const goal = await at(pc, 600, 300);
+  await pc.mouse.move(goal.x, goal.y);
+  await expect(bar).toContainText('3 cases.');
+  await expect(bar.getByRole('slider', { name: 'Orientation' })).toHaveValue('0');
+  await pc.keyboard.press('e');
+  await pc.keyboard.press('e');
+  await expect(bar.getByRole('slider', { name: 'Orientation' })).toHaveAttribute('aria-valuetext', '30°');
+  await shot(pc, 'deplacer-pc');
+  await pc.mouse.click(goal.x, goal.y);
+  await expect.poll(async () => (await placed(ada)).gliding).toBe(true);
+  await expect(bar).toBeHidden();
+  for (const page of [pc, ada, tv]) {
+    await expect.poll(async () => (await placed(page)).to).toMatchObject({ x: 600, y: 300 });
+    expect((await placed(page)).angle).toBeCloseTo(Math.PI / 6);
+    await expect.poll(async () => (await placed(page)).gliding).toBeUndefined();
+  }
+  expect(room().map.spells[0].rounds).toBe(5);
+  await shot(pc, 'deplacer-pose');
+
+  // Clavier seul.
+  await pc.locator('#btn-placed-spells').press('Enter');
+  await pc.getByRole('button', { name: 'Déplacer Mur de feu' }).press('Enter');
+  await closed(pc);
+  await pc.keyboard.press('ArrowDown');
+  await pc.keyboard.press('ArrowDown');
+  await pc.keyboard.press('Enter');
+  await expect.poll(() => room().map.spells[0].y).toBeGreaterThan(350);
+  await pc.keyboard.press('Control+z');
+  await expect.poll(() => room().map.spells[0].y).toBe(300);
+  await expect.poll(async () => (await placed(pc)).to.y).toBe(300); // l'écran du MJ l'a reçu
+
+  // Terminé pendant le geste.
+  await expect(bar).toBeHidden();
+  await open(600, 300);
+  await ask(pc, 'spell:end', { spellId: room().map.spells[0].id });
+  await expect(pc.getByText('Déplacement annulé : le sort n’est plus sur la carte.')).toBeVisible();
+  await expect(bar).toBeHidden();
+
+  // Une aura suit son pion ; un joueur n'a pas le bouton.
+  const aura = await ask(pc, 'spell:save', { target, spell: { name: 'Halo', form: 'aura', matter: 'light', size: 3, duration: 1, rounds: 5 } });
+  await ask(pc, 'spell:cast', { target, spellId: aura.spellId });
+  await expect.poll(() => room().map.spells.length).toBe(1);
+  await pc.waitForTimeout(750);
+  await ask(pc, 'spell:cast', { target, spellId, to: { x: 450, y: 300 } });
+  await expect(ada.locator('#btn-placed-spells')).toHaveText('Sorts : 2');
+  for (const page of [pc, ada]) await page.evaluate(() => openPlacedSpells());
+  await expect(pc.getByRole('dialog').getByRole('button', { name: /^Déplacer/ })).toHaveCount(1);
+  await expect(ada.getByRole('dialog').getByRole('button', { name: /^Retirer/ })).toHaveCount(2);
+  await expect(ada.getByRole('dialog').getByRole('button', { name: /^Déplacer/ })).toHaveCount(0);
+  await accessible(pc);
+  expect(problems).toEqual([]);
+});
+
+test('au téléphone, le MJ déplace un sort au doigt ; animations coupées, il change de place aussitôt', async ({ browser }) => {
+  const { pc, ada, problems, hero } = await tableOf(browser, { player: { ...devices['Pixel 7'], reducedMotion: 'reduce' } });
+  const context = await browser.newContext({ ...devices['Pixel 7'], storageState: await pc.context().storageState() });
+  contexts.push(context);
+  const phone = await context.newPage();
+  phone.on('pageerror', error => problems.push(error.message));
+  await phone.goto(url);
+  await phone.evaluate(() => sessionReady);
+  await phone.locator('#roomId').fill('Crypte');
+  await phone.locator('#username').fill('Sam');
+  await phone.locator('#btn-join').tap();
+  await expect(phone.locator('body')).toHaveClass(/is-joined/);
+  await phone.evaluate(() => { switchView('map'); showTable(false); mapCamera.zoom = 0.7; mapCamera.x = 0; mapCamera.y = 60; requestMapRender(); });
+  const target = { slot: hero.slot };
+  const { spellId } = await ask(pc, 'spell:save', { target, spell: { name: 'Nuage', form: 'cloud', matter: 'poison', size: 3, duration: 1, rounds: 5 } });
+  await ask(pc, 'spell:cast', { target, spellId, to: { x: 300, y: 500 } });
+  await expect(phone.locator('#btn-placed-spells')).toHaveText('Sorts : 1');
+  await phone.locator('#btn-placed-spells').tap();
+  await phone.getByRole('button', { name: 'Déplacer Nuage' }).tap();
+  const bar = phone.getByRole('group', { name: 'Déplacer Nuage' });
+  await expect(bar.getByRole('slider')).toBeHidden(); // un nuage n'a pas de sens
+  await phone.evaluate(() => { mapCamera.zoom = 0.7; mapCamera.x = 0; mapCamera.y = 60; requestMapRender(); });
+  const goal = await at(phone, 400, 300);
+  await phone.touchscreen.tap(goal.x, goal.y);
+  await expect.poll(async () => (await spells(phone)).aim).toMatchObject({ x: 400 });
+  expect(room().map.spells[0].x).toBe(300);
+  await shot(phone, 'deplacer-tel');
+  await bar.getByRole('button', { name: 'Poser ici' }).tap();
+  await expect.poll(async () => (await spells(ada)).placed[0].to.x).toBe(400);
+  expect((await spells(ada)).placed[0].gliding).toBeUndefined();
+  await expect(bar).toBeHidden();
+  expect(problems).toEqual([]);
+});
+
 test('huit sorts posés : cadence réduite, peu de grains, et une image fixe quand les animations sont coupées', async ({ browser }) => {
   const { pc, ada, problems, hero } = await tableOf(browser, { player: { viewport: { width: 1280, height: 860 }, reducedMotion: 'reduce' } });
   const forms = [['guardians', 'spirit'], ['circle', 'fire'], ['square', 'web'], ['wall', 'force'], ['dome', 'arcane'], ['sky', 'light'], ['weapon', 'light'], ['aura', 'ice']];

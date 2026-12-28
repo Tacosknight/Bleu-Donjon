@@ -4,6 +4,18 @@ Toutes les modifications notables apportées à Bleu Donjon sont consignées dan
 
 ---
 
+## [v2.19.0] - 2026-12-28
+
+### Ajouté
+- « Déplacer », pour le MJ, dans la fenêtre d'un sort posé : on choisit sa nouvelle place à la souris, au doigt ou au clavier. La distance s'affiche. Ses manches restantes ne changent pas.
+- Un mur ou un carré pivote aussi, par pas de 15°, avec « Orientation » ou les touches Q et E.
+- Le sort glisse vers sa place sur chaque écran qui la voit. Animations coupées, il change de place aussitôt. `Ctrl + Z` le ramène.
+
+### Compatibilité
+- Rien à migrer : une partie d'avant se lit telle quelle.
+
+---
+
 ## [v2.18.0] - 2026-12-28
 
 ### Ajouté

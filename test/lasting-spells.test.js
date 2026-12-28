@@ -96,6 +96,34 @@ test('un joueur pose un sort et le retire ; ni un autre joueur ni un spectateur 
   assert.equal(room.map.spells.length, 1);
 });
 
+test('le MJ déplace et pivote un sort posé : ses manches restent, et Ctrl + Z le ramène', async t => {
+  const { gm, ada, bob, room, cast } = await ready(t, { name: 'Mur', form: 'wall', size: 4, rounds: 5 });
+  await cast();
+  const [spell] = room.map.spells, spellId = spell.id, start = structuredClone(spell), before = of(ada, 'spell:ended').length;
+  for (const player of [ada, bob]) await refused(player, 'spell:move', { spellId, x: 500, y: 300 });
+  for (const place of [{}, { x: 'loin', y: 3 }, { x: 5, y: NaN }, { x: 1e6, y: 3 }, { x: 5, y: 5, angle: 'nord' }, { x: 5, y: 5, angle: null }]) await refused(gm, 'spell:move', { spellId, ...place });
+  await refused(gm, 'spell:move', { spellId: 'inconnu', x: 5, y: 5 });
+  assert.deepEqual(room.map.spells[0], start);
+  await ok(gm, 'spell:move', { spellId, x: 500.4, y: 300 });
+  assert.deepEqual(room.map.spells[0], { ...start, x: 500, y: 300 });
+  await ok(gm, 'spell:move', { spellId, x: 500, y: 300, angle: Math.PI * 2.5 });
+  await settle(ada);
+  const [moved] = room.map.spells;
+  assert.ok(Math.abs(moved.angle - Math.PI / 2) < 1e-9);
+  assert.equal(moved.rounds, 5);
+  assert.deepEqual([onMap(ada)[0].x, onMap(ada)[0].angle, 'turned' in onMap(ada)[0], of(ada, 'spell:ended').length], [500, moved.angle, false, before]);
+  assert.deepEqual(readLasting(JSON.parse(JSON.stringify([moved]))), [moved], 'le fichier garde tout');
+  await ok(gm, 'map:undo');
+  await ok(gm, 'map:undo');
+  assert.deepEqual([room.map.spells[0].x, room.map.spells[0].y, room.map.spells[0].angle, Boolean(room.map.spells[0].turned)], [start.x, start.y, start.angle, false]);
+});
+
+test('une aura suit son pion : elle ne se déplace pas à la main', async t => {
+  const { gm, room, cast } = await ready(t, { form: 'aura', rounds: 5 });
+  await cast();
+  await refused(gm, 'spell:move', { spellId: room.map.spells[0].id, x: 500, y: 300 });
+});
+
 test('les manches passent, puis la fin du combat efface ; huit sorts au plus', async t => {
   const { gm, ada, room, cast } = await ready(t, { form: 'dome', rounds: 2 });
   await cast();
@@ -154,8 +182,24 @@ test('un PNJ caché, puis un joueur qui entre et sort de la vue : rien ne le tra
   assert.equal(onMap(ada)[0].angle, shown.angle);
   assert.equal(gm.view.state.map.spells[0].name, 'Mur du traître');
 
+  // Déplacé, il garde pour Ada son orientation neutre ; pivoté par le MJ, elle voit la vraie.
+  await ok(gm, 'spell:move', { spellId: real.id, x: 270, y: 240 });
+  await settle(ada);
+  assert.deepEqual([onMap(ada)[0].x, onMap(ada)[0].angle], [270, shown.angle]);
+  await ok(gm, 'spell:move', { spellId: real.id, x: 270, y: 240, angle: 0.5 });
+  await settle(ada);
+  assert.equal(onMap(ada)[0].angle, 0.5);
+  assert.doesNotMatch(JSON.stringify(ada.received), /traître|turned|seenBy/);
+
   // Un mur ferme la vue : le sort disparaît de l'écran d'Ada, et sa fin ne lui est pas dite.
   await ok(gm, 'map:add_wall', { wall: { x1: 225, y1: 0, x2: 225, y2: 800, wallType: 'wall' } });
+  await settle(ada);
+  assert.equal(onMap(ada).length, 0);
+  // Le MJ le ramène de son côté du mur, puis l'éloigne : il revient, puis s'efface sans annonce.
+  await ok(gm, 'spell:move', { spellId: real.id, x: 120, y: 200 });
+  await settle(ada);
+  assert.equal(onMap(ada).length, 1);
+  await ok(gm, 'spell:move', { spellId: real.id, x: 600, y: 200 });
   await settle(ada);
   assert.equal(onMap(ada).length, 0);
   await ok(gm, 'spell:end', { spellId: real.id });

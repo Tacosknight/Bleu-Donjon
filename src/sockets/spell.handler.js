@@ -2,7 +2,7 @@
 const { heroesOf } = require('../rules/party');
 const { isDiscreet } = require('../security/discreet');
 const { settingsOf } = require('../rules/settings');
-const { checkRoom, placeLasting, findLasting, endLasting, reduceLasting } = require('../rules/lastingSpells');
+const { checkRoom, placeLasting, findLasting, endLasting, reduceLasting, moveLasting } = require('../rules/lastingSpells');
 const { witnessesOf } = require('../security/projections');
 
 const PAUSE = 700; // ms entre deux lancers d'un même appareil
@@ -52,6 +52,10 @@ function registerSpellHandlers(io, socket, { roomManager, assetService, sounds, 
   onPlaced('spell:reduce', (room, spell, { rounds, size }, role) => {
     if (role !== 'mj') throw new Error('Seul le MJ diminue un sort.');
     reduceLasting(room, spell.id, { rounds, size });
+  });
+  onPlaced('spell:move', (room, spell, { x, y, angle }, role) => {
+    if (role !== 'mj') throw new Error('Seul le MJ déplace un sort.');
+    moveLasting(room, spell.id, { x, y, angle });
   });
 }
 module.exports = registerSpellHandlers;

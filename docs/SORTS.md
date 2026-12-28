@@ -1,6 +1,6 @@
 # Système de sorts de Bleu Donjon
 
-Fiche de référence pour une IA ou un nouveau contributeur. État : v2.18.0.
+Fiche de référence pour une IA ou un nouveau contributeur. État : v2.19.0.
 
 ## En bref
 - Bleu Donjon est une table de jeu de rôle dans le navigateur. Un **MJ** (maître du jeu) dirige, les joueurs ont chacun un pion sur la carte.
@@ -40,10 +40,10 @@ Avec `rounds` supérieur à 0, le sort reste posé sur la scène après son lanc
 
 - **Formes possibles :** `circle`, `square`, `wall`, `dome`, `sky`, `rain`, `vortex`, `cloud`, `weapon`, `aura`, `guardians`, `self`. Les trois dernières suivent le pion. Pour les autres formes, `rounds` vaut toujours 0.
 - **Décompte :** une manche en moins à la fin de chaque manche de combat. Hors combat, rien ne passe. La fin du combat les efface tous.
-- **Retirer :** le MJ, ou le joueur dont le héros a lancé le sort. **Diminuer** (manches, taille) : le MJ seul, jamais à la hausse.
+- **Retirer :** le MJ, ou le joueur dont le héros a lancé le sort. **Diminuer** (manches, taille) : le MJ seul, jamais à la hausse. **Déplacer**, et pivoter un mur ou un carré : le MJ seul ; les manches ne changent pas. Un sort qui suit un pion ne se déplace pas.
 - **Pion retiré ou parti :** le sort qui le suivait s'efface. **Limite :** huit par scène.
 - **Copie :** modifier ou supprimer le sort de la fiche ne change pas celui qui est posé.
-- **Secret :** un joueur reçoit un sort posé s'il voit un point de sa zone, ou le pion suivi. Le nom et la vraie orientation ne vont qu'à ceux qui voyaient le lanceur ; les manches restantes, au MJ et au lanceur.
+- **Secret :** un joueur reçoit un sort posé s'il voit un point de sa zone, ou le pion suivi. Le nom et la vraie orientation ne vont qu'à ceux qui voyaient le lanceur (orientation montrée à tous si le MJ a pivoté le sort) ; les manches restantes, au MJ et au lanceur.
 
 ## Formes (20)
 **Attaque**
@@ -177,7 +177,7 @@ Noms tirés du SRD 5.2.1. Ils remplissent les réglages, tout reste modifiable.
 - **Noms :** contenu du SRD seulement, pour des raisons de licence.
 
 ## Pas encore possible
-- Déplacer un sort déjà posé, ou suivre la concentration du lanceur.
+- Suivre la concentration du lanceur, ou faire avancer un sort tout seul à chaque manche.
 - Appliquer des dégâts ou un ralentissement dans la zone : les zones de danger du MJ le font.
 - Transformer un pion : la métamorphose est une commande à part, sans lien avec les briques (`form-ui.js`, `src/rules/forms.js`).
 

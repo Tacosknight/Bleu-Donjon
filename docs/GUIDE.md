@@ -192,6 +192,7 @@ Sur l'accueil, « Essayer une partie d'exemple » crée « Le Donjon bleu », do
 - **Essayer sans table :** « Essayer les sorts », sur l'accueil. Glissez votre pion, touchez l'ennemi : le sort choisi part. L'ennemi ne bouge pas. Vos sorts restent dans ce navigateur ; « Exporter », puis « Importer un sort » sur une fiche, les amène en partie.
 - **Laisser un sort en place :** « Reste sur la carte », de 1 à 20 manches, pour un cercle, un carré, un mur, un dôme, une colonne du ciel, une pluie, un vortex, un nuage, une arme spectrale, une aura, des gardiens ou un sort sur soi. Une manche en moins à chaque fin de manche ; hors combat, il reste. La fin du combat efface tout. Huit au plus par scène.
 - **Le retirer :** clic droit ou appui long sur le sort, ou « Sorts » sous la carte. Le MJ les retire tous, un joueur les siens. Le MJ peut aussi « Diminuer » les manches et la taille.
+- **Le déplacer (MJ) :** même menu, « Déplacer », puis cliquez sur sa nouvelle place. Au doigt : touchez la place, puis « Poser ici ». Au clavier : flèches, Entrée, et Q ou E pour pivoter un mur ou un carré. Une aura ou des gardiens suivent leur pion.
 - **Partir d'un sort connu :** vingt modèles (Boule de feu, Bouclier, Esprits gardiens, etc.) remplissent les réglages. Tout reste modifiable.
 - **Chaîne :** touchez jusqu'à quatre cibles, puis « Lancer ». « Retirer la dernière » corrige ; au clavier, `Espace` choisit et `Entrée` lance.
 - **Gardiens :** ils partent sans viser et suivent le pion. Ils s'effacent s'il disparaît de la vue.
