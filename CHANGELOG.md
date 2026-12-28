@@ -4,6 +4,27 @@ Toutes les modifications notables apportées à Bleu Donjon sont consignées dan
 
 ---
 
+## [v2.24.0] - 2026-12-28
+
+### Ajouté
+- Vos propres attaques, pour le MJ : « Créer une attaque » sur la fiche d'attaque d'un monstre, ou « Copier » sur une attaque existante. Nom, animation, zone, dé du héros, dégâts, état, charge et recharge. Huit au plus par monstre, avec l'étiquette « à vous ».
+- L'animation se joue dans la fenêtre pendant que vous réglez, sur votre écran seulement. Les dégâts sont proposés selon la force du monstre, avec leur moyenne.
+- Vos propres boss : « Combat de boss », « Mes boss ». Une à trois phases, douze attaques au plus, garde, illustration. Partez de zéro ou d'une copie de Brasecime ou du Gardien de Basalte.
+- Un boss à vous se pose sur la carte en cours, ou dans une copie d'une des deux arènes. Le modifier ensuite ne change pas un combat en cours.
+- 34 animations au choix : les 24 gestes des monstres et les 10 grandes attaques de boss, à la couleur des dégâts.
+- Attaques et boss se rangent dans la bibliothèque, commune à vos campagnes, et se partagent dans un fichier.
+- Les joueurs ne reçoivent ni la composition d'un boss, ni ses chiffres, ni ses attaques à venir.
+
+### Modifié
+- Combat de boss : le dé de chaque héros se lance seul, au-dessus de son pion. Le MJ règle ensuite les PV perdus dans le même panneau que pour les monstres. Les réponses « Raté », « Réussi » et « Épargné » disparaissent.
+- README en français et en anglais : nouvelle présentation, avec les 9 500 sorts possibles.
+
+### Compatibilité
+- Rien à migrer. Une attaque de boss qui attendait ses réponses au moment de la mise à jour est oubliée ; le combat continue.
+- L'équilibre d'un boss à vous n'est pas calculé : seule la moyenne des dégâts s'affiche.
+
+---
+
 ## [v2.23.0] - 2026-12-28
 
 ### Ajouté

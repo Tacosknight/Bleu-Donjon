@@ -4,8 +4,9 @@
 
 <p align="center">
   <a href="https://github.com/Tacosknight/Bleu-Donjon/actions/workflows/ci.yml"><img src="https://github.com/Tacosknight/Bleu-Donjon/actions/workflows/ci.yml/badge.svg?branch=main" alt="Test status"></a>
-  <img src="https://img.shields.io/badge/version-2.19.0-1f5f8b" alt="Version 2.19.0">
+  <img src="https://img.shields.io/badge/version-2.24.0-1f5f8b" alt="Version 2.24.0">
   <img src="https://img.shields.io/badge/Node.js-20.9%2B-1f5f8b" alt="Node.js 20.9 or later">
+  <img src="https://img.shields.io/badge/spells-9%2C500-a455f0" alt="9,500 spells">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-ISC-1f5f8b" alt="ISC license"></a>
 </p>
 
@@ -28,12 +29,52 @@
 <br>
 
 <p align="center">
+  <img src="docs/images/magie.webp" alt="Twenty-four animated spells on a blue plan, one per matter: fire, ice, lightning, brambles, stone, water, wind, light, shadow, poison, blood, arcane, force, thunder, mind, spectre, web, tentacles, insects, crystal, sand, mist, music and metal." width="100%">
+</p>
+
+<h1 align="center">9,500 spells to invent</h1>
+
+<p align="center">
+  Pick a shape, a matter and an ending: your spell exists, with its animation and sound, seen by the whole table.<br>
+  No code, a few seconds, on a phone or a computer.
+</p>
+
+<table align="center">
+  <tr>
+    <td align="center"><h2>20</h2><b>shapes</b><br><sub>cone, vortex, dome,<br>rain, chain…</sub></td>
+    <td align="center"><h2>×</h2></td>
+    <td align="center"><h2>25</h2><b>matters</b><br><sub>fire, shadow, music,<br>insects, crystal…</sub></td>
+    <td align="center"><h2>×</h2></td>
+    <td align="center"><h2>19</h2><b>endings</b><br><sub>explosion, sleep,<br>petrify…</sub></td>
+    <td align="center"><h2>=</h2></td>
+    <td align="center"><h2>9,500</h2><b>different spells</b><br><sub>before you touch<br>the settings</sub></td>
+  </tr>
+</table>
+
+<p align="center">
+  Then set the size, the duration and the number of rounds: <b>14.8 million</b> variants.<br>
+  Add your colour, your picture and your name: it becomes yours.
+</p>
+
+<details>
+<summary><b>See every brick</b></summary>
+<br>
+
+| | |
+| :--- | :--- |
+| **20 shapes** | Circle, Square, Wall, Dome, Sky column, Rain, Vortex, Cloud, Projectile, Volley, Ray, Chain, Tether, Cone, Crescent, Spectral weapon, Aura, Guardians, On self, Teleport |
+| **25 matters** | Neutral runes, Fire, Ice, Lightning, Thunder, Water, Wind, Mist, Stone, Sand, Crystal, Metal, Brambles, Web, Tentacles, Insects, Poison, Blood, Arcane, Force, Light, Shadow, Mind, Spectre, Music |
+| **19 endings** | None, Explosion, Wave, Shatter, Slash, Dazzle, Ashes, Healing, Bless, Snare, Marked target, Pull, Mark on the ground, Freeze, Petrify, Sleep, Corruption, Summoning, Vanishing |
+
+</details>
+
+<br>
+
+<p align="center">
   <img src="docs/images/sort.webp" alt="On the map, the mage Ysolde casts a fireball. It crosses the room and explodes on a skeleton, which falls." width="100%">
 </p>
 
 <p align="center"><i>A spell built by a player, seen by the whole table.</i></p>
-
-A shape, a matter, an ending: everyone builds their own, with no code.
 
 <table>
   <tr>
@@ -46,7 +87,24 @@ A shape, a matter, an ending: everyone builds their own, with no code.
   </tr>
 </table>
 
-The spell is an animation: damage, creatures and movement are still decided at the table.
+Before you even create a table, **Try the spells**, on the home page, opens a sandbox. The spell is an animation: damage, creatures and movement are still decided at the table.
+
+## Monsters and bosses that really hit
+
+330 creatures for 5E, each with at least three animated attacks. The GM clicks the attack, then the hero: it goes off, and the hero's die rolls by itself above their token.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/boss-annonce-en.webp" alt="The dragon Brasecime announces its breath: the dangerous squares are hatched around Ada and Bob." width="100%"></td>
+    <td width="50%"><img src="docs/images/boss-frappe-en.webp" alt="On the next turn, the flames cross the area and the GM settles the HP lost." width="100%"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Announced</b>: one turn to run</td>
+    <td align="center"><b>Unleashed</b>: dice fall, the GM stays in charge</td>
+  </tr>
+</table>
+
+Two bosses are ready, each with its arena. And you can build your own: up to three phases and twelve attacks, from 34 animations, with a live preview. [Boss sheet (French)](docs/BOSS.md)
 
 ## Everyone sees only what they should
 
@@ -86,9 +144,9 @@ Carved dice that roll, bounce and knock together. Everyone picks one of ten mate
 
 | To | Your tools |
 | :--- | :--- |
-| **Explore** | Walls, doors, windows, lights, torches, fog, traps, teleporters, Universal VTT map import |
-| **Fight** | Shared initiative, conditions, movement range, hazard zones, tokens that react to hits |
-| **Play a role** | Built-in sheets or your own without code, rolls linked to the sheet, brick-built spells |
+| **Explore** | Walls, doors, windows, lights, torches, fog, traps, teleporters, [rooms to assemble (French)](docs/SALLES.md), Universal VTT map import |
+| **Fight** | Shared initiative, conditions, movement range, hazard zones, tokens that react to hits, at least three animated attacks per monster, attacks and [bosses (French)](docs/BOSS.md) of your own |
+| **Play a role** | Built-in sheets or your own without code, rolls linked to the sheet, 9,500 brick-built spells, shapeshifting |
 | **Set the scene** | Music, sound effects, animated weather, transitions, a slot machine for table draws, a table screen for the TV |
 | **Investigate** | Shared journal, clue board, images to show, chests and locks to pick |
 | **Prepare** | 330 creatures, 339 spells and 414 items for 5E, ready to place or to drag onto a sheet with their rolls, armour class and spell slots worked out, encounters rated and placed in one go, one library for all campaigns, random tables, NPC roster, triggers, multi-token actions, undo, automatic backups |

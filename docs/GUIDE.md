@@ -263,9 +263,10 @@ Sur l'accueil, « Essayer une partie d'exemple » crée « Le Donjon bleu », do
 ### 30. Combats de boss (MJ)
 
 - **Choisir :** « Combat de boss » dans le menu Campagne, ou « Boss » dans « Diriger ». « Poser sur la carte », ou « Créer son arène » pour une scène prête à jouer.
-- **Attaquer :** au tour du boss, choisissez une attaque dans son panneau et visez. Une grande attaque s'annonce, puis tombe à son tour suivant : « Résoudre », une réponse par héros, « Appliquer les dégâts ».
-- **Blesser le boss :** « Dégâts au boss », avec le héros qui frappe. La garde du Gardien et la limite entre les deux phases se calculent seules.
+- **Attaquer :** au tour du boss, choisissez une attaque dans son panneau et visez. Une grande attaque s'annonce, puis tombe à son tour suivant : « Résoudre ». Le dé de chaque héros se lance seul ; réglez les PV perdus, puis « Appliquer ».
+- **Blesser le boss :** « Dégâts au boss », avec le héros qui frappe. La garde et la limite entre deux phases se calculent seules.
 - **Refuges :** « Refuges et arène », puis touchez les cases à l'abri de la fournaise.
+- **Composer le vôtre :** « Mes boss », puis « Créer un boss », ou « Copier et modifier » un boss fourni. Une à trois phases, douze attaques au plus. Un fichier permet de le partager.
 - **Règles et attaques :** dans [BOSS.md](BOSS.md).
 
 ### 31. Assembler un lieu (MJ)
@@ -285,6 +286,7 @@ Sur l'accueil, « Essayer une partie d'exemple » crée « Le Donjon bleu », do
 - **Trop loin ou derrière un mur :** la fiche le dit. « Attaquer quand même » passe outre, pour une cible unique.
 - **Un héros attaque :** son jet ouvre le même panneau, avec l'ennemi le plus proche. Mauvais ennemi : cliquez sur le bon. « Manqué » ferme sans rien retirer.
 - **Monstre fait à la main :** réglez « Corps » et « Force du monstre » en bas de sa fiche d'attaque.
+- **Vos attaques :** « Créer une attaque », ou « Copier » à côté d'une attaque. L'aperçu joue l'animation. Elle s'ajoute en tête de la fiche, avec l'étiquette « à vous » ; « Modifier » permet aussi de la supprimer. « Garder et partager » la range dans la bibliothèque ou dans un fichier.
 - **À savoir :** les attaques multiples se lancent une par une, et les limites par jour s'affichent sans être comptées. Avec les secrets gardés au téléphone, la fiche n'est que sur le téléphone.
 
 ## Raccourcis clavier

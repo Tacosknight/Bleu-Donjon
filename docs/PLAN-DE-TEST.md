@@ -169,7 +169,7 @@ Si E1 échoue, regarde d'abord : pare-feu, Wi-Fi « invité », lien en `localho
 | G6 | PC : « Contenu 5E », poser trois créatures | Trois pions, chacun avec ses PV |
 | G7 | PC : « Préparer une rencontre », poser cachée aux joueurs | Difficulté affichée ; pions visibles du MJ, absents du téléphone |
 | G7b | PC : « Combat de boss », Brasecime, « Créer son arène », l'ouvrir, lancer l'initiative, annoncer « Souffle des braises » | Les héros arrivent à l'entrée ; la zone se hachure sur le TÉL ; derrière un pan de mur, on est à l'abri |
-| G7c | PC : au tour suivant du boss, « Résoudre », répondre pour chaque héros, appliquer. Puis 100 dégâts au boss | Flammes sur les deux écrans, PV justes ; phase 2, surplus affiché au MJ seul |
+| G7c | PC : au tour suivant du boss, « Résoudre », régler les PV de chaque héros, « Appliquer ». Puis 100 dégâts au boss | Flammes et dés sur les deux écrans, PV justes ; phase 2, surplus affiché au MJ seul |
 | G7d | TÉL en MJ : même combat avec le Gardien depuis « Diriger » ; le frapper de face, puis de côté | Dégâts réduits de moitié de face, entiers sur le flanc ; le panneau se lit et se touche sans gêne |
 | G7e | À plusieurs : un combat complet en Standard, noter sa durée et les héros à terre | Difficulté ressentie notée : les chiffres ne sont pas encore éprouvés |
 | G7f | PC : « Assembler un lieu », poser trois salles, ouvrir une entrée, une porte entre deux salles, créer puis ouvrir la scène de nuit | Les héros arrivent à l'entrée ; murs et portes collent au dessin ; les feux éclairent ; aucune note sur le TÉL |
@@ -177,7 +177,10 @@ Si E1 échoue, regarde d'abord : pare-feu, Wi-Fi « invité », lien en `localho
 | G7h | PC : poser un ogre et un dragonnet rouge, lancer l'initiative, cliquer sur l'ogre, « Massue », cliquer sur un héros | L'attaque part aussitôt sur le PC et le TÉL ; dé au-dessus du héros ; si touché, PV à régler sur le PC seul |
 | G7i | PC : « Souffle de feu » du dragonnet, viser, puis passer les tours jusqu'au sien | « ! » visible sur le TÉL, sans le nom de l'attaque ; le souffle part seul à son tour |
 | G7j | TÉL (joueur) : lancer l'attaque puis les dégâts d'une arme de sa fiche | Panneau du MJ : ennemi, CA, dégâts ; cliquer sur un autre ennemi change la cible ; « Appliquer » retire les PV |
-| G7h | TÉL en MJ : assembler deux salles, tourner la seconde, les ajouter à la carte | Tout tient dans l'écran ; le doigt place le cadre, « Ajouter ici » valide |
+| G7k | TÉL en MJ : assembler deux salles, tourner la seconde, les ajouter à la carte | Tout tient dans l'écran ; le doigt place le cadre, « Ajouter ici » valide |
+| G7l | PC : fiche d'attaque d'un monstre, « Créer une attaque » : changer la cible, l'animation et le type, enregistrer, puis la lancer sur un héros | L'aperçu suit chaque réglage et ne se voit pas sur le TÉL ; l'attaque est en tête, « à vous » ; elle se voit sur le TÉL une fois lancée |
+| G7m | PC : « Combat de boss », « Mes boss », composer un boss à trois phases, le poser, l'amener à chaque phase. L'exporter puis l'importer | Trois jauges sur le TÉL, sans chiffre ; le nom de ses autres attaques n'y apparaît jamais ; le fichier revient à l'identique |
+| G7n | TÉL en MJ : « Copier et modifier » Brasecime, changer le type de son souffle, enregistrer | Tout se lit et se touche sans gêne ; le souffle change de couleur dans l'aperçu |
 | G8 | PC : verrouiller une porte avec une difficulté. TÉL : la crocheter | La serrure tourne au doigt, tremble, casse ou s'ouvre |
 | G9 | PC : exporter un sort et une table aléatoire, puis les importer | Les deux reviennent sans rien remplacer |
 
