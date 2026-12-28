@@ -13,7 +13,7 @@ test.beforeAll(async () => {
   await fs.mkdir(path.join(directory, 'relay'));
   await fs.writeFile(path.join(directory, 'relay', 'cloudflared'), '');
   instance = await createServer({ dataDirectory: directory, allowedOrigins: [], allowLan: true, internet: {
-    ...fake, platform: 'linux', arch: 'x64', fetch: url => fetch(String(url).replace(fake.ORIGIN, `http://127.0.0.1:${port}`))
+    ...fake, platform: 'linux', arch: 'x64', fetch: url => (String(url).startsWith(fake.ORIGIN) ? fetch(String(url).replace(fake.ORIGIN, `http://127.0.0.1:${port}`)) : Promise.reject(new TypeError('hors ligne')))
   } });
   await new Promise(resolve => instance.server.listen(0, '127.0.0.1', resolve));
   ({ port } = instance.server.address());

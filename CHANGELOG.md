@@ -13,6 +13,7 @@ Jouer par Internet en un clic : les joueurs ouvrent un lien, sans rien installer
 - La première fois, le programme officiel du relais (`cloudflared`) est téléchargé, puis comparé à l'empreinte publiée avec lui. S'il diffère, rien n'est installé ni lancé.
 - Les invitations proposent d'abord l'adresse Internet quand elle est ouverte.
 - « Copier son lien » : un joueur retrouve sa place et son héros à la nouvelle adresse. Le lien sert une fois, 24 heures au plus.
+- Par Internet, la page part en une dizaine de fichiers au lieu de plus de 80 : un groupe entier peut l'ouvrir en même temps sans dépasser la limite du relais. `GROUP_FILES=true` fait de même derrière votre propre relais.
 - L'accès se coupe d'un clic, et s'arrête avec Bleu Donjon.
 
 ### Sécurité

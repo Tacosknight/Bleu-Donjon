@@ -31,10 +31,11 @@ const { ShownImages } = require('./services/shownImages');
 const { PairingService } = require('./services/pairingService');
 const { InternetService } = require('./services/internetService');
 const { createInternetRouter } = require('./routes/internetRoutes');
+const { serveGroups } = require('./services/pageGroups');
 const { createLinkCheck } = require('./services/linkCheck');
 const initSocketServer = require('./sockets');
 
-async function createServer({ dataDirectory, allowedOrigins = ['http://localhost:3000'], allowLan = false, announceLan = allowLan, secureCookies = false, debounceDelay = 1000, latency, mediaQuota, updateCheck = false, inContainer = false, internet: relayOptions } = {}) {
+async function createServer({ dataDirectory, allowedOrigins = ['http://localhost:3000'], allowLan = false, announceLan = allowLan, secureCookies = false, debounceDelay = 1000, latency, mediaQuota, updateCheck = false, inContainer = false, groupFiles = process.env.GROUP_FILES === 'true', internet: relayOptions } = {}) {
   if (!dataDirectory) throw new Error('An explicit dataDirectory is required');
   const directory = path.resolve(dataDirectory);
   const roomManager = new RoomManager(path.join(directory, 'rooms.json'), debounceDelay);
@@ -87,6 +88,7 @@ async function createServer({ dataDirectory, allowedOrigins = ['http://localhost
   app.use('/api', createUploadRouter(services));
   app.get('/api/health', (_req, res) => res.set('Cache-Control', 'no-store').json({ status: 'ok', instance: instanceId }));
   app.use('/uploads', (_req, res) => res.status(404).end());
+  app.use(serveGroups(path.join(__dirname, '../public'), req => groupFiles || internet.isRelayed(req)));
   app.use(express.static(path.join(__dirname, '../public')));
   app.use((error, _req, res, _next) => {
     console.error('[HTTP]', error.message);

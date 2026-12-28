@@ -169,7 +169,7 @@ Chaque page est servie avec une `Content-Security-Policy` stricte : scripts, pol
 Si l'accès ne s'ouvre pas :
 
 - « port 7844 » : le pare-feu ou le réseau (école, entreprise, hôtel) bloque la sortie. Essayez un partage de connexion.
-- « Cet ordinateur ne la joint pas encore » : l'adresse est neuve. Attendez quelques minutes, ou demandez à un joueur d'essayer.
+- « Cet ordinateur ne la joint pas encore » : l'adresse est neuve. Bleu Donjon continue d'essayer pendant une douzaine de minutes ; un joueur peut déjà tenter sa chance.
 - « antivirus » : autorisez `cloudflared` dans le dossier `relay`.
 
 ### Autres méthodes
@@ -183,7 +183,7 @@ Les commandes ci-dessous viennent de la documentation des outils et n'ont pas é
 **Tunnel lancé à la main (Cloudflare)** — utile avec votre propre nom de domaine : l'adresse ne change plus.
 
 1. Lancez `cloudflared tunnel --url http://localhost:3000` et notez l'adresse `https://….trycloudflare.com`.
-2. Dans `.env`, mettez `ALLOWED_ORIGINS=https://….trycloudflare.com` et `SECURE_COOKIES=true`, puis redémarrez Bleu Donjon.
+2. Dans `.env`, mettez `ALLOWED_ORIGINS=https://….trycloudflare.com` et `SECURE_COOKIES=true`, puis redémarrez Bleu Donjon. Ajoutez `GROUP_FILES=true` : la page part en moins de fichiers.
 3. Le MJ ouvre lui aussi cette adresse, puis invite ses joueurs.
 
 L'adresse gratuite change à chaque lancement du tunnel, et l'identité de chacun est liée à l'adresse : conservez les codes de récupération, ou utilisez un tunnel nommé avec votre domaine. L'adresse étant publique, arrêtez le tunnel après la partie.

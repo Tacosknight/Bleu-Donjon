@@ -116,6 +116,46 @@ test('un lien personnel rend sa place à un joueur, une seule fois', async t => 
   assert.match((await link(gm, 'Ada')).error, /autre MJ/);
 });
 
+test('une adresse que la box ne connaît pas encore est confirmée plus tard', async t => {
+  const { gm, internet, open } = await online(t);
+  const real = internet.fetch;
+  let known = false;
+  internet.fetch = (url, options) => (String(url).startsWith(ORIGIN) && !known ? Promise.reject(new TypeError('ENOTFOUND')) : real(url, options));
+  await open();
+  assert.deepEqual([internet.state.confirmed, internet.unreached], [false, 'ENOTFOUND']);
+  known = true;
+  await until(() => internet.state.confirmed);
+  assert.equal((await api(gm, 'GET', '/internet')).state.confirmed, true);
+});
+
+test('par le relais, la page tient en peu de fichiers et garde tous ses scripts', async t => {
+  const { gm, open } = await online(t);
+  const page = (route, host) => new Promise((resolve, reject) => http.get({ port: new URL(gm.url).port, host: '127.0.0.1', path: route, headers: host ? { Host: host } : {} }, response => {
+    let text = '';
+    response.setEncoding('utf8').on('data', chunk => { text += chunk; }).on('end', () => resolve({ status: response.statusCode, headers: response.headers, text }));
+  }).on('error', reject));
+  const filesOf = html => [...html.matchAll(/<(?:script src|link rel="stylesheet" href)="([^"]+)"/g)].map(match => match[1]);
+  await open();
+  const near = filesOf((await page('/')).text), far = filesOf((await page('/', HOST)).text);
+  assert.ok(near.length > 60);
+  assert.ok(far.length <= 12, `${far.length} fichiers`);
+  let everything = '';
+  for (const file of far) {
+    const { status, headers, text } = await page(file, HOST);
+    assert.equal(status, 200);
+    if (file.startsWith('/groupe/')) assert.match(headers['content-type'], file.endsWith('.js') ? /javascript/ : /css/);
+    if (file.endsWith('.js')) new Function(text); // une erreur de syntaxe ferait tout perdre
+    everything += text;
+  }
+  let last = -1;
+  for (const file of near.filter(name => name.startsWith('/js/') && !name.includes('vendor'))) {
+    const at = everything.indexOf((await page(file)).text);
+    assert.ok(at >= 0, file);
+    if (!/display|i18n|icons/.test(file)) { assert.ok(at > last, `${file} dans l’ordre`); last = at; }
+  }
+  assert.equal((await page('/groupe/inconnu.js', HOST)).status, 404);
+});
+
 test('chaque panne du relais donne sa raison', async t => {
   for (const [mode, reason] of [['offline', /pas donné d’adresse/], ['blocked', /port 7844/], ['drop', /s’est arrêté/]]) {
     const { gm, internet } = await online(t, mode);

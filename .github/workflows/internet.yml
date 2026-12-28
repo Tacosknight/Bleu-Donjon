@@ -6,6 +6,7 @@ on:
   push:
     paths:
       - src/services/internetService.js
+      - src/services/pageGroups.js
       - scripts/try-internet.js
       - .github/workflows/internet.yml
 

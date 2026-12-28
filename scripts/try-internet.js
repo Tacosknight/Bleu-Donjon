@@ -18,7 +18,9 @@ const check = (value, message) => { if (!value) throw new Error(message); consol
     const state = await closed;
     console.log(`${state.status} après ${Math.round((Date.now() - started) / 1000)} s`, state.error || '');
     check(state.status === 'open', 'relais ouvert');
-    check(state.confirmed, 'l’adresse publique mène à cette table');
+    for (let i = 0; i < 90 && !internet.state.confirmed; i++) await new Promise(resolve => setTimeout(resolve, 1000));
+    console.log(`jointe après ${Math.round((Date.now() - started) / 1000)} s`, internet.unreached || '');
+    check(internet.state.confirmed, 'l’adresse publique mène à cette table');
     const headers = { Origin: state.origin, 'Content-Type': 'application/json' };
     const session = await fetch(`${state.origin}/api/session`, { method: 'POST', headers, body: '{}' });
     const cookie = session.headers.get('set-cookie');

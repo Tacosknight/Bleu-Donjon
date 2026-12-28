@@ -7,6 +7,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 
 const LATEST = 'https://api.github.com/repos/cloudflare/cloudflared/releases/latest';
+const PUBLIC_DNS = 'https://cloudflare-dns.com/dns-query?type=A&name=';
 const DOWNLOADS = 'https://github.com/cloudflare/cloudflared/releases/download/';
 const FILES = {
   'win32-x64': 'cloudflared-windows-amd64.exe', 'win32-arm64': 'cloudflared-windows-amd64.exe', 'win32-ia32': 'cloudflared-windows-386.exe',
@@ -89,20 +90,36 @@ class InternetService {
       attempt.timer = setTimeout(() => reject(fail('Le relais ne répond pas. Vérifiez votre connexion, puis réessayez.')), this.patience);
     });
     try { await connected; } finally { clearTimeout(attempt.timer); }
-    // Demander le nom trop tôt ferait retenir « introuvable » par le réseau.
+    // Demander le nom trop tôt à la box lui ferait retenir « introuvable » : on attend que le DNS public le connaisse.
     await pause(this.settle);
+    for (let tries = 0; tries < 10 && this.attempt === attempt && !(await this._isKnown(attempt)); tries++) await pause(this.settle);
     let confirmed = false;
-    for (let tries = 0; tries < 8 && !confirmed && this.attempt === attempt; tries++) {
+    for (let tries = 0; tries < 4 && !confirmed && this.attempt === attempt; tries++) {
       if (tries) await pause(this.settle);
       confirmed = await this._answers(attempt);
     }
     if (this.attempt === attempt) this._set({ status: 'open', origin: attempt.origin, confirmed });
+    if (!confirmed) this._keepTrying(attempt).catch(() => {});
+  }
+  async _keepTrying(attempt) {
+    for (let tries = 0; tries < 60; tries++) {
+      await pause(this.settle * 4);
+      if (this.attempt !== attempt) return;
+      if (await this._answers(attempt) && this.attempt === attempt) return this._set({ ...this.state, confirmed: true });
+    }
+  }
+  /** Vrai aussi quand le DNS public ne répond pas : inutile d'attendre. */
+  async _isKnown({ origin, abort }) {
+    try {
+      const response = await this.fetch(PUBLIC_DNS + origin.slice(8), { headers: { Accept: 'application/dns-json' }, signal: AbortSignal.any([abort.signal, AbortSignal.timeout(5000)]) });
+      return !response.ok || Boolean((await response.json()).Answer?.length);
+    } catch { return true; }
   }
   async _answers({ origin, abort }) {
     try {
       const response = await this.fetch(`${origin}/api/health`, { signal: AbortSignal.any([abort.signal, AbortSignal.timeout(5000)]) });
       return (await response.json()).instance === this.instanceId;
-    } catch { return false; }
+    } catch (error) { this.unreached = error.cause?.code || error.message; return false; }
   }
 
   // --- Programme ------------------------------------------------------------------------------
