@@ -4,7 +4,7 @@
 
 ## First game
 
-On the home page, “Try an example game” creates “The Blue Dungeon” with you as its GM. A six-step guide on the map shows the basics. **Show** centres the map or highlights the button to use, **Skip** moves on, and each step ticks itself once done. A closed guide comes back from the Campaign menu, “GM guide”. The scenario is in the Journal, for your eyes only.
+On the home page, “Try an example game” creates “The Blue Dungeon” with you as its GM. A six-step guide on the map shows the basics. **Show** centres the map or highlights the button to use, **Skip** moves on, and each step ticks itself once done. A closed guide comes back from the Campaign menu, “GM guide”. The scenario is in the Journal, for your eyes only. Under “Other example games”: “The Ferry Bell”, an investigation with almost no fighting, and “The Lighthouse in the Mist”, two scenes with ambushes. Each has its own guide.
 
 ## Features
 

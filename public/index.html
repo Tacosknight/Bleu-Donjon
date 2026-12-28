@@ -77,8 +77,15 @@
         <div id="recovery-slot"></div>
         <div id="my-campaigns"></div>
         <div class="home-example" id="example-offer">
-          <button type="button" id="btn-example" class="btn btn-block" aria-describedby="example-hint">Essayer une partie d’exemple</button>
+          <button type="button" id="btn-example" class="btn btn-block" data-example="dungeon" aria-describedby="example-hint">Essayer une partie d’exemple</button>
           <p class="hint" id="example-hint">Un donjon prêt à jouer, dont vous êtes le MJ. Un guide montre les premiers gestes.</p>
+          <details>
+            <summary>Autres parties d’exemple</summary>
+            <button type="button" class="btn btn-block" data-example="inn" aria-describedby="example-inn">La Cloche du gué</button>
+            <p class="hint" id="example-inn">Une enquête dans une auberge : indices, suspects, presque pas de combat.</p>
+            <button type="button" class="btn btn-block" data-example="lighthouse" aria-describedby="example-lighthouse">Le Phare des brumes</button>
+            <p class="hint" id="example-lighthouse">Une île et son phare, en deux scènes : embuscades, escaliers et une harpie.</p>
+          </details>
         </div>
         <form id="join-form" class="home-form">
           <div class="field">

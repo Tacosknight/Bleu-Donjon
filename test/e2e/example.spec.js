@@ -121,3 +121,59 @@ test('une personne invitée ne voit pas la partie d’exemple, et une autre tabl
   await page.getByRole('button', { name: 'Campagne', exact: true }).click();
   await expect(page.locator('#campaign-menu-items').getByRole('button', { name: 'Guide du MJ' })).toBeHidden();
 });
+
+test('les deux autres parties se choisissent sur l’accueil, chacune avec son guide', async ({ browser }) => {
+  test.setTimeout(60000);
+  const inn = await open(browser, { locale: 'fr-FR', viewport: { width: 1366, height: 768 } }), shot = (page, name) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/${name}.png` });
+  await inn.page.getByText('Autres parties d’exemple').click();
+  expect(await flaws(inn.page)).toEqual([]);
+  await shot(inn.page, 'x0');
+  await inn.page.getByRole('button', { name: 'La Cloche du gué' }).click();
+  await expect(inn.guide.getByRole('heading', { name: 'Lisez le scénario' })).toBeVisible();
+  await expect(inn.guide).toContainText('Étape 1 sur 4');
+  await shot(inn.page, 'x1');
+  await inn.guide.getByRole('button', { name: 'Lire le scénario' }).click();
+  await expect(inn.page.locator('#view-journal')).toContainText('Basile, le marchand, a volé la cloche');
+  const back = async () => { await inn.page.locator('[data-tab="map"]').click(); await inn.guide.getByRole('button', { name: 'Étape suivante' }).click(); };
+  await back();
+  await inn.guide.getByRole('button', { name: 'Ouvrir le tableau' }).click();
+  await expect(inn.page.locator('#view-investigation')).toContainText('La cloche volée');
+  await inn.page.waitForTimeout(300);
+  await shot(inn.page, 'x2');
+  await back();
+  await inn.guide.getByRole('button', { name: 'Montrer' }).click();
+  const trunk = await at(inn.page, 425, 275);
+  await inn.page.mouse.click(trunk.x, trunk.y);
+  await expect(inn.page.getByText('Malle du marchand').first()).toBeVisible();
+  await shot(inn.page, 'x3');
+  expect(inn.errors).toEqual([]);
+
+  const sea = await open(browser, { locale: 'en-US', viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
+  await sea.page.getByText('Other example games').tap();
+  await sea.page.getByRole('button', { name: 'The Lighthouse in the Mist' }).tap();
+  await expect(sea.page.locator('#current-room')).toHaveText('The Lighthouse in the Mist');
+  await expect(sea.guide.getByRole('heading', { name: 'Read the scenario' })).toBeVisible();
+  await sea.guide.getByRole('button', { name: 'Skip' }).tap();
+  await sea.guide.getByRole('button', { name: 'Show' }).tap();
+  await expect(sea.guide.getByRole('button', { name: 'Next step' })).toBeVisible();
+  await expect(sea.guide).toBeInViewport({ ratio: 1 });
+  expect(await flaws(sea.page)).toEqual([]);
+  await sea.page.waitForTimeout(500);
+  await shot(sea.page, 'y1');
+  await sea.guide.getByRole('button', { name: 'Next step' }).tap();
+  await sea.guide.getByRole('button', { name: 'Show' }).tap();
+  await sea.guide.getByRole('button', { name: 'Next step' }).tap();
+  await expect(sea.guide.getByRole('heading', { name: 'Invite your players' })).toBeVisible();
+  if (process.env.SHOTS) {
+    await sea.page.setViewportSize({ width: 1366, height: 900 });
+    await sea.page.evaluate(() => { mapCamera.zoom = 0.55; centerCameraOnToken({ x: 1000, y: 750 }); });
+    await sea.page.waitForTimeout(700);
+    await shot(sea.page, 'y2');
+    await sea.page.evaluate(() => new Promise(done => socket.emit('scene:list', {}, ({ scenes }) => socket.emit('scene:switch', { sceneId: scenes[1].id, targetSceneId: scenes[1].id }, done))));
+    await sea.page.waitForTimeout(700);
+    await sea.page.evaluate(() => { mapCamera.zoom = 0.5; centerCameraOnToken({ x: 1000, y: 750 }); });
+    await sea.page.waitForTimeout(500);
+    await shot(sea.page, 'y3');
+  }
+  expect(sea.errors).toEqual([]);
+});
