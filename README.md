@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/Tacosknight/Bleu-Donjon/actions/workflows/ci.yml"><img src="https://github.com/Tacosknight/Bleu-Donjon/actions/workflows/ci.yml/badge.svg?branch=main" alt="État des tests"></a>
-  <img src="https://img.shields.io/badge/version-2.9.0-1f5f8b" alt="Version 2.9.0">
+  <img src="https://img.shields.io/badge/version-2.10.0-1f5f8b" alt="Version 2.10.0">
   <img src="https://img.shields.io/badge/Node.js-20.9%2B-1f5f8b" alt="Node.js 20.9 ou plus récent">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-ISC-1f5f8b" alt="Licence ISC"></a>
 </p>
@@ -118,7 +118,7 @@ Le navigateur s'ouvre sur `http://localhost:3000`. Cliquez sur **Essayer une par
 Cliquez sur **Campagne**, puis **Inviter**, et envoyez le lien. Il sert une seule fois et expire après 24 heures.
 
 - **Même Wi-Fi :** cela marche tout de suite. Autorisez Node.js dans le pare-feu si on vous le demande.
-- **À distance :** suivez le [guide pour jouer à distance](docs/OPERATIONS.md#jouer-à-distance-tunnel).
+- **À distance :** cliquez d'abord sur **Campagne**, **Jouer par Internet**. Vos joueurs n'ont rien à installer ([détails et limites](docs/OPERATIONS.md#jouer-à-distance-tunnel)).
 
 <details>
 <summary><b>Avec Docker</b></summary>

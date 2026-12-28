@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/Tacosknight/Bleu-Donjon/actions/workflows/ci.yml"><img src="https://github.com/Tacosknight/Bleu-Donjon/actions/workflows/ci.yml/badge.svg?branch=main" alt="Test status"></a>
-  <img src="https://img.shields.io/badge/version-2.9.0-1f5f8b" alt="Version 2.9.0">
+  <img src="https://img.shields.io/badge/version-2.10.0-1f5f8b" alt="Version 2.10.0">
   <img src="https://img.shields.io/badge/Node.js-20.9%2B-1f5f8b" alt="Node.js 20.9 or later">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-ISC-1f5f8b" alt="ISC license"></a>
 </p>
@@ -119,7 +119,7 @@ Your browser opens `http://localhost:3000`. Click **Try an example game** to exp
 Click **Campaign**, then **Invite**, and send the link. It works once and expires after 24 hours.
 
 - **Same Wi-Fi:** it works right away. Allow Node.js through the firewall if asked.
-- **Remote play:** follow the [remote play guide (French)](docs/OPERATIONS.md#jouer-à-distance-tunnel).
+- **Remote play:** first click **Campaign**, **Play over the Internet**. Your players install nothing ([details and limits, in French](docs/OPERATIONS.md#jouer-à-distance-tunnel)).
 
 <details>
 <summary><b>With Docker</b></summary>

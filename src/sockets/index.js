@@ -117,6 +117,9 @@ function initSocketServer(httpServer, services, { isAllowedOrigin = origin => !o
     devicesOf: (roomId, identityId, linked) => [...io.sockets.sockets.values()].filter(s => s.data.roomId === roomId && s.data.identityId === identityId && !s.data.asScreen && Boolean(s.data.linked) === linked),
     dismiss: (roomId, identityId, message) => dismiss(roomId, message, socket => socket.data.identityId === identityId)
   };
+  services.internet.onChange = state => {
+    for (const socket of io.sockets.sockets.values()) if (services.roomService.roleOf(socket) === 'mj') socket.emit('internet:state', state);
+  };
   services.locks.services = services;
   services.locks.onOpen = (room, text) => {
     // Sans identifiant, l'annonce ne va qu'au MJ : les autres voient la porte s'ouvrir s'ils la voient.

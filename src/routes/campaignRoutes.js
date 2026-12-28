@@ -47,6 +47,7 @@ function createCampaignRouter(services, { incoming, updateCheck }) {
   router.post('/campaigns/import', handle(async (req, res) => {
     const replacing = req.query.roomId !== undefined;
     if (replacing) asGM(req); // avant de recevoir le fichier
+    else if (services.internet.isRelayed(req) && !roomService.isMaster(req.identityId)) throw fail(403, 'Par Internet, on rejoint une table : seul un MJ de ce serveur peut en créer.');
     return withFile(upload, req, res, file => runExclusive(services, async () => {
       if (!replacing) { const { name, missing } = await archives.create(req.query.name, req.identityId, file); return { name, missing }; }
       const room = asGM(req);

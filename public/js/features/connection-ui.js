@@ -25,12 +25,14 @@
         control.value = value;
         wrapper.classList.toggle('hidden', control.options.length < 2);
       },
-      fill(origins) {
+      /** `internet` : adresse ouverte sur Internet, proposée d'abord pour une invitation. */
+      fill(origins, internet, first = true) {
         if (picker.value) return;
-        const known = onLocalhost && origins?.length ? origins : [location.origin];
-        known.forEach(picker.offer);
+        const near = onLocalhost && origins?.length ? origins : [location.origin];
+        const known = !internet ? near : first ? [internet, ...near] : [...near, internet];
+        [...new Set(known)].forEach(picker.offer);
         picker.offer(known[0]);
-        none.classList.toggle('hidden', !onLocalhost || Boolean(origins?.length));
+        none.classList.toggle('hidden', !onLocalhost || Boolean(internet) || Boolean(origins?.length));
       }
     };
     control.addEventListener('change', onChange);
@@ -59,7 +61,7 @@
       const response = await emit('room:invite', { as: role.control.value, replaces: code || undefined });
       window.guideDone('invite');
       ({ code } = response);
-      address.fill(response.origins);
+      address.fill(response.origins, response.internet);
       draw();
       if (!d.body.children.length) d.body.append(...content); // rien à copier avant d'avoir un code
     });
@@ -92,7 +94,7 @@
     }), button(tr('Tester ce lien'), check(() => address.value)));
     actions.firstChild.classList.add('btn-primary');
     const content = [role.wrapper, el('p', tr('Transmettez ce lien par un canal privé. Il sert une seule fois et expire dans 24 heures.')),
-      address.wrapper, address.none, link.wrapper, actions, codeField.wrapper, el('h3', tr('Jouer par Internet')), otherRow, verdict,
+      address.wrapper, address.none, link.wrapper, actions, codeField.wrapper, el('h3', tr('Jouer par Internet')), button(tr('Ouvrir ou voir l’accès par Internet'), () => { d.box.close(); window.internetUI(); }), otherRow, verdict,
       el('p', tr('Le test part du serveur : il confirme que l’adresse mène à votre table, pas que le réseau de l’invité l’y autorise.'), 'hint')];
     invite();
   };

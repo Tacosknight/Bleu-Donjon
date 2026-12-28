@@ -6,14 +6,15 @@ const WINDOW = 60000, ATTEMPTS = 20;
 
 /** Identité du navigateur : création, récupération, second appareil. */
 function createSessionRouter(services) {
-  const { sessions, pairing, roomService } = services;
+  const { sessions, pairing, returning, roomService, internet } = services;
   const router = express.Router();
   const attempts = new Map();
   router.use((req, res, next) => {
     res.set('Cache-Control', 'no-store');
     if (req.method === 'GET') return next();
-    const key = req.socket.remoteAddress;
+    const key = internet.visitor(req);
     const now = Date.now();
+    if (attempts.size > 5000) for (const [address, { time }] of attempts) if (now - time > WINDOW) attempts.delete(address);
     const bucket = attempts.get(key);
     if (!bucket || now - bucket.time > WINDOW) attempts.set(key, { time: now, count: 1 });
     else if (++bucket.count > ATTEMPTS) return res.status(429).json({ success: false, error: 'Trop de tentatives. Réessayez dans une minute.' });
@@ -24,7 +25,7 @@ function createSessionRouter(services) {
   };
   const fail = (status, message) => Object.assign(new Error(message), { status });
   const device = req => deviceName(req.headers['user-agent']);
-  const setCookie = (res, token) => res.set('Set-Cookie', sessions.cookie(token));
+  const setCookie = (res, token) => res.set('Set-Cookie', sessions.cookie(token, internet.isRelayed(res.req) ? { secure: true } : {}));
   const clearCookie = res => res.set('Set-Cookie', 'vtt_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0');
   /** Session en cours. `main` : refusé à un appareil lié, qui pourrait être un téléphone perdu. */
   const current = (req, { main = false } = {}) => {
@@ -61,13 +62,24 @@ function createSessionRouter(services) {
     const roomId = String(req.body?.roomId || '');
     const member = roomService.membership(roomId, identityId);
     if (member?.role !== 'mj') throw fail(403, 'Action réservée au MJ.');
-    return { ...pairing.open(identityId, { roomId, username: member.name || null }), origins: services.shareableOrigins() };
+    return { ...pairing.open(identityId, { roomId, username: member.name || null }), origins: services.shareableOrigins(), internet: internet.shared };
   }));
   router.delete('/pair', handle(req => { pairing.cancel(current(req).identityId); }));
   router.post('/pair/claim', handle(async (req, res) => {
     const { identityId, token, target } = await pairing.claim(req.body?.code, device(req), sessions.tokenFromRequest(req));
     setCookie(res, token);
     services.live.tell(identityId, 'session:linked', { device: device(req) });
+    return target;
+  }));
+  // --- Joueur qui revient par une nouvelle adresse : son navigateur n'y est pas encore connu ---------
+  router.post('/return', handle(req => {
+    const { identityId } = current(req), roomId = String(req.body?.roomId || '');
+    const { identityId: guest, name } = roomService.returningMember(roomId, identityId, req.body?.memberId);
+    return { code: returning.open(guest, { roomId, username: name }).code };
+  }));
+  router.post('/return/claim', handle(async (req, res) => {
+    const { token, target } = await returning.claim(req.body?.code, device(req), sessions.tokenFromRequest(req));
+    setCookie(res, token);
     return target;
   }));
   router.get('/devices', handle(req => {

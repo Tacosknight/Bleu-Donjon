@@ -58,7 +58,7 @@
       const [pair] = await Promise.all([api('/session/pair', 'POST', { roomId: CURRENT_ROOM }), window.qrcode || loadScript('/js/vendor/qrcode.js')]);
       if (!d.box.isConnected) return api('/session/pair', 'DELETE');
       ({ code } = pair);
-      address.fill(pair.origins);
+      address.fill(pair.origins, pair.internet, false);
       until = performance.now() + pair.seconds * 1000;
       draw();
       const steps = el('ol', null, 'steps');

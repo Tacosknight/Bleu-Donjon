@@ -4,6 +4,32 @@ Toutes les modifications notables apportées à Bleu Donjon sont consignées dan
 
 ---
 
+## [v2.10.0] - 2026-12-28
+
+Jouer par Internet en un clic : les joueurs ouvrent un lien, sans rien installer ni régler.
+
+### Ajouté
+- « Jouer par Internet », dans le menu Campagne et dans la fenêtre d'invitation. Bleu Donjon ouvre une adresse publique temporaire par le relais gratuit de Cloudflare, sans compte.
+- La première fois, le programme officiel du relais (`cloudflared`) est téléchargé, puis comparé à l'empreinte publiée avec lui. S'il diffère, rien n'est installé ni lancé.
+- Les invitations proposent d'abord l'adresse Internet quand elle est ouverte.
+- « Copier son lien » : un joueur retrouve sa place et son héros à la nouvelle adresse. Le lien sert une fois, 24 heures au plus.
+- L'accès se coupe d'un clic, et s'arrête avec Bleu Donjon.
+
+### Sécurité
+- Seul un MJ, depuis l'ordinateur où tourne Bleu Donjon, ouvre ou coupe l'accès.
+- Par Internet, il faut une invitation pour entrer, et seul un MJ de ce serveur peut créer une campagne.
+- Les essais de connexion sont comptés par visiteur, et le cookie ne circule qu'en HTTPS.
+- Un lien personnel est refusé pour un MJ, et pour une personne qui joue aussi chez un autre MJ du même serveur.
+
+### Compatibilité
+- Rien à migrer. `INTERNET_PLAY=false` retire la fonction.
+
+### Limites
+- Cloudflare destine ce service gratuit aux essais et n'en garantit pas la disponibilité.
+- L'adresse change à chaque ouverture : il faut renvoyer un lien à chacun.
+- Toute la partie passe par Cloudflare, qui déchiffre le trafic pour le relayer.
+- Un réseau qui bloque le port 7844 en sortie empêche l'ouverture.
+
 ## [v2.9.0] - 2026-12-27
 
 Préparation de rencontre : choisir des créatures, estimer la difficulté, tout poser d'un coup. Et des sorts et des tables aléatoires à partager.

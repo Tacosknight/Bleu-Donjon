@@ -24,6 +24,7 @@ function authorize(event, socket, data, services) {
   if (services.closing) throw new Error('Arrêt du serveur en cours.');
   const identityId = sessions.fromRequest(socket.request);
   if (!identityId || identityId !== socket.data.identityId) throw new Error('Session expirée. Reconnectez-vous.');
+  if (event.startsWith('room:create') && services.internet.isRelayed(socket.request) && !roomService.isMaster(identityId)) throw new Error('Par Internet, on rejoint une table : seul un MJ de ce serveur peut en créer.');
   if (BOOTSTRAP.has(event)) return;
   const roomId = socket.data.roomId;
   if (!roomId || (data?.roomId && data.roomId !== roomId)) throw new Error('Accès à cette campagne refusé.');

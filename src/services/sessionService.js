@@ -47,8 +47,9 @@ class SessionService {
     return this.state.identities[entry.identityId] ? entry.identityId : null;
   }
   fromRequest(req) { return this.resolve(this.tokenFromRequest(req)); }
-  cookie(token) {
-    return `vtt_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${Math.floor(this.ttl / 1000)}${this.secure ? '; Secure' : ''}`;
+  /** `secure` : la page est venue en HTTPS, le navigateur ne doit jamais renvoyer ce cookie autrement. */
+  cookie(token, { secure = this.secure } = {}) {
+    return `vtt_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${Math.floor(this.ttl / 1000)}${secure ? '; Secure' : ''}`;
   }
   /** `linked` : second appareil, ouvert par un code. Il a les mêmes droits de jeu, mais ne gère pas les autres. */
   async issue(identityId, { device = null, linked = false } = {}) {
