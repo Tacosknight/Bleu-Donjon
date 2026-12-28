@@ -1,6 +1,6 @@
 # Système de sorts de Bleu Donjon
 
-Fiche de référence pour une IA ou un nouveau contributeur. État : v2.16.0.
+Fiche de référence pour une IA ou un nouveau contributeur. État : v2.17.0.
 
 ## En bref
 - Bleu Donjon est une table de jeu de rôle dans le navigateur. Un **MJ** (maître du jeu) dirige, les joueurs ont chacun un pion sur la carte.
@@ -190,7 +190,8 @@ Noms tirés du SRD 5.2.1. Ils remplissent les réglages, tout reste modifiable.
 | `public/js/features/token-life.js` | Coups, soins, états, chutes, glissement des pions, portes |
 | `public/js/features/spell-ui.js` | Compositeur, visée, liste des sorts |
 | `public/js/features/sound-ui.js` | Bruits des matières et des effets finaux |
+| `public/js/features/sandbox-ui.js` | Bac à sable de l'accueil : sorts gardés dans le navigateur, ennemi immobile, aucun échange avec le serveur |
 | `src/rules/spells.js` | Ce que chacun a le droit de voir d'un lancer |
 | `src/rules/lastingSpells.js` | Sorts posés : lecture, décompte, retrait, ce que chacun en sait |
 | `src/state/spells.js`, `src/sockets/spell.handler.js` | Enregistrement et lancer |
-| `test/spells.test.js`, `test/lasting-spells.test.js`, `test/gamefeel.test.js`, `test/e2e/spells.spec.js`, `test/e2e/gamefeel.spec.js` | Tests |
+| `test/spells.test.js`, `test/lasting-spells.test.js`, `test/gamefeel.test.js`, `test/e2e/spells.spec.js`, `test/e2e/gamefeel.spec.js`, `test/e2e/sandbox.spec.js` | Tests |

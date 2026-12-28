@@ -91,6 +91,7 @@ A3 est long : lance-le en arrière-plan et continue avec B. Le projet ne lance A
 | C6 | Basculer jour et nuit (`N`) | La lumière change, les torches éclairent |
 | C7 | Accueil, « Autres parties d'exemple », « La Cloche du gué » : suivre le guide | Quatre étapes ; le tableau d'enquête a quatre cartes reliées |
 | C8 | « Le Phare des brumes » : suivre le guide | Quatre étapes ; l'île sous la brume, les zones d'embuscade visibles du MJ |
+| C9 | Accueil, « Essayer les sorts » : glisser le pion, toucher l'ennemi, composer un sort, fermer puis rouvrir | Le sort part du pion vers l'ennemi, qui ne bouge pas ; le sort composé est toujours là |
 
 ### D. Créer sa propre partie (PC)
 

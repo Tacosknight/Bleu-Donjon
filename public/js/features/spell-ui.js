@@ -4,7 +4,9 @@
 (() => {
   const { el, button, field, selectField, dialog, ask, run } = window.VttUI;
   const FORM_ICONS = { circle: 'circle', projectile: 'dart', ray: 'beam', cone: 'cone', wall: 'wall', aura: 'sphere', self: 'person', teleport: 'portal', volley: 'volley', dome: 'shield', sky: 'sun', weapon: 'swords', square: 'rect', guardians: 'ghost', chain: 'chain', rain: 'rain', vortex: 'vortex', crescent: 'crescent', tether: 'tether', cloud: 'cloud' };
-  const actorOf = target => (target.npcId ? window.sheetState().npcs.find(npc => npc.id === target.npcId) : charactersCache.get(Number(target.slot))) || null;
+  // `target.local` : sorts gardés par cette page (bac à sable), sans table ni serveur : { spells(), save(sort), remove(id), cast(sort) }.
+  const keepSpell = (target, spell) => (target.local ? target.local.save(spell) : ask('spell:save', { target, spell }));
+  const actorOf = target => (target.local ? { spells: target.local.spells() } : target.npcId ? window.sheetState().npcs.find(npc => npc.id === target.npcId) : charactersCache.get(Number(target.slot))) || null;
   const ratioOf = () => Math.min(window.devicePixelRatio || 1, 2);
 
   // --- Sorts lancés, au-dessus de la carte -------------------------------------------------------
@@ -144,7 +146,7 @@
   const bar = el('div', null, 'spell-bar hidden'), title = el('p'), aimed = selectField(tr('Viser'), []), caster = selectField(tr('Lancé par'), []);
   bar.setAttribute('role', 'group');
   bar.setAttribute('aria-label', tr('Viser'));
-  const go = button(tr('Lancer'), () => send()), stop = button(tr('Annuler'), () => setMapTool('select')), back = button(tr('Retirer la dernière'), () => unpick());
+  const go = button(tr.given('Lancer'), () => send()), stop = button(tr('Annuler'), () => setMapTool('select')), back = button(tr('Retirer la dernière'), () => unpick());
   go.classList.add('btn-primary');
   bar.append(title, caster.wrapper, aimed.wrapper, back, go, stop);
   document.getElementById('map-canvas-container').append(bar);
@@ -188,6 +190,7 @@
   function unpick() { aim.picked.pop(); aim.to = aim.picked.at(-1) || aim.to; window.announce(tr('Dernière cible retirée.')); requestAim(); mapCanvas.focus({ preventScroll: true }); }
   /** Pose `target` en position de viser ce sort ; sans cible à choisir, il part aussitôt. */
   window.castSpell = (target, spell) => {
+    if (target.local) return target.local.cast(spell);
     const tokens = tokensOf(target), chosen = tokens.find(token => token.id === chosenTokenId) || tokens[0];
     if (!chosen) return notify(tr`${actorOf(target)?.name || tr('Ce personnage')} n’a pas de pion sur cette scène.`);
     if (!campaignSettings.spells && CURRENT_ROLE !== 'mj') return notify(tr('Le MJ a coupé les effets de sorts.'));
@@ -384,15 +387,16 @@
       d.status.textContent = '';
       syncImage();
     }));
-    const extras = [image.wrapper, remove];
+    // Sans table, aucune image ni aucun son à envoyer.
+    const extras = target.local ? [] : [image.wrapper, remove];
     if (gm) {
       const sound = selectField(tr('Son'), [['', tr('Son de la matière')], ...window.campaignEffects().map(item => [item.id, item.name])]);
       sound.control.value = draft.soundId || '';
       sound.control.addEventListener('change', () => { draft.soundId = sent.soundId = sound.control.value || null; });
       extras.push(sound.wrapper);
     } else if (draft.hasSound) extras.push(el('p', tr('Le MJ a choisi un son pour ce sort.'), 'hint'));
-    const save = button(spell ? tr('Enregistrer') : tr('Ajouter à la fiche'), run(d.status, async () => {
-      await ask('spell:save', { target, spell: { ...(spell ? { id: spell.id } : draft), ...sent } });
+    const save = button(spell ? tr('Enregistrer') : target.local ? tr('Ajouter à mes sorts') : tr('Ajouter à la fiche'), run(d.status, async () => {
+      await keepSpell(target, { ...(spell ? { id: spell.id } : draft), ...sent });
       d.box.close();
     }));
     save.classList.add('btn-primary');
@@ -416,8 +420,8 @@
     const add = button(tr('Nouveau sort'), () => window.composeSpell(target));
     const receive = window.importButton(tr('Importer un sort'), status, async text => {
       const { spell, image } = ShareFiles.readSpell(text);
-      const imageUrl = image && await window.uploadImage(window.textToImage(image), { maxSide: 512 });
-      await ask('spell:save', { target, spell: { ...spell, imageUrl } });
+      const imageUrl = image && !target.local ? await window.uploadImage(window.textToImage(image), { maxSide: 512 }) : null;
+      await keepSpell(target, { ...spell, imageUrl });
       status.textContent = tr`Ajout : ${spell.name || tr('Sort sans nom')}.`;
     });
     const foot = el('div', null, 'actions');
@@ -427,14 +431,14 @@
     const row = spell => {
       const item = el('li'), text = el('div'), actions = el('div', null, 'actions');
       text.append(el('strong', spell.name), el('small', `${SpellParts.describe(spell)}, ${spell.size} ${spell.size > 1 ? tr('cases') : tr('case')}, ${spell.duration} s${spell.rounds ? `, ${roundsText(spell.rounds)}` : ''}`));
-      const cast = button(tr('Lancer'), () => window.castSpell(target, spell));
-      cast.setAttribute('aria-label', tr`Lancer ${spell.name}`);
+      const cast = button(tr.given('Lancer'), () => window.castSpell(target, spell));
+      cast.setAttribute('aria-label', `${tr.given('Lancer')} ${spell.name}`);
       const link = (label, act) => { const control = el('button', label, 'link'); control.type = 'button'; control.setAttribute('aria-label', `${label} ${spell.name}`); control.addEventListener('click', act); return control; };
       actions.append(cast, link(tr('Modifier'), () => window.composeSpell(target, spellOf(target, spell.id) || spell)), link(tr('Exporter'), run(status, async () => {
         window.saveFile('sort', spell.name, ShareFiles.packSpell(spell, spell.imageUrl && await window.imageToText(spell.imageUrl)));
         status.textContent = spell.soundId || spell.hasSound ? tr('Fichier enregistré, sans le bruitage : il reste dans la campagne.') : tr('Fichier enregistré.');
       })), link(tr('Supprimer'), run(status, async () => {
-        if (confirm(tr`Supprimer le sort « ${spell.name} » ?`)) await ask('spell:delete', { target, spellId: spell.id });
+        if (confirm(tr`Supprimer le sort « ${spell.name} » ?`)) await (target.local ? target.local.remove(spell.id) : ask('spell:delete', { target, spellId: spell.id }));
       })));
       item.append(swatch(spell), text, actions);
       return item;
