@@ -17,11 +17,12 @@ function isPrivateHost(hostname) {
 
 /**
  * Une origine est admise si elle est déclarée, ou — accès local activé — si la
- * page vient de ce même serveur via une adresse privée.
+ * page vient de ce même serveur via une adresse privée. `relay` : adresse Internet ouverte par le MJ.
  */
-function createOriginCheck({ allowedOrigins = [], allowLan = false } = {}) {
+function createOriginCheck({ allowedOrigins = [], allowLan = false, relay = () => null } = {}) {
   return (origin, host) => {
     if (!origin || allowedOrigins.includes(origin)) return true;
+    if (origin === relay()) return origin === `https://${host}`;
     if (!allowLan || !host) return false;
     try {
       const url = new URL(origin);

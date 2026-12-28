@@ -1,6 +1,6 @@
 # Guide complet
 
-[Accueil](../README.md) · [English](GUIDE.en.md) · [Exploitation et sécurité](OPERATIONS.md) · [Modèles de fiche](MODELES-DE-FICHE.md)
+[Accueil](../README.md) · [English](GUIDE.en.md) · [Créer et rejoindre une partie](JOUER-ENSEMBLE.md) · [Exploitation et sécurité](OPERATIONS.md) · [Modèles de fiche](MODELES-DE-FICHE.md)
 
 Aller à : [Première partie](#première-partie) · [Fonctionnalités](#fonctionnalités) · [Raccourcis clavier](#raccourcis-clavier) · [Au doigt et au clavier](#au-doigt-et-au-clavier) · [Sécurité](#sécurité-et-anti-triche) · [Architecture](#architecture)
 
@@ -227,6 +227,12 @@ Sur l'accueil, « Essayer une partie d'exemple » crée « Le Donjon bleu », do
 - **Choisir :** touchez + à droite d'une créature, puis réglez leur nombre. La difficulté se met à jour aussitôt.
 - **Poser :** centrez la vue, puis « Poser sur la carte ». « Poser cachée aux joueurs » laisse les pions invisibles : sélectionnez le groupe pour les montrer.
 - **Garder :** donnez un nom, puis « Garder ». La rencontre se retrouve ici et dans la bibliothèque, pour toutes vos campagnes.
+
+### 28. Jouer par Internet
+- **Ouvrir (MJ)** : **Campagne**, **Jouer par Internet**, **Ouvrir la table sur Internet**, depuis l'ordinateur où tourne Bleu Donjon.
+- **Nouveau joueur** : **Inviter une nouvelle personne**. Le lien porte déjà la bonne adresse.
+- **Joueur qui revient** : **Copier son lien** à côté de son nom. Il retrouve sa place et son héros.
+- **Finir** : **Couper l'accès**. L'adresse change à la prochaine ouverture. Limites et dépannage : [Jouer à distance](OPERATIONS.md#jouer-à-distance-tunnel).
 
 ## Raccourcis clavier
 | Raccourci | Rôle | Action |

@@ -1,0 +1,33 @@
+name: Jouer par Internet
+
+# Essai avec le vrai relais de Cloudflare : seulement quand ce code change, ou à la demande.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - src/services/internetService.js
+      - src/services/pageGroups.js
+      - scripts/try-internet.js
+      - .github/workflows/internet.yml
+
+permissions:
+  contents: read
+
+jobs:
+  relay:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: node scripts/try-internet.js
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

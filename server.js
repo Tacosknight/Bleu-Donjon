@@ -13,6 +13,8 @@ async function main() {
     allowLan: process.env.ALLOW_LAN !== 'false',
     // Dans un conteneur, les adresses locales vues d'ici ne sont pas celles de la machine.
     announceLan: process.env.ALLOW_LAN !== 'false' && process.env.IN_CONTAINER !== 'true',
+    inContainer: process.env.IN_CONTAINER === 'true',
+    internet: { enabled: process.env.INTERNET_PLAY !== 'false' },
     secureCookies: process.env.SECURE_COOKIES === 'true',
     mediaQuota,
     updateCheck: process.env.UPDATE_CHECK !== 'false'

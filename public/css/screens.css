@@ -1043,6 +1043,14 @@ body:not(.is-joined) :is(.shown-image, .shown-again), body.is-screen .shown-imag
 }
 @media (min-width: 900px) and (pointer: fine) { .srd-panel .srd-list > li { cursor: grab; } .srd-panel .srd-entry { cursor: inherit; } }
 
+/* Jouer par Internet -------------------------------------------------------------- */
+.internet-facts { display: grid; gap: 6px; margin: 0; padding-left: 1.2em; }
+.internet a { color: var(--plan); }
+.internet-address { margin: 0; font-weight: 600; overflow-wrap: anywhere; user-select: all; }
+.internet progress { width: 100%; height: 14px; accent-color: var(--plan); }
+.internet .dialog-row > .input { flex-basis: 100%; }
+.internet-badge { padding: 1px 6px; border: var(--line); font-size: var(--text-s); }
+
 /* Préparer une rencontre ---------------------------------------------------------- */
 .encounter-split { display: grid; gap: 22px; }
 .encounter-split > * { min-width: 0; align-content: start; }

@@ -24,6 +24,7 @@ Les utilisateurs attendent d'un VTT gratuit et léger six choses : **rejoindre p
 | **v2.7** | Démarrage facile | Lanceur à double-cliquer sans installer Node.js, partie d'exemple et guide du MJ | 1-2 | 69-120 |
 | **v2.8** | Fiches 5E reliées au SRD | Sorts et objets glissés sur la fiche, jets d'attaque, de dégâts et de soins prêts à lancer | 1-2 | 70-122 |
 | **v2.9** | Préparation de rencontre | Choix de créatures, difficulté estimée, pose de tout le groupe en une fois ; sorts et tables à partager dans un fichier | 1-2 | 71-124 |
+| **v2.10** | Jouer par Internet | Adresse publique en un clic par le relais gratuit de Cloudflare, lien personnel pour retrouver sa place | 1 | 72-125 |
 
 *Portée des preuves.* La plupart des forums et sites officiels étaient bloqués : ils n'ont été lus qu'à travers des extraits de moteur de recherche, donc leurs chiffres sont à revérifier (signalés **†**). Les pages GitHub ont été ouvertes. Aucun fil Reddit n'a été lu pour les attentes générales ou les concurrents. Les votes sont petits, non représentatifs et non comparables entre plateformes. Aucune source ne mesure l'usage réel de chaque fonction. La répartition par version est mon jugement, pas un résultat de sondage.
 
@@ -229,6 +230,13 @@ Chaque version contient au plus un gros chantier (L). Échelle d'effort, tests c
 **Contraintes.** L'estimation conseille, elle n'interdit rien. Les pions cachés ne partent jamais chez les joueurs.
 **Prérequis.** Contenu 5E (v2.6), bibliothèque (v1.9).
 **Terminé quand.** Un MJ prépare une rencontre avant la séance, puis la pose en un geste pendant la partie.
+**État.** Développée ; à essayer avec un vrai groupe.
+
+### v2.10 : jouer par Internet (1 semaine)
+**Contenu.** Ouverture d'une adresse publique temporaire par le relais gratuit de Cloudflare ; programme officiel téléchargé et contrôlé ; lien personnel pour qu'un joueur retrouve sa place.
+**Contraintes.** Rien ne s'ouvre sans l'accord du MJ, depuis l'ordinateur du serveur. Une invitation reste nécessaire pour entrer.
+**Prérequis.** Invitations et test de lien, appairage (v1.9).
+**Terminé quand.** Un joueur hors du réseau local rejoint la table par un lien, sans que personne ne règle quoi que ce soit.
 **État.** Développée ; à essayer avec un vrai groupe.
 
 ### Pourquoi deux estimations différentes circulaient

@@ -35,8 +35,10 @@ function newOperationId() {
 let CURRENT_EPOCH = null;
 // Ouvert par le QR code du MJ : #appareil=code. devices-ui.js demande l'accord, puis laisse la page continuer.
 const PAIRING_CODE = new URLSearchParams(location.hash.slice(1)).get('appareil');
+// Lien personnel d'un joueur qui revient par Internet : #retour=code (internet-ui.js).
+const RETURN_CODE = new URLSearchParams(location.hash.slice(1)).get('retour');
 let endPairing = null;
-const pairingDone = PAIRING_CODE ? new Promise((resolve) => { endPairing = resolve; }) : Promise.resolve();
+const pairingDone = PAIRING_CODE || RETURN_CODE ? new Promise((resolve) => { endPairing = resolve; }) : Promise.resolve();
 const sessionReady = pairingDone.then(() => fetch('/api/session', { credentials: 'same-origin' }))
   .then(r => r.json())
   .then(async status => {

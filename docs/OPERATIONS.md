@@ -151,17 +151,39 @@ Chaque page est servie avec une `Content-Security-Policy` stricte : scripts, pol
 
 ## Jouer à distance (tunnel)
 
+### En un clic
+
+1. Sur l'ordinateur où tourne Bleu Donjon, ouvrez la table à l'adresse `http://localhost:3000`.
+2. **Campagne**, **Jouer par Internet**, puis **Ouvrir la table sur Internet**.
+3. **Inviter une nouvelle personne**, ou **Copier son lien** pour quelqu'un qui a déjà sa place.
+4. Après la partie, **Couper l'accès**. Il s'arrête aussi quand vous fermez Bleu Donjon.
+
+À savoir :
+
+- **Le programme.** `cloudflared`, publié par Cloudflare sur GitHub, est rangé dans `DATA_DIRECTORY/relay`. Son empreinte SHA-256 est comparée à celle que GitHub publie pour ce fichier ; s'il diffère, il est effacé. Il est renouvelé après 120 jours. Pour le retirer, effacez ce dossier.
+- **Vos données.** La partie passe par Cloudflare, qui déchiffre le trafic pour le relayer. Les fichiers de campagne restent chez vous. Les [conditions de Cloudflare](https://www.cloudflare.com/website-terms/) s'appliquent.
+- **Le service.** Gratuit, sans compte, destiné aux essais, sans garantie de disponibilité, 200 requêtes à la fois au plus. L'adresse change à chaque ouverture.
+- **Les liens personnels.** Un lien rend l'identité d'un joueur à qui l'ouvre : envoyez-le en privé. Il sert une fois, 24 heures au plus, et un nouveau lien annule le précédent. Redémarrer Bleu Donjon les annule tous.
+- **Retirer la fonction.** `INTERNET_PLAY=false` dans `.env`.
+
+Si l'accès ne s'ouvre pas :
+
+- « port 7844 » : le pare-feu ou le réseau (école, entreprise, hôtel) bloque la sortie. Essayez un partage de connexion.
+- « Cet ordinateur ne la joint pas encore » : l'adresse est neuve. Bleu Donjon continue d'essayer pendant une douzaine de minutes ; un joueur peut déjà tenter sa chance.
+- « antivirus » : autorisez `cloudflared` dans le dossier `relay`.
+
+### Autres méthodes
+
 En cas de doute, « Tester ce lien » dans la fenêtre d'invitation part du serveur, et « Tester ma connexion » sur l'accueil part de l'invité. Le serveur ne contacte que ses propres adresses et celles de `ALLOWED_ORIGINS`.
 
+Les commandes ci-dessous viennent de la documentation des outils et n'ont pas été testées avec cette version ; vérifiez-les auprès de leur éditeur.
 
-Ces commandes viennent de la documentation des outils et n'ont pas été testées avec cette version ; vérifiez-les auprès de leur éditeur.
+**Réseau privé (Tailscale)** — sans relais public ni réglage dans Bleu Donjon : suivez [Créer et rejoindre une partie](JOUER-ENSEMBLE.md#b-à-distance-sans-relais-public-tailscale).
 
-**Réseau privé (Tailscale)** — chaque joueur installe Tailscale et rejoint le même réseau, ou reçoit un partage de votre machine. Aucun réglage : l'adresse `http://100.x.y.z:3000` affichée au démarrage est acceptée par `ALLOW_LAN` et proposée dans le lien d'invitation. La liaison est chiffrée par Tailscale.
-
-**Adresse publique (Cloudflare Tunnel)** — les joueurs n'installent rien.
+**Tunnel lancé à la main (Cloudflare)** — utile avec votre propre nom de domaine : l'adresse ne change plus.
 
 1. Lancez `cloudflared tunnel --url http://localhost:3000` et notez l'adresse `https://….trycloudflare.com`.
-2. Dans `.env`, mettez `ALLOWED_ORIGINS=https://….trycloudflare.com` et `SECURE_COOKIES=true`, puis redémarrez Bleu Donjon.
+2. Dans `.env`, mettez `ALLOWED_ORIGINS=https://….trycloudflare.com` et `SECURE_COOKIES=true`, puis redémarrez Bleu Donjon. Ajoutez `GROUP_FILES=true` : la page part en moins de fichiers.
 3. Le MJ ouvre lui aussi cette adresse, puis invite ses joueurs.
 
 L'adresse gratuite change à chaque lancement du tunnel, et l'identité de chacun est liée à l'adresse : conservez les codes de récupération, ou utilisez un tunnel nommé avec votre domaine. L'adresse étant publique, arrêtez le tunnel après la partie.

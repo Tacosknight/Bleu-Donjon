@@ -99,6 +99,21 @@ class RoomService {
     }).sort((a, b) => String(b.savedAt).localeCompare(String(a.savedAt)));
   }
 
+  /** MJ d'au moins une campagne de cette installation. */
+  isMaster(identityId) { return [...this.manager.rooms.values()].some(room => room.access?.members?.[identityId]?.role === 'mj'); }
+  /**
+   * Participant à qui rendre sa place par un lien. Ce lien ouvre son identité, donc toutes ses tables :
+   * il n'est donné que si elles sont toutes à ce propriétaire, et jamais pour un MJ.
+   */
+  returningMember(roomId, ownerId, memberId) {
+    if (!this.isOwner(roomId, ownerId)) throw fail(403, 'Action réservée au propriétaire de la campagne.');
+    const { room, identityId } = this._member(roomId, memberId), member = room.access.members[identityId];
+    if (this.isMaster(identityId)) throw fail(400, 'Un MJ revient avec son code de récupération, ou par une invitation.');
+    const elsewhere = [...this.manager.rooms.values()].some(other => other.access?.members?.[identityId] && other.access.ownerId !== ownerId);
+    if (elsewhere) throw fail(400, 'Cette personne joue aussi à la table d’un autre MJ : elle revient avec son code de récupération, ou par une invitation.');
+    return { identityId, name: member.name || null };
+  }
+
   /** Participants vus par le MJ, sans leur identité privée. */
   members(roomId) {
     const room = this.manager.rooms.get(roomId);
@@ -117,7 +132,7 @@ class RoomService {
   _member(roomId, memberId) {
     const room = this.manager.rooms.get(roomId);
     const identityId = Object.keys(room.access.members).find(key => memberIdOf(roomId, key) === memberId);
-    if (!identityId) throw new Error('Participant introuvable.');
+    if (!identityId) throw fail(404, 'Participant introuvable.');
     return { room, identityId };
   }
   /** Son héros reste dans la campagne, prêt à être confié à quelqu'un d'autre. */

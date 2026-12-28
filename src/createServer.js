@@ -29,10 +29,13 @@ const { CastImages } = require('./services/castImages');
 const { LockService } = require('./services/lockService');
 const { ShownImages } = require('./services/shownImages');
 const { PairingService } = require('./services/pairingService');
+const { InternetService } = require('./services/internetService');
+const { createInternetRouter } = require('./routes/internetRoutes');
+const { serveGroups } = require('./services/pageGroups');
 const { createLinkCheck } = require('./services/linkCheck');
 const initSocketServer = require('./sockets');
 
-async function createServer({ dataDirectory, allowedOrigins = ['http://localhost:3000'], allowLan = false, announceLan = allowLan, secureCookies = false, debounceDelay = 1000, latency, mediaQuota, updateCheck = false } = {}) {
+async function createServer({ dataDirectory, allowedOrigins = ['http://localhost:3000'], allowLan = false, announceLan = allowLan, secureCookies = false, debounceDelay = 1000, latency, mediaQuota, updateCheck = false, inContainer = false, groupFiles = process.env.GROUP_FILES === 'true', internet: relayOptions } = {}) {
   if (!dataDirectory) throw new Error('An explicit dataDirectory is required');
   const directory = path.resolve(dataDirectory);
   const roomManager = new RoomManager(path.join(directory, 'rooms.json'), debounceDelay);
@@ -60,8 +63,10 @@ async function createServer({ dataDirectory, allowedOrigins = ['http://localhost
   const undo = new UndoService(roomManager);
   const services = { roomManager, roomService, sessions, pairing: new PairingService(sessions), assetService, tools, archives, chatLog, undo, library, images: new ImageCleaner({ roomManager, assetService, undo, shown }), shown, sounds, casts, locks: new LockService({ roomManager }), openChats: new Map(), screenFrames: new Map(), draws: new Map(), copied: new Map() };
   sounds.onAdvance = roomId => services.live?.refresh(roomId);
-  const isAllowedOrigin = createOriginCheck({ allowedOrigins, allowLan });
   const instanceId = randomUUID(); // reconnaître ce serveur derrière une adresse à partager
+  const internet = services.internet = new InternetService({ directory: path.join(directory, 'relay'), port: () => server.address().port, instanceId, ...relayOptions });
+  services.returning = new PairingService(sessions, { lifetime: 86400000, linked: false, refused: 'Ce lien a expiré ou a déjà servi. Demandez-en un nouveau au MJ.' });
+  const isAllowedOrigin = createOriginCheck({ allowedOrigins, allowLan, relay: () => internet.origin });
   const app = express();
   app.disable('x-powered-by');
   app.use((req, res, next) => {
@@ -78,10 +83,12 @@ async function createServer({ dataDirectory, allowedOrigins = ['http://localhost
   app.use('/api/library', createLibraryRouter(services, { incoming }));
   app.use('/api/sounds', createSoundRouter(services, { incoming }));
   app.use('/api/srd', createSrdRouter());
+  app.use('/api/internet', createInternetRouter(services, { inContainer }));
   app.use('/api', createCampaignRouter(services, { incoming, updateCheck: createUpdateCheck({ enabled: updateCheck }) }));
   app.use('/api', createUploadRouter(services));
   app.get('/api/health', (_req, res) => res.set('Cache-Control', 'no-store').json({ status: 'ok', instance: instanceId }));
   app.use('/uploads', (_req, res) => res.status(404).end());
+  app.use(serveGroups(path.join(__dirname, '../public'), req => groupFiles || internet.isRelayed(req)));
   app.use(express.static(path.join(__dirname, '../public')));
   app.use((error, _req, res, _next) => {
     console.error('[HTTP]', error.message);
@@ -89,12 +96,13 @@ async function createServer({ dataDirectory, allowedOrigins = ['http://localhost
   });
   const server = http.createServer(app);
   services.shareableOrigins = () => shareableOrigins({ allowedOrigins, allowLan: announceLan, port: server.address()?.port });
-  services.checkLink = createLinkCheck({ instanceId, isAllowedOrigin, ownOrigins: services.shareableOrigins, secureCookies, knowsLan: announceLan || !allowLan });
+  services.checkLink = createLinkCheck({ instanceId, isAllowedOrigin, ownOrigins: () => [internet.shared, ...services.shareableOrigins()], secureCookies, knowsLan: announceLan || !allowLan });
   const io = initSocketServer(server, services, { isAllowedOrigin, latency });
   let closing;
   function close() {
     if (!closing) closing = (async () => {
       services.closing = true;
+      await internet.close();
       io.stopLatency();
       for (const socket of io.sockets.sockets.values()) socket.disconnect(true);
       // Les requêtes en cours ont deux secondes pour finir. Une connexion ouverte sans requête,

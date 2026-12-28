@@ -6,7 +6,8 @@ const LIFETIME = 2 * 60000;
 const REFUSED = 'Ce code a expiré ou a déjà servi. Affichez-en un nouveau sur l’ordinateur du MJ.';
 
 class PairingService {
-  constructor(sessions, { now = Date.now, lifetime = LIFETIME } = {}) { Object.assign(this, { sessions, now, lifetime }); this.codes = new Map(); }
+  /** `linked` : l'appareil s'ajoute à celui du MJ. Faux pour un joueur qui revient par une nouvelle adresse. */
+  constructor(sessions, { now = Date.now, lifetime = LIFETIME, linked = true, refused = REFUSED } = {}) { Object.assign(this, { sessions, now, lifetime, linked, refused }); this.codes = new Map(); }
 
   /** Un seul code à la fois par identité : en demander un autre annule le précédent. */
   open(identityId, target = {}) {
@@ -23,10 +24,10 @@ class PairingService {
     const key = typeof code === 'string' && code.length <= 128 ? hash(code) : '';
     const pending = this.codes.get(key);
     this.codes.delete(key); // avant toute attente : deux demandes simultanées ne passent pas toutes les deux
-    if (!pending || pending.expiresAt <= this.now()) throw Object.assign(new Error(REFUSED), { status: 400 });
+    if (!pending || pending.expiresAt <= this.now()) throw Object.assign(new Error(this.refused), { status: 400 });
     const { identityId, target } = pending;
     if (this.sessions.resolve(oldToken) === identityId) await this.sessions.revoke(oldToken);
-    return { identityId, target, token: await this.sessions.issue(identityId, { device, linked: true }) };
+    return { identityId, target, token: await this.sessions.issue(identityId, { device, linked: this.linked }) };
   }
 }
 

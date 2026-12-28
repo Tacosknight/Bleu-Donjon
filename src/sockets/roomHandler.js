@@ -53,7 +53,7 @@ function registerRoomHandlers(io, socket, services) {
     } catch (error) { callback?.({ success: false, error: error.message }); }
   });
   socket.on('room:invite', async (data, callback) => {
-    try { callback?.({ success: true, code: await roomService.invite(socket.data.roomId, socket.data.identityId, data?.characterId, data?.as, data?.replaces), origins: shareableOrigins() }); }
+    try { callback?.({ success: true, code: await roomService.invite(socket.data.roomId, socket.data.identityId, data?.characterId, data?.as, data?.replaces), origins: shareableOrigins(), internet: services.internet.shared }); }
     catch (error) { callback?.({ success: false, error: error.message }); }
   });
   const answer = action => async (data, callback) => {
