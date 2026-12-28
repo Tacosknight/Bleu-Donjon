@@ -149,28 +149,54 @@
     } else if (item.type === 'list') {
       const rows = el('div', null, 'sheet-rows');
       label.removeAttribute('for');
-      const read = () => [...rows.children].map(row => { const [name, note, dice] = row.querySelectorAll('input'); return { name: name.value, note: note.value, ...(item.rolls && { roll: dice.value }) }; });
+      const read = () => [...rows.children].map(row => {
+        const [name, note, third, worn] = row.querySelectorAll('input'), { spell, level, up } = row.source || {};
+        const more = item.armor ? { kind: row.querySelector('select').value, ac: whole(third) ?? 0, worn: worn.checked } : item.rolls ? { roll: third.value, ...(level && { spell, level, ...(up && { up }) }) } : {};
+        return { name: name.value, note: note.value, ...more };
+      });
+      let casts = [];
       const commit = () => save(read());
       const line = (row, index) => {
         const node = el('div', null, 'sheet-row');
+        node.source = row;
         const cell = (value, text, max) => { const control = el('input', null, 'input'); Object.assign(control, { value: value || '', maxLength: max, placeholder: text, disabled: !writable }); control.setAttribute('aria-label', tr`${item.label}, ligne ${index + 1} : ${text.toLowerCase()}`); control.addEventListener('change', commit); return control; };
         node.append(cell(row.name, tr('Nom'), 120), cell(row.note, tr('Note'), 600));
+        if (item.armor) {
+          const kind = el('select', null, 'input'), value = cell(String(row.ac ?? 0), tr('Valeur d’armure'), 3), worn = el('input'), check = el('label', null, 'check');
+          kind.append(...Object.entries(SheetRules.WORN).map(([id, text]) => { const option = el('option', text); option.value = id; return option; }));
+          kind.value = row.kind || 'other';
+          kind.disabled = worn.disabled = !writable;
+          kind.setAttribute('aria-label', tr`${item.label}, ligne ${index + 1} : ${tr('Type').toLowerCase()}`);
+          Object.assign(value, { type: 'number', min: -20, max: 40 });
+          value.classList.add('sheet-ac');
+          worn.type = 'checkbox';
+          worn.checked = row.worn === true;
+          worn.setAttribute('aria-label', tr`${row.name || tr`la ligne ${index + 1}`} : porté`);
+          kind.addEventListener('change', commit);
+          worn.addEventListener('change', commit);
+          check.append(worn, el('span', tr('Porté')));
+          node.append(kind, value, check);
+        }
         if (item.rolls) {
           const dice = cell(row.roll, tr('Jet, ex. 1d20+@…'), 200);
           node.append(dice);
-          if (ctx.canRoll) { const go = button('', () => (dice.value.trim() ? ctx.roll(node.querySelector('input').value || item.label, dice.value) : (ctx.status.textContent = tr('Écrivez d’abord un jet, par exemple 1d6+2.')))); go.innerHTML = Icons.html('dice'); go.classList.add('btn-icon'); go.setAttribute('aria-label', tr`Lancer ${row.name || tr`la ligne ${index + 1}`}`); node.append(go); }
+          if (ctx.canRoll) { const go = button('', () => (dice.value.trim() ? ctx.roll(...ctx.raised(row, node.querySelector('input').value || item.label, dice.value)) : (ctx.status.textContent = tr('Écrivez d’abord un jet, par exemple 1d6+2.')))); go.innerHTML = Icons.html('dice'); go.classList.add('btn-icon'); go.setAttribute('aria-label', tr`Lancer ${row.name || tr`la ligne ${index + 1}`}`); node.append(go); }
         }
         if (writable) { const remove = button('', async () => { node.remove(); await commit(); rows.replaceChildren(...shown.map(line)); }); remove.innerHTML = Icons.html('close'); remove.classList.add('btn-icon'); remove.setAttribute('aria-label', tr`Retirer ${row.name || tr`la ligne ${index + 1}`}`); node.append(remove); }
+        // Un sort attaque puis blesse : son emplacement se choisit une fois, sous sa première ligne.
+        if (item.rolls && row.level && ctx.editable && shown[index - 1]?.spell !== row.spell) { const cast = castLine(row, ctx); casts.push(cast); node.append(cast.node); }
         return node;
       };
       box.append(label, rows);
       if (writable) box.append(button(tr('Ajouter une ligne'), () => { rows.append(line({}, rows.children.length)); rows.lastElementChild.querySelector('input').focus(); }));
       let drawn = null;
-      update(now => { const signature = JSON.stringify(now); if (signature === drawn && rows.children.length === now.length) return; drawn = signature; rows.replaceChildren(...now.map(line)); });
+      update(now => { const signature = JSON.stringify(now); if (signature === drawn && rows.children.length === now.length) return; drawn = signature; casts = []; rows.replaceChildren(...now.map(line)); });
+      const plain = view.sync;
+      view.sync = () => { plain(); casts = casts.filter(cast => cast.node.isConnected || !rows.isConnected); for (const cast of casts) cast.sync(); };
       if (!writable) { const inner = view.sync; view.sync = () => { inner(); if (!shown.length) rows.replaceChildren(el('p', tr('Rien pour l’instant.'), 'hint')); }; }
     } else {
       let control;
-      if (item.type === 'choice') { control = el('select', null, 'input'); control.id = id; control.append(...item.options.map(option => { const node = el('option', option); node.value = option; return node; })); }
+      if (item.type === 'choice') { control = el('select', null, 'input'); control.id = id; control.append(...item.options.map(option => { const node = el('option', item.key === 'lanceur' ? tr.given(option) : option); node.value = option; return node; })); }
       else if (item.multiline) { control = el('textarea', null, 'input'); Object.assign(control, { id, rows: 5, maxLength: 10000 }); }
       else { control = input(item.type === 'number' ? 'number' : 'text', ''); if (item.type === 'number') for (const limit of ['min', 'max']) if (item[limit] !== undefined) control[limit] = item[limit]; if (item.type === 'text') control.maxLength = 300; }
       control.disabled = !writable;
@@ -190,6 +216,67 @@
     return view;
   }
   fieldView.count = 0;
+
+  /** Emplacements de la fiche, du 1er au 9e niveau : ceux qui existent, avec ce qu'il en reste. */
+  function slotsOf(actor) {
+    const template = templateOf(actor);
+    return SheetRules.SLOT_LEVELS.flatMap(level => {
+      const item = SheetRules.fieldAt(template, SheetRules.slotKey(level));
+      if (item?.type !== 'counter') return [];
+      const { value, max } = SheetRules.stored(item, actor);
+      return max > 0 ? [{ level, value, max }] : [];
+    });
+  }
+  /** Niveau auquel un sort est lancé : celui choisi, sinon le premier emplacement qui reste. */
+  function castAt(ctx, { spell, level }) {
+    const slots = slotsOf(actorOf(ctx.target)).filter(slot => slot.level >= level), chosen = ctx.levels.get(spell);
+    if (chosen >= level && (!slots.length || chosen === level || slots.some(slot => slot.level === chosen))) return chosen;
+    return (slots.find(slot => slot.value > 0) || slots[0])?.level || level;
+  }
+  /** Sous un sort : à quel niveau le lancer, et l'emplacement à dépenser. */
+  function castLine(row, ctx) {
+    const node = el('div', null, 'sheet-cast'), label = el('label', tr('Lancer au niveau')), choice = el('select', null, 'input');
+    choice.id = `sheet-cast-${++fieldView.count}`;
+    label.htmlFor = choice.id;
+    choice.setAttribute('aria-label', tr`${row.name} : lancer au niveau`);
+    const spend = button(tr('Dépenser l’emplacement'), async () => {
+      const level = castAt(ctx, row), slot = slotsOf(actorOf(ctx.target)).find(item => item.level === level);
+      if (!slot?.value) return;
+      if (await ctx.save({ [SheetRules.slotKey(level)]: { delta: -1 } })) ctx.status.textContent = tr`Emplacement de niveau ${level} dépensé, reste ${slot.value - 1}.`;
+    });
+    spend.setAttribute('aria-label', tr`${row.name} : dépenser l’emplacement`);
+    node.append(label, choice, spend);
+    choice.addEventListener('change', () => { ctx.levels.set(row.spell, Number(choice.value)); sync(); });
+    let drawn = null;
+    function sync() {
+      const slots = slotsOf(actorOf(ctx.target)).filter(slot => slot.level >= row.level), level = castAt(ctx, row);
+      const levels = slots.length ? [...new Set([row.level, ...slots.map(slot => slot.level)])] : SheetRules.SLOT_LEVELS.filter(at => at >= row.level);
+      const names = levels.map(at => { const slot = slots.find(item => item.level === at); return slot ? tr`${at} (reste ${slot.value})` : String(at); }), signature = names.join();
+      if (signature !== drawn) { drawn = signature; choice.replaceChildren(...names.map((text, at) => { const option = el('option', text); option.value = levels[at]; return option; })); }
+      choice.value = level;
+      // Un bouton désactivé perdrait le focus au clavier : il reste là, sans effet.
+      spend.classList.toggle('hidden', !slots.length);
+      spend.setAttribute('aria-disabled', String(!slots.find(item => item.level === level)?.value));
+    }
+    sync();
+    return { node, sync };
+  }
+  /** Rubrique des emplacements : seuls les niveaux du héros se montrent, et un repos les rend tous. */
+  function restLine(ctx) {
+    const node = el('div', null, 'actions sheet-rest');
+    node.append(button(tr('Récupérer les emplacements'), async () => {
+      const spent = slotsOf(actorOf(ctx.target)).filter(slot => slot.value < slot.max);
+      if (!spent.length) { ctx.status.textContent = tr('Aucun emplacement dépensé.'); return; }
+      if (await ctx.save(Object.fromEntries(spent.map(({ level, max }) => [SheetRules.slotKey(level), { value: max }])))) ctx.status.textContent = tr('Emplacements récupérés.');
+    }));
+    return { node, sync() { node.classList.toggle('hidden', !slotsOf(actorOf(ctx.target)).length); } };
+  }
+  const SLOT_KEYS = SheetRules.SLOT_LEVELS.map(SheetRules.slotKey);
+  const slotShown = (actor, item) => {
+    if (!SLOT_KEYS.includes(item.key) || item.type !== 'counter') return true;
+    const caster = SheetRules.fieldAt(templateOf(actor), 'lanceur');
+    return caster?.type !== 'choice' || SheetRules.stored(caster, actor) === SheetRules.BY_HAND || SheetRules.stored(item, actor).max > 0;
+  };
 
   /** Un sort ajouté a besoin du DD des sorts : tant qu'il manque, on propose de le calculer. */
   function castingNotice(ctx) {
@@ -234,7 +321,9 @@
     const mode = selectField(tr('Dé de 20'), [['', tr('Normal')], ['up', tr('Avantage')], ['down', tr('Désavantage')]]);
     let queue = Promise.resolve();
     const ctx = {
-      target, editable, canRoll: editable, status: d.status,
+      target, editable, canRoll: editable, status: d.status, levels: new Map(),
+      // Un sort lancé plus haut : son nom le dit, ses dés suivent.
+      raised: (row, name, formula) => { const steps = row.level ? castAt(ctx, row) - row.level : 0; return steps > 0 ? [tr`${name} (niveau ${row.level + steps})`, SheetRules.raise(formula.trim(), row.up, steps)] : [name, formula]; },
       // L'une après l'autre : deux champs quittés coup sur coup ne se gênent pas.
       save: (changes, expect) => (queue = queue.then(async () => {
         try { const result = await ask('sheet:set', { target, changes, expect }); if (!d.status.textContent.includes(' : ')) d.status.textContent = ''; return result; }
@@ -310,11 +399,14 @@
           const part = el('section', null, 'sheet-section'), grid = el('div', null, 'sheet-fields');
           const made = section.fields.filter(item => !item.secret || !window.secretsAway?.()).map(item => fieldView(item, ctx));
           views.push(...made);
+          const fields = section.fields.filter(item => !item.secret || !window.secretsAway?.()), slotted = fields.some(item => SLOT_KEYS.includes(item.key));
+          if (slotted) views.push({ sync: () => fields.forEach((item, at) => made[at].node.classList.toggle('hidden', !slotShown(actorOf(target), item))) });
           grid.append(...made.map(view => view.node));
           const spellsAt = section.fields.filter(item => !item.secret || !window.secretsAway?.()).findIndex(item => item.key === 'sorts');
           if (spellsAt >= 0) made[spellsAt].node.before(notice.node);
           if (section.name) part.append(el('h3', section.name));
           part.append(grid);
+          if (slotted && editable) { const rest = restLine(ctx); part.append(rest.node); views.push(rest); }
           return part;
         }));
         mode.wrapper.classList.toggle('hidden', !JSON.stringify(template).includes('d20') && !JSON.stringify(actor.values || {}).includes('d20'));
@@ -367,11 +459,11 @@
       const part = el('section'), short = el('dl');
       part.append(el('h2', section.name), short);
       for (const item of section.fields) {
-        if (item.type === 'portrait' || item.secret) continue;
+        if (item.type === 'portrait' || item.secret || !slotShown(actor, item)) continue;
         const value = item.type === 'calc' || item.type === 'roll' ? null : SheetRules.stored(item, actor);
         if (item.type === 'list') {
           const table = el('table');
-          table.append(el('caption', item.label), ...value.map(row => { const line = el('tr'); line.append(el('td', row.name), el('td', row.note), ...(item.rolls ? [el('td', shownFormula(actor, row.roll || '') || row.roll)] : [])); return line; }));
+          table.append(el('caption', item.label), ...value.map(row => { const line = el('tr'); line.append(el('td', row.name), el('td', row.note), ...(item.rolls ? [el('td', shownFormula(actor, row.roll || '') || row.roll)] : []), ...(item.armor ? [el('td', `${SheetRules.WORN[row.kind] || ''} ${row.ac ?? 0}`), el('td', row.worn ? '☒' : '☐')] : [])); return line; }));
           if (value.length) part.append(table);
           continue;
         }

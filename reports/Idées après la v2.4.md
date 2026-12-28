@@ -3,7 +3,7 @@
 Avant tout choix : faire une vraie séance avec le groupe, pour voir ce qui manque. Rien n'a encore été essayé sur un vrai téléphone, ni écouté pour les sons.
 
 1. Contenu SRD 5E : monstres, sorts et objets prêts à poser, avec l'attribution exigée par la licence. Livré en v2.6.
-   - **Suite, faite en v2.8 : fiches 5E reliées au SRD.** Glisser un sort ou un objet du SRD sur sa fiche, avec les jets prêts à lancer. Restent possibles : classe d'armure, emplacements de sorts, dégâts aux niveaux supérieurs.
+   - **Suite, faite en v2.8 : fiches 5E reliées au SRD.** Glisser un sort ou un objet du SRD sur sa fiche, avec les jets prêts à lancer. Classe d'armure, emplacements de sorts et dégâts aux niveaux supérieurs : faits en v2.11.
 2. Installation plus simple : un lanceur à double-cliquer, sans ligne de commande. Livré en v2.7.
 3. Première partie guidée : une campagne d'exemple avec carte, pions, table aléatoire et serrure à crocheter. Livrée en v2.7 : « Le Donjon bleu ».
    - **Suite : autres parties d'exemple.** Deux ou trois petits scénarios prêts à jouer, en plus du Donjon bleu.

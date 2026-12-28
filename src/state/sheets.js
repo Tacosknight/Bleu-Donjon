@@ -56,6 +56,7 @@ function normalizeTemplate(input) {
         field.options = [...new Set(raw.options.map(option => line(option, `${label}, choix`, 80, true)))];
       }
       if (type === 'list' && raw.rolls === true) field.rolls = true;
+      else if (type === 'list' && raw.armor === true) field.armor = true;
       if (type === 'calc' || type === 'roll') field.formula = line(raw.formula, `${label}, formule`, 200, true);
       else if (['number', 'counter', 'check', 'choice'].includes(type) && raw.roll) field.roll = line(raw.roll, `${label}, jet`, 200);
       if (raw.bind) {
@@ -98,6 +99,37 @@ function normalizeTemplate(input) {
   return template;
 }
 
+/** Ligne d'un sort du SRD : son identifiant, son niveau et ce que gagne son jet à chaque niveau au-dessus. */
+function spellPart(row) {
+  if (!Number.isInteger(row?.level) || row.level < 1 || row.level > 9 || typeof row.spell !== 'string' || !/^[a-z0-9-]{1,60}$/.test(row.spell)) return {};
+  return { spell: row.spell, level: row.level, ...(typeof row.up === 'string' && /^\d{1,2}(?:d\d{1,2})?$/.test(row.up) && { up: row.up }) };
+}
+/**
+ * Fiche 5E : ce qui découle d'un changement. La classe d'armure suit les protections portées et la Dextérité ;
+ * les emplacements suivent le type de lanceur et le niveau. Une valeur écrite dans la même demande l'emporte.
+ */
+function derive(template, before, draft, changed) {
+  // Une valeur calculée n'écrit pas dans un champ réservé au MJ, et ne trahit pas un champ caché.
+  const open = key => { const field = Rules.fieldAt(template, key); return field && !field.gm && !field.secret ? field : null; };
+  const read = (actor, key) => { const field = Rules.fieldAt(template, key); return field && Rules.stored(field, actor); };
+  const number = (actor, key) => { try { return Rules.numberOf(template, actor, key); } catch { return null; } };
+  const made = [], armor = open('protections'), ca = open('ca'), dex = open('mod_dex') && number(draft, 'mod_dex');
+  const wears = actor => read(actor, 'protections').some(row => row.worn);
+  if (armor?.armor && ca?.type === 'number' && dex !== null && !changed.includes('ca') && (changed.includes('protections') || changed.includes('dexterite')) && (wears(before) || wears(draft))) {
+    const value = Math.max(ca.min ?? 0, Math.min(ca.max ?? 99, Rules.armorClass(read(draft, 'protections'), dex)));
+    if (value !== read(draft, 'ca')) made.push({ field: ca, before: read(draft, 'ca'), after: value });
+  }
+  const slots = open('lanceur')?.type === 'choice' && open('niveau') && (changed.includes('lanceur') || changed.includes('niveau')) && Rules.slotsFor(read(draft, 'lanceur'), number(draft, 'niveau') ?? 1);
+  // Un héros sans magie n'a rien à recalculer ; quitter un type de lanceur efface ses emplacements.
+  if (slots && (changed.includes('lanceur') || slots.some(Boolean))) for (const level of Rules.SLOT_LEVELS) {
+    const field = open(Rules.slotKey(level)), max = slots[level - 1];
+    if (field?.type !== 'counter' || changed.includes(field.key)) continue;
+    const old = read(draft, field.key);
+    if (old.max !== max) made.push({ field, before: old, after: { value: Math.max(0, Math.min(max, old.value + max - old.max)), max }, quiet: true });
+  }
+  return made;
+}
+
 /** Valeur d'un champ, vérifiée. `before` sert aux compteurs, dont on peut ne changer qu'une partie. */
 function checkValue(field, value, before) {
   const { label } = field;
@@ -116,7 +148,9 @@ function checkValue(field, value, before) {
     }
     case 'list':
       if (!Array.isArray(value) || value.length > MAX_ROWS) throw new Error(`${label} : ${MAX_ROWS} lignes maximum.`);
-      return value.map(row => ({ name: line(row?.name, label, 120), note: line(row?.note, label, 600), ...(field.rolls && { roll: line(row?.roll, `${label}, jet`, 200) }) }));
+      return value.map(row => ({ name: line(row?.name, label, 120), note: line(row?.note, label, 600),
+        ...(field.rolls && { roll: line(row?.roll, `${label}, jet`, 200), ...spellPart(row) }),
+        ...(field.armor && { kind: Object.hasOwn(Rules.WORN, row?.kind) ? row.kind : 'other', ac: integer(row?.ac ?? 0, `${label}, valeur`, -20, 40), worn: row?.worn === true }) }));
     default: throw new Error(`${label} ne se remplit pas.`);
   }
 }
@@ -239,10 +273,11 @@ const sheetMethods = {
     }
     const draft = { ...actor, values: { ...actor.values } };
     for (const { field, after } of next) Rules.keep(field, draft, after);
+    for (const made of derive(template, actor, draft, next.map(({ field }) => field.key))) { Rules.keep(made.field, draft, made.after); next.push(made); }
     if (JSON.stringify(draft.values).length > MAX_VALUES) throw new Error('Fiche trop volumineuse.');
     Object.assign(actor, draft);
     this._touch(room);
-    return { name: actor.name, changed: next.map(({ field, before, after }) => ({ label: field.label, type: field.type, before, after, ...(field.secret && { secret: true }) })) };
+    return { name: actor.name, changed: next.filter(({ quiet }) => !quiet).map(({ field, before, after }) => ({ label: field.label, type: field.type, before, after, ...(field.secret && { secret: true }) })) };
   },
   /** Change de modèle. Les valeurs sans champ correspondant restent, au cas où l'on reviendrait en arrière. */
   assignTemplate(roomId, target, templateId) {

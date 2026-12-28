@@ -133,6 +133,38 @@
     try { return numberOf(template, actor, field.key); } catch { return null; }
   };
 
+  // --- 5E : armure, emplacements de sorts, niveaux supérieurs ----------------------------------
+  // Ce que porte un héros : la Dextérité compte en entier, jusqu'à 2, ou pas du tout.
+  const WORN = { light: 'Armure légère', medium: 'Armure intermédiaire', heavy: 'Armure lourde', shield: 'Bouclier', other: 'Autre bonus' };
+  /** Classe d'armure : la meilleure armure portée, sinon 10 + Dextérité, plus le meilleur bouclier et les autres bonus. */
+  function armorClass(rows, dex) {
+    const worn = rows.filter(row => row.worn), best = list => Math.max(...list);
+    const suits = worn.filter(row => ['light', 'medium', 'heavy'].includes(row.kind)).map(({ kind, ac }) => ac + (kind === 'light' ? dex : kind === 'medium' ? Math.min(2, dex) : 0));
+    const shields = worn.filter(row => row.kind === 'shield').map(row => row.ac);
+    const total = (suits.length ? best(suits) : 10 + dex) + (shields.length ? best(shields) : 0) + worn.filter(row => row.kind === 'other').reduce((sum, row) => sum + row.ac, 0);
+    return Math.max(0, Math.min(99, total));
+  }
+  const FULL = [[2], [3], [4, 2], [4, 3], [4, 3, 2], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 3, 1], [4, 3, 3, 3, 2], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1],
+    [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1, 1], [4, 3, 3, 3, 3, 1, 1, 1, 1], [4, 3, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 3, 2, 2, 1, 1]];
+  const CASTERS = {
+    Aucun: () => [],
+    'Lanceur complet (barde, clerc, druide, ensorceleur, magicien)': level => FULL[level - 1],
+    'Demi-lanceur (paladin, rôdeur)': level => FULL[Math.ceil(level / 2) - 1],
+    Occultiste: level => { const slots = Array(Math.min(5, Math.ceil(level / 2))).fill(0); slots[slots.length - 1] = level < 2 ? 1 : level < 11 ? 2 : level < 17 ? 3 : 4; return slots; }
+  };
+  const BY_HAND = 'Réglage à la main', SLOT_LEVELS = [1, 2, 3, 4, 5, 6, 7, 8, 9], slotKey = level => `empl_${level}`;
+  /** Emplacements par niveau de sort, ou `null` si la fiche les laisse à la main. */
+  const slotsFor = (caster, level) => (Object.hasOwn(CASTERS, caster) ? SLOT_LEVELS.map(at => CASTERS[caster](Math.max(1, Math.min(20, level)))[at - 1] || 0) : null);
+  /** Jet d'un sort lancé `steps` niveaux au-dessus du sien. `up` : ce qu'il gagne à chaque niveau, « 1d6 » ou « 5 ». */
+  function raise(roll, up, steps) {
+    if (!up || !(steps > 0) || !roll) return roll;
+    const [, count, , sides] = /^(\d+)(d(\d+))?$/.exec(up) || [];
+    if (!count) return roll;
+    if (!sides) return `${roll}+${count * steps}`;
+    const first = /^(\d+)d(\d+)(?!\d)/.exec(roll);
+    return first?.[2] === sides ? `${Number(first[1]) + count * steps}d${sides}${roll.slice(first[0].length)}` : `${roll}+${count * steps}d${sides}`;
+  }
+
   // --- Modèles livrés ------------------------------------------------------------------
   const f = (key, label, type, more = {}) => ({ key, label, type, ...more });
   const mod = key => `[(@${key}-10)/2]`;
@@ -163,10 +195,12 @@
         f('initiative', 'Initiative', 'calc', { bind: 'initiative', formula: '@mod_dex' }), f('maitrise', 'Bonus de maîtrise', 'calc', { formula: '2+(@niveau-1)/4' }),
         f('perception_passive', 'Perception passive', 'calc', { bind: 'perception', formula: '10+@mod_sag+@perception*@maitrise' }),
         f('des_de_vie', 'Dés de vie', 'counter', { default: 1 }), f('mort_reussites', 'Mort : réussites', 'counter', { default: 0, defaultMax: 3 }), f('mort_echecs', 'Mort : échecs', 'counter', { default: 0, defaultMax: 3 }), f('mort', 'Jet contre la mort', 'roll', { formula: '1d20' }),
+        f('protections', 'Armures et protections', 'list', { armor: true }),
         f('attaques', 'Attaques et dégâts', 'list', { rolls: true })
       ] },
       { name: 'Jets de sauvegarde', fields: ABILITIES.map(([, label, short]) => f(`sauv_${short}`, label, 'check', { roll: `1d20+@mod_${short}+[@sauv_${short}*@maitrise]` })) },
       { name: 'Compétences', fields: SKILLS.map(([label, short]) => { const key = keyFor(label); return f(key, label, 'check', { roll: `1d20+@mod_${short}+[@${key}*@maitrise]` }); }) },
+      { name: 'Emplacements de sorts', fields: [f('lanceur', 'Type de lanceur', 'choice', { options: [...Object.keys(CASTERS), BY_HAND] }), ...SLOT_LEVELS.map(level => f(slotKey(level), `Niveau ${level}`, 'counter', { default: 0 }))] },
       { name: 'Magie et capacités', fields: [f('dd_sorts', 'DD des sorts', 'number', { min: 0, max: 99 }), f('sorts', 'Sorts', 'list', { rolls: true }), f('capacites', 'Capacités', 'text', { multiline: true })] },
       { name: 'Notes', fields: [f('carnet', 'Notes', 'text', { multiline: true })] }
     ] },
@@ -188,5 +222,5 @@
   const templateOf = (custom, id) => BUILTIN.find(t => t.id === id) || (custom || []).find(t => t.id === id) || null;
   /** Modèle d'une fiche. Sans modèle : un héros d'avant la v2.0. */
   const templateFor = (custom, actor) => templateOf(custom, actor?.templateId || CLASSIC) || templateOf(null, GENERIC);
-  return { CLASSIC, GENERIC, FIVE, CREATURE, TYPES, BINDS, BUILTIN, validKey, keyFor, fieldsOf, fieldAt, boundTo, defaultOf, stored, keep, calculate, refsIn, numberOf, expand, amount, templateOf, templateFor };
+  return { WORN, BY_HAND, SLOT_LEVELS, slotKey, slotsFor, armorClass, raise, CLASSIC, GENERIC, FIVE, CREATURE, TYPES, BINDS, BUILTIN, validKey, keyFor, fieldsOf, fieldAt, boundTo, defaultOf, stored, keep, calculate, refsIn, numberOf, expand, amount, templateOf, templateFor };
 });
