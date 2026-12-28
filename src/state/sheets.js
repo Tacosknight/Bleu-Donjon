@@ -8,6 +8,7 @@ const Rules = require('../../public/js/shared/sheet-rules');
 const { parseFormula } = require('../rules/dice');
 const { heroAt } = require('../rules/party');
 const { assetIds } = require('../services/imageUrls');
+const { storedForm, storedForms } = require('../rules/forms');
 const { readSpells, publicSpells } = require('../rules/spells');
 
 const MAX_TEMPLATES = 40, MAX_SECTIONS = 20, MAX_FIELDS = 150, MAX_NPCS = 500, MAX_ROWS = 80, MAX_LONG = 10000, MAX_VALUES = 200000;
@@ -213,6 +214,8 @@ function normalizeHeroSheet(hero, templates) {
   if (hero.templateId !== undefined && !Rules.templateOf(templates, hero.templateId)) hero.templateId = Rules.GENERIC;
   if (hero.values !== undefined) hero.values = fitValues(Rules.templateFor(templates, hero), hero.values);
   if (hero.spells !== undefined) hero.spells = readSpells(hero.spells);
+  if (hero.form !== undefined) { const form = storedForm(hero.form); if (form) hero.form = form; else delete hero.form; }
+  if (hero.forms !== undefined) hero.forms = storedForms(hero.forms);
   hero.sheetShared = hero.sheetShared === true;
   if (!hero.sheetShared) delete hero.sheetShared;
   return hero;
@@ -228,7 +231,7 @@ function readable(room, actor) {
 /** Partie « fiche » d'un héros pour ce participant : la sienne, ou une fiche montrée. */
 function heroSheetFor(room, hero, viewer) {
   const mine = Boolean(viewer.identityId) && viewer.role === 'player' && hero.ownerId === viewer.identityId;
-  return { templateId: hero.templateId || Rules.CLASSIC, ...(viewer.role !== 'screen' && { sheetShared: hero.sheetShared === true, ...((mine || hero.sheetShared) && { values: readable(room, hero), spells: publicSpells(hero.spells) }) }) };
+  return { templateId: hero.templateId || Rules.CLASSIC, ...(viewer.role !== 'screen' && { sheetShared: hero.sheetShared === true, ...((mine || hero.sheetShared) && { values: readable(room, hero), spells: publicSpells(hero.spells) }), ...(mine && structuredClone({ form: hero.form || null, forms: hero.forms || [] })) }) };
 }
 /** Fiche telle qu'un ordinateur « discret » du MJ la reçoit : sans les champs cachés aux joueurs. */
 const discreetSheet = (room, actor) => (actor?.values ? { ...actor, values: readable(room, actor) } : actor);

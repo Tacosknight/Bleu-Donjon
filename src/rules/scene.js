@@ -6,6 +6,7 @@ const { normalizeFog } = require('./fog');
 const { normalizeTriggers } = require('./triggers');
 const { readImages } = require('./sceneImages');
 const { readLasting } = require('./lastingSpells');
+const { normalizeTokens } = require('./forms');
 const { isLevel, readLock } = require('./locks');
 
 const DEFAULT_BACKGROUND = Object.freeze({ x: 0, y: 0, scale: 1 }); // pixels du monde par pixel d'image
@@ -78,6 +79,7 @@ function normalizeScene(scene) {
   scene.showWalls = scene.showWalls !== false;
   scene.images = readImages(scene.images);
   scene.spells = readLasting(scene.spells);
+  normalizeTokens(scene.tokens);
   for (const wall of scene.walls || []) if (wall.lockLevel !== undefined && !isLevel(wall.lockLevel)) delete wall.lockLevel;
   for (const prop of scene.props || []) if (prop.lock !== undefined) prop.lock = readLock(prop.lock);
   scene.ambience = readMood('ambience', scene.ambience);

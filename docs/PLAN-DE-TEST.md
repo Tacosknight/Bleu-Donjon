@@ -162,6 +162,8 @@ Si E1 échoue, regarde d'abord : pare-feu, Wi-Fi « invité », lien en `localho
 | G5l | TÉL : lancer Boule de feu sur la créature ; PC : lui retirer aussitôt des PV | Une seule explosion, puis le chiffre ; pas de second coup |
 | G5m | TÉL : « Aa », essayer l'intensité à 0, 50 et 100 %, puis la secousse à 100 % ; relancer Boule de feu | Le réglage se voit ; la carte reste facile à toucher |
 | G5n | À plusieurs : lancer un soin, un projectile de glace et une explosion ; demander à chacun lequel est le plus fort | Les trois intensités se reconnaissent, aucune ne gêne |
+| G5o | MJ : ouvrir un pion, « Métamorphose », choisir une créature 5E, transformer, puis lui retirer plus de PV que n'en a la forme | L'image, le nom et la taille changent sur chaque écran ; le surplus touche les vrais PV et le pion reprend sa forme |
+| G5p | MJ : « Permettre une forme » sur la fiche d'un héros. Joueur (TÉL) : la prendre, puis « Reprendre sa forme » | Le joueur ne voit que les formes permises ; tout redevient comme avant |
 | G6 | PC : « Contenu 5E », poser trois créatures | Trois pions, chacun avec ses PV |
 | G7 | PC : « Préparer une rencontre », poser cachée aux joueurs | Difficulté affichée ; pions visibles du MJ, absents du téléphone |
 | G8 | PC : verrouiller une porte avec une difficulté. TÉL : la crocheter | La serrure tourne au doigt, tremble, casse ou s'ouvre |

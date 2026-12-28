@@ -690,8 +690,9 @@ function syncTokenVitals(slot, character) {
   if (token) {
     token.hp = character.hp;
     token.maxHp = character.maxHp;
-    if (character.name) token.name = character.name;
-    if (character.color) token.color = character.color;
+    // En métamorphose, le pion garde l'apparence de sa forme.
+    if (character.name && !token.form) token.name = character.name;
+    if (character.color && !token.form) token.color = character.color;
     requestMapRender();
   }
 }
@@ -708,9 +709,11 @@ function syncTokensFromCharacters(characters) {
       token = (tacticalMapState.tokens || []).find((t) => t.type === 'player' && t.name && t.name.toLowerCase() === char.name.toLowerCase());
     }
     if (token) {
-      token.name = char.name;
-      token.color = char.color || token.color;
-      token.icon = char.classIcon || char.raceIcon || token.icon;
+      if (!token.form) {
+        token.name = char.name;
+        token.color = char.color || token.color;
+        token.icon = char.classIcon || char.raceIcon || token.icon;
+      }
       token.hp = char.hp;
       token.maxHp = char.maxHp;
     }

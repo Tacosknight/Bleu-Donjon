@@ -9,6 +9,7 @@ const TRACKED = {
     'map:duplicate_token': 'copies de pion', 'map:spawn_player_token': 'héros placé', 'map:spawn_all_players': 'héros placés', 'map:toggle_torch': 'torche', 'npc:place': 'PNJ placé', 'srd:place': 'créature posée', 'encounter:place': 'rencontre posée',
     'token:set_condition': 'état ajouté', 'token:remove_condition': 'état retiré', 'token:clear_conditions': 'états retirés',
     'group:move': 'déplacement du groupe', 'group:adjust_hp': 'PV du groupe', 'group:hide': 'visibilité du groupe', 'group:set_condition': 'état du groupe', 'group:remove_condition': 'état retiré du groupe',
+    'form:take': 'métamorphose', 'form:leave': 'forme reprise', 'form:hp': 'PV de la forme',
     'group:remove': 'groupe retiré', 'group:paste': 'groupe collé' },
   walls: { 'map:add_wall': 'mur tracé', 'map:remove_wall': 'mur retiré', 'map:clear_walls': 'murs retirés', 'lock:set': 'serrure' },
   lights: { 'map:add_light': 'lumière posée', 'map:remove_light': 'lumière retirée', 'map:clear_lights': 'lumières retirées', 'map:update_light': 'réglage de la lumière' },
@@ -19,13 +20,13 @@ const TRACKED = {
   spells: { 'spell:cast': 'sort posé', 'spell:end': 'sort retiré', 'spell:reduce': 'sort diminué' },
   notes: { 'note:add': 'note ajoutée', 'note:update': 'note modifiée', 'note:remove': 'note retirée' },
   teleporters: { 'scene:add_teleporter': 'passage posé', 'scene:remove_teleporter': 'passage retiré' },
-  characters: { 'char:update_vitals': 'PV ou énergie', 'char:update_full': 'fiche du héros', 'sheet:set': 'fiche', 'sheet:assign': 'modèle de fiche', 'spell:save': 'sort', 'spell:delete': 'sort supprimé', 'srd:give': 'don au héros' },
+  characters: { 'char:update_vitals': 'PV ou énergie', 'char:update_full': 'fiche du héros', 'sheet:set': 'fiche', 'sheet:assign': 'modèle de fiche', 'spell:save': 'sort', 'spell:delete': 'sort supprimé', 'srd:give': 'don au héros', 'form:allow': 'forme permise', 'form:forbid': 'forme retirée' },
   npcs: { 'npc:save': 'PNJ', 'npc:delete': 'PNJ supprimé', 'npc:duplicate': 'copie de PNJ', 'srd:recruit': 'créature ajoutée' }
 };
 const COMMANDS = new Map(Object.entries(TRACKED).flatMap(([list, events]) => Object.entries(events).map(([event, label]) => [event, { list, label }])));
 // Les PV d'un groupe touchent des pions et des fiches de héros ; une créature posée entre aussi dans le recueil ;
 // un pion retiré emporte les sorts qui le suivent.
-const ALSO = { 'map:remove_token': ['spells'], 'group:remove': ['spells'], 'group:adjust_hp': ['characters'], 'srd:place': ['npcs'], 'encounter:place': ['npcs'] };
+const ALSO = { 'map:remove_token': ['spells'], 'group:remove': ['spells'], 'group:adjust_hp': ['characters'], 'form:take': ['characters'], 'form:leave': ['characters'], 'form:hp': ['characters'], 'srd:place': ['npcs'], 'encounter:place': ['npcs'] };
 const listOf = (room, sceneId, list) => list === 'characters' ? room.characters : list === 'npcs' ? room.sheets?.npcs : room.scenes.find(s => s.id === sceneId)?.[list];
 
 function changesBetween(before, after) {

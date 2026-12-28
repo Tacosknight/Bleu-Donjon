@@ -2,6 +2,7 @@
 const { pointsOn } = require('../rules/sceneImages');
 const {distance,lineOfSight,visionRadius} = require('../rules/tactical');
 const {settingsOf} = require('../rules/settings');
+const { hasVitals } = require('../rules/forms');
 const {eyesOf,heroAt,heroesOf,isConcealed} = require('../rules/party');
 const {memberIdOf} = require('../rules/members');
 const {lastingFor} = require('../rules/lastingSpells');
@@ -54,7 +55,11 @@ function projectMap(room,viewer) {
   const allowed=t=>!Array.isArray(t.visibleTo) || t.visibleTo.includes(me);
   out.tokens=(map.tokens||[]).filter(t=>mine.has(t) || (allowed(t) && !isConcealed(t) && visible(room,viewer,t))).map(t=>{
     const safe=pick(t,tokenKeys);
-    if(!settings.monsterHp && t.type!=='player') { delete safe.hp; delete safe.maxHp; }
+    const shown=settings.monsterHp || t.type==='player';
+    // Une forme secrète se fait passer pour un pion ordinaire : ses PV à la place des vrais, et rien d'autre.
+    if(t.form?.secret) { delete safe.hp; delete safe.maxHp; if(hasVitals(t.form)) Object.assign(safe,pick(t.form,['hp','maxHp'])); }
+    else if(t.form) safe.form=shown ? pick(t.form,['hp','maxHp']) : {};
+    if(!shown) { delete safe.hp; delete safe.maxHp; }
     if (Array.isArray(safe.conditions)) safe.conditions=safe.conditions.map(c=>typeof c === 'string' ? c : pick(c,['id','name','icon','color','desc','duration']));
     return safe;
   });

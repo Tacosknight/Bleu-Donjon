@@ -84,7 +84,7 @@
     const describe = token => [
       token.type === 'player' ? tr('Héros') : tr('Créature'),
       isTurnOfToken(tacticalMapState.currentTurn, token) && tr('à son tour'),
-      typeof token.hp === 'number' && token.maxHp > 0 && tr`${token.hp} PV sur ${token.maxHp}`,
+      typeof vitalsOf(token).hp === 'number' && vitalsOf(token).maxHp > 0 && tr`${vitalsOf(token).hp} PV sur ${vitalsOf(token).maxHp}`,
       place(token),
       ...getTokenConditions(token).map(condition => condition.name)
     ].filter(Boolean).join(', ');

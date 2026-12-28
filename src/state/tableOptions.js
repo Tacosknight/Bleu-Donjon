@@ -7,6 +7,7 @@ const { landing } = require('./sceneSetup');
 const { readTrigger, TARGETS } = require('../rules/triggers');
 const { pagesOf } = require('./journal');
 const { heroOfToken } = require('../rules/party');
+const { plain } = require('../rules/forms');
 const { shiftOf } = require('../rules/groups');
 const { assetIds } = require('../services/imageUrls');
 
@@ -106,8 +107,9 @@ const tableOptionMethods = {
   /** Copies numérotées d'une créature, en pleine forme, disposées à côté de l'original. */
   duplicateToken(roomId, tokenId, count = 1) {
     const room = this.getRoom(roomId);
-    const source = room.map.tokens.find(t => t.id === tokenId);
-    if (!source) throw new Error('Pion introuvable.');
+    const original = room.map.tokens.find(t => t.id === tokenId);
+    if (!original) throw new Error('Pion introuvable.');
+    const source = plain(original);
     if (source.type === 'player') throw new Error('Le pion d’un héros ne se duplique pas.');
     integer(count, 'Nombre de copies', 1, MAX_COPIES);
     const base = source.name.replace(/\s+\d+$/, '');
@@ -139,10 +141,17 @@ const tableOptionMethods = {
     if (!Number.isInteger(change) || !change || Math.abs(change) > 9999) throw new Error('Changement de PV invalide.');
     const room = this.getRoom(roomId), tokens = this.groupOf(roomId, tokenIds);
     for (const token of tokens) {
-      if (token.type !== 'player') this.updateToken(roomId, token.id, { hp: Math.max(0, Math.min(token.maxHp > 0 ? token.maxHp : 9999, (Number(token.hp) || 0) + change)) });
+      if (token.type !== 'player') this.adjustCreature(roomId, token.id, change);
       else if (heroOfToken(room, token)) this.updateCharacterVitals(roomId, token.slot, { hpChange: change });
     }
     return tokens.length;
+  },
+  /** PV d'une créature. Des dégâts passent d'abord par sa forme ; un soin, jamais. */
+  adjustCreature(roomId, tokenId, change) {
+    const token = this.getRoom(roomId).map.tokens.find(t => t.id === tokenId);
+    if (!token) throw new Error('Pion introuvable.');
+    if (change < 0 && token.form) return this.hurtToken(roomId, token, -change);
+    return this.updateToken(roomId, tokenId, { hp: Math.max(0, Math.min(token.maxHp > 0 ? token.maxHp : 9999, (Number(token.hp) || 0) + change)) });
   },
   hideGroup(roomId, tokenIds, hidden) {
     const tokens = this.groupOf(roomId, tokenIds);
@@ -164,7 +173,7 @@ const tableOptionMethods = {
   copyGroup(roomId, tokenIds) {
     const tokens = this.groupOf(roomId, tokenIds).filter(t => t.type !== 'player');
     if (!tokens.length) throw new Error('Le pion d’un héros ne se copie pas.');
-    return structuredClone(tokens);
+    return structuredClone(tokens.map(plain));
   },
   pasteGroup(roomId, copied, center) {
     if (![center?.x, center?.y].every(Number.isFinite)) throw new Error('Position invalide.');

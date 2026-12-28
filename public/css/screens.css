@@ -1157,6 +1157,14 @@ body:not(.is-joined) :is(.shown-image, .shown-again), body.is-screen .shown-imag
   .encounter-plan { position: sticky; top: 0; align-self: start; }
 }
 
+/* Métamorphose ------------------------------------------------------------------ */
+.forms .form-picture { width: 88px; height: 88px; object-fit: cover; border: var(--line-strong); border-radius: 50%; }
+dialog .field > .input:disabled { border-style: dashed; background: transparent; }
+.forms input[type="color"] { padding: 4px; min-height: 44px; }
+.form-section .dialog-row > span { flex: 1; min-width: 7rem; }
+.form-section .dialog-row small { display: block; color: var(--ink-soft); }
+.form-section .stack > .btn { justify-self: start; }
+
 /* Partie d'exemple : le guide du MJ, posé sur la carte -------------------------- */
 .guide {
   position: absolute;

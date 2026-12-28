@@ -1,6 +1,6 @@
 # Système de sorts de Bleu Donjon
 
-Fiche de référence pour une IA ou un nouveau contributeur. État : v2.17.0.
+Fiche de référence pour une IA ou un nouveau contributeur. État : v2.18.0.
 
 ## En bref
 - Bleu Donjon est une table de jeu de rôle dans le navigateur. Un **MJ** (maître du jeu) dirige, les joueurs ont chacun un pion sur la carte.
@@ -179,7 +179,7 @@ Noms tirés du SRD 5.2.1. Ils remplissent les réglages, tout reste modifiable.
 ## Pas encore possible
 - Déplacer un sort déjà posé, ou suivre la concentration du lanceur.
 - Appliquer des dégâts ou un ralentissement dans la zone : les zones de danger du MJ le font.
-- Changer l'image d'un pion (métamorphose).
+- Transformer un pion : la métamorphose est une commande à part, sans lien avec les briques (`form-ui.js`, `src/rules/forms.js`).
 
 ## Où c'est dans le code
 | Fichier | Rôle |

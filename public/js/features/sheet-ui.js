@@ -380,6 +380,8 @@
     if (editable && target.npcId === undefined) actions.append(book);
     const spells = editable && window.spellList(target, d.status);
     if (spells) d.body.append(spells.node);
+    const forms = editable && target.npcId === undefined && window.formSection({ slot: Number(target.slot) }, d.status);
+    if (forms) d.body.append(forms.node);
 
     let drawn = null, views = [];
     const refresh = () => {

@@ -1,7 +1,6 @@
 'use strict';
 // Préparation des scènes : cadre, lumières et import de cartes. Ajouté au prototype de RoomManager.
 const { randomUUID } = require('node:crypto');
-const Grid = require('../../public/js/shared/grid');
 const { changeFrame, isStart, moveWithBackground } = require('../rules/scene');
 
 const LIGHT_RADIUS = { min: 25, max: 5000, default: 400 };
@@ -32,7 +31,7 @@ function buildLight(data) {
   };
 }
 /** Position d'arrivée d'un pion : sur la grille si la scène aimante. */
-const landing = (scene, x, y, size) => scene.grid?.snap ? Grid.snapToken({ x, y }, size) : { x, y };
+const { landing } = require('./landing');
 
 const methods = {
   /** Cadre d'une scène : { grid, background, start, showWalls, moveContent }. Tout est validé avant d'agir. */

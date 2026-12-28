@@ -622,6 +622,9 @@ function canUserMoveToken(token) {
   return false;
 }
 
+/** PV à montrer pour un pion : ceux de sa forme s'il est métamorphosé, sinon ceux du héros ou du pion. */
+const vitalsOf = (token, hero) => (token?.form?.maxHp > 0 ? token.form : hero || token);
+
 /**
  * Affiche l'infobulle d'informations tactiques d'un pion
  */
@@ -633,11 +636,11 @@ function showMapTooltip(token, clientX, clientY) {
   document.getElementById('tooltip-token-name').textContent = token.name || tr('Pion');
   document.getElementById('tooltip-token-type').textContent = token.type === 'monster' ? tr('Monstre ou PNJ') : tr('Héros');
 
-  const hasHp = typeof token.hp === 'number' && typeof token.maxHp === 'number' && token.maxHp > 0;
+  const { hp, maxHp } = vitalsOf(token), hasHp = typeof hp === 'number' && maxHp > 0;
   document.getElementById('tooltip-token-hp-container').classList.toggle('hidden', !hasHp);
   if (hasHp) {
-    const pct = Math.max(0, Math.min(100, Math.round((token.hp / token.maxHp) * 100)));
-    document.getElementById('tooltip-token-hp-val').textContent = `${token.hp} / ${token.maxHp}`;
+    const pct = Math.max(0, Math.min(100, Math.round((hp / maxHp) * 100)));
+    document.getElementById('tooltip-token-hp-val').textContent = `${hp} / ${maxHp}`;
     document.getElementById('tooltip-token-hp-bar').style.width = `${pct}%`;
   }
 

@@ -993,7 +993,8 @@ function drawAoETemplate(ctx, type, startX, startY, endX, endY, isRemote = false
 /**
  * Dessine un pion individuel sur le Canvas
  */
-function drawToken(ctx, token, isHovered, isDragged) {
+function drawToken(ctx, real, isHovered, isDragged) {
+  const token = window.shapedToken(real);
   const radius = (token.size || 40) / 2;
   const isMonster = token.type === 'monster';
   const baseColor = token.color || (isMonster ? MAP_THEME.danger : MAP_THEME.ground);
@@ -1115,8 +1116,8 @@ function drawToken(ctx, token, isHovered, isDragged) {
     ctx.fill();
     Icons.draw(ctx, 'torch', tx, ty, 16, MAP_THEME.line);
   }
-  // Page du journal liée, et pour le MJ pion réservé à certains joueurs
-  const badges = [window.hasPages?.(token.id) && 'book', token.visibleTo && 'mask'].filter(Boolean);
+  // Page du journal liée, et pour le MJ pion réservé à certains joueurs ou déguisé
+  const badges = [window.hasPages?.(token.id) && 'book', (real.visibleTo || real.form?.secret) && 'mask'].filter(Boolean);
   badges.forEach((icon, index) => {
     const bx = token.x + radius * 0.85, by = token.y + radius * 0.6 - index * 22;
     ctx.beginPath();
@@ -1136,7 +1137,8 @@ function drawToken(ctx, token, isHovered, isDragged) {
   }
 
   const scale = Math.min(1.8, Math.max(0.7, 1 / mapCamera.zoom));
-  const hasHpBar = campaignSettings.hpBars && token.maxHp > 0 && typeof token.hp === 'number';
+  const vitals = vitalsOf(token);
+  const hasHpBar = campaignSettings.hpBars && vitals.maxHp > 0 && typeof vitals.hp === 'number';
   const label = token.name || (isMonster ? tr('Monstre') : tr('Joueur'));
   ctx.font = MAP_THEME.font;
   const box = { x: token.x, y: token.y + radius + (isCurrentTurn ? 14 : 8) + 11 * scale, w: (ctx.measureText(label).width + 14) * scale, h: (hasHpBar ? 30 : 22) * scale };
@@ -1153,7 +1155,7 @@ function drawToken(ctx, token, isHovered, isDragged) {
     ctx.fillStyle = MAP_THEME.line;
     ctx.fillRect(left + scale, top + scale, box.w - 2 * scale, 6 * scale);
     ctx.fillStyle = MAP_THEME.danger;
-    ctx.fillRect(left + scale, top + scale, (box.w - 2 * scale) * Math.max(0, Math.min(1, token.hp / token.maxHp)), 6 * scale);
+    ctx.fillRect(left + scale, top + scale, (box.w - 2 * scale) * Math.max(0, Math.min(1, vitals.hp / vitals.maxHp)), 6 * scale);
   }
   ctx.restore();
 }

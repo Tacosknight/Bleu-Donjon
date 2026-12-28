@@ -4,6 +4,20 @@ Toutes les modifications notables apportées à Bleu Donjon sont consignées dan
 
 ---
 
+## [v2.18.0] - 2026-12-28
+
+### Ajouté
+- Métamorphose : le MJ donne à un pion le nom, l'image, la taille et les PV d'une créature 5E, d'un PNJ du recueil ou d'une forme écrite à la main. « Reprendre sa forme » remet tout en place.
+- Les dégâts touchent d'abord les PV de la forme ; à 0, elle prend fin et le surplus passe aux vrais PV. Pièges, zones et actions de groupe compris.
+- Formes permises : le MJ les range sur la fiche d'un héros, et son joueur les prend et les quitte seul.
+- « Cacher sa vraie identité » déguise une créature : les joueurs ne reçoivent que la forme.
+- La transformation se voit et s'entend. Animations coupées, elle est immédiate.
+
+### Compatibilité
+- Rien à migrer : une partie d'avant se lit telle quelle.
+
+---
+
 ## [v2.17.0] - 2026-12-28
 
 ### Ajouté
