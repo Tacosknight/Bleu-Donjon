@@ -439,9 +439,10 @@ window.SpellFx = (() => {
    * `over(ctx, sort, secondes)` dessine par-dessus, dans le repère de la carte.
    * `follow(sort)` rend la place actuelle du lanceur, ou null s'il n'est plus visible : les Gardiens et les sorts posés sur un pion le suivent.
    */
-  function stage(canvas, view, { over, follow, onStrong } = {}) {
+  function stage(canvas, view, { over, follow, onStrong, alert } = {}) {
     const ctx = canvas.getContext('2d');
     let effects = [], placed = [], blows = [], acts = [], timer = 0, loop = 0, before = 0, density = 1, frames = 0, late = 0;
+    let marks = []; // monstres qui chargent une attaque
     const touched = []; // derniers endroits touchés par un sort, pour ne pas y rejouer un coup
     const ended = new Set(); // terminés ici : un état encore en route ne doit pas les ramener
     function paint(now, seconds) {
@@ -470,6 +471,7 @@ window.SpellFx = (() => {
         return true;
       });
       canvas.dataset.casts = effects.length;
+      for (const id of marks) { const place = follow?.({ tokenId: id }); if (place) alert?.(ctx, { ...place, size: (tacticalMapState.tokens || []).find(token => token.id === id)?.size }, zoom, now / 1000, still); }
       blows = blows.filter(blow => {
         const t = Math.max(0, now - blow.at) / 1000, place = still ? null : t < Feel.LASTS[blow.kind] && (blow.where?.() || blow);
         if (!place) return false;
@@ -608,14 +610,14 @@ window.SpellFx = (() => {
       const moving = window.motionAllowed();
       if (!busy() && !(moving && placed.some(item => item.was))) {
         // Rien que des sorts posés : cadence réduite. Immobiles, ils attendent que la carte bouge.
-        if (placed.length && moving) timer = setTimeout(() => { if (!loop) loop = requestAnimationFrame(tick); }, canvas.clientWidth ? PACE : 500);
+        if ((placed.length || marks.length) && moving) timer = setTimeout(() => { if (!loop) loop = requestAnimationFrame(tick); }, canvas.clientWidth ? PACE : 500);
         else before = 0;
         return;
       }
       if (moving) loop = requestAnimationFrame(tick);
       else setTimeout(() => { if (!loop && busy()) loop = requestAnimationFrame(tick); }, 200);
     }
-    const wake = () => { if (!loop && (busy() || placed.length)) loop = requestAnimationFrame(tick); };
+    const wake = () => { if (!loop && (busy() || placed.length || marks.length)) loop = requestAnimationFrame(tick); };
     return {
       cast(spell) {
         const effect = prepare(spell);
@@ -667,6 +669,8 @@ window.SpellFx = (() => {
         wake();
       },
       /** Attaque de boss (boss-fx.js) : { length, grains, draw(ctx, t, secondes, grains permis), still(ctx, zoom) }. Même canevas, même plafond de grains. */
+      /** Pions qui portent un « ! » : ils le gardent tant que leur attaque se charge. */
+      mark(ids) { if (ids.join() === marks.join()) return; marks = ids; if (marks.length) wake(); else if (!loop) paint(performance.now(), 0); },
       act(act) { acts = [...acts.slice(-1), { ...act, start: performance.now() }]; wake(); },
       /** Un sort vient-il de toucher cet endroit, ou va-t-il le faire ? */
       reached(x, y, now = performance.now()) {
@@ -676,9 +680,9 @@ window.SpellFx = (() => {
       clear() { placed = []; effects = []; blows = []; acts = []; touched.length = 0; wake(); paint(performance.now(), 0); },
       /** Immobiles, ils suivent quand même la carte qu'on déplace. */
       redraw() {
-        if (!window.motionAllowed()) { if (busy() || placed.length) paint(performance.now(), 0); }
+        if (!window.motionAllowed()) { if (busy() || placed.length || marks.length) paint(performance.now(), 0); }
         // Entre deux images à cadence réduite, la carte a bougé : les sorts posés la suivent sans retard.
-        else if (!busy() && placed.length && !loop) tick(performance.now());
+        else if (!busy() && (placed.length || marks.length) && !loop) tick(performance.now());
       },
       status: () => ({ acts: acts.map(({ name, grains }) => ({ name, grains: grains.length })), casts: effects.map(({ id, form, matter, ending, from, to, more, name }) => ({ id, form, matter, ending, from, to, ...(more && { more }), name })), placed: placed.filter(item => !item.gone).map(({ was, effect: { id, form, size, to, angle } }) => ({ id, form, size, to, angle, ...(was && { gliding: true }) })), blows: blows.map(({ kind, heavy = false, angle = null, x, y }) => ({ kind, heavy, angle, x, y })), grains: blows.reduce((sum, item) => sum + item.motifs, 0) + [...effects, ...placed.map(item => item.effect)].reduce((sum, item) => sum + item.grains.length + item.motifs, 0), moving: Boolean(loop) && window.motionAllowed(), density })
     };

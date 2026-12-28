@@ -361,6 +361,8 @@
       actions.append(line);
     }
     actions.append(button(tr('Imprimer'), () => printSheet(target)));
+    const strikes = target.npcId && CURRENT_ROLE === 'mj' && !window.secretsAway() && (tacticalMapState.tokens || []).find(token => token.npcId === target.npcId && !(tacticalMapState.bosses || []).some(boss => boss.tokenId === token.id));
+    if (strikes) actions.append(button(tr('Attaques'), () => { d.box.close(); window.openMonster(strikes.id); }));
     d.status.classList.add('sheet-status');
     d.body.append(tools, actions);
     if (gm && target.npcId) d.body.append(npcSettings(target, d));

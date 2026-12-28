@@ -49,11 +49,16 @@ function initSocketServer(httpServer, services, { isAllowedOrigin = origin => !o
   });
   const sync = createCampaignSync(io, services);
   // La table voit le résultat avant l'écriture du journal.
+  const settled = new WeakMap(); // PV en attente du MJ, tels que déjà envoyés
   function synchronize({ event, data, result, socket }) {
     if (!socket.data.roomId || data.preview) return;
     const room = services.roomManager.rooms.get(socket.data.roomId);
     if (!room) return;
     if (event === 'campaign:sync') return sync.reset(room, socket);
+    // Un jet ou un sort bref ne change pas la carte, sauf s'il laisse des PV à régler au MJ.
+    const waiting = JSON.stringify(room.map.blows || []), due = waiting !== (settled.get(room) || '[]');
+    settled.set(room, waiting);
+    if (due) return sync.push(room, socket);
     if (event === 'spell:cast' && !result?.stays) return; // un sort bref ne laisse rien sur la carte
     const readOnly = /(:get|:read|:get_all|:get_state|:get_conditions_catalogue|:list|:export)$/.test(event);
     if (readOnly || /^(chat:|dice:|safety:|table:|group:copy$|lock:(?!set|restore)|map:(measure|clear_measure|ping|drag_token)$)/.test(event)) return;

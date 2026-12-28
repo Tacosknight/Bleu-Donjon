@@ -408,6 +408,7 @@ function pressMap(e) {
           mapCanvas.style.cursor = 'grabbing';
           hideMapTooltip();
         } else {
+          if (window.monsterClick(clickedToken)) return;
           if (clickedToken.locked) {
             notify(tr('Ce pion est verrouillé.'));
           } else if (CURRENT_ROLE !== 'mj' && campaignSettings.movementPaused) {
@@ -787,8 +788,17 @@ function releaseMap(e) {
     useDoor(door);
     requestMapRender();
   }
+  // Un clic du MJ sur un monstre, sans le déplacer : sa fiche d'attaque, ou l'ennemi que vise un héros.
+  if (still && draggedToken && window.monsterClick(draggedToken)) {
+    Object.assign(draggedToken, dragTokenInitialPos);
+    socket.emit('map:drag_token', { tokenId: draggedToken.id, end: true });
+    draggedToken = null;
+    mapCanvas.style.cursor = 'default';
+    requestMapRender();
+  }
   window.gridFitGesture.release();
   window.spellAim.release();
+  window.monsterAim.release();
   window.bossAim.release();
   window.roomsAim.release();
   if (isMapPanning) {
@@ -992,6 +1002,7 @@ function releaseMap(e) {
 /** Abandonne le geste en cours sans rien envoyer : second doigt posé, ou geste repris par le système. */
 function cancelMapGesture() {
   window.spellAim.release(true);
+  window.monsterAim.release(true);
   window.bossAim.release();
   window.roomsAim.release();
   isMapPanning = false;
@@ -1037,8 +1048,8 @@ let pinch = null;
 
 const fingerAt = (e) => ({ clientX: e.clientX, clientY: e.clientY, button: 0, altKey: false, shiftKey: false });
 /** Visée en cours sur la carte : un sort, l'attaque d'un boss, ou des salles à ajouter. */
-function mapAim() { return [window.spellAim, window.bossAim, window.roomsAim].find((aim) => aim.active()); }
-const isTracingTool = (tool) => isWallTool(tool) || ['measure', 'chalk', 'fog-rect', 'fog-circle', 'grid-fit', 'spell', 'boss', 'rooms'].includes(tool)
+function mapAim() { return [window.spellAim, window.bossAim, window.monsterAim, window.roomsAim].find((aim) => aim.active()); }
+const isTracingTool = (tool) => isWallTool(tool) || ['measure', 'chalk', 'fog-rect', 'fog-circle', 'grid-fit', 'spell', 'boss', 'monster', 'rooms'].includes(tool)
   || tool.startsWith('aoe-') || (tool.startsWith('zone-') && tool !== 'zone-delete');
 
 function pinchShape() {
@@ -1135,6 +1146,7 @@ function tapMap(point) {
     hoveredToken = token;
     if (token) {
       chooseToken(token);
+      if (window.monsterClick(token)) return;
       showMapTooltip(token, point.clientX, point.clientY);
       requestMapRender();
       return;

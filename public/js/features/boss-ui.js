@@ -430,6 +430,7 @@
     for (const [color, width] of [[MAP_THEME.ink, 7], [DANGER, 3.5]]) { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke(edge); }
     ctx.restore();
   }
+  window.drawDanger = drawDanger;
   /** Abri : contour pointillé et un toit au milieu de chaque case. */
   function drawSafe(ctx, cells) {
     if (!cells.length) return;

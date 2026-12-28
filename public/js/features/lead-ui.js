@@ -124,6 +124,7 @@
       if (window.hasPages(token.id)) actions.append(button(tr('Pages du journal'), () => { d.box.close(); window.showTable(false); window.openTokenPages(token.id); }));
       const sheet = first.hero ? { slot: first.hero.slot } : window.sheetState().npcs.some(npc => npc.id === token.npcId) && { npcId: token.npcId };
       if (sheet) actions.append(button(tr('Fiche'), () => { d.box.close(); window.openSheet(sheet); }));
+      if (!first.hero && !window.secretsAway() && !(tacticalMapState.bosses || []).some(boss => boss.tokenId === token.id)) { const strikes = button(tr('Attaques'), () => { d.box.close(); window.openMonster(token.id); }); strikes.classList.add('btn-primary'); actions.prepend(strikes); }
       if (!first.hero) actions.append(button(tr('Modifier le pion'), () => { d.box.close(); window.openTokenEditor(token.id); }));
     }
     const forms = first.token && window.formSection(first.hero ? { slot: first.hero.slot } : { tokenId: first.token.id }, d.status);
