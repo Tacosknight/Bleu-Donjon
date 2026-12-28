@@ -919,6 +919,26 @@ body:not(.is-joined) :is(.shown-image, .shown-again), body.is-screen .shown-imag
 .spell-list .actions { gap: 4px 12px; }
 .my-open { display: flex; gap: 6px; }
 
+/* Bac à sable ------------------------------------------------------------- */
+.dialog.sandbox { width: 100vw; max-width: none; height: 100dvh; max-height: none; padding: 14px 18px; border: 0; }
+.sandbox[open] { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto; align-items: center; gap: 10px 16px; }
+.sandbox > .btn { grid-area: 1 / 2; }
+.sandbox > .dialog-status { display: contents; }
+.sandbox > .dialog-body { display: grid; grid-area: 2 / 1 / auto / span 2; grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(330px, 400px); align-self: stretch; gap: 16px; min-height: 0; margin: 0; }
+.sandbox-ground { position: relative; min-height: 0; overflow: hidden; background: var(--plan); touch-action: none; }
+.sandbox-ground > canvas:first-child { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; }
+.sandbox-ground > canvas.is-hero { cursor: grab; }
+.sandbox-ground > canvas.is-dragging { cursor: grabbing; }
+.sandbox-ground > canvas:first-child:focus-visible { outline: 3px solid var(--paper); outline-offset: -6px; }
+.sandbox-side { display: grid; align-content: start; gap: 12px; min-height: 0; overflow: auto; }
+.sandbox-side .dialog-status { margin: 0; }
+.sandbox-cast { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 8px; }
+/* Colonne étroite : le nom prend toute la largeur, les commandes passent dessous. */
+.sandbox .spell-list li { grid-template-columns: auto minmax(0, 1fr); }
+.sandbox .spell-list .actions { grid-column: 2; flex-wrap: wrap; justify-content: flex-start; }
+.sandbox-turns { display: flex; flex-wrap: wrap; gap: 8px; }
+.sandbox-turns.hidden { display: none; }
+
 /* Crochetage -------------------------------------------------------------- */
 .lock-view { width: 100%; height: min(300px, 42vh); border: var(--line-strong); background: var(--plan); touch-action: none; cursor: crosshair; }
 .lock-facts { display: flex; justify-content: space-between; margin: 0; }
@@ -930,6 +950,13 @@ body:not(.is-joined) :is(.shown-image, .shown-again), body.is-screen .shown-imag
 .lock-tries, .lock-detail { display: grid; justify-items: start; gap: 8px; }
 .lock-tries.hidden, .lock-detail.hidden { display: none; }
 .lock-tries p { margin: 0; }
+@media (max-width: 860px) {
+  .dialog.sandbox { padding: 10px 12px; }
+  .sandbox > .dialog-body { grid-template: minmax(200px, 44dvh) minmax(0, 1fr) / minmax(0, 1fr); gap: 10px; }
+}
+@media (max-width: 960px) and (max-height: 500px) {
+  .sandbox > .dialog-body { grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(280px, 42%); }
+}
 @media (max-width: 700px) {
   .spell-preview { height: 150px; }
   /* Le nom prend toute la largeur ; les commandes passent dessous. */

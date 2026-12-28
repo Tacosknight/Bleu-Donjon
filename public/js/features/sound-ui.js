@@ -21,7 +21,8 @@
     localStorage.setItem(KEY, JSON.stringify({ ...device(), ...next }));
     apply();
   }
-  const audible = () => Boolean(CURRENT_ROOM && CURRENT_ROLE) && !device().muted && !state.elsewhere && !state.quiet && (CURRENT_ROLE !== 'mj' || state.output !== 'screen');
+  let trial = false; // bac à sable de l'accueil : des sons, sans table
+  const audible = () => (trial || Boolean(CURRENT_ROOM && CURRENT_ROLE)) && !device().muted && !state.elsewhere && !state.quiet && (CURRENT_ROLE !== 'mj' || state.output !== 'screen');
   const level = value => (Math.max(0, Math.min(100, value)) / 100) ** 2; // l'oreille entend en puissance
 
   // --- Lecteur -------------------------------------------------------------------------------
@@ -326,6 +327,13 @@
     pull: { noise: [1500, 70], length: 1.2, volume: 0.9, rise: 0.6 }, ash: { noise: [3200, 700], length: 1.4, volume: 0.4, rise: 0.15 },
     freeze: { noise: [3000, 6800], length: 0.8, volume: 0.6, q: 3, rise: 0.02 }, petrify: { noise: [150, 70], length: 1.1, volume: 1.2, rise: 0.05 }, sleep: { tone: [330, 220], length: 1.6, volume: 0.3, rise: 0.5 },
     dazzle: { tone: [880, 1320], length: 1, volume: 0.3, rise: 0.08 }, corrupt: { tone: [110, 58], type: 'sawtooth', length: 1.2, volume: 0.16, rise: 0.3 }, slash: { noise: [6500, 1800], length: 0.35, volume: 0.7, q: 2, rise: 0.01 }
+  };
+  /** Sons des sorts hors d'une table. À appeler dans un geste ; `muted` règle le son de cet appareil. */
+  window.trySounds = (on, muted) => {
+    trial = on;
+    if (muted !== undefined) setDevice({ muted });
+    if (audible() && context()) audio.ctx.resume().catch(() => {});
+    return !device().muted;
   };
   /** Son d'un sort sans fichier du MJ. */
   window.soundSpell = cast => {

@@ -4,6 +4,21 @@ Toutes les modifications notables apportées à Bleu Donjon sont consignées dan
 
 ---
 
+## [v2.17.0] - 2026-12-28
+
+### Ajouté
+- Accueil : « Essayer les sorts » ouvre un bac à sable, sans table ni inscription. On compose ses sorts, on déplace son pion et on les lance sur un ennemi immobile, à la souris, au doigt ou au clavier.
+- Trois sorts y attendent. Les vôtres restent dans ce navigateur et s'exportent vers la fiche d'un héros.
+- « Manche suivante » et « Effacer les sorts » montrent la fin des sorts qui durent.
+
+### Corrigé
+- En anglais, le bouton d'un sort disait « Roll » ; il dit « Cast ».
+
+### Compatibilité
+- Rien à migrer : aucun changement du serveur ni des parties enregistrées.
+
+---
+
 ## [v2.16.0] - 2026-12-28
 
 ### Ajouté
