@@ -1,6 +1,6 @@
 # Guide complet
 
-[Accueil](../README.md) · [English](GUIDE.en.md) · [Exploitation et sécurité](OPERATIONS.md) · [Modèles de fiche](MODELES-DE-FICHE.md)
+[Accueil](../README.md) · [English](GUIDE.en.md) · [Créer et rejoindre une partie](JOUER-ENSEMBLE.md) · [Exploitation et sécurité](OPERATIONS.md) · [Modèles de fiche](MODELES-DE-FICHE.md)
 
 Aller à : [Première partie](#première-partie) · [Fonctionnalités](#fonctionnalités) · [Raccourcis clavier](#raccourcis-clavier) · [Au doigt et au clavier](#au-doigt-et-au-clavier) · [Sécurité](#sécurité-et-anti-triche) · [Architecture](#architecture)
 

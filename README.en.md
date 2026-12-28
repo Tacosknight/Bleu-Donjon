@@ -119,7 +119,7 @@ Your browser opens `http://localhost:3000`. Click **Try an example game** to exp
 Click **Campaign**, then **Invite**, and send the link. It works once and expires after 24 hours.
 
 - **Same Wi-Fi:** it works right away. Allow Node.js through the firewall if asked.
-- **Remote play:** first click **Campaign**, **Play over the Internet**. Your players install nothing ([details and limits, in French](docs/OPERATIONS.md#jouer-à-distance-tunnel)).
+- **Remote play:** first click **Campaign**, **Play over the Internet**. Your players install nothing Prefer not to use a public relay? See the [step-by-step guide, in French](docs/JOUER-ENSEMBLE.md).
 
 <details>
 <summary><b>With Docker</b></summary>

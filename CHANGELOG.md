@@ -15,6 +15,7 @@ Jouer par Internet en un clic : les joueurs ouvrent un lien, sans rien installer
 - « Copier son lien » : un joueur retrouve sa place et son héros à la nouvelle adresse. Le lien sert une fois, 24 heures au plus.
 - Par Internet, la page part en une dizaine de fichiers au lieu de plus de 80 : un groupe entier peut l'ouvrir en même temps sans dépasser la limite du relais. `GROUP_FILES=true` fait de même derrière votre propre relais.
 - L'accès se coupe d'un clic, et s'arrête avec Bleu Donjon.
+- Tutoriel « Créer et rejoindre une partie » : même Wi-Fi, à distance sans relais public, ou en un clic.
 
 ### Sécurité
 - Seul un MJ, depuis l'ordinateur où tourne Bleu Donjon, ouvre ou coupe l'accès.

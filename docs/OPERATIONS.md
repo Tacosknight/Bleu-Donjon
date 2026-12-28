@@ -178,7 +178,7 @@ En cas de doute, « Tester ce lien » dans la fenêtre d'invitation part du serv
 
 Les commandes ci-dessous viennent de la documentation des outils et n'ont pas été testées avec cette version ; vérifiez-les auprès de leur éditeur.
 
-**Réseau privé (Tailscale)** — chaque joueur installe Tailscale et rejoint le même réseau, ou reçoit un partage de votre machine. Aucun réglage : l'adresse `http://100.x.y.z:3000` affichée au démarrage est acceptée par `ALLOW_LAN` et proposée dans le lien d'invitation. La liaison est chiffrée par Tailscale.
+**Réseau privé (Tailscale)** — sans relais public ni réglage dans Bleu Donjon : suivez [Créer et rejoindre une partie](JOUER-ENSEMBLE.md#b-à-distance-sans-relais-public-tailscale).
 
 **Tunnel lancé à la main (Cloudflare)** — utile avec votre propre nom de domaine : l'adresse ne change plus.
 
