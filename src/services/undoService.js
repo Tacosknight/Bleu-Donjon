@@ -16,14 +16,16 @@ const TRACKED = {
   traps: { 'map:add_trap': 'piège posé', 'map:remove_trap': 'piège retiré', 'map:clear_traps': 'pièges retirés', 'map:update_trap': 'réglage du piège' },
   props: { 'prop:add': 'objet posé', 'prop:remove': 'objet retiré' },
   images: { 'image:add': 'image posée', 'image:update': 'modification de l’image', 'image:remove': 'image retirée' },
+  spells: { 'spell:cast': 'sort posé', 'spell:end': 'sort retiré', 'spell:reduce': 'sort diminué' },
   notes: { 'note:add': 'note ajoutée', 'note:update': 'note modifiée', 'note:remove': 'note retirée' },
   teleporters: { 'scene:add_teleporter': 'passage posé', 'scene:remove_teleporter': 'passage retiré' },
   characters: { 'char:update_vitals': 'PV ou énergie', 'char:update_full': 'fiche du héros', 'sheet:set': 'fiche', 'sheet:assign': 'modèle de fiche', 'spell:save': 'sort', 'spell:delete': 'sort supprimé', 'srd:give': 'don au héros' },
   npcs: { 'npc:save': 'PNJ', 'npc:delete': 'PNJ supprimé', 'npc:duplicate': 'copie de PNJ', 'srd:recruit': 'créature ajoutée' }
 };
 const COMMANDS = new Map(Object.entries(TRACKED).flatMap(([list, events]) => Object.entries(events).map(([event, label]) => [event, { list, label }])));
-// Les PV d'un groupe touchent des pions et des fiches de héros ; une créature posée entre aussi dans le recueil.
-const ALSO = { 'group:adjust_hp': ['characters'], 'srd:place': ['npcs'], 'encounter:place': ['npcs'] };
+// Les PV d'un groupe touchent des pions et des fiches de héros ; une créature posée entre aussi dans le recueil ;
+// un pion retiré emporte les sorts qui le suivent.
+const ALSO = { 'map:remove_token': ['spells'], 'group:remove': ['spells'], 'group:adjust_hp': ['characters'], 'srd:place': ['npcs'], 'encounter:place': ['npcs'] };
 const listOf = (room, sceneId, list) => list === 'characters' ? room.characters : list === 'npcs' ? room.sheets?.npcs : room.scenes.find(s => s.id === sceneId)?.[list];
 
 function changesBetween(before, after) {
@@ -48,7 +50,7 @@ class UndoService {
   capture(event, data, room, identityId) {
     const command = COMMANDS.get(event);
     if (!command || !room || data.preview || room.access?.members[identityId]?.role !== 'mj') return null;
-    const { label } = command, lists = [data.target?.npcId !== undefined ? 'npcs' : command.list, ...ALSO[event] || []];
+    const { label } = command, lists = [command.list === 'characters' && data.target?.npcId !== undefined ? 'npcs' : command.list, ...ALSO[event] || []];
     return { label, sceneId: room.activeSceneId, epoch: room.epoch, before: lists.map(list => ({ list, items: structuredClone(listOf(room, room.activeSceneId, list) || []) })),
       order: event === 'map:remove_token' || event === 'group:remove' ? structuredClone(room.map.turnSystem?.turnOrder || []) : null };
   }

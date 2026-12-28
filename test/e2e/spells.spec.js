@@ -249,6 +249,122 @@ test('les Gardiens suivent le pion, et s’effacent quand il disparaît', async 
   expect(problems).toEqual([]);
 });
 
+test('un sort posé reste sur la carte, se diminue, se retire et finit avec ses manches', async ({ browser }) => {
+  const { pc, ada, tv, problems } = await tableOf(browser, { screen: true });
+  const placed = async page => (await spells(page)).placed;
+  await ada.locator('#nav-tab-table').tap();
+  await ada.locator('#my-hero').getByRole('button', { name: 'Sorts' }).tap();
+  await ada.getByRole('dialog', { name: 'Sorts de Ada' }).getByRole('button', { name: 'Nouveau sort' }).tap();
+  const composer = ada.getByRole('dialog', { name: 'Nouveau sort' }), stays = composer.getByRole('slider', { name: 'Reste sur la carte' });
+  await composer.getByRole('combobox', { name: 'Partir d’un sort connu' }).selectOption('Boule de feu');
+  await expect(stays).toBeHidden(); // un projectile ne fait que passer
+  await composer.getByRole('combobox', { name: 'Partir d’un sort connu' }).selectOption('Toile d’araignée');
+  await expect(stays).toHaveValue('20');
+  await stays.fill('3');
+  await expect(stays).toHaveAttribute('aria-valuetext', '3 manches');
+  await stays.scrollIntoViewIfNeeded();
+  await accessible(ada);
+  await shot(ada, 'reste-composer');
+  await composer.getByRole('button', { name: 'Ajouter à la fiche' }).tap();
+  await expect(ada.getByRole('dialog', { name: 'Sorts de Ada' })).toContainText('3 manches');
+  await ada.getByRole('button', { name: 'Lancer Toile d’araignée' }).tap();
+  const target = await at(ada, 450, 420);
+  await ada.touchscreen.tap(target.x, target.y);
+  await ada.getByRole('group', { name: 'Viser', exact: true }).getByRole('button', { name: 'Lancer' }).tap();
+  for (const page of [ada, pc, tv]) await expect.poll(async () => (await placed(page))[0]).toMatchObject({ form: 'square', size: 4, to: { x: 450, y: 420 } });
+  await expect.poll(async () => (await spells(ada)).casts.length, { timeout: 8000 }).toBe(0);
+  await ada.waitForTimeout(600);
+  await shot(ada, 'reste-telephone');
+  await shot(tv, 'reste-ecran');
+  await expect(tv.locator('#btn-placed-spells')).toBeHidden();
+
+  // Quelqu'un qui recharge sa page retrouve le sort.
+  await tv.reload();
+  await expect.poll(async () => (await placed(tv)).length).toBe(1);
+
+  // Le MJ diminue, par un clic droit sur le sort.
+  const spot = await at(pc, 450, 420);
+  await pc.mouse.click(spot.x, spot.y, { button: 'right' });
+  const list = pc.getByRole('dialog', { name: 'Sorts sur la carte' });
+  await expect(list).toContainText('encore 3 manches');
+  await accessible(pc);
+  await list.getByRole('button', { name: 'Diminuer Toile d’araignée' }).click();
+  const less = pc.getByRole('dialog', { name: 'Diminuer : Toile d’araignée' });
+  await less.getByRole('slider', { name: 'Manches restantes' }).fill('2');
+  await less.getByRole('slider', { name: 'Taille' }).fill('2');
+  await accessible(pc);
+  await shot(pc, 'reste-diminuer');
+  await less.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(list).toContainText('encore 2 manches');
+  await shot(pc, 'reste-liste');
+  for (const page of [ada, pc, tv]) await expect.poll(async () => (await placed(page))[0]?.size).toBe(2);
+  await pc.keyboard.press('Escape');
+  await closed(pc);
+
+  // Deux manches passent : il finit sur tous les écrans.
+  await ask(pc, 'turn:roll_initiative');
+  const round = async () => { const now = room().map.turnSystem.round; while (room().map.turnSystem.round === now) await ask(pc, 'turn:next'); };
+  await round();
+  await expect.poll(() => ada.evaluate(() => tacticalMapState.spells[0]?.rounds)).toBe(1);
+  await round();
+  for (const page of [ada, pc, tv]) await expect.poll(async () => (await placed(page)).length).toBe(0);
+  for (const page of [ada, pc]) await expect(page.locator('#btn-placed-spells')).toBeHidden();
+
+  // Ada en repose un et le retire elle-même, par un appui long sur la carte.
+  await ada.evaluate(() => { const hero = getMyCharacter(); return new Promise(done => socket.emit('spell:cast', { roomId: CURRENT_ROOM, target: { slot: hero.slot }, spellId: hero.spells[0].id, to: { x: 450, y: 420 } }, done)); });
+  await expect.poll(async () => (await placed(ada)).length).toBe(1);
+  await expect(ada.locator('#btn-placed-spells')).toHaveText('Sorts : 1');
+  await ada.evaluate(({ x, y }) => { touchStart = { clientX: x, clientY: y, pointerType: 'touch' }; longPressMap(); }, await at(ada, 450, 420));
+  const mine = ada.getByRole('dialog', { name: 'Sorts sur la carte' });
+  await expect(mine.getByRole('button', { name: /Diminuer/ })).toHaveCount(0);
+  await accessible(ada);
+  await shot(ada, 'reste-retirer');
+  await mine.getByRole('button', { name: 'Retirer Toile d’araignée' }).tap();
+  await closed(ada);
+  for (const page of [ada, pc, tv]) await expect.poll(async () => (await placed(page)).length).toBe(0);
+  expect(problems).toEqual([]);
+});
+
+test('huit sorts posés : cadence réduite, peu de grains, et une image fixe quand les animations sont coupées', async ({ browser }) => {
+  const { pc, ada, problems, hero } = await tableOf(browser, { player: { viewport: { width: 1280, height: 860 }, reducedMotion: 'reduce' } });
+  const forms = [['guardians', 'spirit'], ['circle', 'fire'], ['square', 'web'], ['wall', 'force'], ['dome', 'arcane'], ['sky', 'light'], ['weapon', 'light'], ['aura', 'ice']];
+  for (const [i, [form, matter]] of forms.entries()) {
+    const { spellId } = await ask(pc, 'spell:save', { target: { slot: hero.slot }, spell: { name: form, form, matter, size: 3, duration: 1, rounds: 5 } });
+    await expect.poll(async () => (await ask(pc, 'spell:cast', { target: { slot: hero.slot }, spellId, to: { x: 150 + (i % 4) * 200, y: 200 + Math.floor(i / 4) * 300 } })).success).toBe(true);
+  }
+  for (const page of [pc, ada]) await expect.poll(async () => (await spells(page)).placed.length).toBe(8);
+  await expect.poll(async () => (await spells(pc)).casts.length, { timeout: 15000 }).toBe(0);
+  await expect.poll(async () => (await spells(ada)).casts.length, { timeout: 15000 }).toBe(0);
+  await pc.waitForTimeout(500);
+  const drawn = await pc.evaluate(() => new Promise(done => {
+    const plain = CanvasRenderingContext2D.prototype.clearRect; let count = 0;
+    CanvasRenderingContext2D.prototype.clearRect = function (...args) { if (this.canvas.classList.contains('spells')) count++; return plain.apply(this, args); };
+    setTimeout(() => { CanvasRenderingContext2D.prototype.clearRect = plain; done(count); }, 1000);
+  }));
+  expect(drawn).toBeGreaterThan(2);
+  expect(drawn).toBeLessThan(20);
+  expect((await spells(pc)).grains).toBeLessThanOrEqual(130);
+  await shot(pc, 'reste-huit');
+  // Image fixe : pas un pixel ne bouge, sauf quand le pion suivi se déplace.
+  expect(await spells(ada)).toMatchObject({ grains: 0, moving: false });
+  const picture = () => ada.locator('canvas.spells').evaluate(canvas => canvas.toDataURL());
+  const first = await picture();
+  await ada.waitForTimeout(400);
+  expect((await picture()) === first).toBe(true);
+  await shot(ada, 'reste-fige');
+  await ask(pc, 'map:move_token', { tokenId: hero.id, x: 500, y: 350 });
+  await expect.poll(async () => (await spells(ada)).placed.find(spell => spell.form === 'guardians').to).toMatchObject({ x: 500, y: 350 });
+  // La liste des pions les décrit pour un lecteur d'écran.
+  await ada.locator('#btn-token-list').click();
+  await expect(ada.locator('dialog[open]')).toContainText('Sorts sur la carte');
+  await accessible(ada);
+  await ada.keyboard.press('Escape');
+  await ask(pc, 'turn:roll_initiative');
+  await ask(pc, 'turn:end_combat');
+  for (const page of [pc, ada]) await expect.poll(async () => (await spells(page)).placed.length).toBe(0);
+  expect(problems).toEqual([]);
+});
+
 test('en anglais, les modèles et les familles sont traduits', async ({ browser }) => {
   const { ada, problems, hero } = await tableOf(browser, { player: { viewport: { width: 1280, height: 860 }, locale: 'en-GB' } });
   await ada.locator('#btn-my-spells').click();

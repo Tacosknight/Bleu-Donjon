@@ -3,6 +3,7 @@
 // Initiative et tours de combat. Ces méthodes sont ajoutées au prototype de
 // RoomManager. Un combattant est identifié par `id` : `player:<slot>` pour un
 // héros, l'identifiant du pion pour une créature.
+const { tickLasting, clearLasting } = require('../rules/lastingSpells');
 const playerId = slot => `player:${slot}`;
 const entryId = entry => entry.id || playerId(entry.slot);
 const { randomInt } = require('node:crypto');
@@ -66,7 +67,7 @@ const methods = {
     return room.map.currentTurn;
   },
 
-  _turnResult(room, isNewRound = false, effects = { expiredConditions: [], updatedTokens: [] }) {
+  _turnResult(room, isNewRound = false, effects = { expiredConditions: [], updatedTokens: [], endedSpells: [] }) {
     const system = turnSystemOf(room.map);
     return { round: system.round, turnOrder: system.turnOrder, currentTurn: room.map.currentTurn, isNewRound, ...effects };
   },
@@ -87,13 +88,14 @@ const methods = {
   },
   _endRound(roomId, room, effects) {
     this._tickConditions(roomId, (room.map.tokens || []).filter(t => t.type === 'monster' && t.conditions?.length), effects);
+    effects.endedSpells.push(...tickLasting(room.map));
   },
 
   /** Lance (ou relance) l'initiative : d20 + modificateur pour chaque combattant. */
   startNewRound(roomId, decrementPreviousPlayer = true) {
     const room = this.getRoom(roomId);
     const system = turnSystemOf(room.map);
-    const effects = { expiredConditions: [], updatedTokens: [] };
+    const effects = { expiredConditions: [], updatedTokens: [], endedSpells: [] };
     const present = combatants(room).filter(c => c.type === 'player' || !defeated(c.token));
     if (!present.length) { this.endCombat(roomId); return null; }
     if (room.map.currentTurn) {
@@ -128,10 +130,10 @@ const methods = {
   nextTurn(roomId) {
     const room = this.getRoom(roomId);
     const system = turnSystemOf(room.map);
-    const effects = { expiredConditions: [], updatedTokens: [] };
+    const effects = { expiredConditions: [], updatedTokens: [], endedSpells: [] };
     const merge = result => {
       if (!result) return null;
-      return { ...result, expiredConditions: [...effects.expiredConditions, ...result.expiredConditions], updatedTokens: [...effects.updatedTokens, ...result.updatedTokens] };
+      return { ...result, expiredConditions: [...effects.expiredConditions, ...result.expiredConditions], updatedTokens: [...effects.updatedTokens, ...result.updatedTokens], endedSpells: [...effects.endedSpells, ...result.endedSpells] };
     };
     this._endActiveTurn(roomId, room, effects);
     const present = new Map(combatants(room).map(c => [c.id, c]));
@@ -175,9 +177,10 @@ const methods = {
     const room = this.getRoom(roomId);
     room.map.currentTurn = null;
     room.map.turnSystem = { round: 1, turnOrder: [], currentIndex: 0, active: false };
+    const endedSpells = clearLasting(room.map);
     room.updatedAt = new Date().toISOString();
     this.triggerAutoSave(room.id);
-    return this._turnResult(room);
+    return this._turnResult(room, false, { expiredConditions: [], updatedTokens: [], endedSpells });
   },
 
   /** Ajuste l'ordre : `{ roll }` fixe un score, `{ move: ±1 }` décale, `{ remove: true }` retire. */

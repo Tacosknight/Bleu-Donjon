@@ -17,8 +17,8 @@ async function upload(socket) {
 const wav = () => { const data = Buffer.alloc(844, 128); data.write('RIFF', 0); data.writeUInt32LE(836, 4); data.write('WAVEfmt ', 8); data.writeUInt32LE(16, 16); data.writeUInt16LE(1, 20); data.writeUInt16LE(1, 22); data.writeUInt32LE(8000, 24); data.writeUInt32LE(8000, 28); data.writeUInt16LE(1, 32); data.writeUInt16LE(8, 34); data.write('data', 36); data.writeUInt32LE(800, 40); return data; };
 
 test('un sort sans réglage est un cercle de runes neutre ; une valeur étrangère est ramenée au connu', () => {
-  assert.deepEqual(Parts.readParts({}), { form: 'circle', matter: 'none', ending: 'none', color: null, size: 3, duration: 2 });
-  assert.deepEqual(Parts.readParts({ form: 'constructor', matter: 'fire', ending: 4, color: 'red', size: 99, duration: 1.5 }), { form: 'circle', matter: 'fire', ending: 'none', color: null, size: 3, duration: 2 });
+  assert.deepEqual(Parts.readParts({}), { form: 'circle', matter: 'none', ending: 'none', color: null, size: 3, duration: 2, rounds: 0 });
+  assert.deepEqual(Parts.readParts({ form: 'constructor', matter: 'fire', ending: 4, color: 'red', size: 99, duration: 1.5 }), { form: 'circle', matter: 'fire', ending: 'none', color: null, size: 3, duration: 2, rounds: 0 });
   const kept = readSpells([{ id: 'a', name: '  Trait   de feu ', form: 'ray', soundId: '../x', imageUrl: 'https://ailleurs.example/x.png' }, { id: 'a' }, null, 7]);
   assert.equal(kept.length, 1);
   assert.equal(kept[0].name, 'Trait de feu');

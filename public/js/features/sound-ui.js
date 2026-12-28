@@ -323,7 +323,14 @@
     synth({ noise, start: wait, length: 0.8, volume: 0.8 * loud, rise: 0.06 });
     synth({ tone, type, start: wait, length: 0.9, volume: (type === 'square' || type === 'sawtooth' ? 0.16 : 0.42) * loud });
     const closing = CLOSINGS[ending];
-    if (closing) synth({ ...closing, start: window.SpellFx.beforeEnd(cast), volume: closing.volume * loud });
+    if (closing && !cast.stays) synth({ ...closing, start: window.SpellFx.beforeEnd(cast), volume: closing.volume * loud });
+  };
+  /** Fin d'un sort posé : seulement son effet final. */
+  window.soundSpellEnd = ({ ending }) => {
+    const closing = CLOSINGS[ending];
+    if (!closing || !canSynth()) return;
+    audio.effects.gain.value = level(device().volume);
+    synth({ ...closing, volume: closing.volume * level(state.effectVolume ?? 80) });
   };
   /** Machine à sous : le levier, les rouleaux qui défilent, puis chacun qui s'arrête. */
   window.soundSlots = ({ reels, duration }) => {

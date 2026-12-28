@@ -188,6 +188,8 @@ Sur l'accueil, « Essayer une partie d'exemple » crée « Le Donjon bleu », do
 - **Composer :** sur la fiche, « Nouveau sort » assemble une forme (15), une matière (17) et un effet final (12), avec couleur, taille et durée. L'aperçu se met à jour aussitôt. Sans réglage : un cercle de runes neutre. Image au choix ; le MJ peut ajouter un de ses bruitages.
 - **Lancer :** « Sorts » sur le téléphone, ou l'orbe du rail. Touchez la cible puis « Lancer » ; à la souris, un clic ; au clavier, flèches puis `Entrée`, `Échap` annule.
 - **Liste complète :** formes, matières, effets finaux et modèles sont décrits dans [SORTS.md](SORTS.md).
+- **Laisser un sort en place :** « Reste sur la carte », de 1 à 20 manches, pour un cercle, un carré, un mur, un dôme, une colonne du ciel, une arme spectrale, une aura, des gardiens ou un sort sur soi. Une manche en moins à chaque fin de manche ; hors combat, il reste. La fin du combat efface tout. Huit au plus par scène.
+- **Le retirer :** clic droit ou appui long sur le sort, ou « Sorts » sous la carte. Le MJ les retire tous, un joueur les siens. Le MJ peut aussi « Diminuer » les manches et la taille.
 - **Partir d'un sort connu :** vingt modèles (Boule de feu, Bouclier, Esprits gardiens, etc.) remplissent les réglages. Tout reste modifiable.
 - **Chaîne :** touchez jusqu'à quatre cibles, puis « Lancer ». « Retirer la dernière » corrige ; au clavier, `Espace` choisit et `Entrée` lance.
 - **Gardiens :** ils partent sans viser et suivent le pion. Ils s'effacent s'il disparaît de la vue.

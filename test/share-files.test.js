@@ -5,7 +5,7 @@ const Share = require('../public/js/shared/share-files');
 const { table, ok } = require('./support/table');
 
 const pixel = 'data:image/png;base64,iVBORw0KGgo=';
-const cloud = { id: 'abc', name: 'Nuée', form: 'cone', matter: 'poison', ending: 'mark', color: '#123456', size: 4, duration: 3, imageUrl: '/x.webp', soundId: 'cri' };
+const cloud = { id: 'abc', name: 'Nuée', form: 'cone', matter: 'poison', ending: 'mark', color: '#123456', size: 4, duration: 3, rounds: 0, imageUrl: '/x.webp', soundId: 'cri' };
 
 test('un sort fait l’aller-retour, image comprise, sans rien de la campagne', async t => {
   const text = Share.packSpell(cloud, pixel);

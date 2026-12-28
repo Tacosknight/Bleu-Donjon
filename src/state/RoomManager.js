@@ -1,4 +1,5 @@
 const fs = require('fs/promises');
+const { dropOrphans } = require('../rules/lastingSpells');
 const path = require('path');
 const crypto = require('node:crypto');
 const { CampaignStore } = require('../persistence/CampaignStore');
@@ -714,6 +715,7 @@ class RoomManager {
     const index = room.map.tokens.findIndex(t => t.id === tokenId);
     if (index !== -1) {
       const [removed] = room.map.tokens.splice(index, 1);
+      dropOrphans(room.map);
       if (removed.type === 'monster') this._dropFromInitiative(room, tokenId);
       room.updatedAt = new Date().toISOString();
       this.triggerAutoSave(roomId);
@@ -1506,6 +1508,7 @@ class RoomManager {
 
       // Retirer les tokens joueurs de l'ancienne scène
       currentScene.tokens = (currentScene.tokens || []).filter((t) => t.type !== 'player');
+      dropOrphans(currentScene);
 
       // Si des coordonnées d'arrivée sont spécifiées, les disposer avec précision
       const baseX = typeof targetX === 'number' ? Math.round(targetX) : targetScene.start?.x ?? 400;

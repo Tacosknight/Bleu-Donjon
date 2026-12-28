@@ -2,10 +2,12 @@
 const { heroesOf } = require('../rules/party');
 const { isDiscreet } = require('../security/discreet');
 const { settingsOf } = require('../rules/settings');
+const { checkRoom, placeLasting, findLasting, endLasting, reduceLasting } = require('../rules/lastingSpells');
+const { witnessesOf } = require('../security/projections');
 
 const PAUSE = 700; // ms entre deux lancers d'un même appareil
 
-/** Sorts composés sur une fiche, puis lancés sur la carte. Un lancer ne modifie jamais la partie. */
+/** Sorts composés sur une fiche, puis lancés sur la carte. Un lancer ne change aucune règle ; un sort qui dure reste posé sur la scène. */
 function registerSpellHandlers(io, socket, { roomManager, assetService, sounds, casts }) {
   const on = (event, action) => socket.on(event, (data, callback) => {
     try {
@@ -22,12 +24,34 @@ function registerSpellHandlers(io, socket, { roomManager, assetService, sounds, 
   on('spell:cast', (room, { target, ...aim }, { gm }) => {
     if (!gm && !settingsOf(room).spells) throw new Error('Le MJ a coupé les effets de sorts.');
     if (Date.now() - last < PAUSE) throw new Error('Un instant : le sort précédent part encore.');
-    const { cast, soundId } = roomManager.readCast(room.id, target, aim);
+    const { cast, soundId, lasting } = roomManager.readCast(room.id, target, aim);
+    if (lasting) checkRoom(room);
     last = Date.now();
     let sound = null;
     try { if (soundId && sounds.find(room, soundId).kind === 'effect') sound = sounds.play(room, soundId); } catch { /* bruitage supprimé depuis : le son d'origine le remplace */ }
     if (cast.imageUrl) casts.show(room.id, cast.imageUrl);
     io.to(room.id).emit('spell:cast', { ...cast, ...(sound && { sound: { url: sound.url, volume: sound.volume, output: sound.output } }) });
+    if (!lasting) return;
+    // Ici seulement, le lancer laisse une trace : le sort reste posé sur la scène.
+    placeLasting(room, { cast, ...lasting }, witnessesOf(room, cast.tokenId));
+    roomManager._touch(room);
+    return { stays: true };
+  });
+  /** Commandes sur un sort posé : `spellId` est celui de la carte, pas de la fiche. */
+  const onPlaced = (event, action) => socket.on(event, (data, callback) => {
+    try {
+      const room = roomManager.getRoom(socket.data.roomId), role = socket.data.user?.role, spell = role === 'mj' || role === 'player' ? findLasting(room, data?.spellId) : null;
+      const own = role === 'player' && heroesOf(room, socket.data.identityId).some(hero => hero.slot === spell.by.slot);
+      if (role !== 'mj' && !own) throw new Error('Ce sort n’est plus sur la carte.'); // même réponse qu'un sort inconnu : il ne se devine pas
+      action(room, spell, data, role);
+      roomManager._touch(room);
+      callback?.({ success: true });
+    } catch (error) { callback?.({ success: false, error: error.message }); }
+  });
+  onPlaced('spell:end', (room, spell) => { io.to(room.id).emit('spell:ended', { spell }); endLasting(room, spell.id); });
+  onPlaced('spell:reduce', (room, spell, { rounds, size }, role) => {
+    if (role !== 'mj') throw new Error('Seul le MJ diminue un sort.');
+    reduceLasting(room, spell.id, { rounds, size });
   });
 }
 module.exports = registerSpellHandlers;

@@ -124,7 +124,16 @@ function openMapContext(e) {
     window.openMapElementEditor(editable);
     return true;
   }
-  return false;
+  return openPlacedSpell(worldX, worldY);
+}
+
+/** Sort posé sous ce point, si l'on peut le retirer. */
+function openPlacedSpell(x, y) {
+  const spell = window.placedSpellAt(x, y);
+  if (!spell) return false;
+  isMapPanning = false;
+  window.openPlacedSpells(spell.id);
+  return true;
 }
 
 /** Appui : souris, stylet, ou doigt dont le geste est reconnu. */
@@ -1136,7 +1145,7 @@ function longPressMap() {
   navigator.vibrate?.(15);
   const { x, y } = screenToWorld(point.clientX, point.clientY);
   hoveredToken = tokenAt(x, y);
-  if (CURRENT_ROLE === 'mj' ? openMapContext(point) : hoveredToken && window.openTokenPages(hoveredToken.id)) return;
+  if (CURRENT_ROLE === 'mj' ? openMapContext(point) : (hoveredToken && window.openTokenPages(hoveredToken.id)) || openPlacedSpell(x, y)) return;
   sendMapPing(x, y);
 }
 
@@ -1227,7 +1236,8 @@ function initMapInput() {
     // Au doigt, l'appui long est déjà traité. Sous Windows, ce menu suit aussi un glisser de caméra au bouton droit.
     if (lastPointer === 'touch' || Math.hypot(e.clientX - panStart.x, e.clientY - panStart.y) > 5) return;
     if (CURRENT_ROLE === 'mj') openMapContext(e);
-    else if (hoveredToken) window.openTokenPages(hoveredToken.id);
+    else if (!isSpectator() && !(hoveredToken && window.openTokenPages(hoveredToken.id))) { const { x, y } = screenToWorld(e.clientX, e.clientY); openPlacedSpell(x, y); }
+    else if (isSpectator() && hoveredToken) window.openTokenPages(hoveredToken.id);
   });
 
   // Zoom à la molette ou au pavé tactile, centré sur le curseur

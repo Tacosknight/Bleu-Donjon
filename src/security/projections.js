@@ -2,8 +2,9 @@
 const { pointsOn } = require('../rules/sceneImages');
 const {distance,lineOfSight,visionRadius} = require('../rules/tactical');
 const {settingsOf} = require('../rules/settings');
-const {eyesOf,heroAt,isConcealed} = require('../rules/party');
+const {eyesOf,heroAt,heroesOf,isConcealed} = require('../rules/party');
 const {memberIdOf} = require('../rules/members');
+const {lastingFor} = require('../rules/lastingSpells');
 const pick=(o,keys)=>Object.fromEntries(keys.filter(k=>o && Object.hasOwn(o,k)).map(k=>[k,o[k]]));
 const tokenKeys=['id','type','slot','name','x','y','size','color','image','imageUrl','hp','maxHp','conditions','hasTorch','torchRadius','visionRadius','locked','icon'];
 const wallKeys=['id','x1','y1','x2','y2','wallType','blocksLight','blocksMovement','isOpen','isLocked'];
@@ -28,6 +29,18 @@ function visible(room,viewer,object) {
 }
 /** Une zone se voit dès qu'on en voit un coin ou le centre. */
 const zonePoints=z=>z.shape==='circle' || !z.w ? [z] : [[0,0],[1,0],[0,1],[1,1],[.5,.5]].map(([i,j])=>({x:z.x+z.w*i,y:z.y+(z.h||0)*j}));
+/** Qui regarde, pour les témoins d'un lancer : un participant, ou « spectateur ». */
+const witnessKey=(room,viewer)=>viewer?.role==='player' ? memberIdOf(room.id,viewer.identityId) : 'spectateur';
+/** Un sort posé sur la carte, réduit à ce que ce participant peut en savoir. */
+function spellSeen(room,viewer,spell,tokens=projectMap(room,viewer).tokens) {
+  const mine=viewer?.role==='player' && spell.by?.slot!==undefined && heroesOf(room,viewer.identityId).some(c=>c.slot===spell.by.slot);
+  return lastingFor(spell,{mine,tokens,witness:spell.seenBy.includes(witnessKey(room,viewer)),sees:p=>visible(room,viewer,p),near:eyesOf(room,viewer).map(t=>({x:t.x,y:t.y}))});
+}
+/** Participants qui voient ce pion maintenant. */
+function witnessesOf(room,tokenId) {
+  const viewers=[{role:'observer'},...Object.entries(room.access?.members||{}).filter(([,m])=>m.role==='player').map(([identityId])=>({role:'player',identityId}))];
+  return viewers.filter(v=>projectMap(room,v).tokens.some(t=>t.id===tokenId)).map(v=>witnessKey(room,v));
+}
 function projectMap(room,viewer) {
   const map=room?.map||{};
   if(viewer?.role==='mj'||viewer?.role==='gm') return structuredClone(map);
@@ -53,6 +66,7 @@ function projectMap(room,viewer) {
   // Le nom d'un fichier en dirait trop : seul le MJ le lit.
   const near=(map.images||[]).length ? eyesOf(room,viewer).map(t=>({x:t.x,y:t.y})) : [];
   out.images=(map.images||[]).filter(i=>!i.hidden && pointsOn(i,near).some(p=>visible(room,viewer,p))).map(i=>pick(i,['id','imageUrl','x','y','w','h','rotation']));
+  out.spells=(map.spells||[]).map(s=>spellSeen(room,viewer,s,out.tokens)).filter(Boolean);
   out.props=(map.props||[]).filter(p=>!p.hidden && visible(room,viewer,p)).map(p=>{
     const prop=pick(p,['id','x','y','name','type','imageUrl','description','icon','size','stateLabel','interactionRadius','isDocRevealed']);
     if(p.isDocRevealed) prop.revealedDoc=p.revealedDoc;
@@ -92,4 +106,4 @@ function projectPayload(payload,viewer,room) {
   if(payload.trap) { const t=map.traps.find(t=>t.id===payload.trap.id); if(!t) return null; out.trap=t; }
   return Object.keys(out).length ? out : null;
 }
-module.exports={projectMap,projectPayload,visible};
+module.exports={projectMap,projectPayload,visible,spellSeen,witnessesOf};

@@ -150,6 +150,10 @@ Si E1 échoue, regarde d'abord : pare-feu, Wi-Fi « invité », lien en `localho
 | G5a | TÉL : « Partir d'un sort connu », choisir Chaîne d'éclairs, l'ajouter, toucher trois cibles, « Retirer la dernière », « Lancer » | La foudre saute sur deux cibles, sur les deux écrans |
 | G5b | TÉL : composer Esprits gardiens, le lancer, puis déplacer le pion | Les esprits suivent le pion |
 | G5c | TÉL : lancer Boule de feu, Rayon de lune, Bouclier et Arme spirituelle à la suite | Fluide ; chaque sort se reconnaît |
+| G5d | TÉL : composer Toile d'araignée, « Reste sur la carte » à 2 manches, la lancer. PC : lancer l'initiative, passer deux manches | Le sort reste, puis finit sur les deux écrans |
+| G5e | TÉL : relancer la toile, appui long dessus, « Retirer » | Elle disparaît partout |
+| G5f | PC : clic droit sur un sort posé, « Diminuer » la taille | Plus petit sur les deux écrans |
+| G5g | TÉL : cinq sorts posés, déplacer et zoomer la carte pendant quelques minutes | Fluide ; le téléphone ne chauffe pas |
 | G6 | PC : « Contenu 5E », poser trois créatures | Trois pions, chacun avec ses PV |
 | G7 | PC : « Préparer une rencontre », poser cachée aux joueurs | Difficulté affichée ; pions visibles du MJ, absents du téléphone |
 | G8 | PC : verrouiller une porte avec une difficulté. TÉL : la crocheter | La serrure tourne au doigt, tremble, casse ou s'ouvre |
