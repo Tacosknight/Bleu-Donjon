@@ -29,10 +29,8 @@ function registerTableHandlers(io, socket, { roomManager, undo, copied }) {
   });
   /** PV d'une créature, en plus ou en moins : deux appuis rapides, ou deux appareils, s'additionnent. */
   on('map:adjust_hp', (roomId, { tokenId, change }) => {
-    const token = roomManager.getMapState(roomId).tokens.find(t => t.id === tokenId);
-    if (!token) throw new Error('Pion introuvable.');
     if (!Number.isInteger(change) || Math.abs(change) > 9999) throw new Error('Changement de PV invalide.');
-    return { token: roomManager.updateToken(roomId, tokenId, { hp: Math.max(0, Math.min(token.maxHp > 0 ? token.maxHp : 9999, (Number(token.hp) || 0) + change)) }) };
+    return { token: roomManager.adjustCreature(roomId, tokenId, change) };
   });
   // Actions sur plusieurs pions : une seule commande, donc une seule annulation.
   on('group:adjust_hp', (roomId, { tokenIds, change }) => ({ count: roomManager.adjustGroup(roomId, tokenIds, change), change }));

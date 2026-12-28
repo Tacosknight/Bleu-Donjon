@@ -7,6 +7,7 @@ const { remapTriggers } = require('../rules/triggers');
 const { stableIds } = require('../rules/party');
 const { repairSlots } = require('../rules/party');
 const { normalizeJournal } = require('../state/journal');
+const { plain } = require('../rules/forms');
 const { normalizeSheets, normalizeHeroSheet } = require('../state/sheets');
 const MAX_BYTES = 5 * 1024 * 1024;
 const MAX_GAME_BYTES = 20 * 1024 * 1024;
@@ -74,7 +75,7 @@ function requireEntry(entries, entryId) {
   return item;
 }
 function resetToken(token) {
-  const result = clean(token);
+  const result = clean(plain(token));
   result.id = id();
   if (typeof result.maxHp === 'number') result.hp = result.maxHp;
   result.conditions = [];

@@ -10,6 +10,10 @@ const vitals = character => character ? {
   hp: number(character.hp), maxHp: number(character.maxHp),
   energy: number(character.energy), maxEnergy: number(character.maxEnergy)
 } : null;
+const formState = (map, room, target) => {
+  const token = map?.tokens?.find(item => item.id === target?.tokenId), bearer = token?.type === 'monster' ? token : heroAt(room, target?.slot ?? token?.slot);
+  return bearer ? { name: text(bearer.before?.name || bearer.name), form: text(bearer.form?.name) } : null;
+};
 const tokenState = token => token ? { name: text(token.name), hp: number(token.hp), maxHp: number(token.maxHp), size: number(token.size) } : null;
 const position = token => token ? { x: number(token.x), y: number(token.y) } : null;
 const doorState = door => door ? { isOpen: Boolean(door.isOpen), isLocked: Boolean(door.isLocked) } : null;
@@ -34,6 +38,7 @@ function captureBefore(event, data = {}, room) {
     const token = map?.tokens?.find(item => item.id === data.tokenId);
     return { sceneId: text(room.activeSceneId), tokenId: text(token?.id), token: tokenState(token) };
   }
+  if (event === 'form:take' || event === 'form:leave') return formState(map, room, data.target);
   if (event === 'map:toggle_door' || event === 'map:lock_door' || event === 'prop:trigger_door') {
     const doorId = event === 'prop:trigger_door' ? map?.props?.find(p => p.id === data.propId)?.linkedDoorId : data.doorId;
     const door = map?.walls?.find(item => item.id === doorId);
@@ -76,6 +81,13 @@ async function recordCommand({ event, data = {}, result, before, socket, service
       if (!before?.token || !result.token) return;
       details = { sceneId: before.sceneId, tokenId: before.tokenId, before: before.token, after: tokenState(result.token) };
       break;
+    case 'form:take':
+    case 'form:leave': {
+      const room = services.roomManager.rooms.get(roomId), after = formState(room?.map, room, data.target);
+      if (!before || !after) return;
+      details = { name: before.name, before: before.form, after: after.form };
+      break;
+    }
     case 'group:adjust_hp':
       details = { count: number(result.count), change: number(result.change) };
       break;

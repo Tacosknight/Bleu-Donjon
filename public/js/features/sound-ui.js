@@ -372,6 +372,7 @@
       synth({ noise: [1500 * sway, 300 * sway], start: window.GameFeel.CONTACT, length: strong ? 0.22 : 0.12, volume: (strong ? 1.1 : 0.7) * loud, q: 0.8, rise: 0.003 });
       synth({ tone: [(strong ? 120 : 170) * sway, 55], type: 'triangle', start: window.GameFeel.CONTACT, length: strong ? 0.28 : 0.14, volume: (strong ? 0.75 : 0.45) * loud, rise: 0.003 });
     } else if (kind === 'heal') { synth({ tone: [587 * sway, 784 * sway], length: 0.6, volume: 0.22 * loud, rise: 0.12 }); synth({ noise: [1800, 3600], length: 0.5, volume: 0.1 * loud, rise: 0.2 }); }
+    else if (kind === 'shape') { synth({ noise: [500 * sway, 2400 * sway], length: 0.32, volume: 0.35 * loud, rise: 0.2 }); synth({ tone: [196 * sway, 392 * sway], type: 'triangle', start: 0.2, length: 0.4, volume: 0.3 * loud, rise: 0.06 }); }
     else if (kind === 'door') { synth({ tone: [(strong ? 190 : 240) * sway, (strong ? 260 : 170) * sway], type: 'sawtooth', length: 0.2, volume: 0.05 * loud, rise: 0.05 }); synth({ noise: [420, 160], start: strong ? 0.02 : 0.22, length: 0.13, volume: 0.6 * loud, rise: 0.004 }); }
   };
   /** Machine à sous : le levier, les rouleaux qui défilent, puis chacun qui s'arrête. */

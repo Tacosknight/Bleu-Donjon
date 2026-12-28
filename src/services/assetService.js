@@ -113,7 +113,7 @@ class AssetService {
     const map = projectMap(room, viewer);
     if (map.backgroundUrl === url) return true;
     const own = (room.characters || []).filter(c => c.ownerId === viewer.identityId);
-    if (own.some(c => [c.image, c.imageUrl, c.portrait, c.portraitUrl, c.avatar, c.avatarUrl].includes(url) || illustrates(c))) return true;
+    if (own.some(c => [c.image, c.imageUrl, c.portrait, c.portraitUrl, c.avatar, c.avatarUrl].includes(url) || illustrates(c) || (c.forms || []).some(form => form.imageUrl === url))) return true;
     if ((map.tokens || []).some(t => [t.image, t.imageUrl].includes(url))) return true;
     // Character inventories are already shared in the player character projection.
     if ((room.characters || []).some(c => [c.imageUrl, c.portraitUrl, ...(c.inventory || []).map(item => item.imgUrl)].includes(url))) return true;

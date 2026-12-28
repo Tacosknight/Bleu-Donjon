@@ -17,6 +17,8 @@ const { sceneMethods, buildWall, buildLight, landing } = require('./sceneSetup')
 const { settingsOf } = require('../rules/settings');
 const { readLock } = require('../rules/locks');
 const { spellMethods } = require('./spells');
+const { formMethods } = require('./forms');
+const { absorb, follow } = require('../rules/forms');
 
 const ROOMS_FILE_PATH = path.join(__dirname, '../../data/rooms.json');
 const DEFAULT_DEBOUNCE_DELAY_MS = 1000;
@@ -368,7 +370,9 @@ class RoomManager {
 
     // Variation des PV (borné entre 0 et maxHp)
     if (typeof hpChange === 'number' && !isNaN(hpChange)) {
-      char.hp = Math.max(0, Math.min(char.maxHp, char.hp + hpChange));
+      const change = hpChange < 0 ? -absorb(char, -hpChange) : hpChange;
+      char.hp = Math.max(0, Math.min(char.maxHp, char.hp + change));
+      this.syncPlayerTokens(roomId);
     }
 
     // Variation de l'Énergie (borné entre 0 et maxEnergy)
@@ -543,12 +547,16 @@ class RoomManager {
     existingTokens.filter(t => t.type === 'player').forEach((token) => {
       const char = heroOfToken({ characters: currentChars }, token);
       if (char) {
-        token.name = char.name;
-        token.color = char.color || token.color;
-        token.icon = char.classIcon || char.raceIcon || token.icon;
         token.slot = char.slot;
         token.hp = char.hp;
         token.maxHp = char.maxHp;
+        // En métamorphose, l'apparence tenue à jour est celle qui attend son retour.
+        follow(room.map, token, char);
+        const own = token.before || token;
+        own.name = char.name;
+        own.color = char.color || own.color;
+        own.icon = char.classIcon || char.raceIcon || own.icon;
+        if (token.form) token.name = `${token.form.name} (${char.name})`;
         playerTokens.push(token);
       } else {
         playerTokens.push(token);
@@ -556,6 +564,7 @@ class RoomManager {
     });
 
     room.map.tokens = [...playerTokens, ...monsterTokens];
+    this._labelTurns(room);
     return room.map.tokens;
   }
 
@@ -1329,14 +1338,7 @@ class RoomManager {
       affectedToken = room.map.tokens.find((tok) => tok.id === tokenId);
       if (affectedToken) {
         // Application des dégâts
-        if (damage > 0) {
-          const hp = affectedToken.hp != null && affectedToken.hp !== '' ? Number(affectedToken.hp) : NaN;
-          affectedToken.hp = Math.max(0, (Number.isFinite(hp) ? hp : 10) - damage);
-          if (affectedToken.type === 'player' && Array.isArray(room.characters)) {
-            const char = heroOfToken(room, affectedToken);
-            if (char) char.hp = affectedToken.hp;
-          }
-        }
+        if (damage > 0) this.hurtToken(roomId, affectedToken, damage, 10);
 
         // Application de l'altération d'état
         if (effects && trap.condition) {
@@ -1424,14 +1426,7 @@ class RoomManager {
     const dmg = resolveDamage(zone.effect?.damage);
     const condId = zone.effect?.condition || null;
 
-    if (dmg > 0) {
-      const hp = token.hp != null && token.hp !== '' ? Number(token.hp) : NaN;
-      token.hp = Math.max(0, (Number.isFinite(hp) ? hp : 10) - dmg);
-      if (token.type === 'player' && Array.isArray(room.characters)) {
-        const char = heroOfToken(room, token);
-        if (char) char.hp = token.hp;
-      }
-    }
+    if (dmg > 0) this.hurtToken(roomId, token, dmg, 10);
 
     let appliedCondition = null;
     if (condId) {
@@ -1733,11 +1728,6 @@ class RoomManager {
     let token = room.map.tokens.find((t) => t.id === tokenId || (t.type === 'player' && t.slot === char.slot));
 
     if (token) {
-      token.name = char.name;
-      token.color = char.color || '#ef4444';
-      token.icon = char.classIcon || char.raceIcon || '[P]';
-      token.hp = char.hp;
-      token.maxHp = char.maxHp;
       if (!Array.isArray(token.conditions)) token.conditions = [];
     } else {
       token = {
@@ -1754,6 +1744,7 @@ class RoomManager {
       };
       room.map.tokens.push(token);
     }
+    this.syncPlayerTokens(roomId);
     Object.assign(token, landing(room.map, Number(x), Number(y), token.size));
 
     room.updatedAt = new Date().toISOString();
@@ -2252,7 +2243,7 @@ class RoomManager {
   }
 }
 
-Object.assign(RoomManager.prototype, turnMethods, tableOptionMethods, sceneMethods, journalMethods, sheetMethods, spellMethods);
+Object.assign(RoomManager.prototype, turnMethods, tableOptionMethods, sceneMethods, journalMethods, sheetMethods, spellMethods, formMethods);
 
 const instance = new RoomManager();
 module.exports = instance;

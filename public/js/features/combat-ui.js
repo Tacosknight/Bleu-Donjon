@@ -54,7 +54,7 @@
 
     const line = el('div', null, 'initiative-line');
     // Les PV des héros sont toujours affichés, comme dans la liste d'équipe.
-    const vitals = hero || (campaignSettings.hpBars ? token : null);
+    const own = hero || (campaignSettings.hpBars ? token : null), vitals = own && vitalsOf(token, own);
     if (vitals?.maxHp > 0 && typeof vitals.hp === 'number') {
       const gauge = el('div', null, 'gauge');
       gauge.setAttribute('role', 'img');
@@ -87,7 +87,7 @@
     const isGM = CURRENT_ROLE === 'mj';
     // Évite de recréer la liste (et de perdre la saisie) quand rien n'a changé.
     const signature = JSON.stringify([isGM, turn?.id, turn?.slot, turn?.timestamp, order, campaignSettings.hpBars,
-      order.map(entry => { const t = tokenOf(entry), h = heroOf(entry); return [t && [t.id, t.hp, t.maxHp], h && [h.hp, h.maxHp, h.color]]; })]);
+      order.map(entry => { const t = tokenOf(entry), h = heroOf(entry); return [t && [t.id, t.hp, t.maxHp, t.form], h && [h.hp, h.maxHp, h.color]]; })]);
     if (signature === drawn) return;
     drawn = signature;
     document.body.classList.toggle('is-in-combat', Boolean(turn));
@@ -122,6 +122,7 @@
       inputs[key].control.value = value;
       parent.append(inputs[key].wrapper);
     };
+    const forms = window.formSection(isPlayer ? { slot: token.slot } : { tokenId }, d.status, () => { d.box.close(); window.openTokenEditor(tokenId); }), shaped = Boolean(token.form);
     if (isPlayer) d.body.append(el('p', tr('Le nom et les PV de ce héros se modifient depuis sa fiche.'), 'hint'));
     else {
       inputs.name = field(tr('Nom'));
@@ -130,8 +131,10 @@
       d.body.append(inputs.name.wrapper);
       const vitals = el('div', null, 'cols');
       d.body.append(vitals);
-      number('hp', tr('PV actuels'), token.hp ?? 0, vitals);
+      number('hp', shaped ? tr('Vrais PV') : tr('PV actuels'), token.hp ?? 0, vitals);
       number('maxHp', tr('PV maximum'), token.maxHp ?? 0, vitals);
+      // Déguisé, sur l'ordinateur d'un MJ qui garde ses secrets au téléphone : ses vrais PV n'y sont pas.
+      inputs.unknown = shaped && token.maxHp === undefined;
       const quick = el('div', null, 'segments');
       quick.setAttribute('role', 'group');
       quick.setAttribute('aria-label', tr('Ajuster les PV'));
@@ -140,6 +143,7 @@
         inputs.hp.control.value = Math.max(0, Math.min(max, (Number(inputs.hp.control.value) || 0) + delta));
       }));
       d.body.append(quick);
+      if (inputs.unknown) for (const part of [vitals, quick]) part.classList.add('hidden');
       number('initiativeMod', tr('Modificateur d’initiative'), token.initiativeMod || 0);
     }
     // Ce que cette fenêtre affiche : le serveur refuse d'écraser un changement survenu depuis.
@@ -151,9 +155,12 @@
     sizeField.control.value = size;
     const image = field(tr('Nouvelle illustration'), 'file');
     image.control.accept = 'image/png,image/jpeg,image/webp';
-    d.body.append(sizeField.wrapper, image.wrapper, button(tr('Recadrer une image pour ce pion'), () => { d.box.close(); window.tokenMakerUI({ tokenId }); }));
+    // Transformé, le pion montre sa forme : son nom, sa taille et son image l'attendent.
+    for (const item of [inputs.name, sizeField]) if (item) item.control.disabled = shaped;
+    if (shaped) d.body.append(el('p', tr('En métamorphose : reprenez sa forme pour changer son nom, sa taille ou son illustration.'), 'hint'));
+    else d.body.append(sizeField.wrapper, image.wrapper, button(tr('Recadrer une image pour ce pion'), () => { d.box.close(); window.tokenMakerUI({ tokenId }); }));
     let clearImage;
-    if (token.imageUrl) {
+    if (token.imageUrl && !shaped) {
       const label = el('label', null, 'check');
       clearImage = document.createElement('input');
       clearImage.type = 'checkbox';
@@ -165,7 +172,7 @@
     lock.type = 'checkbox';
     lock.checked = Boolean(token.locked);
     lockLabel.append(lock, el('span', tr('Verrouiller la position')));
-    d.body.append(lockLabel);
+    d.body.append(lockLabel, forms.node);
     // Qui voit ce pion, en plus du MJ
     const audience = selectField(tr('Visible par'), [['all', tr('Tous ceux qui voient cet endroit')], ['some', tr('Certains joueurs seulement')], ['gm', tr('Vous seul')]]);
     const chosen = el('fieldset', null, 'dialog-set hidden');
@@ -195,12 +202,12 @@
     if (window.hasPages(tokenId)) d.body.append(button(tr('Ouvrir ses pages du journal'), () => { d.box.close(); window.openTokenPages(tokenId); }));
     const actions = el('div', null, 'actions');
     actions.append(button(tr('Enregistrer'), run(d.status, async () => {
-      const fields = { size: Number(sizeField.control.value), locked: lock.checked };
+      const fields = { locked: lock.checked, ...(!shaped && { size: Number(sizeField.control.value) }) };
       if (!isPlayer) {
-        fields.name = inputs.name.control.value;
+        if (!shaped) fields.name = inputs.name.control.value;
         fields.visibleTo = visibleTo();
         if (audience.control.value === 'some' && !fields.visibleTo.length) throw new Error(tr('Cochez au moins un joueur.'));
-        for (const key of ['hp', 'maxHp', 'initiativeMod']) fields[key] = inputs[key].control.value === '' ? null : Number(inputs[key].control.value);
+        for (const key of inputs.unknown ? ['initiativeMod'] : ['hp', 'maxHp', 'initiativeMod']) fields[key] = inputs[key].control.value === '' ? null : Number(inputs[key].control.value);
       }
       if (image.control.files[0]) fields.imageUrl = await uploadImage(image.control.files[0]);
       else if (clearImage?.checked) fields.imageUrl = null;

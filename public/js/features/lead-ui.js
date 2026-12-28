@@ -22,7 +22,7 @@
     const slot = entry?.slot ?? (token?.type === 'player' ? token.slot : null);
     const hero = Number.isInteger(slot) ? [...charactersCache.values()].find(c => Number(c.slot) === slot) : null;
     if (!token && !hero) return null;
-    return { key, entry: turn && entry, token, hero, name: hero?.name || token?.name || entry.name, vitals: hero || token, active: Boolean(turn && keyOf(turn) === key), conditions: token ? getTokenConditions(token) : [] };
+    return { key, entry: turn && entry, token, hero, name: (token?.form ? token.name : hero?.name) || token?.name || entry.name, vitals: vitalsOf(token, hero), active: Boolean(turn && keyOf(turn) === key), conditions: token ? getTokenConditions(token) : [] };
   }
   /** En combat, l'ordre d'initiative ; sinon les héros, puis les créatures de la scène. */
   function everyone() {
@@ -126,15 +126,16 @@
       if (sheet) actions.append(button(tr('Fiche'), () => { d.box.close(); window.openSheet(sheet); }));
       if (!first.hero) actions.append(button(tr('Modifier le pion'), () => { d.box.close(); window.openTokenEditor(token.id); }));
     }
+    const forms = first.token && window.formSection(first.hero ? { slot: first.hero.slot } : { tokenId: first.token.id }, d.status);
     d.body.append(vitals, steps, custom);
-    if (first.token) d.body.append(el('h3', tr('États')), states, add);
+    if (first.token) d.body.append(el('h3', tr('États')), states, add, forms.node);
     d.body.append(actions);
 
     let shown = '';
     refreshSheet = () => {
       const who = CURRENT_ROLE === 'mj' && find(key);
       if (!who) return d.box.close(); // retiré de la carte, ou autre scène
-      const signature = JSON.stringify([hpText(who), who.active, Boolean(who.entry), who.conditions]);
+      const signature = JSON.stringify([hpText(who), who.name, who.active, Boolean(who.entry), who.conditions]);
       if (signature === shown) return;
       shown = signature;
       vitals.replaceChildren(el('b', hpText(who) || tr('PV non indiqués')));

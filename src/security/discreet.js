@@ -18,12 +18,14 @@ function maskSecrets(value) {
   if (Array.isArray(value)) return value.filter(item => !isPrivate(item)).map(maskSecrets);
   if (!value || typeof value !== 'object') return value;
   if (isPrivate(value)) return null;
-  const result = {};
+  const result = {}, disguised = value.form?.secret === true;
   for (const [key, item] of Object.entries(value)) {
     if (key === 'gmNotes' || key === 'secretNotes') continue;
     if (key === 'name' && value.secret) { result[key] = null; continue; } // sort posé d'un PNJ dont la fiche est réservée
+    if (disguised && ['before', 'npcId', 'hp', 'maxHp'].includes(key)) continue; // qui se cache sous cette forme
     result[key] = key === 'notes' && Array.isArray(item) ? [] : key === 'shown' && item?.to ? null : maskSecrets(item);
   }
+  if (disguised) delete result.form.secret;
   return result;
 }
 module.exports = { isDiscreet, isPrivate, isPrivateEntry, maskSecrets };

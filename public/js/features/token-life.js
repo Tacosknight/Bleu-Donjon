@@ -4,15 +4,19 @@
 // Tout se lit dans l'état déjà reçu par cet appareil : il n'apprend rien de plus.
 (() => {
   const Feel = window.GameFeel;
-  const LASTS = { hit: 850, heal: 900, condition: 1100, lost: 450, fall: 700, appear: 300, turn: 480, choice: 160 };
+  const LASTS = { hit: 850, heal: 900, condition: 1100, lost: 450, fall: 700, appear: 300, turn: 480, choice: 160, shape: 600 };
   const TILT = { fallen: Math.PI / 2, prone: Math.PI / 3 };
   const HEAVY = 0.4; // part des PV perdue d'un coup
   const DOOR = 280, STILL = 1600; // ms
   let known = new Map(), table = null, reactions = [], loop = 0, until = 0;
   const share = () => Feel.prefs().intensity;
 
-  const isFallen = token => token.maxHp > 0 && typeof token.hp === 'number' && token.hp <= 0;
-  const read = token => ({ hp: token.maxHp > 0 && typeof token.hp === 'number' ? token.hp : null, conditions: getTokenConditions(token).filter(Boolean) });
+  const isFallen = token => { const { hp, maxHp } = vitalsOf(token); return maxHp > 0 && typeof hp === 'number' && hp <= 0; };
+  const lifeOf = token => { const { hp, maxHp } = vitalsOf(token); return maxHp > 0 && typeof hp === 'number' ? hp : null; };
+  const lookOf = ({ name, icon, color, imageUrl, size }) => ({ name, icon, color, imageUrl, size });
+  /** Autre nom et autre allure d'un coup : une métamorphose, ou sa fin. Une forme secrète ne se dit pas autrement. */
+  const reshaped = (from, to) => from.name !== to.name && ['icon', 'color', 'imageUrl', 'size'].some(key => (from[key] ?? null) !== (to[key] ?? null));
+  const read = token => ({ hp: lifeOf(token), look: lookOf(token), conditions: getTokenConditions(token).filter(Boolean) });
   function run() {
     loop = 0;
     const now = performance.now();
@@ -41,12 +45,18 @@
       if (!before) { if (same) add('appear'); continue; }
       const seen = isTokenVisibleToCurrentClient(token), seed = Math.abs(Math.round(token.x * 7 + token.y * 13 + (current.hp || 0) * 31)) + 1;
       const strike = (kind, more) => seen && window.showBlow({ kind, x: token.x, y: token.y, radius: radiusOf(token), seed, where: () => tokenPlace(token.id), ...more });
-      if (before.hp !== null && current.hp !== null && before.hp !== current.hp) {
+      if (reshaped(before.look, current.look)) {
+        // Les PV changent avec la forme : ce n'est ni un coup, ni un soin.
+        add('shape', { from: before.look });
+        strike('pulse', { radius: radiusOf(token) * 1.5 });
+        if (seen) window.soundStrike('shape');
+        if (before.hp > 0 && current.hp !== null && current.hp <= 0) add('fall');
+      } else if (before.hp !== null && current.hp !== null && before.hp !== current.hp) {
         const delta = current.hp - before.hp;
         if (!moving) { stills.push({ id: token.id, delta, at }); setTimeout(requestMapRender, STILL + 30); }
         if (delta < 0) {
           // Un sort vient de toucher ce pion : son contact suffit, il reste le chiffre et le voile.
-          const twice = window.spellReached(token.x, token.y), angle = twice ? null : angleTo(token), heavy = !twice && campaignSettings.hpBars && -delta >= token.maxHp * HEAVY;
+          const twice = window.spellReached(token.x, token.y), angle = twice ? null : angleTo(token), heavy = !twice && campaignSettings.hpBars && -delta >= vitalsOf(token).maxHp * HEAVY;
           add('hit', { delta, angle, heavy, twice });
           if (!twice) { strike('hit', { angle, heavy }); if (seen) window.soundStrike('hit', heavy); }
           if (!twice && seen && heavy && moving && onScreen(token)) { Feel.shake(at + Feel.CONTACT * 1000); stir(350); }
@@ -70,6 +80,7 @@
     if (!moving) reactions = [];
     if (reactions.length > 40) reactions = reactions.slice(-40);
     if (reactions.length && !loop) loop = requestAnimationFrame(run);
+    window.dispatchEvent(new Event('tokens'));
   };
   const onScreen = ({ x, y }) => { const px = x * mapCamera.zoom + mapCamera.x, py = y * mapCamera.zoom + mapCamera.y; return px > 0 && py > 0 && px < mapCanvas.clientWidth && py < mapCanvas.clientHeight; };
 
@@ -145,9 +156,21 @@
 
   const shareOf = (id, kind) => { const item = reactions.findLast(one => one.id === id && one.kind === kind); return item && { ...item, k: Math.min(1, Math.max(0, (performance.now() - item.at) / LASTS[kind])) }; };
 
+  const TURN = 0.4; // part du temps où l'ancienne allure se dissout
+  /** Pion à dessiner : pendant une métamorphose, d'abord son ancienne allure, puis la nouvelle. */
+  window.shapedToken = token => { const shape = shareOf(token.id, 'shape'); return shape && shape.k < TURN ? { ...token, ...shape.from } : token; };
   /** Pose du corps : penché à terre, couché à 0 PV, repoussé par un coup. À entourer de save et restore. */
   window.poseToken = (ctx, token) => {
     const hit = shareOf(token.id, 'hit'), fall = shareOf(token.id, 'fall');
+    const shape = shareOf(token.id, 'shape');
+    if (shape) {
+      // Il se resserre et pâlit, puis la forme suivante s'ouvre et se pose.
+      const k = shape.k < TURN ? 1 - (shape.k / TURN) ** 2 : Feel.ease.settle((shape.k - TURN) / (1 - TURN)), size = Math.max(0.05, 0.25 + 0.75 * k);
+      ctx.globalAlpha *= Math.min(1, 0.2 + 0.8 * Math.max(0, k));
+      ctx.translate(token.x, token.y);
+      ctx.scale(size, size);
+      ctx.translate(-token.x, -token.y);
+    }
     let angle = isFallen(token) ? TILT.fallen : hasTokenCondition(token, 'prone') ? TILT.prone : 0;
     // Il bascule, dépasse un peu, puis se pose.
     if (fall) angle *= fall.k < 0.7 ? (fall.k / 0.7) ** 2 * 1.12 : 1.12 - (fall.k - 0.7) / 0.3 * 0.12;

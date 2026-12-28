@@ -243,7 +243,7 @@
   };
 
   /** Ligne à deux gestes : le nom déplie le texte, le bouton + ajoute. */
-  function pickRow(entry, shelf, title, add) {
+  function pickRow(entry, shelf, title, add, spoken = tr`Ajouter ${entry.name}`) {
     const more = el('div', null, 'srd-more hidden');
     const open = entryButton(entry, shelf, () => {
       const shut = more.classList.toggle('hidden');
@@ -255,13 +255,13 @@
     plus.innerHTML = Icons.html('plus');
     plus.className = 'btn btn-icon srd-add';
     plus.title = title;
-    plus.setAttribute('aria-label', tr`Ajouter ${entry.name}`);
+    plus.setAttribute('aria-label', spoken);
     return [open, plus, more];
   }
-  /** Créatures à choisir, pour la préparation d'une rencontre. */
-  window.srdCreatures = async add => {
+  /** Créatures à choisir, pour préparer une rencontre ou une métamorphose. */
+  window.srdCreatures = async (add, label = tr('Ajouter à la rencontre'), spoken) => {
     const data = await content(), state = freshState('creatures'), node = el('div', null, 'srd srd-picker');
-    const shown = catalogue(data, [['creatures', SHELVES.creatures]], state, 20, entry => pickRow(entry, 'creatures', tr('Ajouter à la rencontre'), () => add(entry)));
+    const shown = catalogue(data, [['creatures', SHELVES.creatures]], state, 20, entry => pickRow(entry, 'creatures', label, () => add(entry), spoken?.(entry.name)));
     node.append(...shown.nodes, creditLine());
     return { node, byId: new Map(data.creatures.map(entry => [entry.id, entry])) };
   };

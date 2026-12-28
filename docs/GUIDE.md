@@ -251,6 +251,13 @@ Sur l'accueil, « Essayer une partie d'exemple » crée « Le Donjon bleu », do
 - **Joueur qui revient** : **Copier son lien** à côté de son nom. Il retrouve sa place et son héros.
 - **Finir** : **Couper l'accès**. L'adresse change à la prochaine ouverture. Limites et dépannage : [Jouer à distance](OPERATIONS.md#jouer-à-distance-tunnel).
 
+### 29. Métamorphose
+- **Transformer (MJ) :** ouvrez un pion, puis « Métamorphose ». Partez d'une créature 5E ou d'un PNJ du recueil, ou écrivez la forme à la main.
+- **PV de la forme :** les dégâts les touchent d'abord, le surplus passe aux vrais PV. À 0, le pion reprend sa forme. Un soin va aux vrais PV. Laissez 0 pour ne changer que l'apparence.
+- **Un joueur :** sur la fiche de son héros, « Permettre une forme » ajoute une forme à sa liste (20 au plus). Il la prend et la quitte seul, depuis sa fiche.
+- **Déguiser une créature :** cochez « Cacher sa vraie identité aux joueurs ». Ils ne reçoivent que la forme. Pour vous, un masque marque le pion.
+- **Revenir :** « Reprendre sa forme ». Nom, image, taille et place reviennent. La fiche et les jets n'ont pas changé.
+
 ## Raccourcis clavier
 | Raccourci | Rôle | Action |
 | :--- | :--- | :--- |
