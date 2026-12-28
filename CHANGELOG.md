@@ -4,6 +4,29 @@ Toutes les modifications notables apportées à Bleu Donjon sont consignées dan
 
 ---
 
+## [v2.27.0] - 2026-12-28
+
+### Ajouté
+- Demandes au MJ : un objet, un pouvoir, un soin ou une caractéristique qu'un joueur s'ajoute attend l'accord du MJ. Il voit la valeur avant et après, puis accepte ou refuse, une par une ou toutes celles d'un héros.
+- Les demandes s'affichent aussi dans « Diriger », sur le téléphone. Le joueur suit les siennes et peut les annuler.
+- Fiche neuve : le joueur la remplit librement, puis « Envoyer au MJ ». Acceptée, elle se verrouille. « Rouvrir la fiche » sert aux passages de niveau.
+- En combat, un compteur : une action et une action bonus à son tour, une réaction par manche en dehors. Le surplus et les réactions se demandent. Le MJ rend une action d'un clic.
+- « Attaques par action », de 1 à 4, réglé par le MJ sur chaque fiche.
+- Modèles de fiche : chaque champ se change « Librement », « Avec l'accord du MJ » ou « Jamais, seul le MJ ».
+- Deux réglages de campagne pour couper les demandes ou le compteur.
+
+### Corrigé
+- Un jet fait à la main ne peut plus passer pour une attaque de la fiche : le panneau des PV indique « Jet libre ».
+- Un signal ou un trait de craie temporaire porte toujours le nom de son auteur.
+- Un sac contient 200 objets au plus, et 9 999 exemplaires de chacun.
+
+### Compatibilité
+- Les deux réglages sont activés, y compris dans les parties existantes. Coupés, tout redevient comme avant.
+- Les héros déjà créés et ceux du modèle classique sont verrouillés d'office.
+- Dépenser reste libre : perdre des PV, cocher un emplacement, jeter un objet, écrire ses notes.
+
+---
+
 ## [v2.26.0] - 2026-12-28
 
 ### Ajouté

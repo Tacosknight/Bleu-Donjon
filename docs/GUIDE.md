@@ -293,6 +293,19 @@ Sur l'accueil, « Essayer une partie d'exemple » crée « Le Donjon bleu », do
 - **Vos attaques :** « Créer une attaque », ou « Copier » à côté d'une attaque. L'aperçu joue l'animation. Elle s'ajoute en tête de la fiche, avec l'étiquette « à vous » ; « Modifier » permet aussi de la supprimer. « Garder et partager » la range dans la bibliothèque ou dans un fichier.
 - **À savoir :** les attaques multiples se lancent une par une, et les limites par jour s'affichent sans être comptées. Avec les secrets gardés au téléphone, la fiche n'est que sur le téléphone.
 
+### 33. Demandes au MJ et actions comptées
+
+- **Côté joueur :** faites comme d'habitude. Un gain (objet, pouvoir, soin, repos, caractéristique, attaque) s'affiche « En attente du MJ ». « Annuler » le retire. Dix demandes au plus à la fois.
+- **Côté MJ :** le panneau « Demandes des joueurs », ou « Diriger » sur téléphone, montre qui, quoi, et la valeur avant et après. « Accepter », « Refuser », ou « Tout accepter » pour un héros. Un co-MJ peut répondre aussi.
+- **Toujours libre :** perdre des PV, dépenser un emplacement, noter ses jets contre la mort, jeter un objet, mettre ou enlever une armure déjà possédée, portrait, histoire et notes.
+- **Fiche neuve :** le joueur la remplit, puis « Envoyer au MJ ». Acceptée, elle se verrouille. Pour un passage de niveau : ouvrez sa fiche, « Rouvrir la fiche ». Les héros du modèle classique sont verrouillés dès leur création.
+- **En combat, à son tour :** la première attaque ou le premier sort prend l'action, le suivant l'action bonus, le reste se demande. Une métamorphose prend l'action. Portes et torches ne comptent pas. Les dégâts non plus.
+- **Hors de son tour :** l'attaque ou le sort devient une réaction à accepter, une par manche.
+- **Corriger le compteur (MJ) :** cliquez sur « Action », « Action bonus » ou « Réaction », sous le nom du combattant actif. « Attaques par action » se règle sur la fiche du héros.
+- **Jet libre :** le panneau des PV le signale quand les dés d'un joueur ne viennent pas de sa fiche.
+- **Tout couper :** « Réglages » de la campagne, « Les joueurs demandent avant de gagner quelque chose » et « Compter les actions en combat, réactions à demander ».
+- **À savoir :** le logiciel ne sait pas si un sort coûte une action ou une action bonus. Il compte dans l'ordre. Une demande d'action tombe quand le tour ou la scène change.
+
 ## Raccourcis clavier
 | Raccourci | Rôle | Action |
 | :--- | :--- | :--- |

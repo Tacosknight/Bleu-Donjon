@@ -16,12 +16,14 @@ const HeroTraits = require('../../public/js/shared/hero-traits');
 const { sceneMethods, buildWall, buildLight, landing } = require('./sceneSetup');
 const { settingsOf } = require('../rules/settings');
 const { readLock } = require('../rules/locks');
+const { readRequests } = require('../rules/requests');
 const { spellMethods } = require('./spells');
 const { formMethods } = require('./forms');
 const { bossMethods } = require('./bosses');
 const { monsterMethods } = require('./monsterAttacks');
 const { roomsMethods } = require('./rooms');
 const { absorb, follow } = require('../rules/forms');
+const MAX_ITEMS = 200, MAX_COUNT = 9999; // objets d'un sac, exemplaires d'un même objet
 
 const ROOMS_FILE_PATH = path.join(__dirname, '../../data/rooms.json');
 const DEFAULT_DEBOUNCE_DELAY_MS = 1000;
@@ -169,6 +171,7 @@ class RoomManager {
       room.characters = [];
     }
     repairSlots(room.characters.filter(Boolean)).forEach(stableIds);
+    if (room.requests !== undefined) room.requests = readRequests(room.requests);
     if (!room.map || typeof room.map !== 'object') {
       room.map = this.createDefaultMap();
     } else {
@@ -325,7 +328,7 @@ class RoomManager {
       socketId, name: cleanName, title: charTitle, color: charColor, attributes: custom ? stats.attributes : charAttributes,
       race: stats.race, raceId: stats.raceId, raceIcon: stats.raceIcon, class: stats.class, classId: stats.classId, classIcon: stats.classIcon, role: stats.role,
       hp: custom ? stats.hp : stats.maxHp, maxHp: stats.maxHp, energy: custom ? stats.energy : stats.maxEnergy, maxEnergy: stats.maxEnergy, passive: stats.passive,
-      ...(custom && { templateId, values: {} }), created: true
+      ...(custom && { templateId, values: {} }), created: true, sheetOpen: Boolean(custom)
     };
     if (existingChar) Object.assign(existingChar, sheet);
     else {
@@ -439,6 +442,13 @@ class RoomManager {
     return char;
   }
 
+  /** Quantité d'un objet, tenue dans des bornes raisonnables. */
+  itemCount(value) { return Math.max(1, Math.min(MAX_COUNT, parseInt(value, 10) || 1)); }
+  /** Objet venu d'un navigateur : seuls ces champs sont gardés, et leur longueur est bornée. */
+  readItem(item) {
+    const short = (value, max) => String(value ?? '').trim().slice(0, max);
+    return { name: short(item.name, 120) || 'Objet Sans Nom', desc: short(item.desc, 2000), qty: this.itemCount(item.qty), imgUrl: item.imgUrl ? short(item.imgUrl, 500) : null, type: /^[a-z_-]{1,20}$/.test(item.type) ? item.type : 'item', icon: short(item.icon, 16) || '📦' };
+  }
   /**
    * Ajoute un objet à l'inventaire d'un personnage
    * @param {string} roomId
@@ -454,16 +464,8 @@ class RoomManager {
       char.inventory = [];
     }
 
-    const newItem = {
-      id: item.id || `item_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-      name: String(item.name || 'Objet Sans Nom').trim(),
-      desc: String(item.desc || '').trim(),
-      qty: Math.max(1, parseInt(item.qty, 10) || 1),
-      imgUrl: item.imgUrl ? String(item.imgUrl).trim() : null,
-      type: item.type || 'item',
-      icon: item.icon || '📦',
-      createdAt: new Date().toISOString()
-    };
+    if (char.inventory.length >= MAX_ITEMS) throw new Error(`Un sac contient ${MAX_ITEMS} objets au plus.`);
+    const newItem = { id: `item_${crypto.randomUUID()}`, ...this.readItem(item), createdAt: new Date().toISOString() };
 
     char.inventory.push(newItem);
     room.updatedAt = new Date().toISOString();
@@ -524,7 +526,7 @@ class RoomManager {
       char.inventory.splice(itemIndex, 1);
       removed = true;
     } else {
-      item.qty = newQty;
+      item.qty = this.itemCount(newQty);
     }
 
     room.updatedAt = new Date().toISOString();

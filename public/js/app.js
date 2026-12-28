@@ -86,7 +86,7 @@ let myMemberId = null;
 let amOwner = false;            // propriétaire de la campagne, et non co-MJ
 let tableMembers = [];
 // Réglages décidés par le MJ et appliqués par le serveur ; le client s'y aligne pour l'affichage.
-let campaignSettings = { speedLimit: true, traps: true, damage: true, vision: true, hpBars: true, monsterHp: true, severalHeroes: false, movementPaused: false, sceneAmbience: true, moments: true, spells: true };
+let campaignSettings = { speedLimit: true, traps: true, damage: true, vision: true, hpBars: true, monsterHp: true, severalHeroes: false, movementPaused: false, sceneAmbience: true, moments: true, spells: true, approvals: true, turnActions: true };
 let customConditions = [];
 
 function applyCampaignOptions(state) {

@@ -9,7 +9,7 @@ const LIMIT = 100000; // coordonnées de carte
 /** Sorts des fiches. `target` : { slot } pour un héros, { npcId } pour un PNJ, comme pour la fiche. */
 const spellMethods = {
   /** `gm` : lui seul choisit un son. Un joueur garde celui qui est posé. */
-  saveSpell(roomId, target, input, { gm = false, canUse = () => true } = {}) {
+  saveSpell(roomId, target, input, { gm = false, canUse = () => true, dry = false } = {}) {
     const room = this.getRoom(roomId), { actor } = this.findActor(room, target), list = actor.spells || [];
     if (!input || typeof input !== 'object') throw new Error('Sort invalide.');
     const index = input.id === undefined ? -1 : list.findIndex(spell => spell.id === input.id);
@@ -18,6 +18,7 @@ const spellMethods = {
     const before = list[index], next = readSpell({ ...before, ...input, soundId: gm && input.soundId !== undefined ? input.soundId : before?.soundId }, before);
     if (next.imageUrl && next.imageUrl !== before?.imageUrl && !canUse(next.imageUrl)) throw new Error('Image introuvable.');
     if (gm && next.soundId && next.soundId !== before?.soundId && !(room.sounds?.list || []).some(sound => sound.id === next.soundId && sound.kind === 'effect')) throw new Error('Choisissez un bruitage de la campagne.');
+    if (dry) return next;
     actor.spells = index === -1 ? [...list, next] : list.with(index, next);
     this._touch(room);
     return next;

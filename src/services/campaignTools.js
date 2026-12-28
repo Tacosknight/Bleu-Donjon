@@ -133,7 +133,7 @@ function createCampaignTools(roomManager) {
     r._restoring = true;
     const before = { scenes: r.scenes, activeSceneId: r.activeSceneId, map: r.map,
       characters: r.characters, investigation: r.investigation, generation: r.generation,
-      revision: r.revision, epoch: r.epoch, snapshots: r.snapshots, settings: r.settings, customConditions: r.customConditions, journal: r.journal, assets: r.assets, sounds: r.sounds, sheets: r.sheets };
+      revision: r.revision, epoch: r.epoch, snapshots: r.snapshots, settings: r.settings, customConditions: r.customConditions, journal: r.journal, assets: r.assets, sounds: r.sounds, sheets: r.sheets, requests: r.requests };
     try {
       // Drain previously queued writes before changing the room; block incoming mutations.
       if (roomManager.repository?.queue) await roomManager.repository.queue;
@@ -150,6 +150,7 @@ function createCampaignTools(roomManager) {
       }
       if (extra.assets) r.assets = { ...r.assets, ...extra.assets };
       if (extra.sounds) r.sounds = extra.sounds;
+      r.requests = []; // elles parlaient de la partie d'avant
       r.scenes = game.scenes; r.activeSceneId = game.activeSceneId;
       r.map = r.scenes.find(s => s.id === r.activeSceneId);
       r.characters = repairSlots(game.characters); r.characters.forEach(stableIds); r.investigation = game.investigation;

@@ -5,6 +5,7 @@ const Strikes = require('../rules/strikes');
 const { captureBefore } = require('./commandJournal');
 const { heroesOf } = require('../rules/party');
 const { settingsOf } = require('../rules/settings');
+const Requests = require('../rules/requests');
 const MEMBER_EVENTS = new Set([
   'char:create', 'char:rename', 'char:roll_stats', 'char:get_all', 'chat:message', 'chat:history',
   'inv:add_item', 'inv:remove_item', 'inv:update_qty', 'map:get_state', 'map:move_token', 'map:explore_fog', 'map:drag_token', 'campaign:sync',
@@ -12,7 +13,7 @@ const MEMBER_EVENTS = new Set([
   'token:get_conditions_catalogue', 'scene:list', 'scene:trigger_teleporter', 'investigation:get',
   'investigation:add_clue', 'investigation:add_deduction', 'investigation:add_link',
   'draw:stroke', 'draw:erase', 'draw:clear', 'dice:roll', 'dice:saved_list', 'dice:save', 'dice:delete', 'map:ping', 'prop:trigger_door', 'prop:export_investigation', 'history:list', 'safety:raise',
-  'journal:read', 'journal:save', 'sheet:set', 'sheet:share', 'spell:save', 'spell:delete', 'spell:cast', 'spell:end', 'spell:hold', 'srd:give', 'form:take', 'form:leave',
+  'journal:read', 'journal:save', 'sheet:set', 'sheet:share', 'sheet:submit', 'request:cancel', 'spell:save', 'spell:delete', 'spell:cast', 'spell:end', 'spell:hold', 'srd:give', 'form:take', 'form:leave',
   'boss:destroy', 'boss:aim', 'boss:close', 'lock:begin', 'lock:turn', 'lock:release', 'lock:leave', 'lock:roll'
 ]);
 // Un observateur lit et écrit dans le chat ; un écran de table ne fait que recevoir.
@@ -22,6 +23,9 @@ const BOOTSTRAP = new Set(['room:create', 'room:create_example', 'room:join']);
 // One command queue per server instance: gameplay and its journal finish before
 // the next command can observe or mutate the campaigns.
 const commandQueues = new WeakMap();
+const commands = new WeakMap(); // connexion → ses commandes, pour rejouer celle que le MJ accepte
+/** À n'appeler que depuis une commande : elle est déjà dans la file. */
+const replay = (socket, event, data) => commands.get(socket.data).get(event)([data], true);
 function authorize(event, socket, data, services) {
   const { sessions, roomService, roomManager } = services;
   if (services.closing) throw new Error('Arrêt du serveur en cours.');
@@ -60,8 +64,8 @@ function installGuard(socket, services, project = value => value, afterCommand =
   const originalOn = socket.on.bind(socket);
   socket.on = function on(event, handler) {
     if (!event.includes(':')) return originalOn(event, handler);
-    return originalOn(event, (...args) => {
-      const execute = async () => {
+    /** `granted` : le MJ vient d'accepter cette commande, déjà dans la file. Mêmes contrôles, sans redemander. */
+    const perform = async (args, granted = false) => {
       const callback = typeof args.at(-1) === 'function' ? args.pop() : null;
       const data = args[0] && typeof args[0] === 'object' ? args[0] : {};
       let result;
@@ -75,7 +79,7 @@ function installGuard(socket, services, project = value => value, afterCommand =
         if (JSON.stringify(data).length > 256000) throw new Error('Message trop volumineux.');
         const now = Date.now();
         if (!socket.data.rate || now - socket.data.rate.start >= 1000) socket.data.rate = { start: now, count: 0 };
-        if (++socket.data.rate.count > 100) throw new Error('Trop de commandes.');
+        if (!granted && ++socket.data.rate.count > 100) throw new Error('Trop de commandes.');
         authorize(event, socket, data, services);
         delete data.role; delete data.isMJ;
         if (socket.data.roomId && !BOOTSTRAP.has(event)) data.roomId = socket.data.roomId;
@@ -87,29 +91,46 @@ function installGuard(socket, services, project = value => value, afterCommand =
           }
         }
         const room = services.roomManager.rooms.get(socket.data.roomId);
+        const gate = granted || !room ? null : await Requests.gate(room, event, data, { role: socket.data.user?.role, identityId: socket.data.identityId, roomManager: services.roomManager,
+          canUse: url => services.assetService.visible(room, { role: socket.data.user?.role, identityId: socket.data.identityId }, url) });
+        if (gate?.request) {
+          const { id } = Requests.file(room, gate.request, { identityId: socket.data.identityId, name: socket.data.user?.username });
+          services.roomManager._touch(room);
+          reply({ success: false, pending: true, requestId: id, error: 'Demande envoyée au MJ.' });
+          await afterCommand({ event: 'request:filed', data: {}, result: { success: true }, before: null });
+          return result;
+        }
+        // Une réponse du MJ rejoue une commande qui fait déjà tout ce suivi : rien à compter deux fois.
+        const watched = event === 'request:answer' ? null : room;
         const before = captureBefore(event, data, room);
         const undoable = services.undo?.capture(event, data, room, socket.data.identityId);
-        const fighting = BossRules.before(room);
-        const charging = Strikes.before(room);
-        const concentrating = Concentration.before(room);
+        const fighting = watched && BossRules.before(watched);
+        const charging = watched && Strikes.before(watched);
+        const concentrating = watched && Concentration.before(watched);
         if (args.length === 0) await handler(reply);
         else await handler(data, reply);
         // Limite de phase, tour du boss, annonce devenue impossible : au même endroit, pour tous les dégâts.
-        const notes = room ? BossRules.after(room, fighting, event) : null;
+        if (gate?.done && result?.success === true) { gate.done(); services.roomManager._touch(room); }
+        const notes = watched ? BossRules.after(room, fighting, event) : null;
         if (notes) {
           for (const note of notes) services.live?.bossEvent(room.id, note);
           services.roomManager._touch(room);
         }
         // Attaques des monstres : une charge part au tour du monstre, ou s'arrête avec lui.
-        const strikes = room ? Strikes.after(room, charging, event) : null;
+        const strikes = watched ? Strikes.after(room, charging, event) : null;
         if (strikes) {
           for (const note of strikes) services.live?.monsterEvent(room.id, note);
           services.roomManager._touch(room);
         }
         // Une blessure peut rompre un sort : fait ici, une seule fois, pour toutes les façons de perdre des PV.
-        const { ended, changed } = room ? Concentration.after(room, concentrating, event) : { ended: [] };
+        const { ended, changed } = watched ? Concentration.after(room, concentrating, event) : { ended: [] };
         if (changed) {
           for (const spell of ended) services.live?.spellEnded(room.id, spell);
+          services.roomManager._touch(room);
+        }
+        const dropped = Requests.prune(room);
+        if (dropped.length) {
+          for (const { item, why } of dropped) services.live?.requestAnswered(room.id, item, false, why);
           services.roomManager._touch(room);
         }
         if (undoable) services.undo.commit(undoable, result, room, socket.data.identityId);
@@ -119,7 +140,12 @@ function installGuard(socket, services, project = value => value, afterCommand =
           services.roomManager.onPersistenceError(error);
         }
       } catch (error) { reply({ success: false, error: error.message }); }
-      };
+      return result;
+    };
+    if (!commands.has(socket.data)) commands.set(socket.data, new Map());
+    commands.get(socket.data).set(event, perform);
+    return originalOn(event, (...args) => {
+      const execute = () => perform(args);
       const previous = commandQueues.get(services) || Promise.resolve();
       const pending = previous.then(execute, execute);
       commandQueues.set(services, pending.catch(() => {}));
@@ -134,4 +160,4 @@ function runExclusive(services, action) {
   commandQueues.set(services, pending.catch(() => {}));
   return pending;
 }
-module.exports = { authorize, installGuard, runExclusive, MEMBER_EVENTS, drainCommands: services => commandQueues.get(services) || Promise.resolve() };
+module.exports = { replay, authorize, installGuard, runExclusive, MEMBER_EVENTS, drainCommands: services => commandQueues.get(services) || Promise.resolve() };

@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/Tacosknight/Bleu-Donjon/actions/workflows/ci.yml"><img src="https://github.com/Tacosknight/Bleu-Donjon/actions/workflows/ci.yml/badge.svg?branch=main" alt="État des tests"></a>
-  <img src="https://img.shields.io/badge/version-2.26.0-1f5f8b" alt="Version 2.26.0">
+  <img src="https://img.shields.io/badge/version-2.27.0-1f5f8b" alt="Version 2.27.0">
   <img src="https://img.shields.io/badge/Node.js-20.9%2B-1f5f8b" alt="Node.js 20.9 ou plus récent">
   <img src="https://img.shields.io/badge/sorts-9%C2%A0500-a455f0" alt="9 500 sorts">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-ISC-1f5f8b" alt="Licence ISC"></a>
@@ -131,6 +131,12 @@ Le serveur n'envoie à chaque joueur que ce que son héros peut découvrir. Ici,
   </tr>
 </table>
 
+### Le MJ garde la main
+
+- **Gagner se demande.** Un joueur ajoute un objet, un pouvoir ou un soin : le MJ voit la valeur avant et après, puis accepte ou refuse, depuis son écran ou son téléphone. Dépenser reste libre.
+- **Chacun joue à son tour.** Une action, une action bonus, une réaction par manche. Le surplus se demande, et le MJ rend une action d'un clic.
+- **Tout se coupe.** Deux réglages suffisent pour jouer sans ces contrôles.
+
 ## Le téléphone est une vraie place à table
 
 Déplacer son pion, lancer les dés, viser un sort, forcer une serrure : tout se fait au doigt. Le MJ peut aussi diriger depuis son téléphone et garder ses secrets hors de l'écran commun.
@@ -155,7 +161,7 @@ Des dés gravés qui roulent, rebondissent et s'entrechoquent. Chacun choisit pa
 | Pour | Vos outils |
 | :--- | :--- |
 | **Explorer** | Murs, portes, fenêtres, lumières, torches, brouillard, pièges, téléporteurs, [salles à assembler](docs/SALLES.md), import de cartes Universal VTT |
-| **Combattre** | Initiative commune, états, portée de déplacement, zones de danger, pions qui réagissent aux coups, au moins trois attaques animées par monstre, attaques et [boss](docs/BOSS.md) à composer soi-même |
+| **Combattre** | Initiative commune, actions et réactions comptées, états, portée de déplacement, zones de danger, pions qui réagissent aux coups, au moins trois attaques animées par monstre, attaques et [boss](docs/BOSS.md) à composer soi-même |
 | **Incarner** | Fiches classiques ou à composer sans code, jets reliés à la fiche, 9 500 sorts en briques, métamorphoses |
 | **Mettre en scène** | Musiques, bruitages, météo animée, transitions, machine à sous pour les tirages, écran de table pour la télévision |
 | **Enquêter** | Journal partagé, mur d'indices, images montrées, coffres et serrures à crocheter |

@@ -168,7 +168,12 @@
         link.control.addEventListener('change', () => { if (link.control.value) item.bind = link.control.value; else delete item.bind; dirty = true; });
         box.append(link.wrapper);
       }
-      if (item.type !== 'calc' && item.type !== 'roll') box.append(checkbox(tr('Seul le MJ le modifie'), item.gm, on => { item.gm = on; dirty = true; }));
+      if (item.type !== 'calc' && item.type !== 'roll') {
+        const who = selectField(tr('Le joueur le change'), [['free', tr('Librement')], ['ask', tr('Avec l’accord du MJ')], ['gm', tr('Jamais, seul le MJ')]]);
+        who.control.value = SheetRules.accessOf(item);
+        who.control.addEventListener('change', () => { item.gm = who.control.value === 'gm'; if (item.gm) delete item.access; else item.access = who.control.value; dirty = true; });
+        box.append(who.wrapper);
+      }
       if (item.type !== 'portrait') box.append(checkbox(tr('Caché aux joueurs, même sur leur propre fiche'), item.secret, on => { item.secret = on; dirty = true; }));
       return box;
     }

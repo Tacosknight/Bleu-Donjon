@@ -18,6 +18,7 @@ function renderInventoryItemsHTML(slot, inventory = []) {
   if (!inventory || inventory.length === 0) return `<li class="hint">${tr`Sac vide`}</li>`;
 
   const gained = gainedItems(slot, inventory);
+  const own = CURRENT_ROLE === 'player' && mySlots.includes(Number(slot));
   return inventory.map((item) => {
     const name = escapeHtml(tr.given(item.name));
     const data = `data-slot="${slot}" data-item-id="${escapeHtml(item.id || '')}"`;
@@ -27,9 +28,9 @@ function renderInventoryItemsHTML(slot, inventory = []) {
         ${item.imgUrl ? `<img src="${escapeHtml(item.imgUrl)}" alt="">` : Icons.html(item.icon || 'crate')}
         <div><b>${name}</b>${item.desc ? `<small>${escapeHtml(tr.server(item.desc))}</small>` : ''}</div>
         <div class="stepper stepper-s">
-          <button type="button" class="gm-only" data-action="change-item-qty" ${data} data-delta="-1" aria-label="${tr`Un de moins : ${name}`}">−</button>
+          <button type="button" ${own ? '' : 'class="gm-only"'} data-action="change-item-qty" ${data} data-delta="-1" aria-label="${tr`Un de moins : ${name}`}">−</button>
           <output>${qty}</output>
-          <button type="button" class="gm-only" data-action="change-item-qty" ${data} data-delta="1" aria-label="${tr`Un de plus : ${name}`}">+</button>
+          <button type="button" ${own ? '' : 'class="gm-only"'} data-action="change-item-qty" ${data} data-delta="1" aria-label="${tr`Un de plus : ${name}`}">+</button>
         </div>
         <button type="button" class="btn-icon btn-icon-s" data-action="remove-item" ${data} aria-label="${tr`Jeter : ${name}`}" title="${tr`Jeter`}">${Icons.html('close')}</button>
       </li>`;

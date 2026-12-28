@@ -796,6 +796,7 @@ function replaceCampaignState(state, { resetView = false } = {}) {
   if (state.ownSlots) setMySlots(state.ownSlots);
   if (state.sheets) window.onSheets(state.sheets);
   if (state.characters) updateCharactersGrid(state.characters);
+  if (state.requests) window.onRequests(state.requests);
   // Le MJ vient de confier un héros à ce joueur : inutile d'en créer un
   if (state.ownSlots?.length && CURRENT_ROLE === 'player') {
     updateForgeModeUI();

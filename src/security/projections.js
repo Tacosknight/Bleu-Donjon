@@ -92,9 +92,9 @@ function projectMap(room,viewer) {
   const turn=map.currentTurn;
   const position=turn ? order.findIndex(e=>(e.id??e.slot)===(turn.id??turn.slot)) : -1;
   out.currentTurn=!turn ? null : seen(turn)
-    ? {...pick(turn,turnKeys),orderIndex:Math.max(0,position),totalPlayers:order.length}
+    ? {...pick(turn,[...turnKeys,'used']),orderIndex:Math.max(0,position),totalPlayers:order.length}
     : {type:'monster',slot:null,name:'Adversaire',icon:'',color:'#a8a29e',round:turn.round,timestamp:turn.timestamp};
-  if(map.turnSystem) out.turnSystem={...pick(map.turnSystem,['round','active']),currentIndex:position,turnOrder:order.map(e=>pick(e,turnKeys))};
+  if(map.turnSystem) out.turnSystem={...pick(map.turnSystem,['round','active']),reactions:Object.fromEntries(Object.entries(map.turnSystem.reactions||{}).map(([slot,{round}])=>[slot,{round}])),currentIndex:position,turnOrder:order.map(e=>pick(e,turnKeys))};
   out.lights=(map.lights||[]).filter(l=>!l.hidden).map(l=>pick(l,['id','x','y','radius','color','type','label','enabled']));
   out.fog={tiles:{...map.fog?.tiles}};
   out.drawings=(map.drawings||[]).filter(d=>!d.hidden).map(d=>{

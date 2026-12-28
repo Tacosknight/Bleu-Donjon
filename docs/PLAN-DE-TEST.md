@@ -188,6 +188,10 @@ Si E1 échoue, regarde d'abord : pare-feu, Wi-Fi « invité », lien en `localho
 | G7s | PC : Brise-Fer, « Créer son arène », initiative, « Charge furieuse » vers un poteau, résoudre au tour suivant, puis 10 dégâts au boss | Le poteau se brise sur les deux écrans ; un cercle pointillé montre l'arrêt ; le boss perd 15 PV, une seule fois |
 | G7t | PC : Hydre des Eaux mortes. TÉL : toucher une tête, lancer les dés. PC : appliquer 12 PV. TÉL : au tour suivant, héros à côté, « Neutraliser » | Le panneau du MJ propose cette tête ; les PV du corps ne bougent pas ; la tête ne repousse plus |
 | G7u | PC en MJ : « Créer un héros », le confier au joueur du TÉL | Le héros apparaît sur le TÉL ; le nom du MJ ne change pas |
+| G7v | TÉL : créer un héros 5E, régler Force à 16, « Envoyer au MJ ». PC : « Accepter ». TÉL : régler Force à 20 | Force 16 passe seule ; Force 20 reste « En attente du MJ », avec « de 16 à 20 » sur le PC |
+| G7w | TÉL : ajouter un objet, puis un pouvoir. PC : refuser le premier, accepter le second | Rien n'arrive sur la fiche avant la réponse ; le TÉL annonce chaque réponse |
+| G7x | PC : lancer l'initiative. TÉL : à son tour, attaquer trois fois, puis une fois au tour d'un monstre | Action, action bonus, puis demande ; hors du tour, demande de réaction ; un clic du MJ sur le compteur rend l'action |
+| G7y | PC : couper les deux réglages de campagne, puis TÉL : ajouter un objet | L'objet arrive aussitôt |
 | G8 | PC : verrouiller une porte avec une difficulté. TÉL : la crocheter | La serrure tourne au doigt, tremble, casse ou s'ouvre |
 | G9 | PC : exporter un sort et une table aléatoire, puis les importer | Les deux reviennent sans rien remplacer |
 

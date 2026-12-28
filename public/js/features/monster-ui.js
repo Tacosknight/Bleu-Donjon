@@ -288,6 +288,7 @@
         const { ac } = blow.rows.find(row => row.tokenId === chosen[0]) || {};
         said = natural === 20 ? tr`${total} au total : coup critique.` : natural === 1 ? tr`${total} au total : raté.` : chosen.length === 1 && ac !== undefined ? (total >= ac ? tr`${total} contre CA ${ac} : touché.` : tr`${total} contre CA ${ac} : raté.`) : tr`${total} au total.`;
       }
+      if (blow.byHand) said = `${said} ${tr('Jet libre : ces dés ne viennent pas de la fiche.')}`.trim();
       if (!blow.formula) said = `${said} ${tr('Écrivez les dégâts, ou attendez son jet.')}`.trim();
       for (const id of chosen) {
         // Un seul ennemi : il se change ici, ou d'un clic sur la carte. Plusieurs : un clic en ajoute ou en retire un.

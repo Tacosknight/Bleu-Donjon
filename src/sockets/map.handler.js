@@ -2024,7 +2024,7 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
 
       if (stroke.isEphemeral) {
         // Trace ephemere : diffusion immediate a tous les autres clients dans la salle sans ecriture disque
-        socket.to(roomId).emit('draw:stroke', { stroke });
+        socket.to(roomId).emit('draw:stroke', { stroke: { ...stroke, author: socket.data.user?.username } });
         if (typeof callback === 'function') callback({ success: true, stroke });
       } else {
         // Trace permanent : sauvegarde dans la scene active et diffusion aux autres clients
@@ -2101,7 +2101,7 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
   socket.on('map:ping', (data) => {
     try {
       const roomId = data?.roomId || socket.data?.roomId || 'table-ronde';
-      const author = data?.author || (isUserMJ(socket, roomId, data?.role) ? 'Maitre du Jeu' : 'Aventurier');
+      const author = socket.data.user?.username || 'Aventurier';
       const ping = {
         id: `ping_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`,
         x: Number(data?.x) || 0,

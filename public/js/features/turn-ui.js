@@ -116,6 +116,7 @@ function updateTurnDisplay(currentTurn) {
   });
   renderPartyList();
   window.renderScreenTurn?.();
+  window.renderBudget?.();
   accentTurn(currentTurn);
 }
 

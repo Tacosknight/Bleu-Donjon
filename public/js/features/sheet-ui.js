@@ -380,6 +380,8 @@
     const accepted = () => [['spells', 'sorts'], ['items', 'attaques']].filter(([, key]) => { const list = SheetRules.fieldAt(templateOf(actorOf(target)), key); return list?.type === 'list' && list.rolls; }).map(([kind]) => kind);
     book.setAttribute('aria-expanded', 'false');
     if (editable && target.npcId === undefined) actions.append(book);
+    const lock = editable && target.npcId === undefined && window.sheetLock(Number(target.slot), d.status);
+    if (lock) { actions.after(lock.node); d.box.addEventListener('close', lock.drop); }
     const spells = editable && window.spellList(target, d.status);
     if (spells) d.body.append(spells.node);
     const forms = editable && target.npcId === undefined && window.formSection({ slot: Number(target.slot) }, d.status);
@@ -423,6 +425,7 @@
       const row = fresh && [...content.querySelectorAll('.sheet-row')].find(node => node.querySelector('input').value === fresh);
       if (row) { fresh = null; row.classList.add('is-new'); if (matchMedia('(min-width: 900px)').matches) row.scrollIntoView({ block: 'center' }); }
       if (spells) spells.sync();
+      if (lock) lock.sync();
     };
     open.add(refresh);
     d.box.addEventListener('close', () => open.delete(refresh));

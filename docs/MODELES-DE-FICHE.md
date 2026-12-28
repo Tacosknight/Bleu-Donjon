@@ -34,6 +34,7 @@ L'import crée toujours un nouveau modèle. Une propriété inconnue est ignoré
 | `label` | Nom affiché, 60 caractères au plus. |
 | `type` | Voir ci-dessous. |
 | `gm` | `true` : seul le MJ modifie le champ. |
+| `access` | `free` : le joueur change le champ librement. `ask` : il demande l'accord du MJ. Sans `access`, les textes et portraits sont libres, un compteur baisse librement, et le reste se demande. Sans effet si `gm` vaut `true`. |
 | `secret` | `true` : jamais envoyé aux joueurs. |
 | `bind` | Relie le champ au reste du jeu. |
 | `roll` | Jet associé, pour `number`, `counter`, `check` et `choice`. |
