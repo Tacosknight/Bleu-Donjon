@@ -979,6 +979,7 @@ body:not(.is-joined) :is(.shown-image, .shown-again), body.is-screen .shown-imag
 .table-shown { font-weight: 600; }
 .table-entry { grid-template-columns: 1fr auto; }
 .table-entry .actions { grid-column: auto; }
+@media (max-width: 600px) { .table-entry { grid-template-columns: 1fr; } }
 .table-check { margin: 0; font-weight: 600; }
 .table-check.is-wrong { color: var(--blood); }
 .table-help { margin: 8px 0 0; padding-left: 1.2em; }
