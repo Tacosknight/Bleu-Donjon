@@ -34,6 +34,8 @@
   toggle.addEventListener('click', () => {
     const open = tray.classList.toggle('hidden') === false;
     toggle.setAttribute('aria-expanded', String(open));
+    // Téléphone couché : le composeur s'ouvre dans le panneau, qui défile jusqu'à lui.
+    if (open && getComputedStyle(tray).position === 'static') tray.scrollIntoView({ block: 'start' });
     if (open) refreshSaved();
   });
   const status = el('p', '', 'tray-status');

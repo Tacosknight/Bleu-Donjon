@@ -439,6 +439,37 @@ function drawFog(ctx, w, h) {
   ctx.drawImage(fogLayer.canvas, 0, 0, w, h);
 }
 
+const NIGHT_VEIL = 0.3;
+let nightLayer = null;
+let nightSignature = '';
+/** Nuit vue par le MJ : la carte s'assombrit un peu là où aucune lumière ni torche n'éclaire. */
+function drawNightVeil(ctx, w, h) {
+  refreshVisionCache();
+  const sources = [
+    ...(tacticalMapState.lights || []).filter((l) => l.enabled !== false).map((l) => [l.x, l.y, l.radius || 400]),
+    ...(tacticalMapState.tokens || []).filter((t) => t.hasTorch).map((t) => [t.x, t.y, t.torchRadius || 400])
+  ];
+  const signature = [w, h, visionWalls, sources.join(';')].join('|');
+  nightLayer ||= createLayer();
+  if (signature !== nightSignature) {
+    nightSignature = signature;
+    const { canvas, ctx: layer } = nightLayer;
+    if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
+    layer.globalCompositeOperation = 'copy';
+    layer.fillStyle = `rgba(20, 36, 46, ${NIGHT_VEIL})`;
+    layer.fillRect(0, 0, w, h);
+    layer.globalCompositeOperation = 'destination-out';
+    layer.fillStyle = '#000000';
+    for (const [x, y, radius] of sources) {
+      const polygon = cachedVision(x, y, radius);
+      if (polygon.length < 3) continue;
+      tracePolygon(layer, polygon);
+      layer.fill();
+    }
+  }
+  ctx.drawImage(nightLayer.canvas, 0, 0, w, h);
+}
+
 /** Aperçu de la zone de brouillard en cours de tracé : trait plein pour révéler, encre pour masquer. */
 function drawFogPreview(ctx) {
   const { startX, startY, currentX, currentY, points } = fogDrawState;

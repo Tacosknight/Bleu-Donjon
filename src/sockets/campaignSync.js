@@ -30,7 +30,7 @@ function createCampaignSync(io, services) {
     if (role !== 'screen' && screenBeside(room, viewer)) sound.elsewhere = true;
     const rest = { sound, sheets: sheetsFor(room, who, role === 'mj' && isDiscreet(viewer, room)), shown: shown.for(room, who), ...(role !== 'screen' && { journal: journalSummary(room, who, id => tokens.has(id)) }) };
     if (role !== 'mj') return { ...state, ...rest };
-    const secrets = { onPhone: Boolean(room.access.members[viewer.data.identityId]?.secretsOnPhone), linked: Boolean(viewer.data.linked) };
+    const secrets = { onPhone: Boolean(room.access.members[viewer.data.identityId]?.secretsOnPhone), linked: Boolean(viewer.data.linked), phone: sessions.devices(viewer.data.identityId).some(device => device.linked) };
     if (!isDiscreet(viewer, room)) return { ...state, ...rest, secrets };
     // Un titre de page réservée en dit déjà trop.
     return { ...state, ...maskSecrets(rest), journal: rest.journal.filter(page => page.shared === 'all'), secrets };

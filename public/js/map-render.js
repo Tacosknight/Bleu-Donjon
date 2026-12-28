@@ -172,6 +172,9 @@ function renderTacticalMap() {
     drawMovementHalo(mapCtx, hoveredToken, true, false, null);
   }
 
+  // 3b. Nuit : voile léger pour le MJ, sous les pions pour qu'ils restent nets
+  if (CURRENT_ROLE === 'mj' && tacticalMapState.lightingMode === 'night') drawNightVeil(mapCtx, worldW, worldH);
+
   // 4. Pions (Tokens)
   const tokens = tacticalMapState.tokens || [];
   const sortedTokens = [...tokens].sort((a, b) => {
@@ -1549,7 +1552,7 @@ function drawTraps(ctx, traps, isGM) {
     }
     ctx.restore();
 
-    const state = t.triggered ? tr('déclenché') : t.disarmed ? tr('désamorcé') : isHidden ? tr`caché, DD ${t.dc}` : tr`DD ${t.dc}`;
+    const state = t.triggered ? tr('déclenché') : t.disarmed ? tr('désamorcé') : isHidden ? tr`caché, DD ${t.dc}` : t.dc == null ? tr('révélé') : tr`DD ${t.dc}`;
     if (isHovered || !isHidden) drawMapBadge(ctx, t.x, t.y - r - 14, `${tr.given(t.name)}, ${state}`, t.triggered ? 'danger' : 'ink');
   });
 }

@@ -253,3 +253,16 @@ test('un calcul n’écrit pas dans un champ réservé au MJ et ne lit pas un ch
     assert.equal(room.characters.find(c => c.slot === slot).values.ca, 12);
   }
 });
+
+test('des créatures posées l’une après l’autre au même endroit ne se recouvrent pas', async t => {
+  const { gm, room } = await table(t);
+  room.map.tokens.length = 0;
+  const { tokens: [first] } = await ok(gm, 'srd:place', { id: 'giant-spider', language: 'fr', x: 610, y: 610 });
+  assert.deepEqual([first.x, first.y], [610, 610], 'une place libre est gardée telle quelle');
+  await ok(gm, 'srd:place', { id: 'ogre', language: 'fr', x: 610, y: 610 });
+  const { npc } = await ok(gm, 'srd:recruit', { id: 'wolf', language: 'fr' });
+  await ok(gm, 'npc:place', { npcId: npc.id, x: 610, y: 610, count: 3 });
+  const { tokens } = room.map;
+  assert.equal(tokens.length, 5);
+  for (const [at, a] of tokens.entries()) for (const b of tokens.slice(at + 1)) assert.ok(Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) >= (a.size + b.size) / 2, `${a.name} et ${b.name}`);
+});

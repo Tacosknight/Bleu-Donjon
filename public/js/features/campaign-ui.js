@@ -96,6 +96,7 @@
         const response = await fetch('/api/session/recover', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: code.control.value.trim() }) });
         const result = await response.json();
         if (!response.ok) throw new Error(tr.server(result.error) || tr('Récupération impossible.'));
+        recoveryStore.clear();
         d.body.replaceChildren();
         d.body.append(el('p', tr('Identité récupérée. Le code précédent est invalidé. Conservez le nouveau code ci-dessous avant de recharger.')));
         const newCode = field(tr('Nouveau code de récupération'));

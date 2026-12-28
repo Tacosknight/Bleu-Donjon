@@ -139,6 +139,7 @@
       accept.disabled = true;
       try {
         const target = await api('/session/pair/claim', 'POST', { code: PAIRING_CODE });
+        recoveryStore.clear();
         settled = true;
         d.box.close();
         endPairing();

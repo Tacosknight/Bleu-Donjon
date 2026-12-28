@@ -2,6 +2,7 @@
 // Script classique : partage la portée d'app.js, qui appelle initMapInput().
 
 let touchReach = 0;      // tolérance autour d'un élément, en unités de carte ; 0 à la souris
+let doorUnderDrag = null; // porte visée en saisissant un pion collé : un clic sans glisser l'actionne
 let chosenTokenId = null; // pion que les flèches déplacent, pour le MJ
 
 /** Pion à cet endroit : celui du dessus à la souris, le plus proche au doigt. */
@@ -22,6 +23,39 @@ function chooseToken(token) {
 function keyboardToken() {
   if (CURRENT_ROLE !== 'mj') return getMyPlayerToken();
   return (tacticalMapState.tokens || []).find((t) => t.id === chosenTokenId) || null;
+}
+
+/** Porte visée derrière un pion collé à elle : plus près du doigt ou du curseur que le centre du pion. */
+function doorBeside(x, y, token) {
+  const door = findWallAtPoint(x, y, Math.max(18, touchReach));
+  if (door?.wallType !== 'door') return null;
+  const distance = (px, py) => distToSegment(px, py, door.x1, door.y1, door.x2, door.y2);
+  // Un pion debout dans l'embrasure garde ses clics.
+  return distance(token.x, token.y) >= (token.size || 40) / 4 && distance(x, y) < Math.hypot(x - token.x, y - token.y) ? door : null;
+}
+
+/** Ouvre ou ferme une porte, ou commence à la crocheter. */
+function useDoor(door) {
+  if (CURRENT_ROLE !== 'mj') {
+    if (isSpectator()) return;
+    if (getMyPlayerToken()) {
+      const away = Math.min(...getMyPlayerTokens().map((t) => distToSegment(t.x, t.y, door.x1, door.y1, door.x2, door.y2)));
+      if (away > 120) {
+        notify(tr`Approchez-vous à moins de ${formatDistance(120)} de la porte.`);
+        return;
+      }
+    }
+    if (door.canPick) { window.pickLock({ doorId: door.id }); return; }
+  }
+  socket.emit('map:toggle_door', { roomId: CURRENT_ROOM, doorId: door.id, role: CURRENT_ROLE }, (res) => {
+    if (res?.success && res.door) {
+      const idx = (tacticalMapState.walls || []).findIndex((w) => w.id === res.door.id);
+      if (idx !== -1) tacticalMapState.walls[idx] = res.door;
+      requestMapRender();
+    } else if (res?.locked) {
+      notify(tr('La porte est verrouillée.'));
+    }
+  });
 }
 
 /** Ouvre la fiche d'un objet, si l'un de mes héros en est assez proche. */
@@ -350,9 +384,12 @@ function pressMap(e) {
         if (!isTokenVisibleToCurrentClient(clickedToken) || isSpectator()) {
           return;
         }
+        const door = !e.shiftKey && doorBeside(worldX, worldY, clickedToken);
+        if (door && !canUserMoveToken(clickedToken)) return useDoor(door);
         chooseToken(clickedToken);
         if (canUserMoveToken(clickedToken)) {
           draggedToken = clickedToken;
+          doorUnderDrag = door || null;
           dragIgnoresWalls = false;
           dragFree = false;
           dragTokenInitialPos = { x: clickedToken.x, y: clickedToken.y };
@@ -388,32 +425,8 @@ function pressMap(e) {
         return;
       }
 
-      // Clic sur une porte interactive pour basculer Ouvert / Fermé
       const clickedDoor = findWallAtPoint(worldX, worldY, Math.max(18, touchReach));
-      if (clickedDoor && clickedDoor.wallType === 'door') {
-        if (CURRENT_ROLE !== 'mj') {
-          if (isSpectator()) return;
-          if (getMyPlayerToken()) {
-            const distToDoor = Math.min(...getMyPlayerTokens().map((t) => distToSegment(t.x, t.y, clickedDoor.x1, clickedDoor.y1, clickedDoor.x2, clickedDoor.y2)));
-            if (distToDoor > 120) {
-              notify(tr`Approchez-vous à moins de ${formatDistance(120)} de la porte.`);
-              return;
-            }
-          }
-          if (clickedDoor.canPick) { window.pickLock({ doorId: clickedDoor.id }); return; }
-        }
-
-        socket.emit('map:toggle_door', { roomId: CURRENT_ROOM, doorId: clickedDoor.id, role: CURRENT_ROLE }, (res) => {
-          if (res?.success && res.door) {
-            const idx = (tacticalMapState.walls || []).findIndex((w) => w.id === res.door.id);
-            if (idx !== -1) tacticalMapState.walls[idx] = res.door;
-            requestMapRender();
-          } else if (res?.locked) {
-            notify(tr('La porte est verrouillée.'));
-          }
-        });
-        return;
-      }
+      if (clickedDoor?.wallType === 'door') return useDoor(clickedDoor);
 
       // Clic sur un objet ou PNJ interactif (Bac à sable)
       const clickedProp = findPropAtPoint(worldX, worldY, Math.max(12, touchReach / 2));
@@ -754,6 +767,16 @@ function releaseMap(e) {
     Object.assign(draggedToken, dragTokenInitialPos);
     draggedToken = null;
   }
+  const door = still && doorUnderDrag;
+  doorUnderDrag = null;
+  if (door && draggedToken) {
+    Object.assign(draggedToken, dragTokenInitialPos);
+    socket.emit('map:drag_token', { tokenId: draggedToken.id, end: true });
+    draggedToken = null;
+    mapCanvas.style.cursor = 'default';
+    useDoor(door);
+    requestMapRender();
+  }
   window.gridFitGesture.release();
   window.spellAim.release();
   if (isMapPanning) {
@@ -1091,7 +1114,8 @@ function touchUp(e) {
 function tapMap(point) {
   const { x, y } = screenToWorld(point.clientX, point.clientY);
   if (mapActiveTool === 'select') {
-    const token = tokenAt(x, y);
+    const token = tokenAt(x, y), door = token && !isSpectator() && doorBeside(x, y, token);
+    if (door) return useDoor(door);
     hoveredToken = token;
     if (token) {
       chooseToken(token);

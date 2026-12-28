@@ -128,6 +128,7 @@
       accept.disabled = true;
       try {
         const { roomId, username } = await api('/session/return/claim', 'POST', { code: RETURN_CODE });
+        recoveryStore.clear();
         settled = true;
         d.box.close();
         endPairing();

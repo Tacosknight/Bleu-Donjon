@@ -378,6 +378,17 @@ const sheetMethods = {
     token.npcId = actor.id;
     return [token, ...(count > 1 ? this.duplicateToken(roomId, token.id, count - 1) : [])];
   },
+  /** Pose un PNJ près d'un point, sans recouvrir les pions déjà là. */
+  placeNpcNear(roomId, npcId, { x, y, count = 1 }) {
+    const { map } = this.getRoom(roomId), before = [...map.tokens];
+    const tokens = this.placeNpc(roomId, npcId, { x, y, count });
+    const covers = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) < (a.size + (Number(b.size) || 40)) / 2;
+    if (tokens.some(token => before.some(other => covers(token, other)))) {
+      const places = formation({ ...map, tokens: before }, tokens.map(({ size }) => size), { x, y });
+      tokens.forEach((token, at) => Object.assign(token, places[at]));
+    }
+    return tokens;
+  },
   /** Pose toute une rencontre, ou rien. `group` : [{ ready, count }], des PNJ prêts à ranger. */
   placeEncounter(roomId, group, { x, y, hidden = false }) {
     for (const { count } of group) this.checkPlace({ x, y, count });

@@ -2,6 +2,7 @@
 
 Ce fichier s'adresse à une IA qui travaille sur l'ordinateur de la personne, dans ce dossier.
 La personne lui dit seulement : « Suis `docs/PLAN-DE-TEST.md` ».
+Si elle dit « Fais le contre-essai », suis les parties 1 et 2, puis seulement la [partie 5](#5-contre-essai-de-la-v2121).
 
 ## 1. Règles pour l'IA
 
@@ -223,3 +224,36 @@ Demande à la personne, une question à la fois :
 3. Affiche à la personne : ce compte, les trois premiers problèmes et le chemin de `rapport-de-test.md`.
 4. Vérifie que le rapport ne contient ni code, ni lien d'invitation, ni adresse personnelle.
 5. Arrête le serveur que tu as lancé et vérifie que l'accès Internet est coupé.
+
+## 5. Contre-essai de la v2.12.1
+
+Écris les résultats dans un nouveau rapport, `rapport-contre-essai.md`, à la racine. Suis les règles et la préparation des parties 1 et 2.
+
+### Les neuf corrections
+
+| Test | Qui | À faire | Attendu |
+| :--- | :--- | :--- | :--- |
+| R1 | TÉL | Coucher le téléphone, ouvrir le panneau de table, toucher « Message » et écrire | Champ et « Envoyer » entiers, visibles avec et sans clavier |
+| R2 | TÉL | Marcher sur un piège posé par le MJ | Le nom du piège, puis « déclenché » ; aucune difficulté affichée |
+| R3 | PC | Navigateur neuf : « English » avant de noter le code, puis « C'est noté » et recharger | Le code reste, traduit ; il disparaît après « C'est noté » |
+| R4 | PC et TÉL | Secrets gardés sur le téléphone lié, puis retirer ce téléphone | « Secrets masqués : aucun téléphone lié ne les montre. » ; « Réafficher ici » les rend |
+| R5 | IA | Poser un piège caché et lire les messages reçus par le joueur | Aucun `map:trap_added` |
+| R6 | PC | « Contenu 5E » : araignée géante, ogre et loup, sans bouger la vue | Trois pions côte à côte |
+| R7 | PC et TÉL | Pion collé à une porte fermée : cliquer, puis toucher le centre de la porte | Elle s'ouvre, puis se ferme ; le pion ne bouge pas |
+| R8 | PC | Passer de jour à nuit (`N`) | La carte s'assombrit un peu hors des lumières, tout reste lisible |
+| R9 | PC | Poser une zone de flammes (`5`) | « Nouvelle zone de danger : [Flammes]. » |
+
+### Ce qui n'a pas été confirmé la première fois
+
+| Test | À faire | Attendu |
+| :--- | :--- | :--- |
+| R10 | F6 : lancer les cinq matières de dés, regarder l'animation | Fluide sur le téléphone |
+| R11 | K1 : écouter chaque fichier dans « Sons » | On entend le bon son |
+| R12 | K6 : « Tout couper » | Silence sur les deux appareils |
+| R13 | E6 : couper puis rallumer le Wi-Fi du téléphone | Coupure annoncée, puis reprise seule |
+| R14 | I2 et I3 : lien de retour en 4G ou 5G, déplacer son pion, lancer un dé | Même place, même héros, sans attente gênante |
+| R15 | I4 : secouer le téléphone par l'adresse en `https://` | Les dés partent à l'arrêt |
+
+Finis par les questions M1 à M4. Pour R13 à R15, demande l'accord de la personne : elle peut les passer.
+
+**Déjà vérifié, à ne pas noter comme un défaut :** une créature de la bibliothèque revient avec tous ses PV (D7) ; un lien de retour est refusé à qui joue aussi chez un autre MJ du même serveur (I2). Prends une personne qui ne joue qu'à cette table.

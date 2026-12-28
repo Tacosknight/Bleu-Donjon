@@ -4,6 +4,31 @@ Toutes les modifications notables apportées à Bleu Donjon sont consignées dan
 
 ---
 
+## [v2.12.1] - 2026-12-28
+
+Corrections après un essai complet sur un ordinateur et un vrai téléphone.
+
+### Corrigé
+- Téléphone couché : le champ de message n'est plus coupé, et reste visible quand le clavier est ouvert.
+- Un piège déclenché ou révélé affiche son nom chez les joueurs, au lieu de « undefined ». Sa difficulté reste au MJ.
+- Le code personnel de l'accueil reste affiché après un changement de langue ou un rechargement, jusqu'à « C'est noté ».
+- Téléphone du MJ retiré : l'ordinateur signale que plus aucun appareil ne montre les secrets. Ils restent masqués tant que le MJ ne les réaffiche pas.
+- Le navigateur d'un joueur ne reçoit plus de message vide quand le MJ pose un piège, une zone ou un pion caché.
+- Des créatures posées l'une après l'autre au même endroit se rangent côte à côte.
+- Une porte s'ouvre d'un clic en son centre, même avec un pion collé à elle.
+- Accord fautif à la pose d'une zone de danger.
+
+### Modifié
+- La nuit, la carte du MJ s'assombrit un peu là où rien n'éclaire. Tout y reste lisible.
+
+### Ajouté
+- `docs/PLAN-DE-TEST.md` : un plan d'essai à confier à une IA, avec un contre-essai court pour cette version.
+
+### Compatibilité
+- Rien à migrer.
+
+---
+
 ## [v2.12.0] - 2026-12-28
 
 Deux nouvelles parties d'exemple, prêtes à jouer.

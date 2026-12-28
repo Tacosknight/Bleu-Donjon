@@ -14,7 +14,7 @@ On the home page, “Try an example game” creates “The Blue Dungeon” with 
 * **Shared Initiative:** Heroes and creatures (own modifier) share one persistent order; the GM can edit, reorder, step back, or end combat. Right-click a token to edit HP, name, size, or art, lock it, or duplicate it.
 * **Campaign Settings & GM Notes:** The GM can switch off speed limits, traps, damage, and vision separately, pause player movement, hide creature HP, and pin notes that never reach players.
 * **Tactical Battlemap Canvas:** Free exploration outside combat, unrestricted GM moves (hold `Shift` to cross walls), per-scene grid (free or snapped, custom unit, three diagonal rules, calibrated on the image), GM undo (`Ctrl + Z`), direct trajectory ghost pathing, bounded movement radius, manual turn confirmation, and cursor-centered zoom.
-* **Dynamic Lighting & Fog of War:** Day/Night cycle, hero torches (12 m), adjustable light sources, raycasted obstacle shadows, and persistent fog exploration.
+* **Dynamic Lighting & Fog of War:** Day/Night cycle (at night the GM's map dims slightly outside the lights, hiding nothing), hero torches (12 m), adjustable light sources, raycasted obstacle shadows, and persistent fog exploration.
 * **Walls, Chasms & Doors:** Stone walls (blocking line of sight and movement), chasms and windows (blocking movement, open sight), and interactable doors with key locking.
 * **Difficult Terrains & Hazards:** Mud, deep water, webs (-50% speed), fire, poison, and corrosive acid surfaces with one-click clearing.
 * **Traps & Secrets:** Pit traps, bear snares, poison darts, secret passages, passive perception checks, and trigger warnings.
@@ -23,7 +23,7 @@ On the home page, “Try an example game” creates “The Blue Dungeon” with 
 * **Anchored Keyboard Shortcuts Panel:** Collapsible right-hand panel with dedicated Player and GM tabs, on-screen trigger feedback, and full battlemap keybindings.
 * **Phone, Tablet & Keyboard:** Drag your token, pan, pinch to zoom, long-press to ping or edit. On phones, a bottom tab gathers hero, turn, dice and chat. Arrow keys move a token, and a text list describes the map. Text size, contrast and screen-reader announcements are built in.
 * **X-Card:** Anyone can ask the table to stop or change the subject, anonymously.
-* **Shared Library & Journal:** One GM library across campaigns (creatures, props, notes, maps, images) with folders, tags and search; journal pages with per-player rights, links between pages and tokens, and private GM notes; show an image to all or some; tokens visible to chosen players only.
+* **Shared Library & Journal:** One GM library across campaigns (creatures, props, notes, maps, images) with folders, tags and search (a creature placed again arrives at full HP, with no conditions); journal pages with per-player rights, links between pages and tokens, and private GM notes; show an image to all or some; tokens visible to chosen players only.
 * **Simple Triggers:** Entering a zone sends a message, moves a door, teleports the token, or reveals something. No code, invisible to players.
 * **GM's Second Device:** Pair a phone by QR code under the same identity; one-time code, removable device.
 * **Sheets for Any Simple Game:** Built-in classic, generic and minimal 5E templates, or build your own without code: text, numbers, counters, checkboxes, lists, computed values, portrait, and rolls that read the sheet. Players edit their own sheet, share it or print it. NPC roster with tokens. Templates export as documented JSON.

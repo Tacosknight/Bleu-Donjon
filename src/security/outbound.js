@@ -115,7 +115,10 @@ function project(value, socket, roomManager, event = '') {
     if (value[key] && !mapView()[list].some(item => item.id === value[key])) return null;
   }
   if (value.clue?.hidden) return null;
-  return walk(value);
+  const safe = walk(value);
+  // Élément posé sans que ce participant le voie : même un message vide lui apprendrait la pose.
+  if (event.endsWith('_added') && ['token', 'trap', 'prop', 'zone'].some(key => value[key] && !safe[key])) return null;
+  return safe;
 }
 function createOutbound(io, roomManager, roomService, sessions, record = (_target, _event, payload) => payload) {
   function send(target, excluded, event, payload, identities = null) {

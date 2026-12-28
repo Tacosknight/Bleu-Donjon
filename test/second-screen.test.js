@@ -135,3 +135,19 @@ test('écran de table : vue du PC, suivi d’un pion, jamais un pion caché', as
   await new Promise(resolve => setTimeout(resolve, 100));
   await refused(phone, 'screen:frame', { fromComputer: true });
 });
+
+test('téléphone retiré : l’ordinateur l’apprend, mais les secrets restent masqués', async t => {
+  const set = await table(t), { gm, room, app } = set, { sessions } = app.services;
+  const phone = await phoneOf(t, set);
+  await ok(phone, 'device:secrets', { onPhone: true });
+  await settle(gm, phone);
+  assert.deepEqual(gm.view.state.secrets, { onPhone: true, linked: false, phone: true });
+  const headers = { Cookie: gm.cookie };
+  const { devices } = await (await fetch(`${gm.url}/api/session/devices`, { headers })).json();
+  const { status } = await fetch(`${gm.url}/api/session/devices/${devices.find(device => device.linked).id}`, { method: 'DELETE', headers });
+  assert.equal(status, 200);
+  await settle(gm);
+  assert.deepEqual(gm.view.state.secrets, { onPhone: true, linked: false, phone: false });
+  assert.ok(Object.values(room.access.members).some(member => member.secretsOnPhone), 'rien ne se réaffiche seul');
+  assert.equal(sessions.devices(Object.keys(room.access.members)[0]).some(device => device.linked), false);
+});

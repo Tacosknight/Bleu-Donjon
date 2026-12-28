@@ -40,6 +40,25 @@ const PAIRING_CODE = new URLSearchParams(location.hash.slice(1)).get('appareil')
 const RETURN_CODE = new URLSearchParams(location.hash.slice(1)).get('retour');
 let endPairing = null;
 const pairingDone = PAIRING_CODE || RETURN_CODE ? new Promise((resolve) => { endPairing = resolve; }) : Promise.resolve();
+// Le code personnel ne se redemande pas : il reste affichable, dans cet onglet, jusqu'à « C'est noté ».
+const RECOVERY_KEY = 'vtt-recovery-code';
+const recoveryStore = {
+  get() { try { return sessionStorage.getItem(RECOVERY_KEY); } catch { return null; } },
+  set(code) { try { sessionStorage.setItem(RECOVERY_KEY, code); } catch { /* stockage refusé : le code reste à l'écran */ } },
+  clear() { try { sessionStorage.removeItem(RECOVERY_KEY); } catch { /* rien n'y était */ } }
+};
+function showRecoveryCode(value) {
+  const notice = document.createElement('div');
+  notice.className = 'recovery';
+  notice.setAttribute('role', 'status');
+  const label = document.createElement('p');
+  label.textContent = tr('Notez ce code : il vous rend votre place à table depuis un autre appareil. Il ne sera plus affiché.');
+  const code = document.createElement('input'); code.readOnly = true; code.value = value;
+  code.setAttribute('aria-label', tr('Code personnel de récupération')); code.className = 'input';
+  const close = document.createElement('button'); close.type = 'button'; close.className = 'btn btn-s'; close.textContent = tr('C’est noté');
+  close.addEventListener('click', () => { recoveryStore.clear(); notice.remove(); });
+  notice.append(label, code, close); document.getElementById('recovery-slot').append(notice);
+}
 const sessionReady = pairingDone.then(() => fetch('/api/session', { credentials: 'same-origin' }))
   .then(r => r.json())
   .then(async status => {
@@ -47,18 +66,10 @@ const sessionReady = pairingDone.then(() => fetch('/api/session', { credentials:
       const response = await fetch('/api/session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
       const result = await response.json();
       if (!result.success) throw new Error(tr.server(result.error));
-      if (result.recoveryCode) {
-        const notice = document.createElement('div');
-        notice.className = 'recovery';
-        notice.setAttribute('role', 'status');
-        const label = document.createElement('p');
-        label.textContent = tr('Notez ce code : il vous rend votre place à table depuis un autre appareil. Il ne sera plus affiché.');
-        const code = document.createElement('input'); code.readOnly = true; code.value = result.recoveryCode;
-        code.setAttribute('aria-label', tr('Code personnel de récupération')); code.className = 'input';
-        const close = document.createElement('button'); close.type = 'button'; close.className = 'btn btn-s'; close.textContent = tr('C’est noté'); close.addEventListener('click', () => notice.remove());
-        notice.append(label, code, close); document.getElementById('recovery-slot').append(notice);
-      }
-    }
+      // Identité neuve : un code gardé pour la précédente ne vaut plus rien.
+      if (result.recoveryCode) recoveryStore.set(result.recoveryCode); else recoveryStore.clear();
+      if (result.recoveryCode) showRecoveryCode(result.recoveryCode);
+    } else if (recoveryStore.get()) showRecoveryCode(recoveryStore.get());
     // Les messages du serveur trouvent leurs écouteurs une fois tous les scripts chargés.
     if (document.readyState === 'loading') await new Promise((resolve) => document.addEventListener('DOMContentLoaded', resolve, { once: true }));
     socket.connect();

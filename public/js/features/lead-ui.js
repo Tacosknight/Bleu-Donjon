@@ -202,7 +202,8 @@
   const setSecrets = onPhone => emit('device:secrets', { onPhone });
   box.addEventListener('change', () => setSecrets(box.checked).catch(error => { box.checked = secrets.onPhone; notify(error.message); }));
   const away = el('div', null, 'secrets-away hidden');
-  away.append(el('span', tr('Messages privés, jets cachés et notes : sur votre téléphone.')), button(tr('Réafficher ici'), () => {
+  const where = el('span');
+  away.append(where, button(tr('Réafficher ici'), () => {
     if (confirm(tr('Réafficher vos messages privés, jets cachés et notes sur cet ordinateur ? Vérifiez que personne ne regarde l’écran.'))) say(setSecrets(false));
   }));
   away.lastChild.classList.add('btn-s');
@@ -215,6 +216,8 @@
     keep.classList.toggle('hidden', !next.linked || list.classList.contains('hidden'));
     const now = window.secretsAway();
     away.classList.toggle('hidden', !now);
+    // Téléphone retiré : rien ne se réaffiche seul, quelqu'un regarde peut-être l'écran.
+    where.textContent = next.phone === false ? tr('Secrets masqués : aucun téléphone lié ne les montre.') : tr('Messages privés, jets cachés et notes : sur votre téléphone.');
     document.body.classList.toggle('has-secrets-away', now);
     if (now === before) return;
     // Rien de ce qui était déjà à l'écran ne doit y rester.
