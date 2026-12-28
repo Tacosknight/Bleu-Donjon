@@ -4,6 +4,23 @@ Toutes les modifications notables apportées à Bleu Donjon sont consignées dan
 
 ---
 
+## [v2.13.0] - 2026-12-28
+
+### Ajouté
+- Cinq matières de dés : Os gravé, Verre étoilé, Métal de forge, Bois et mousse, Nacre. Chacune a son effet et son bruit.
+- Cinq plateaux de lancer : Feutre de taverne, Dalle de runes, Carte ancienne, Pont de bateau, Autel nocturne. « Aucun » garde le cercle de runes.
+- « Mes dés » : dé et plateau se choisissent séparément, avec un aperçu animé. Toute la table voit les choix de la personne qui lance.
+
+### Modifié
+- Un jet privé ou caché est neutre pour ceux qui le voient : dés de pierre, sans plateau, sans effet, sans son ni vibration. Le serveur l'impose.
+- Dé « Glace » : le fond des chiffres est plus sombre, pour mieux les lire.
+- Appareil lent : après la finesse, le nombre de poussières baisse aussi.
+
+### Compatibilité
+- Rien à migrer : les réglages « Mes dés » sont conservés. Images et sons sont calculés, sans fichier ajouté.
+
+---
+
 ## [v2.12.1] - 2026-12-28
 
 Corrections après un essai complet sur un ordinateur et un vrai téléphone.

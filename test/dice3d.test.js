@@ -5,7 +5,7 @@ const { io } = require('socket.io-client');
 const { ok, table, settle } = require('./support/table');
 const Physics = require('../public/js/shared/dice-physics');
 const { createCharge, gravityFilter, CALM_MS } = require('../public/js/shared/dice-charge');
-const { readCast, ELEMENTS } = require('../src/rules/diceCast');
+const { readCast, ELEMENTS, TRAYS } = require('../src/rules/diceCast');
 const { rollFormula } = require('../src/rules/dice');
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -95,7 +95,7 @@ test('secouer remplit la jauge, tenir le téléphone non ; le calme lance', () =
 test('le serveur borne la mise en scène et tire lui-même la graine', () => {
   for (const raw of [undefined, null, 'x', [], { element: '__proto__', force: 9, angle: ['a', 1] }, { element: 'constructor', force: -1, angle: [0, 0] }, { force: NaN, angle: [Infinity, 1] }, { seed: 7, extra: 'x'.repeat(9999) }]) {
     const cast = readCast(raw);
-    assert.deepEqual(Object.keys(cast), ['seed', 'element', 'force', 'angle']);
+    assert.deepEqual(Object.keys(cast), ['seed', 'element', 'tray', 'force', 'angle']);
     assert.equal(cast.element, 'stone');
     assert.ok(cast.force >= 0 && cast.force <= 1 && Math.abs(Math.hypot(...cast.angle) - 1) < 0.01);
     assert.ok(Number.isInteger(cast.seed));
@@ -126,10 +126,47 @@ test('toute la table reçoit le même lancer ; un jet privé ou caché ne montre
   await settle(gm, ada, bob);
   for (const seen of [result, rolls(ada).at(-1)]) assert.deepEqual([seen.blind, seen.cast, seen.terms, seen.total], [true, undefined, undefined, undefined]);
   assert.equal(rolls(bob).length, 1);
-  assert.equal(rolls(gm).at(-1).cast.element, 'storm');
+  assert.equal(rolls(gm).at(-1).cast.element, 'stone'); // même le MJ n'y lit pas qui lance
   await ok(gm, 'dice:roll', { formula: '1d20', visibility: 'private' });
   // L'écran de table n'a vu que le jet public, jamais ceux du MJ dont il partage l'identité.
   await ok(gm, 'dice:roll', { formula: '1d4' });
   for (let i = 0; i < 40 && rolls(screen).length < 2; i++) await new Promise(resolve => setTimeout(resolve, 25));
   assert.deepEqual(rolls(screen).map(r => [r.formula, r.visibility]), [['1d20', 'public'], ['1d4', 'public']]);
+});
+
+test('matière et plateau : dix et six choix, valeurs inconnues ignorées', () => {
+  assert.deepEqual([ELEMENTS.length, TRAYS.length], [10, 6]);
+  for (const tray of TRAYS) assert.equal(readCast({ tray, element: 'bone' }).tray, tray);
+  for (const bad of ['constructor', '__proto__', '', null, 3, ['felt'], { felt: 1 }]) assert.deepEqual([readCast({ tray: bad }).tray, readCast({ element: bad }).element], ['none', 'stone'], String(bad));
+  const secret = readCast({ element: 'glass', tray: 'altar', force: 1, angle: [1, 0] }, { secret: true });
+  assert.deepEqual([secret.element, secret.tray], ['stone', 'none']);
+  assert.notDeepEqual([secret.force, secret.angle], [1, [1, 0]], 'l’élan choisi ne se retrouve pas non plus');
+});
+
+test('l’apparence ne change ni le tirage, ni le mouvement des dés', () => {
+  for (const formula of ['1d20', '2d6+3', '1d100']) {
+    const terms = rollFormula(formula).terms, dice = Physics.diceOf(terms), cast = { seed: 77, force: 0.5, angle: [0.2, 1] };
+    const plain = Physics.simulate(dice, cast);
+    for (const element of ELEMENTS) for (const tray of TRAYS) {
+      const run = Physics.simulate(dice, { ...cast, element, tray });
+      assert.deepEqual(run.dice.map(Physics.read), plain.dice.map(Physics.read));
+      assert.equal(run.frames, plain.frames);
+    }
+  }
+});
+
+test('toute la table reçoit le style de la personne qui lance ; un jet secret part neutre', async t => {
+  const { gm, ada, bob } = await table(t), style = { element: 'pearl', tray: 'deck' };
+  const seen = socket => socket.received.filter(({ event }) => event === 'dice:result').map(({ payload }) => payload);
+  await ok(ada, 'dice:roll', { formula: '1d20', cast: style });
+  await settle(gm, bob, ada);
+  for (const socket of [gm, ada, bob]) assert.deepEqual([seen(socket)[0].cast.element, seen(socket)[0].cast.tray], ['pearl', 'deck']);
+  for (const visibility of ['private', 'blind']) await ok(ada, 'dice:roll', { formula: '1d20', visibility, cast: style });
+  await ok(gm, 'dice:roll', { formula: '1d20', visibility: 'private', cast: style });
+  await settle(gm, bob, ada);
+  assert.equal(seen(bob).length, 1, 'Bob ne reçoit aucun des trois jets secrets');
+  const hidden = [...seen(gm), ...seen(ada)].filter(({ visibility }) => visibility !== 'public');
+  assert.equal(hidden.length, 5);
+  for (const { cast } of hidden) if (cast) assert.deepEqual([cast.element, cast.tray], ['stone', 'none']);
+  assert.equal(JSON.stringify(hidden).match(/pearl|deck/), null);
 });

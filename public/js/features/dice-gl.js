@@ -13,6 +13,8 @@
     thorn: { dark: '#2b3126', light: '#66704f', vein: '#6f9a2f', rune: '#d3f77f', shine: 0.2, veins: 0.7 }
   };
   for (const look of Object.values(LOOKS)) for (const key of ['dark', 'light', 'vein', 'rune']) look[key] = rgb(look[key]);
+  const ROCKS = Object.keys(LOOKS);
+  for (const [name, { look }] of Object.entries(window.DICE_FINISHES)) LOOKS[name] = { ...look, ...Object.fromEntries(['dark', 'light', 'vein', 'rune'].map(key => [key, rgb(look[key])])) };
   const ORDER = Object.keys(LOOKS);
 
   const NOISE = `
@@ -23,7 +25,7 @@
   const HEAD = '#version 300 es\nprecision highp float;\n';
 
   const DIE = [`${HEAD}
-    in vec3 aPos; in vec3 aNormal; in vec2 aCell; in float aEdge;
+    layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNormal; layout(location=2) in vec2 aCell; layout(location=3) in float aEdge;
     uniform mat4 uView; uniform vec4 uTurn; uniform vec3 uAt; uniform float uSize;
     out vec3 vPos; out vec3 vNormal; out vec2 vCell; out float vEdge; out vec3 vWorld;
     vec3 turn(vec4 q, vec3 v){ vec3 t=2.*cross(q.xyz,v); return v+q.w*t+cross(q.xyz,t); }
@@ -62,6 +64,7 @@
       // Autour du nombre, la pierre est polie et sombre : il se lit même sans lueur.
       float halo=mark.g*(1.-mark.r);
       c*=1.-halo*.5-mark.r*.6;
+      if(uKind>1.5&&uKind<2.5) c*=1.-halo*.68; // la glace est claire : sans cela, ses chiffres s'y perdent
       // Lueurs : veines, puis runes. La foudre vacille, la braise respire.
       float pulse=1.;
       if(uKind>2.5&&uKind<3.5) pulse=.65+.7*step(.72,noise(vec3(uTime*13.,uSeed,2.)))+.2*noise(p*3.+uTime*4.);
@@ -75,7 +78,7 @@
 
   // Le sol : disque de pierre, cercle de runes qui se remplit, ombres et reflets des dés.
   const FLOOR = [`${HEAD}
-    in vec2 aPos; uniform mat4 uView; uniform float uRadius; out vec2 vAt;
+    layout(location=0) in vec2 aPos; uniform mat4 uView; uniform float uRadius; out vec2 vAt;
     void main(){ vAt=aPos*uRadius*1.35; gl_Position=uView*vec4(vAt,0.,1.); }`,
   `${HEAD}
     in vec2 vAt; uniform float uRadius,uProgress,uAlpha,uTime,uQuiet; uniform vec3 uGlowColor; uniform vec4 uDice[12]; uniform vec4 uLights[12]; uniform int uCount; uniform sampler2D uRunes;
@@ -103,12 +106,26 @@
       color=vec4(c*a,a)*uAlpha;
     }`];
 
+  // Peint un plateau à plat dans sa texture.
+  const PLATE = `${HEAD}
+    layout(location=0) in vec2 aPos; out vec2 vUv;
+    void main(){ vUv=aPos*.5+.5; gl_Position=vec4(aPos,0.,1.); }`;
+
+  // aForm : figure (0 étincelle, 1 brume, 2 étoile, 3 bulle, 4 feuille) et angle.
   const SPARK = [`${HEAD}
-    in vec4 aAt; in vec4 aColor; uniform mat4 uView; uniform float uScale; out vec4 vColor;
-    void main(){ gl_Position=uView*vec4(aAt.xyz,1.); gl_PointSize=max(1.,aAt.w*uScale/gl_Position.w); vColor=aColor; }`,
+    layout(location=0) in vec4 aAt; layout(location=1) in vec4 aColor; layout(location=2) in vec2 aForm; uniform mat4 uView; uniform float uScale; out vec4 vColor; flat out vec2 vForm;
+    void main(){ gl_Position=uView*vec4(aAt.xyz,1.); gl_PointSize=max(1.,aAt.w*uScale/gl_Position.w); vColor=aColor; vForm=aForm; }`,
   `${HEAD}
-    in vec4 vColor; out vec4 color;
-    void main(){ float d=length(gl_PointCoord-.5)*2.; float a=pow(max(0.,1.-d),1.6)*vColor.a; color=vec4(vColor.rgb*a,0.); }`];
+    in vec4 vColor; flat in vec2 vForm; out vec4 color;
+    void main(){ vec2 q=(gl_PointCoord-.5)*2.; float d=length(q);
+      if(vForm.x<.5){ color=vec4(vColor.rgb*pow(max(0.,1.-d),1.6)*vColor.a,0.); return; }
+      if(vForm.x<1.5){ float a=pow(max(0.,1.-d),1.3)*vColor.a; color=vec4(vColor.rgb*a,a*.25); return; }
+      if(vForm.x<2.5){ float arms=max(0.,1.-abs(q.x)*9.)*max(0.,1.-abs(q.y))+max(0.,1.-abs(q.y)*9.)*max(0.,1.-abs(q.x)); color=vec4(vColor.rgb*(pow(max(0.,1.-d),4.)*1.6+arms*.7)*vColor.a,0.); return; }
+      if(vForm.x<3.5){ float skin=smoothstep(.62,.9,d)*smoothstep(1.,.93,d), shine=smoothstep(.26,.0,length(q-vec2(-.38,-.38))); float a=(skin*.8+shine*.9+smoothstep(1.,.9,d)*.08)*vColor.a;
+        color=vec4(mix(vColor.rgb,.6+.4*cos(6.28*(d+q.x*.3+vec3(0.,.33,.67))),.45)*a,a*.35); return; }
+      float c=cos(vForm.y), s=sin(vForm.y); q=mat2(c,-s,s,c)*q; float side=.42*(1.-q.x*q.x)*(1.-.35*q.x), leaf=smoothstep(.0,.06,side-abs(q.y))*step(abs(q.x),.96);
+      float vein=smoothstep(.07,.02,abs(q.y))*.35+smoothstep(.06,.02,abs(fract((q.x+abs(q.y)*.8)*3.)-.5)*.5)*.12; float a=leaf*min(1.,vColor.a*1.6); color=vec4(vColor.rgb*(1.-vein)*(.85+q.y*.5)*a,a);
+    }`];
 
   // Runes du cercle, en traits simples : elles ne dépendent d'aucune police.
   const RUNES = ['M3 14V2L8 6L3 9', 'M2 14V2L8 6V14', 'M4 14V2M4 5L8 8L4 11', 'M4 14V2M4 2L8 5M4 6L8 9', 'M3 14V2L8 5L3 8L8 14', 'M8 3L3 8L8 13', 'M2 2L8 14M8 2L2 14', 'M3 14V2L6 6L9 2V14',
@@ -129,11 +146,18 @@
       if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getAttachedShaders(p).map(s => gl.getShaderInfoLog(s)).join('\n') || 'Dés 3D indisponibles.');
       const u = {}, count = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
       for (let i = 0; i < count; i++) { const name = gl.getActiveUniform(p, i).name; u[name.replace('[0]', '')] = gl.getUniformLocation(p, name); }
-      return { p, u, at: name => gl.getAttribLocation(p, name) };
+      return { p, u };
     };
-    let die, floor, spark;
-    try { die = program(DIE); floor = program(FLOOR); spark = program(SPARK); }
+    let rock, bare, spark;
+    try { rock = program(DIE); bare = program(FLOOR); spark = program(SPARK); }
     catch (error) { if (!gl.isContextLost()) console.error(error); return null; }
+    // Les autres matières et les plateaux attendent leur premier emploi. En cas d'échec : pierre, cercle nu.
+    const spare = new Map();
+    const once = (key, make) => {
+      if (!spare.has(key)) { let made = null; try { made = make(); } catch (error) { if (!gl.isContextLost()) console.error(error); } spare.set(key, made); }
+      return spare.get(key);
+    };
+    const finishOf = element => (Object.hasOwn(window.DICE_FINISHES, element) ? once(element, () => program([DIE[0], window.diceFinishFragment(window.DICE_FINISHES[element], HEAD, NOISE)])) : null);
 
     const texture = (source, repeat) => {
       const t = gl.createTexture();
@@ -152,7 +176,7 @@
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
       let offset = 0;
       for (const [location, size] of attributes) {
-        if (location >= 0) { gl.enableVertexAttribArray(location); gl.vertexAttribPointer(location, size, gl.FLOAT, false, stride * 4, offset * 4); }
+        gl.enableVertexAttribArray(location); gl.vertexAttribPointer(location, size, gl.FLOAT, false, stride * 4, offset * 4);
         offset += size;
       }
       return { vao, buffer };
@@ -203,7 +227,7 @@
         if (form.byCorner) face.corners.forEach((corner, i) => { const [x, y] = flat[i]; engrave(form.values[corner], x * 0.46, y * 0.46, Math.atan2(x, y), inner * 0.95); });
         else engrave(form.values[index], 0, kind === 'd10' ? -inner * 0.12 : 0, 0, inner * ({ d6: 1.25, d20: 1.12, d8: 1.15, d12: 1.05, d10: 1.15 })[kind]);
       });
-      const { vao, buffer } = array([[die.at('aPos'), 3], [die.at('aNormal'), 3], [die.at('aCell'), 2], [die.at('aEdge'), 1]], 9);
+      const { vao, buffer } = array([[0, 3], [1, 3], [2, 2], [3, 1]], 9);
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
       const model = { vao, count: data.length / 9, signs: texture(sheet), form };
@@ -217,9 +241,35 @@
     pen.strokeStyle = '#f00'; pen.lineWidth = 1.3; pen.lineCap = 'round';
     RUNES.forEach((d, i) => { pen.setTransform(6, 0, 0, 6, i * 128 + 34, 16); pen.stroke(new Path2D(d)); });
     const runes = texture(strip, true);
-    const quad = array([[floor.at('aPos'), 2]], 2);
+    const quad = array([[0, 2]], 2);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-    const cloud = array([[spark.at('aAt'), 4], [spark.at('aColor'), 4]], 8);
+    const cloud = array([[0, 4], [1, 4], [2, 2]], 10);
+
+    /** Texture d'un plateau, peinte une fois. */
+    const plateOf = tray => (Object.hasOwn(window.DICE_TRAYS, tray) && window.DICE_TRAYS[tray] ? once(`plate ${tray}`, () => {
+      const brush = program([PLATE, window.diceTrayShaders.paint(tray, HEAD, NOISE)]), size = Math.min(canvas.width, canvas.height) > 500 ? 2048 : 1024;
+      const plate = gl.createTexture(), target = gl.createFramebuffer();
+      gl.bindTexture(gl.TEXTURE_2D, plate);
+      gl.texStorage2D(gl.TEXTURE_2D, Math.log2(size) + 1, gl.RGBA8, size, size);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, target);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, plate, 0);
+      gl.viewport(0, 0, size, size);
+      gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
+      gl.useProgram(brush.p);
+      gl.bindTexture(gl.TEXTURE_2D, runes);
+      gl.bindVertexArray(quad.vao);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.deleteFramebuffer(target);
+      gl.deleteProgram(brush.p);
+      gl.bindTexture(gl.TEXTURE_2D, plate);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      return plate;
+    }) : null);
+    const liveTray = () => once('live', () => program([FLOOR[0], window.diceTrayShaders.live(HEAD)]));
 
     // --- Caméra : presque à la verticale, légèrement inclinée ------------------------------------
     const SLANT = [0, -0.3, 0.954], OPEN = Math.tan(0.3);
@@ -234,7 +284,8 @@
     }
 
     /** Dessine une image. Voir dice-ui.js pour la forme de `scene`. */
-    function draw({ dice, camera, ring, sparks = [], time = 0 }) {
+    function draw({ dice, camera, ring, sparks = [], time = 0, tray = 'none' }) {
+      const plate = ring && plateOf(tray), scenery = plate && liveTray(), decor = scenery ? window.DICE_TRAYS[tray] : null;
       const { eye, matrix, pixels } = look(camera);
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.clearColor(0, 0, 0, 0);
@@ -243,6 +294,7 @@
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       if (ring) {
         gl.disable(gl.DEPTH_TEST);
+        const floor = scenery || bare;
         gl.useProgram(floor.p);
         gl.uniformMatrix4fv(floor.u.uView, false, matrix);
         gl.uniform1f(floor.u.uRadius, ring.radius);
@@ -253,20 +305,34 @@
         gl.uniform3fv(floor.u.uGlowColor, LOOKS[ring.element].rune);
         gl.uniform1i(floor.u.uCount, dice.length);
         const at = new Float32Array(48), lights = new Float32Array(48);
-        dice.forEach((d, i) => { at.set([...d.p, d.form.radius * d.size], i * 4); lights.set([...LOOKS[d.element].vein, d.glow * (1 - d.dim) * (d.element === 'stone' ? 0.25 : 0.6)], i * 4); });
+        dice.forEach((d, i) => { at.set([...d.p, d.form.radius * d.size], i * 4); lights.set([...LOOKS[d.element].vein, d.glow * (1 - d.dim) * (LOOKS[d.element].halo ?? (d.element === 'stone' ? 0.25 : 0.6))], i * 4); });
         gl.uniform4fv(floor.u.uDice, at);
         gl.uniform4fv(floor.u.uLights, lights);
+        if (decor) {
+          gl.uniform1f(floor.u.uFlames, decor.flames ? 1 : 0);
+          gl.uniform1f(floor.u.uLit, decor.runes ? 1 - (ring.quiet ?? 0) : 0);
+          gl.uniform1i(floor.u.uPlate, 1);
+          gl.activeTexture(gl.TEXTURE1);
+          gl.bindTexture(gl.TEXTURE_2D, plate);
+          gl.activeTexture(gl.TEXTURE0);
+        }
         gl.bindTexture(gl.TEXTURE_2D, runes);
         gl.bindVertexArray(quad.vao);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       }
       gl.enable(gl.DEPTH_TEST);
-      gl.useProgram(die.p);
-      gl.uniformMatrix4fv(die.u.uView, false, matrix);
-      gl.uniform3fv(die.u.uEye, eye);
-      gl.uniform1f(die.u.uTime, time);
-      dice.forEach((d, i) => {
-        const model = modelOf(d.kind, d.skin), style = LOOKS[d.element];
+      let die = null;
+      // Du plus bas au plus haut : le verre laisse voir ce qu'il recouvre.
+      dice.map((d, i) => ({ d, i })).sort((a, b) => a.d.p[2] - b.d.p[2]).forEach(({ d, i }) => {
+        const model = modelOf(d.kind, d.skin), finish = finishOf(d.element), style = LOOKS[finish || ROCKS.includes(d.element) ? d.element : 'stone'], wanted = finish || rock;
+        if (die !== wanted) {
+          die = wanted;
+          gl.useProgram(die.p);
+          gl.uniformMatrix4fv(die.u.uView, false, matrix);
+          gl.uniform3fv(die.u.uEye, eye);
+          gl.uniform1f(die.u.uTime, time);
+          if (finish) gl.uniform3fv(die.u.uLamp, decor?.lamp || [1, 1, 1]);
+        }
         gl.bindTexture(gl.TEXTURE_2D, model.signs);
         gl.bindVertexArray(model.vao);
         gl.uniform4fv(die.u.uTurn, d.q);
@@ -274,10 +340,16 @@
         gl.uniform1f(die.u.uSize, d.size);
         gl.uniform3fv(die.u.uDark, style.dark); gl.uniform3fv(die.u.uLight, style.light);
         gl.uniform3fv(die.u.uVein, style.vein); gl.uniform3fv(die.u.uRune, style.rune);
-        gl.uniform1f(die.u.uShine, style.shine); gl.uniform1f(die.u.uVeins, style.veins);
-        gl.uniform1f(die.u.uKind, ORDER.indexOf(d.element)); gl.uniform1f(die.u.uSeed, i * 0.37 + 0.2);
+        gl.uniform1f(die.u.uShine, style.shine); gl.uniform1f(die.u.uSeed, i * 0.37 + 0.2);
         gl.uniform1f(die.u.uGlow, d.glow); gl.uniform1f(die.u.uCrack, d.crack); gl.uniform1f(die.u.uDim, d.dim);
+        if (!finish) { gl.uniform1f(die.u.uVeins, style.veins); gl.uniform1f(die.u.uKind, Math.max(0, ROCKS.indexOf(d.element))); }
+        else if (window.DICE_FINISHES[d.element].clear) {
+          gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); gl.uniform1f(die.u.uFace, -1);
+          gl.drawArrays(gl.TRIANGLES, 0, model.count);
+          gl.cullFace(gl.BACK); gl.uniform1f(die.u.uFace, 1);
+        }
         gl.drawArrays(gl.TRIANGLES, 0, model.count);
+        gl.disable(gl.CULL_FACE);
       });
       if (sparks.length) {
         gl.depthMask(false);
@@ -286,13 +358,15 @@
         gl.uniform1f(spark.u.uScale, pixels);
         gl.bindVertexArray(cloud.vao);
         gl.bindBuffer(gl.ARRAY_BUFFER, cloud.buffer);
-        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(sparks.flatMap(s => [...s.p, s.size, ...LOOKS[s.element][s.hot ? 'rune' : 'vein'], s.life])), gl.DYNAMIC_DRAW);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(sparks.flatMap(s => [...s.p, s.size, ...(s.color || LOOKS[s.element][s.hot ? 'rune' : 'vein']), s.life * (s.alpha ?? 1), s.shape || 0, s.turn || 0])), gl.DYNAMIC_DRAW);
         gl.drawArrays(gl.POINTS, 0, sparks.length);
         gl.depthMask(true);
       }
     }
     return {
       draw, lost: () => gl.isContextLost(),
+      /** Prépare matière et plateau avant de lancer, pour ne pas saccader les premières images. */
+      prepare({ element, tray }) { finishOf(element); if (plateOf(tray)) liveTray(); },
       resize(ratio) {
         const width = Math.round(canvas.clientWidth * ratio), height = Math.round(canvas.clientHeight * ratio);
         if (width && height && (canvas.width !== width || canvas.height !== height)) { canvas.width = width; canvas.height = height; }

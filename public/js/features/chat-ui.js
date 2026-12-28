@@ -161,7 +161,7 @@ function emitDiceRoll(formula, { visibility = window.diceVisibility?.() || 'publ
     else if (visibility !== 'public' && window.secretsAway?.()) notify(tr('Jet lancé : le résultat est sur votre téléphone.'));
   });
   // Le joueur peut d'abord charger son lancer, ou y renoncer.
-  const cast = window.prepareThrow?.(formula);
+  const cast = window.prepareThrow?.(formula, { secret: visibility !== 'public' });
   if (cast instanceof Promise) cast.then((chosen) => { if (chosen) send(chosen); });
   else send(cast);
 }

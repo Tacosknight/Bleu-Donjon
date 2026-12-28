@@ -981,7 +981,22 @@ body:not(.is-joined) :is(.shown-image, .shown-again), body.is-screen .shown-imag
 .dice-hand progress::-moz-progress-bar { background: var(--paper); }
 .dice-hand .btn { min-width: 120px; min-height: 48px; }
 .dice-hand :focus-visible { outline-color: var(--paper); }
-.dice-sample { width: 100%; height: 190px; background: var(--ink); }
+.dice-sample { position: sticky; z-index: 1; top: 0; width: 100%; height: min(240px, 32vh); background: var(--ink); }
+.dice-stage.has-tray :is(.dice-who, .dice-shown, .dice-hand) { padding: 8px 14px; border-radius: 6px; background: rgb(13 24 31 / 0.86); }
+.dice-stage.has-tray .dice-shown { width: auto; min-width: min(190px, 90vw); max-width: 90vw; }
+.dice-stage.has-tray .dice-shown strong { font-size: min(4.5rem, 20vw, 13vh); }
+@media (max-height: 420px) {
+  /* Téléphone couché : tout sur une ligne, pour laisser la place aux dés. */
+  .dice-stage.has-tray :is(.dice-who, .dice-shown) { width: max-content; padding: 4px 12px; font-size: var(--text-m); }
+  .dice-stage.has-tray .dice-shown { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 14px; }
+  .dice-stage.has-tray .dice-shown strong { font-size: 2.4rem; }
+  .dice-stage.has-tray .dice-shown > * { font-size: var(--text-m); }
+  .dice-stage.has-tray:is(.is-hand, :not(.is-landed)) .dice-shown { display: none; }
+}
+.dice-choice { display: grid; gap: 6px; }
+.dice-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 6px; }
+.dice-picks .btn { min-height: 44px; padding: 4px 8px; line-height: 1.2; white-space: normal; }
+.dice-picks .btn.is-active, .dice-picks .btn.is-active:hover:not(:disabled) { background: var(--plan); color: var(--paper); }
 #btn-my-dice { width: 36px; height: 42px; }
 /* Le journal ne donne pas le résultat avant le dé. */
 .dice-rolling #table-log { opacity: 0.15; filter: blur(5px); }

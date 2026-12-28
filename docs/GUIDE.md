@@ -178,7 +178,9 @@ Sur l'accueil, « Essayer une partie d'exemple » crée « Le Donjon bleu », do
 - **Animations :** chacun peut les couper sur son appareil (bouton « Aa »).
 
 ### 20. Dés runiques en 3D
-- **Mes dés :** l'icône à côté des dés rapides ouvre le choix de la matière : Pierre, Braise, Glace, Foudre ou Ronces.
+- **Mes dés :** l'icône à côté des dés rapides ouvre le choix de la matière : Pierre, Braise, Glace, Foudre, Ronces, Os gravé, Verre étoilé, Métal de forge, Bois et mousse ou Nacre.
+- **Plateau de lancer :** au même endroit, choisissez Feutre de taverne, Dalle de runes, Carte ancienne, Pont de bateau ou Autel nocturne. « Aucun » garde le cercle de runes. Toute la table voit votre dé et votre plateau.
+- **Jet privé ou caché :** toujours en pierre, sans plateau, sans effet ni son, pour ne pas dire qui lance.
 - **Charger le lancer :** cochez l'option, touchez un dé, secouez le téléphone, puis arrêtez-vous : les dés partent. Sans adresse en `https://`, frottez les dés du doigt.
 - **Sans tricherie :** le serveur tire le résultat ; la force ne change que l'élan. Toute la table et l'écran de table voient le même lancer.
 

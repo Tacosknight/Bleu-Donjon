@@ -4,12 +4,15 @@
 // Le résultat vient toujours du serveur ; ici, on ne fait que le montrer.
 (() => {
   const { el, button, selectField, dialog } = window.VttUI;
-  const NAMES = { stone: tr('Pierre'), ember: tr('Braise'), frost: tr('Glace'), storm: tr('Foudre'), thorn: tr('Ronces') };
+  const NAMES = { stone: tr('Pierre'), ember: tr('Braise'), frost: tr('Glace'), storm: tr('Foudre'), thorn: tr('Ronces'), bone: tr('Os gravé'), glass: tr('Verre étoilé'), forge: tr('Métal de forge'), wood: tr('Bois et mousse'), pearl: tr('Nacre') };
+  const TRAYS = { none: tr('Aucun'), felt: tr('Feutre de taverne'), slab: tr('Dalle de runes'), chart: tr('Carte ancienne'), deck: tr('Pont de bateau'), altar: tr('Autel nocturne') };
+  const trayOf = value => (Object.hasOwn(TRAYS, value ?? '') ? value : 'none');
   const KEY = 'vtt-dice';
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { /* Stockage indisponible : réglages d'origine. */ }
   const prefs = () => ({
     element: Object.hasOwn(NAMES, saved.element) ? saved.element : 'stone',
+    tray: trayOf(saved.tray),
     // Le MJ garde la carte dégagée : seuls ses propres jets s'affichent, sauf avis contraire.
     show: ['all', 'mine', 'off'].includes(saved.show) ? saved.show : CURRENT_ROLE === 'mj' ? 'mine' : 'all',
     charge: saved.charge === true
@@ -50,7 +53,8 @@
   const wanted = () => prefs().show !== 'off' && window.motionAllowed() && !document.hidden;
 
   let scene = null;        // { mode: 'hand' | 'waiting' | 'roll', … }
-  let loop = 0, ratio = Math.min(2, window.devicePixelRatio || 1), slow = 0, before = 0, sparks = [];
+  let loop = 0, ratio = Math.min(2, window.devicePixelRatio || 1), slow = 0, before = 0, lean = false;
+  const dust = createDust();
   const queue = [];
 
   const smooth = (from, to, x) => { const t = Math.max(0, Math.min(1, (x - from) / (to - from))); return t * t * (3 - 2 * t); };
@@ -71,34 +75,74 @@
     // « close » arrive après coup : il ne doit pas passer pour une annulation.
     setTimeout(() => { hiding = false; });
   }
+  /** Fond sombre derrière les textes, qui se lisent alors sur tous les plateaux. */
+  const dress = tray => stage.classList.toggle('has-tray', tray !== 'none');
   function start() { if (!loop) { before = performance.now(); loop = requestAnimationFrame(frame); } }
   function finish() {
     const ended = scene;
     cancelAnimationFrame(loop);
-    loop = 0; scene = null; sparks = [];
+    loop = 0; scene = null; dust.clear();
     document.body.classList.remove('dice-rolling');
     if (ended) hideStage();
     if (ended?.mode === 'roll') settle(ended);
-    if (ended?.mode === 'hand') { sensor?.(); ended.resolve({ element: ended.element }); }
+    if (ended?.mode === 'hand') { sensor?.(); ended.resolve({ element: ended.element, tray: ended.tray }); }
     const next = queue.shift();
     if (next) play(next);
   }
 
-  function burst(element, at, count, speed, hot) {
-    for (let i = 0; i < count && sparks.length < 220; i++) {
-      const a = Math.random() * Math.PI * 2, out = speed * (0.3 + Math.random() * 0.7);
-      sparks.push({ element, hot, p: [...at], v: [Math.cos(a) * out, Math.sin(a) * out, speed * Math.random() * 0.9], size: 0.09 + Math.random() * 0.17, life: 1, fade: 1.1 + Math.random() * 1.6 });
+  /** Poussières d'un lancer : étincelles, brume, étoiles, bulles et feuilles. */
+  function createDust() {
+    const PULL = { stone: 14, ember: -4, frost: 5, storm: 2, thorn: 6, bone: -0.6, glass: 1.2, forge: 26, wood: 5, pearl: -2.6 };
+    const LEAVES = [[0.45, 0.6, 0.2], [0.62, 0.55, 0.16], [0.68, 0.38, 0.14], [0.33, 0.5, 0.18]];
+    const STARS = [[0.75, 0.87, 1], [1, 0.88, 0.6], [0.85, 0.74, 1]];
+    const one = list => list[Math.floor(Math.random() * list.length)], around = wide => (Math.random() - 0.5) * wide;
+    const MOST = 220;
+    const dust = {
+      list: [],
+      clear() { dust.list = []; },
+      add(spark) { if (dust.list.length < (lean ? 80 : MOST)) dust.list.push({ life: 1, ...spark }); },
+      burst(element, at, count, speed, hot) {
+        for (let i = 0; i < count * (lean ? 0.4 : 1); i++) {
+          const a = Math.random() * Math.PI * 2, out = speed * (0.3 + Math.random() * 0.7);
+          dust.add({ element, hot, p: [...at], v: [Math.cos(a) * out, Math.sin(a) * out, speed * Math.random() * 0.9], size: 0.09 + Math.random() * 0.17, fade: 1.1 + Math.random() * 1.6, ...figure(element) });
+        }
+      },
+      /** Choc d'un dé contre le plateau ou un autre dé. */
+      hit(element, at, speed) {
+        if (element === 'forge') dust.burst(element, at, Math.min(16, speed * 0.7), speed * 0.55, true);
+        else if (element === 'wood') dust.burst(element, at, Math.min(5, speed * 0.2), speed * 0.28, false);
+        else dust.burst(element, at, Math.min(10, speed * 0.45), speed * 0.35, false);
+      },
+      /** Sillage d'un dé en mouvement. */
+      trail(element, at, seconds) {
+        const rate = { bone: 26, glass: 60, pearl: 14 }[element];
+        if (!rate || Math.random() > rate * seconds * (lean ? 0.4 : 1)) return;
+        const p = [at[0] + around(0.9), at[1] + around(0.9), Math.max(0.1, at[2] + around(0.9))];
+        if (element === 'bone') dust.add({ element, p, v: [around(0.8), around(0.8), 0.3], size: 0.9 + Math.random() * 0.8, grow: 1.3, fade: 0.85, shape: 1, alpha: 0.24, color: [0.3, 0.85, 0.46] });
+        else if (element === 'glass') dust.add({ element, p, v: [around(0.7), around(0.7), around(0.5)], size: 0.12 + Math.random() ** 2 * 0.42, fade: 0.9 + Math.random(), shape: 2, color: one(STARS) });
+        else dust.add({ element, p, v: [around(1.2), around(1.2), 0.9], size: 0.14 + Math.random() * 0.3, fade: 0.8, shape: 3 });
+      },
+      move(seconds) {
+        for (const s of dust.list) {
+          s.life -= seconds * s.fade;
+          s.v[2] -= PULL[s.element] * seconds;
+          s.size += (s.grow || 0) * seconds;
+          s.turn = (s.turn || 0) + (s.spin || 0) * seconds;
+          for (let i = 0; i < 3; i++) { s.v[i] *= 1 - 1.5 * seconds; s.p[i] += s.v[i] * seconds; }
+          if (s.p[2] < 0.03) { s.p[2] = 0.03; s.v[2] *= -0.4; if (s.shape === 4) s.spin = 0; }
+        }
+        dust.list = dust.list.filter(s => s.life > 0);
+      }
+    };
+    /** Allure d'une poussière selon la matière. */
+    function figure(element) {
+      if (element === 'glass') return { shape: 2, size: 0.16 + Math.random() * 0.3, color: one(STARS) };
+      if (element === 'pearl') return { shape: 3, size: 0.12 + Math.random() * 0.26 };
+      if (element === 'wood') return { shape: 4, size: 0.34 + Math.random() * 0.22, fade: 0.55 + Math.random() * 0.4, turn: Math.random() * 6.3, spin: around(9), color: one(LEAVES) };
+      if (element === 'forge') return { size: 0.06 + Math.random() * 0.12, fade: 1.6 + Math.random() * 1.8 };
+      return {};
     }
-  }
-  const PULL = { stone: 14, ember: -4, frost: 5, storm: 2, thorn: 6 };
-  function moveSparks(seconds) {
-    for (const s of sparks) {
-      s.life -= seconds * s.fade;
-      s.v[2] -= PULL[s.element] * seconds;
-      for (let i = 0; i < 3; i++) { s.v[i] *= 1 - 1.5 * seconds; s.p[i] += s.v[i] * seconds; }
-      if (s.p[2] < 0.03) { s.p[2] = 0.03; s.v[2] *= -0.4; }
-    }
-    sparks = sparks.filter(s => s.life > 0);
+    return dust;
   }
 
   function frame(now) {
@@ -107,10 +151,10 @@
     before = now;
     // Appareil à la peine : moins de pixels, même mouvement.
     slow = seconds > 0.028 ? slow + 1 : Math.max(0, slow - 0.5);
-    if (slow > 12 && ratio > 0.7) { ratio *= 0.75; slow = 0; }
+    if (slow > 12) { if (ratio > 0.7) ratio *= 0.75; else lean = true; slow = 0; }
     if (!view || !scene) return finish();
     view.resize(ratio);
-    moveSparks(seconds);
+    dust.move(seconds);
     (scene.mode === 'roll' ? drawRoll : drawHand)(now, seconds);
   }
 
@@ -152,7 +196,10 @@
   function play(roll) {
     const { result, dice } = roll;
     try { roll.sim = DicePhysics.simulate(dice, result.cast); } catch (error) { console.error(error); settle(roll); return; }
-    roll.element = Object.hasOwn(NAMES, result.cast.element) ? result.cast.element : 'stone';
+    // Un jet secret ne laisse rien paraître : pierre, aucun plateau, ni effet, ni son.
+    roll.secret = result.visibility !== 'public';
+    roll.element = !roll.secret && Object.hasOwn(NAMES, result.cast.element) ? result.cast.element : 'stone';
+    roll.tray = roll.secret ? 'none' : trayOf(result.cast.tray);
     who.textContent = tr`${result.isMJ ? tr('Le MJ') : result.sender} lance ${result.formula}${result.label ? tr` : ${tr.server(result.label, 10)}` : ''}${result.target ? tr`, pour ${result.target.name}` : ''}`;
     total.textContent = verdict.textContent = detail.textContent = '';
     stage.className = 'dice-stage';
@@ -160,8 +207,11 @@
     cancelAnimationFrame(loop);
     loop = 0;
     scene = roll;
-    sparks = [];
+    dust.clear();
     openStage(false);
+    dress(roll.tray);
+    view.resize(ratio);
+    view.prepare(roll);
     roll.started = performance.now();
     start();
   }
@@ -180,11 +230,11 @@
     stage.classList.toggle('is-crit', Boolean(result.isCriticalSuccess));
     stage.classList.toggle('is-fumble', Boolean(result.isCriticalFailure));
     dice.forEach(die => {
-      if (!die.kept) return;
-      if (result.isCriticalSuccess && die.natural) { burst(roll.element, die.p, 110, 11, true); burst(roll.element, die.p, 50, 6, false); }
-      else if (!result.isCriticalFailure) burst(roll.element, [die.p[0], die.p[1], 0.1], 9, 3, false);
+      if (!die.kept || roll.secret) return;
+      if (result.isCriticalSuccess && die.natural) { dust.burst(roll.element, die.p, 110, 11, true); dust.burst(roll.element, die.p, 50, 6, false); }
+      else if (!result.isCriticalFailure) dust.burst(roll.element, [die.p[0], die.p[1], 0.1], 9, 3, false);
     });
-    if (roll.mine && prefs().charge) navigator.vibrate?.(result.isCriticalSuccess ? [40, 40, 90] : 25);
+    if (roll.mine && !roll.secret && prefs().charge) navigator.vibrate?.(result.isCriticalSuccess ? [40, 40, 90] : 25);
   }
 
   function drawRoll(now, seconds) {
@@ -207,18 +257,22 @@
     function dice0(i) { return sim.dice[i]; }
     for (; roll.step < sim.impacts.length && sim.impacts[roll.step].time <= time; roll.step++) {
       const { speed, at: point, dice: together } = sim.impacts[roll.step];
-      window.soundImpact?.(roll.element, speed, together);
-      if (speed > 6) burst(roll.element, point, Math.min(10, speed * 0.45), speed * 0.35, false);
+      if (roll.secret) continue;
+      window.soundImpact?.(roll.element, speed, together, roll.tray);
+      if (speed > 6) dust.hit(roll.element, point, speed);
     }
+    if (!roll.secret && rest < 0) for (const die of dice) dust.trail(roll.element, die.p, seconds);
     if (rest >= 0 && !roll.settled) land(roll, dice);
     // Une fois les dés posés, l'œil s'approche d'eux.
     const near = smooth(0, 0.55, rest), xs = dice.map(d => d.p[0]), ys = dice.map(d => d.p[1]);
     const middle = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
     const span = Math.min(sim.radius * 1.36, Math.max(2.5, Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) / 2 + 1.7));
+    // Sur un plateau, le total a un cadre plein : les dés se rangent au-dessus de lui.
+    const wide = canvas.width >= canvas.height, seat = roll.tray === 'none' ? { zoom: 1, drop: 0 } : canvas.clientHeight < 420 ? { zoom: 1.9, drop: 0.2 } : wide ? { zoom: 1.45, drop: 0.3 } : { zoom: 1.05, drop: 0.12 * canvas.height / canvas.width };
     const hold = queue.length ? 1 : result.isCriticalSuccess || result.isCriticalFailure ? 3 : 2.3;
     const leaving = smooth(hold, hold + 0.25, rest);
     stage.style.opacity = 1 - leaving;
-    view.draw({ dice, sparks, time, camera: { x: middle[0] * near, y: middle[1] * near, span: mix(sim.radius * 1.36, span, near) }, ring: { radius: sim.radius, progress: result.cast.force, element: roll.element, quiet: near } });
+    view.draw({ dice, sparks: dust.list, time, tray: roll.tray, camera: { x: middle[0] * near, y: (middle[1] - span * seat.zoom * seat.drop) * near, span: mix(sim.radius * 1.36, span * seat.zoom, near) }, ring: { radius: sim.radius, progress: result.cast.force, element: roll.element, quiet: near } });
     if (rest > hold + 0.25) finish();
   }
   // Un appui n'importe où range les dés posés, sans bloquer ce qu'il touche.
@@ -259,18 +313,18 @@
    * À appeler juste avant d'envoyer un jet. Renvoie la mise en scène choisie, ou une promesse si le
    * joueur charge son lancer ; elle vaut null s'il renonce.
    */
-  window.prepareThrow = formula => {
-    const { element, charge } = prefs();
+  window.prepareThrow = (formula, { secret = false } = {}) => {
+    const { charge, ...mine } = prefs(), element = secret ? 'stone' : mine.element, tray = secret ? 'none' : mine.tray;
     if (scene?.mode === 'hand' || scene?.mode === 'waiting') return Promise.resolve(null);
     const dice = charge && wanted() && diceFor(formula);
-    if (!dice || !ready()) return { element };
+    if (!dice || !ready()) return { element, tray };
     return new Promise(resolve => {
       const shake = canShake(), gauge = DiceCharge.createCharge();
       document.activeElement?.matches('input, textarea') && document.activeElement.blur(); // le clavier du téléphone cacherait les dés
       queue.splice(0).forEach(settle);
       if (scene) { const old = scene; scene = null; settle(old); }
-      sparks = [];
-      scene = { mode: 'hand', dice: dice.map((die, i) => ({ ...die, form: DicePhysics.shape(die.kind), p: [0, 0, 3], q: DicePhysics.normalized([Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5, 0.4]), axis: [Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5], turn: i * 2.4 })), element, gauge, resolve, started: performance.now(), jolt: [0, 0], sway: [0, 0], swing: [0, 0], step: 0, radius: DicePhysics.arena(dice.length) };
+      dust.clear();
+      scene = { mode: 'hand', secret, tray, dice: dice.map((die, i) => ({ ...die, form: DicePhysics.shape(die.kind), p: [0, 0, 3], q: DicePhysics.normalized([Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5, 0.4]), axis: [Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5], turn: i * 2.4 })), element, gauge, resolve, started: performance.now(), jolt: [0, 0], sway: [0, 0], swing: [0, 0], step: 0, radius: DicePhysics.arena(dice.length) };
       who.textContent = tr`Vous lancez ${String(formula).trim()}`;
       total.textContent = verdict.textContent = detail.textContent = '';
       advice.textContent = shake ? tr('Secouez le téléphone, ou frottez les dés du doigt.') : tr('Frottez les dés, puis relâchez pour lancer.');
@@ -278,6 +332,9 @@
       stage.style.opacity = 1;
       meter.value = 0;
       openStage(true);
+      dress(tray);
+      view.resize(ratio);
+      view.prepare({ element, tray });
       letGo.focus({ preventScroll: true });
       if (shake) { const mine = scene; askMotion().then(ok => { if (scene === mine && !ok) advice.textContent = tr('Mouvement refusé par le téléphone : frottez les dés du doigt.'); }); listen(gauge); }
       start();
@@ -285,16 +342,16 @@
   };
   function release() {
     if (scene?.mode !== 'hand') return;
-    const { gauge, resolve, element } = scene;
+    const { gauge, resolve, element, tray } = scene;
     sensor?.();
     scene.mode = 'waiting';
     scene.until = performance.now() + 5000; // sans réponse du serveur, la main se rouvre
-    resolve({ element, force: Math.max(0.15, gauge.level), angle: gauge.angle });
+    resolve({ element, tray, force: Math.max(0.15, gauge.level), angle: gauge.angle });
   }
   function finishHand() {
     if (scene?.mode !== 'waiting') return;
     cancelAnimationFrame(loop);
-    loop = 0; scene = null; sparks = [];
+    loop = 0; scene = null; dust.clear();
     hideStage();
   }
   /** Le serveur a répondu : si aucun dé n'est venu (jet caché, erreur, résultat sur un autre appareil), on referme. */
@@ -304,7 +361,7 @@
     const { resolve } = scene;
     sensor?.();
     cancelAnimationFrame(loop);
-    loop = 0; scene = null; sparks = [];
+    loop = 0; scene = null; dust.clear();
     resolve(null);
   });
 
@@ -322,7 +379,7 @@
   canvas.addEventListener('pointercancel', () => { finger = null; });
 
   function drawHand(now, seconds) {
-    const { dice, gauge, element } = scene, { level } = gauge, time = Math.max(0, now - scene.started) / 1000;
+    const { dice, gauge, element, secret } = scene, { level } = gauge, time = Math.max(0, now - scene.started) / 1000;
     if (scene.mode === 'waiting' && now > scene.until) return finishHand();
     // Les dés sont portés par la main : ils suivent les secousses avec un ressort.
     for (const i of [0, 1]) {
@@ -339,12 +396,13 @@
       die.q = DicePhysics.normalized(DicePhysics.multiply([die.axis[0] * half, die.axis[1] * half, die.axis[2] * half, Math.cos(spin / 2)], die.q));
       die.element = element; die.size = smooth(-0.1, 0.2, time); die.glow = 0.3 + level * 1.5; die.crack = 0; die.dim = 0;
     });
-    if (Math.random() < level * seconds * 60 * 0.6) burst(element, dice[Math.floor(Math.random() * dice.length)].p, 2, 3 + level * 4, level > 0.7);
+    if (!secret && Math.random() < level * seconds * 60 * 0.6) dust.burst(element, dice[Math.floor(Math.random() * dice.length)].p, 2, 3 + level * 4, level > 0.7);
     // Un entrechoc et une petite vibration à chaque dixième gagné.
     const step = Math.floor(level * 10);
+    if (step > scene.step && secret) scene.step = step;
     if (step > scene.step) { scene.step = step; window.soundImpact?.(element, 5 + step, true); navigator.vibrate?.(12 + step * 2); }
     meter.value = Math.round(level * 100);
-    view.draw({ dice, sparks, time, camera: { x: 0, y: 0, span: scene.radius * 1.36 }, ring: { radius: scene.radius, progress: level, element } });
+    view.draw({ dice, sparks: dust.list, time, tray: scene.tray, camera: { x: 0, y: 0, span: scene.radius * 1.36 }, ring: { radius: scene.radius, progress: level, element } });
     if (scene.mode === 'hand' && gauge.released(performance.now())) release();
   }
 
@@ -353,16 +411,23 @@
     const d = dialog(tr('Mes dés')), current = prefs();
     const sample = el('canvas', null, 'dice-sample');
     sample.setAttribute('aria-hidden', 'true');
-    const group = el('div', null, 'segments');
-    group.setAttribute('role', 'group');
-    group.setAttribute('aria-label', tr('Matière des dés'));
-    const picks = Object.entries(NAMES).map(([element, name]) => {
-      const pick = button(name, () => { save({ element }); picks.forEach(other => { const on = other === pick; other.classList.toggle('is-active', on); other.setAttribute('aria-pressed', on); }); still(); });
-      pick.classList.toggle('is-active', element === current.element);
-      pick.setAttribute('aria-pressed', element === current.element);
-      return pick;
-    });
-    group.append(...picks);
+    /** Grille de choix : un seul bouton enfoncé, le choix s'enregistre aussitôt. */
+    const choice = (title, names, key) => {
+      const block = el('section', null, 'dice-choice'), head = el('h3', title), grid = el('div', null, 'dice-picks');
+      grid.setAttribute('role', 'group');
+      grid.setAttribute('aria-label', title);
+      const picks = Object.entries(names).map(([value, name]) => {
+        const pick = button(name, () => { save({ [key]: value }); mark(); again(); });
+        pick.dataset.value = value;
+        return pick;
+      });
+      const mark = () => picks.forEach(pick => { const on = pick.dataset.value === prefs()[key]; pick.classList.toggle('is-active', on); pick.setAttribute('aria-pressed', on); });
+      mark();
+      grid.append(...picks);
+      block.append(head, grid);
+      return block;
+    };
+    const group = choice(tr('Matière des dés'), NAMES, 'element'), ground = choice(tr('Plateau de lancer'), TRAYS, 'tray');
     const show = selectField(tr('Dés 3D sur cet appareil'), [['all', tr('Tous les jets')], ['mine', tr('Mes jets seulement')], ['off', tr('Coupés')]]);
     show.control.value = current.show;
     show.control.addEventListener('change', () => save({ show: show.control.value }));
@@ -385,27 +450,39 @@
       if (box.checked && canShake() && !await askMotion()) hint.textContent = tr('Le téléphone a refusé l’accès au mouvement. Autorisez-le dans les réglages du navigateur, ou frottez les dés du doigt.');
     });
     explain();
-    d.body.append(sample, group, show.wrapper, charge, hint);
+    d.body.append(sample, group, ground, el('p', tr('Toute la table voit vos dés et votre plateau. Un jet privé ou caché reste neutre : pierre, sans plateau ni son.'), 'hint'), show.wrapper, charge, hint);
     if (!window.motionAllowed()) d.body.append(el('p', tr('Les animations sont coupées sur cet appareil : les dés 3D ne s’affichent pas.'), 'hint'));
 
-    let preview = null, q = [0.3, 0.2, 0.1, 0.92], last = performance.now(), ticking = 0;
+    // Aperçu : le même d20 se lance en boucle, sans bruit. Animations coupées : il est déjà posé.
+    let preview = null, ticking = 0, last = performance.now(), started = last;
+    const crumbs = createDust(), LOOP = 3.4;
+    const sim = DicePhysics.simulate([{ kind: 'd20', value: 20 }], { seed: 11, force: 0.5, angle: [0.35, 1] });
     try { preview = window.createDiceView(sample); } catch (_) { /* Sans aperçu. */ }
-    const form = DicePhysics.shape('d20');
-    const paint = now => {
+    let step = 0;
+    const again = () => { started = performance.now(); step = 0; crumbs.clear(); if (!window.motionAllowed()) paint(started); };
+    function paint(now) {
       if (!sample.isConnected || !preview || preview.lost()) return;
-      const spin = window.motionAllowed() ? Math.min(0.05, (now - last) / 1000) * 0.6 : 0;
+      const moving = window.motionAllowed(), { element, tray } = prefs(), seconds = Math.min(0.05, (now - last) / 1000);
       last = now;
-      q = DicePhysics.normalized(DicePhysics.multiply([Math.sin(spin / 2) * 0.5, Math.sin(spin / 2) * 0.85, 0, Math.cos(spin / 2)], q));
-      preview.resize(Math.min(2, window.devicePixelRatio || 1));
-      preview.draw({ time: now / 1000, camera: { x: 0, y: 0.05, span: 1.45 }, dice: [{ kind: 'd20', skin: 'plain', form, element: prefs().element, p: [0, 0, 0], q, size: 1, glow: 1, crack: 0, dim: 0 }] });
-      if (window.motionAllowed()) ticking = requestAnimationFrame(paint);
-    };
-    const still = () => { if (!window.motionAllowed()) paint(performance.now()); };
+      if (moving && (now - started) / 1000 > sim.duration + LOOP) again();
+      const time = moving ? Math.max(0, now - started) / 1000 : sim.duration + LOOP, rest = time - sim.duration, near = smooth(0, 0.6, rest);
+      const [die] = sim.dice, f = die.frames[Math.min(die.frames.length - 1, Math.floor(time * 60))], p = f.slice(0, 3);
+      if (moving) {
+        crumbs.move(seconds);
+        if (rest < 0) crumbs.trail(element, p, seconds);
+        for (; step < sim.impacts.length && sim.impacts[step].time <= time; step++) if (sim.impacts[step].speed > 6) crumbs.hit(element, sim.impacts[step].at, sim.impacts[step].speed);
+      }
+      const low = Math.min(2, window.devicePixelRatio || 1);
+      preview.resize(low);
+      preview.draw({ time: time + 1, sparks: crumbs.list, tray, camera: { x: p[0] * near, y: p[1] * near, span: mix(sim.radius * 1.32, 2.1, near) }, ring: { radius: sim.radius, progress: 0.6, element, quiet: near },
+        dice: [{ form: die.form, kind: die.kind, skin: die.skin, element, p, q: DicePhysics.normalized(f.slice(3, 7)), size: 1, glow: mix(0.45, 1.05, near), crack: 0, dim: 0 }] });
+      if (moving) ticking = requestAnimationFrame(paint);
+    }
     if (preview) requestAnimationFrame(paint); else sample.remove();
     d.box.addEventListener('close', () => { cancelAnimationFrame(ticking); preview?.dispose(); });
   };
   document.getElementById('btn-my-dice').addEventListener('click', window.diceSettings);
 
   /** Pour les tests et le diagnostic. */
-  window.diceStatus = () => ({ mode: scene?.mode ?? null, settled: scene?.settled ?? null, element: scene?.element ?? null, dice: scene?.sim ? scene.sim.dice.map(DicePhysics.read) : null, values: scene?.sim?.dice.map(d => d.value) ?? null, level: scene?.gauge?.level ?? null, queue: queue.length, ratio, frames: scene?.sim?.frames ?? null, supported: !broken, position: scene?.mode === 'roll' ? scene.sim.dice.map(d => d.frames.at(-1).slice(0, 3)) : null });
+  window.diceStatus = () => ({ mode: scene?.mode ?? null, settled: scene?.settled ?? null, element: scene?.element ?? null, tray: scene?.tray ?? null, sparks: dust.list.length, dice: scene?.sim ? scene.sim.dice.map(DicePhysics.read) : null, values: scene?.sim?.dice.map(d => d.value) ?? null, level: scene?.gauge?.level ?? null, queue: queue.length, ratio, frames: scene?.sim?.frames ?? null, supported: !broken, position: scene?.mode === 'roll' ? scene.sim.dice.map(d => d.frames.at(-1).slice(0, 3)) : null });
 })();

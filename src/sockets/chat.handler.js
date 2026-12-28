@@ -135,7 +135,7 @@ function registerChatHandlers(io, socket, { roomManager, roomService, chatLog })
         label,
         ...rollResult,
         by: socket.data?.user?.memberId, // identifiant public : chacun reconnaît ses propres jets
-        cast: readCast(data?.cast),
+        cast: readCast(data?.cast, { secret: visibility !== 'public' }),
         timestamp: new Date().toISOString()
       };
 

@@ -129,7 +129,8 @@ Si E1 échoue, regarde d'abord : pare-feu, Wi-Fi « invité », lien en `localho
 | F3 | Pousser le pion contre un mur | Il est arrêté |
 | F4 | Appui long sur la carte | Un signal lumineux apparaît chez le MJ |
 | F5 | Onglet « Jeu » : lancer un d20 | Le dé 3D roule, même résultat sur les deux appareils |
-| F6 | « Mes dés » : essayer les cinq matières | Chaque matière se distingue, l'animation reste fluide |
+| F6 | « Mes dés » : essayer les dix matières et les six plateaux, un lancer chacun | Chiffres lisibles partout, animation fluide, même dé et même plateau chez les autres |
+| F6b | Avec un dé et un plateau choisis, lancer un jet privé | Dés de pierre, aucun plateau, aucun son ; rien chez les autres joueurs |
 | F7 | « Charger le lancer » en `http://`, puis frotter les dés du doigt | Le message sur `https://` s'affiche et le frottement fonctionne |
 | F8 | Écrire un message, puis chuchoter au MJ | Le chuchotement n'arrive qu'au MJ |
 | F9 | Tourner le téléphone à l'horizontale, puis revenir | Rien n'est coupé ni inaccessible |
@@ -247,7 +248,7 @@ Demande à la personne, une question à la fois :
 
 | Test | À faire | Attendu |
 | :--- | :--- | :--- |
-| R10 | F6 : lancer les cinq matières de dés, regarder l'animation | Fluide sur le téléphone |
+| R10 | F6 : lancer les dix matières de dés sur les six plateaux, regarder l'animation | Fluide sur le téléphone |
 | R11 | K1 : écouter chaque fichier dans « Sons » | On entend le bon son |
 | R12 | K6 : « Tout couper » | Silence sur les deux appareils |
 | R13 | E6 : couper puis rallumer le Wi-Fi du téléphone | Coupure annoncée, puis reprise seule |
