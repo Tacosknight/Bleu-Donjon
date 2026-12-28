@@ -15,10 +15,12 @@ function registerMonsterHandlers(io, socket, { roomManager }) {
   });
   const tell = (roomId, note) => io.to(roomId).emit('monster:event', note);
   on('monster:sheet', async (roomId, { tokenId, language }) => {
-    const { token, hand, body, might, multi, attacks } = await roomManager.monsterAttacks(roomId, tokenId, language);
-    return { tokenId: token.id, hand, multi, attacks, ...(hand && { body, might, bodies: Monsters.bodies(languageOf(language)) }) };
+    const { token, hand, body, might, multi, force, attacks } = await roomManager.monsterAttacks(roomId, tokenId, language);
+    return { tokenId: token.id, hand, multi, force, attacks, ...(hand && { body, might, bodies: Monsters.bodies(languageOf(language)) }) };
   });
   on('monster:body', (roomId, data) => { roomManager.setMonsterBody(roomId, data); });
+  on('monster:own', (roomId, data) => ({ attack: roomManager.setOwnAttack(roomId, data) }));
+  on('monster:own:remove', (roomId, data) => { roomManager.removeOwnAttack(roomId, data); });
   on('monster:attack', async (roomId, { tokenId, attackId, language, targetId, aim, force }) => {
     const found = await roomManager.monsterAttacks(roomId, tokenId, language), attack = found.attacks.find(item => item.id === attackId);
     if (!attack) throw new Error('Attaque inconnue.');

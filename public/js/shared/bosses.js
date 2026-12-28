@@ -15,11 +15,11 @@
       rule: 'Son souffle s’arrête aux murs. Contre la fournaise, il faut atteindre un refuge.',
       map: { name: 'La cour des remparts', about: 'Une cour en ruine de 18 cases sur 18, avec trois abris.' },
       attacks: [
-        { id: 'dragon_claw', name: 'Griffe', kind: 'strike', phases: [1, 2], shape: 'single', range: 2, damage: '2d6+3', type: 'perforants' },
-        { id: 'dragon_breath', name: 'Souffle des braises', kind: 'major', phases: [1, 2], shape: 'cone', range: 8, arc: 90, save: 'DEX', damage: '3d6', type: 'feu', cover: true },
-        { id: 'dragon_tail', name: 'Revers de queue', kind: 'legendary', phases: [1, 2], shape: 'cone', range: 3, arc: 140, save: 'DEX', damage: '1d6+2', type: 'contondants', after: 'near', reach: 1 },
-        { id: 'dragon_dive', name: 'Passage rasant', kind: 'major', phases: [2], shape: 'line', range: 12, width: 3, save: 'DEX', damage: '3d6+2', type: 'contondants' },
-        { id: 'dragon_inferno', name: 'Fournaise des remparts', kind: 'major', phases: [2], shape: 'arena', save: 'DEX', damage: '4d6', type: 'feu', refuge: true, rest: 3 }
+        { id: 'dragon_claw', name: 'Griffe', kind: 'strike', phases: [1, 2], shape: 'single', range: 2, damage: '2d6+3', type: 'piercing' },
+        { id: 'dragon_breath', name: 'Souffle des braises', kind: 'major', phases: [1, 2], shape: 'cone', range: 8, arc: 90, save: 'DEX', damage: '3d6', type: 'fire', cover: true },
+        { id: 'dragon_tail', name: 'Revers de queue', kind: 'legendary', phases: [1, 2], shape: 'cone', range: 3, arc: 140, save: 'DEX', damage: '1d6+2', type: 'bludgeoning', after: 'near', reach: 1 },
+        { id: 'dragon_dive', name: 'Passage rasant', kind: 'major', phases: [2], shape: 'line', range: 12, width: 3, save: 'DEX', damage: '3d6+2', type: 'bludgeoning' },
+        { id: 'dragon_inferno', name: 'Fournaise des remparts', kind: 'major', phases: [2], shape: 'arena', save: 'DEX', damage: '4d6', type: 'fire', refuge: true, rest: 3 }
       ]
     },
     basalte: {
@@ -27,11 +27,11 @@
       rule: 'Sa cuirasse réduit de moitié les coups venus de l’avant, puis aussi de l’arrière. Frappez ses flancs.',
       map: { name: 'Le temple de basalte', about: 'Une salle de temple de 15 cases sur 15, avec quatre piliers.' },
       attacks: [
-        { id: 'golem_fist', name: 'Poing de pierre', kind: 'strike', phases: [1, 2], shape: 'single', range: 2, damage: '2d8+3', type: 'contondants' },
-        { id: 'golem_slam', name: 'Fracas du rempart', kind: 'major', phases: [1, 2], shape: 'cone', range: 6, arc: 90, save: 'DEX', damage: '3d6+2', type: 'contondants', turns: true },
+        { id: 'golem_fist', name: 'Poing de pierre', kind: 'strike', phases: [1, 2], shape: 'single', range: 2, damage: '2d8+3', type: 'bludgeoning' },
+        { id: 'golem_slam', name: 'Fracas du rempart', kind: 'major', phases: [1, 2], shape: 'cone', range: 6, arc: 90, save: 'DEX', damage: '3d6+2', type: 'bludgeoning', turns: true },
         { id: 'golem_rebuttal', name: 'Rebond runique', kind: 'legendary', phases: [1, 2], shape: 'single', range: 3, damage: '1d6+2', type: 'force', after: 'guarded', reach: 3 },
-        { id: 'golem_cross', name: 'Croix de fractures', kind: 'major', phases: [2], shape: 'cross', range: 6, arm: 5, save: 'DEX', damage: '3d6', type: 'contondants', turns: true },
-        { id: 'golem_ring', name: 'Couronne de séisme', kind: 'major', phases: [2], shape: 'ring', inner: 2, range: 6, save: 'DEX', damage: '4d6', type: 'contondants' }
+        { id: 'golem_cross', name: 'Croix de fractures', kind: 'major', phases: [2], shape: 'cross', range: 6, arm: 5, save: 'DEX', damage: '3d6', type: 'bludgeoning', turns: true },
+        { id: 'golem_ring', name: 'Couronne de séisme', kind: 'major', phases: [2], shape: 'ring', inner: 2, range: 6, save: 'DEX', damage: '4d6', type: 'bludgeoning' }
       ]
     }
   };
@@ -39,7 +39,12 @@
   const LEVELS = { discovery: { name: 'Découverte', hp: 0.75, legendary: false }, standard: { name: 'Standard', hp: 1, legendary: true }, hard: { name: 'Difficile', hp: 1.2, legendary: true } };
   const ARENA = 18; // cases de côté
 
-  const attackOf = (key, id) => BOSSES[key]?.attacks.find(attack => attack.id === id) || null;
+  /** Clé d'un boss composé par le MJ : sa définition voyage avec son combat, dans `own`. */
+  const OWN = 'own';
+  /** Définition d'un boss, depuis sa clé ou son combat. Un joueur n'a pas celle d'un boss composé par le MJ. */
+  const baseOf = boss => (typeof boss === 'string' ? BOSSES[boss] : boss?.own || BOSSES[boss?.key]);
+  const phasesOf = boss => baseOf(boss)?.phases || 2;
+  const attackOf = (boss, id) => baseOf(boss)?.attacks.find(attack => attack.id === id) || null;
   const centerOf = ([cx, cy]) => ({ x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL });
   const cellAt = ({ x, y }) => [Math.floor(x / CELL), Math.floor(y / CELL)];
   const keyOf = ([cx, cy]) => `${cx},${cy}`;
@@ -104,14 +109,15 @@
   }
   /** Pions pris dans ces cases. Un grand pion ne compte qu'une fois. */
   function caught(cells, tokens) { const danger = new Set(cells.map(keyOf)); return tokens.filter(token => cellsOf(token).some(cell => danger.has(keyOf(cell)))); }
-  /** Ce coup vient-il d'un secteur protégé ? L'avant toujours, l'arrière en phase 2. Au bord exact, le secteur protège. */
+  /** Ce coup vient-il d'un secteur protégé ? L'avant toujours, l'arrière dès la phase 2. Au bord exact, le secteur protège. */
   function guarded({ facing, phase }, boss, attacker) {
     if (!Number.isFinite(facing) || !attacker) return false;
     const off = Math.abs(wrap(angleTo(boss, attacker) - facing)), quarter = Math.PI / 4 + 1e-6;
-    return off <= quarter || (phase === 2 && Math.PI - off <= quarter);
+    return off <= quarter || (phase >= 2 && Math.PI - off <= quarter);
   }
-  const hpFor = (key, level) => Math.floor(BOSSES[key].hp * LEVELS[level].hp);
-  const limitOf = token => Math.floor((Number(token?.maxHp) || 0) / 2);
+  const hpFor = (boss, level) => Math.floor(baseOf(boss).hp * LEVELS[level].hp);
+  /** PV où finit cette phase : les phases se partagent les PV à parts égales. */
+  const limitOf = (token, phase = 1, phases = 2) => Math.floor((Number(token?.maxHp) || 0) * (phases - phase) / phases);
 
   // --- État d'un combat, lu dans la scène -------------------------------------------------------
   const tokenOf = (scene, boss) => (scene.tokens || []).find(token => token.id === boss.tokenId);
@@ -120,17 +126,20 @@
   const isDown = token => hpOf(token) <= 0 && !(token?.form?.maxHp > 0);
   const asleep = token => (token?.conditions || []).some(item => (item?.id ?? item) === 'asleep');
   /** Part restante de chaque phase, de 0 à 1. */
-  function bars({ phase }, token) {
-    const limit = limitOf(token), hp = hpOf(token), share = (part, whole) => (whole > 0 ? Math.max(0, Math.min(1, part / whole)) : 0);
-    return phase === 1 ? [share(hp - limit, Number(token?.maxHp) - limit), 1] : [0, share(hp, limit)];
+  function bars(boss, token) {
+    const phases = phasesOf(boss), hp = hpOf(token), share = (part, whole) => (whole > 0 ? Math.max(0, Math.min(1, part / whole)) : 0);
+    return Array.from({ length: phases }, (_, i) => {
+      const from = limitOf(token, i, phases), to = limitOf(token, i + 1, phases);
+      return i + 1 < boss.phase ? 0 : i + 1 > boss.phase ? 1 : share(hp - to, from - to);
+    });
   }
   /** Pourquoi cette attaque est impossible maintenant, ou null. */
   function barred(scene, boss, attack) {
     const token = tokenOf(scene, boss), turn = scene.currentTurn, mine = turn?.tokenId === boss.tokenId;
     if (!token || isDown(token)) return 'Le boss est vaincu.';
     if (asleep(token)) return 'Le boss est endormi.';
-    if (!attack.phases.includes(boss.phase)) return 'Attaque de la phase 2.';
-    if (boss.result) return 'Réglez d’abord l’attaque en cours.';
+    if (!attack.phases.includes(boss.phase)) return attack.phases[0] > boss.phase ? `Attaque de la phase ${attack.phases[0]}.` : 'Attaque d’une phase passée.';
+    if ((scene.blows || []).some(blow => blow.tokenId === boss.tokenId && blow.slot === undefined)) return 'Réglez d’abord l’attaque en cours.';
     if (attack.kind === 'legendary') {
       if (!LEVELS[boss.level].legendary) return 'Pas d’action légendaire en découverte.';
       if (boss.legend) return 'Action légendaire déjà utilisée.';
@@ -154,5 +163,5 @@
     return boss.refuges.filter(cell => !body.has(keyOf(cell)) && cell[0] >= ax && cell[1] >= ay && cell[0] < ax + ARENA && cell[1] < ay + ARENA);
   }
 
-  return { tokenOf, hpOf, isDown, asleep, bars, barred, openRefuges, BOSSES, LEVELS, ARENA, attackOf, centerOf, cellAt, keyOf, cellsOf, gap, reachTo, within, blocked, arenaAround, zone, caught, guarded, hpFor, limitOf, angleTo };
+  return { tokenOf, hpOf, isDown, asleep, bars, barred, openRefuges, BOSSES, LEVELS, ARENA, OWN, baseOf, phasesOf, attackOf, centerOf, cellAt, keyOf, cellsOf, gap, reachTo, within, blocked, arenaAround, zone, caught, guarded, hpFor, limitOf, angleTo };
 });

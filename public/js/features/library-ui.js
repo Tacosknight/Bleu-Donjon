@@ -3,7 +3,7 @@
 // Bibliothèque du MJ : la même dans toutes ses campagnes. Dossiers, étiquettes, recherche.
 (() => {
   const { el, button, field, selectField, dialog, emit, run, imageField, viewCenter, megabytes } = window.VttUI;
-  const KIND = { map: tr('Carte'), token: tr('Pion'), encounter: tr('Rencontre'), image: tr('Image'), npc: tr('PNJ'), table: tr('Table aléatoire'), plan: tr('Rencontre préparée') };
+  const KIND = { map: tr('Carte'), token: tr('Pion'), encounter: tr('Rencontre'), image: tr('Image'), npc: tr('PNJ'), table: tr('Table aléatoire'), plan: tr('Rencontre préparée'), attack: tr('Attaque de monstre'), boss: tr('Boss') };
   const simple = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const tagList = value => value.split(',').map(tag => tag.trim()).filter(Boolean);
   let folderIds = 0;
@@ -35,6 +35,7 @@
     const place = entry => run(status, async () => {
       if (entry.type === 'table') return window.tablesUI();
       if (entry.type === 'plan') return window.encounterUI(entry);
+      if (entry.type === 'boss') return window.bossUI(entry.id);
       const { result } = await emit('library:instantiate', { id: entry.id, center: viewCenter() });
       if (entry.type === 'image') return window.tokenMakerUI({ url: result.result.url, name: entry.name });
       status.textContent = entry.type === 'npc' ? tr`« ${entry.name} » est dans les PNJ de cette campagne.` : entry.type === 'map' ? tr`Scène « ${entry.name} » créée. Ouvrez-la depuis le menu des scènes.` : tr`« ${entry.name} » est au centre de la carte.`;
@@ -43,13 +44,13 @@
       const item = el('li', null, 'library-entry');
       const picture = el(entry.image ? 'img' : 'span', null, 'library-picture');
       if (entry.image) Object.assign(picture, { src: entry.image, alt: '', loading: 'lazy' });
-      else picture.innerHTML = Icons.html(entry.icon || { map: 'map', encounter: 'swords', table: 'dice', plan: 'swords' }[entry.type] || 'pawn');
+      else picture.innerHTML = Icons.html(entry.icon || { map: 'map', encounter: 'swords', table: 'dice', plan: 'swords', attack: 'swords' }[entry.type] || 'pawn');
       const text = el('span');
       const count = entry.tokens ? tr`, ${entry.tokens.length} pion${entry.tokens.length > 1 ? 's' : ''}` : '';
       text.append(el('b', entry.name), el('small', `${KIND[entry.type]}${count}${entry.type === 'table' ? tr`, ${entry.rows} résultat${entry.rows > 1 ? 's' : ''}` : ''}${entry.folder ? tr`, dans ${entry.folder}` : ''}`));
       if (entry.tags.length) text.append(el('small', tr`Étiquettes : ${entry.tags.join(', ')}`));
       const actions = el('div', null, 'actions');
-      const put = button({ map: tr('Créer la scène'), image: tr('Créer un jeton'), npc: tr('Ajouter aux PNJ'), table: tr('Ouvrir'), plan: tr('Ouvrir') }[entry.type] || tr('Poser ici'), place(entry));
+      const put = button({ map: tr('Créer la scène'), image: tr('Créer un jeton'), npc: tr('Ajouter aux PNJ'), table: tr('Ouvrir'), plan: tr('Ouvrir'), boss: tr('Ouvrir') }[entry.type] || tr('Poser ici'), place(entry));
       const edit = button(tr('Modifier'), () => { editing = editing === entry.id ? null : entry.id; draw(); });
       const remove = button(tr('Supprimer'), run(status, async () => {
         if (!confirm(tr`Supprimer « ${entry.name} » de la bibliothèque, pour toutes vos campagnes ? Ce qui est déjà posé reste.`)) return;
@@ -58,7 +59,9 @@
       }));
       remove.classList.add('btn-danger');
       for (const node of [put, edit, remove]) node.setAttribute('aria-label', tr`${node.textContent} : ${entry.name}`);
-      actions.append(put);
+      // Une attaque se reprend depuis la fiche d'attaque d'un monstre.
+      if (entry.type === 'attack') text.append(el('small', tr('À reprendre dans la fiche d’attaque d’un monstre.')));
+      else actions.append(put);
       if (entry.type === 'image') {
         const show = button(tr('Montrer'), run(status, async () => {
           const { result } = await emit('library:instantiate', { id: entry.id });

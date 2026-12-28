@@ -12,7 +12,12 @@ const call = (socket, event, data = {}) => new Promise((resolve, reject) => {
   socket.timeout(4000).emit(event, data, (error, result) => error ? reject(error) : resolve(result));
 });
 const ok = async (...args) => { const result = await call(...args); assert.equal(result.success, true, `${args[1]} : ${result.error}`); return result; };
-const refused = async (...args) => assert.equal((await call(...args)).success, false, `${args[1]} aurait dû être refusé`);
+/** `why` : ce que doit dire le refus. */
+const refused = async (socket, event, data, why) => {
+  const result = await call(socket, event, data);
+  assert.equal(result.success, false, `${event} aurait dû être refusé`);
+  if (why) assert.match(result.error, why, event);
+};
 
 // Une table : MJ, Ada (héros placé en 200,200) et Bob. `received` contient tout ce que reçoit chaque navigateur.
 async function table(t, options) {

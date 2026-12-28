@@ -233,28 +233,40 @@ window.bossFx = (() => {
     };
   }
   /** Événement confirmé par le serveur, déjà réduit à ce que cet appareil a le droit de voir. */
-  function play({ type, key, attack, tokenId, cells = [], safe = [], from, aim, angle, id }) {
+  function play(note, { show = null, zoom = null } = {}) {
+    const { type, key, attack: id0, look: own, tokenId, cells = [], safe = [], from, aim, angle, id, phase = 2, targets = [] } = note;
+    // Un boss composé par le MJ : une grande animation, à la couleur de ses dégâts, ou un geste de monstre.
+    const attack = own?.act || id0;
+    if (type === 'strike' && own && !ACTS[own.act]) { window.monsterFx.play({ ...note, act: own.act, matter: own.type, shape: { cross: 'disc', arena: 'ring' }[own.shape] || own.shape }, { show, zoom }); return; }
     if (type !== 'strike' && type !== 'phase') return;
-    const look = type === 'phase' ? ACTS[key] : attack ? ACTS[attack] : UNSEEN, token = type === 'phase' && (tacticalMapState.tokens || []).find(item => item.id === tokenId);
+    const look = type === 'phase' ? ACTS[key] || ACTS.basalte : attack ? ACTS[attack] : UNSEEN, token = type === 'phase' && (tacticalMapState.tokens || []).find(item => item.id === tokenId);
     if (!look || (type === 'phase' && !token) || (type === 'strike' && !cells.length && !from)) return;
-    const { colors, matter, length } = look, origin = token ? { x: token.x, y: token.y, size: token.size } : from, focus = attack === 'golem_cross' && aim ? Bosses.centerOf(Bosses.cellAt(aim)) : aim;
+    const matter = own ? window.monsterFx.matterOf(own.type) : look.matter, colors = own ? SpellParts.colorsOf({ matter }) : key === Bosses.OWN && token ? [token.color || '#66737d', '#ffffff'] : look.colors, { length } = look, origin = token ? { x: token.x, y: token.y, size: token.size } : from, focus = attack === 'golem_cross' && aim ? Bosses.centerOf(Bosses.cellAt(aim)) : aim;
     const number = [...`${id}${attack}`].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) >>> 0, 7), { fill, edge } = outline(cells), start = attack === 'golem_cross' ? focus : origin;
     const act = {
       name: attack || key || '', cells, safe, from: origin, aim: focus || origin, angle: angle ?? 0, colors, matter, stuff: STUFF[matter], seed: number % 9973, random: sequence(number), grains: [], owed: 0, share: Feel.prefs().intensity,
-      fill, edge, shelter: outline(safe).edge, length, wide: ['cone', 'line', 'ring', 'arena'].includes(Bosses.attackOf(key, attack)?.shape),
+      fill, edge, shelter: outline(safe).edge, length, wide: ['cone', 'line', 'ring', 'arena'].includes(own?.shape || Bosses.attackOf(key, attack)?.shape),
       far: start ? Math.max(CELL, ...cells.flatMap(([x, y]) => [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]].map(([cx, cy]) => Math.hypot(cx * CELL - start.x, cy * CELL - start.y)))) : 0
     };
-    window.showAct({ ...act,
+    const frozen = still(act, type === 'phase' ? tr`Phase ${phase}` : own ? own.name : attack ? tr.given(Bosses.attackOf(key, attack).name) : '');
+    const dice = window.monsterFx.verdicts(targets, number, zoom);
+    (show || window.showAct)({ ...act, length: Math.max(length, dice.length),
       // Les grains restent dans les cases touchées, sauf pour un coup sur un seul héros.
       draw(ctx, t, seconds, room) {
-        look.draw(ctx, this, t, seconds, room);
-        if (this.wide || attack === 'golem_cross') ctx.clip(this.fill);
-        ctx.globalAlpha = 1;
-        drawGrains(ctx, this, seconds);
+        if (t < length) {
+          ctx.save();
+          look.draw(ctx, this, t, seconds, room);
+          if (this.wide || attack === 'golem_cross') ctx.clip(this.fill);
+          ctx.globalAlpha = 1;
+          drawGrains(ctx, this, seconds);
+          ctx.restore();
+          ctx.globalAlpha = 1;
+        } else this.grains = [];
+        dice.draw(ctx, t);
       },
-      still: still(act, type === 'phase' ? tr('Phase 2') : attack ? tr.given(Bosses.attackOf(key, attack).name) : '')
+      still(ctx, seen) { ctx.save(); frozen(ctx, seen); ctx.restore(); dice.still(ctx, seen); }
     });
-    if (key) window.soundBoss?.(attack || key);
+    if (key && !show) window.soundBoss?.(attack || (key === Bosses.OWN ? 'basalte' : key));
   }
   return { play, tools: { front, crack, slash, seed, somewhere, inCells, outline, spot, span, INK } };
 })();

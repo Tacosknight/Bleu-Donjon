@@ -68,12 +68,12 @@ async function fight(t, key, options = {}) {
   // Ordre connu : Ada, Bob, puis le boss.
   room.map.turnSystem.turnOrder.sort((a, b) => ({ [`player:${slotOf('Ada')}`]: 0, [`player:${slotOf('Bob')}`]: 1 }[a.id] ?? 2) - ({ [`player:${slotOf('Ada')}`]: 0, [`player:${slotOf('Bob')}`]: 1 }[b.id] ?? 2));
   await turnOf(tokenId);
-  return { ...joined, hero2: bob, bossId, tokenId, state, token, turnOf, slotOf, next: () => ok(gm, 'turn:next', {}), place: (item, x, y) => ok(gm, 'map:move_token', { tokenId: item.id, x, y }) };
+  return { ...joined, hero2: bob, bossId, tokenId, state, token, turnOf, slotOf, blows: () => room.map.blows || [], next: () => ok(gm, 'turn:next', {}), place: (item, x, y) => ok(gm, 'map:move_token', { tokenId: item.id, x, y }) };
 }
 const heroOf = (room, name) => room.characters.find(c => c.name === name);
 
 test('une attaque majeure s’annonce, laisse agir les héros, puis tombe', async t => {
-  const { gm, room, hero, bossId, state, token, next } = await fight(t, 'brasecime');
+  const { gm, room, hero, bossId, state, token, next, blows } = await fight(t, 'brasecime');
   const aim = { x: token().x - 300, y: token().y };
   Object.assign(room.map.tokens.find(item => item.id === hero.id), { x: token().x - 225, y: token().y });
   await refused(gm, 'boss:strike', { bossId, attackId: 'dragon_breath', aim }, /un tour avant/);
@@ -88,24 +88,29 @@ test('une attaque majeure s’annonce, laisse agir les héros, puis tombe', asyn
   assert.equal(state().pending.played.length, 2, 'les deux héros ont joué');
   assert.equal(JSON.stringify(state().pending.cells), cells, 'la zone n’a pas bougé');
   assert.equal((await ok(gm, 'boss:strike', { bossId })).touched, 1);
-  const { damage, rows } = state().result, before = heroOf(room, 'Ada').hp;
-  assert.ok(damage >= 3 && damage <= 18);
-  await refused(gm, 'boss:resolve', { bossId, outcomes: {} }, /chaque héros/);
+  // Le dé du héros part seul : au pire tout, au mieux la moitié.
+  const [blow] = blows(), [row] = blow.rows, before = heroOf(room, 'Ada').hp;
+  assert.deepEqual([blow.formula, row.die, row.tokenId], ['3d6', 'dodge', hero.id]);
+  assert.ok(['hit', 'half'].includes(row.out) && row.lost >= (row.out === 'half' ? 1 : 3) && row.lost <= (row.out === 'half' ? 9 : 18));
   await refused(gm, 'boss:announce', { bossId, attackId: 'dragon_breath', aim }, /Réglez/);
-  await ok(gm, 'boss:resolve', { bossId, outcomes: { [rows[0].tokenId]: 'half' } });
-  assert.equal(heroOf(room, 'Ada').hp, before - Math.floor(damage / 2));
+  await ok(gm, 'monster:resolve', { blowId: blow.id, lost: { [hero.id]: 4 } });
+  assert.equal(heroOf(room, 'Ada').hp, before - 4);
   await refused(gm, 'boss:strike', { bossId, attackId: 'dragon_claw', targetId: hero.id }, /déjà agi/);
 });
 
-test('une attaque contre la CA lance le d20 et ne touche qu’à portée', async t => {
-  const { gm, room, hero, bossId, state, token } = await fight(t, 'basalte');
+test('une attaque simple lance l’esquive du héros et ne touche qu’à portée', async t => {
+  const { gm, room, hero, bossId, state, token, blows } = await fight(t, 'basalte');
   await refused(gm, 'boss:strike', { bossId, attackId: 'golem_fist', targetId: hero.id }, /hors de portée/);
   Object.assign(room.map.tokens.find(item => item.id === hero.id), { x: token().x + 125, y: token().y });
-  await ok(gm, 'boss:strike', { bossId, attackId: 'golem_fist', targetId: hero.id });
-  const [row] = state().result.rows, before = heroOf(room, 'Ada').hp;
-  assert.equal(row.roll, row.natural + 7);
-  await ok(gm, 'boss:resolve', { bossId, outcomes: { [hero.id]: 'none' } });
-  assert.equal(heroOf(room, 'Ada').hp, before);
+  let hit = 0, safe = 0;
+  for (let i = 0; i < 90 && !(hit && safe); i++) {
+    state().acted = false;
+    await ok(gm, 'boss:strike', { bossId, attackId: 'golem_fist', targetId: hero.id });
+    if (!blows().length) { safe++; continue; }
+    hit++;
+    await ok(gm, 'monster:resolve', { blowId: blows()[0].id, lost: { [hero.id]: 0 } });
+  }
+  assert.ok(hit && safe, 'elle touche ou manque');
   await refused(gm, 'boss:strike', { bossId, attackId: 'golem_ring' }, /phase 2/);
 });
 
@@ -131,7 +136,7 @@ test('la phase 1 s’arrête à la moitié, quel que soit le chemin des dégâts
 });
 
 test('la garde réduit, et ouvre le rebond runique après le tour du héros', async t => {
-  const { gm, room, hero, bossId, state, token, next } = await fight(t, 'basalte');
+  const { gm, room, hero, bossId, state, token, next, blows } = await fight(t, 'basalte');
   Object.assign(room.map.tokens.find(item => item.id === hero.id), { x: token().x + 125, y: token().y });
   state().facing = 0;
   await refused(gm, 'boss:strike', { bossId, attackId: 'golem_rebuttal' }, /après le tour/);
@@ -141,7 +146,7 @@ test('la garde réduit, et ouvre le rebond runique après le tour du héros', as
   assert.equal((await ok(gm, 'boss:hurt', { bossId, amount: 10 })).dealt, 10, 'sans direction : entier');
   await next(); // Bob
   await ok(gm, 'boss:strike', { bossId, attackId: 'golem_rebuttal' });
-  await ok(gm, 'boss:resolve', { bossId, outcomes: { [hero.id]: 'full' } });
+  for (const blow of blows()) await ok(gm, 'monster:resolve', { blowId: blow.id, lost: { [hero.id]: 1 } });
   await refused(gm, 'boss:strike', { bossId, attackId: 'golem_rebuttal' }, /déjà utilisée/);
   await next(); // le boss : tout est rendu
   assert.equal(state().legend, false);
@@ -150,7 +155,7 @@ test('la garde réduit, et ouvre le rebond runique après le tour du héros', as
 });
 
 test('la fournaise demande un refuge puis trois tours', async t => {
-  const { gm, bossId, state, next, token } = await fight(t, 'brasecime');
+  const { gm, bossId, state, next, token, blows } = await fight(t, 'brasecime');
   await ok(gm, 'boss:hurt', { bossId, amount: 200 });
   await refused(gm, 'boss:announce', { bossId, attackId: 'dragon_inferno' }, /refuge/);
   const [x, y] = state().arena;
@@ -160,7 +165,7 @@ test('la fournaise demande un refuge puis trois tours', async t => {
   const round = async () => { await next(); await next(); await next(); };
   await round();
   await ok(gm, 'boss:strike', { bossId });
-  if (state().result) await ok(gm, 'boss:resolve', { bossId, outcomes: Object.fromEntries(state().result.rows.map(row => [row.tokenId, 'none'])) });
+  for (const blow of blows()) await ok(gm, 'monster:resolve', { blowId: blow.id, lost: Object.fromEntries(blow.rows.map(row => [row.tokenId, 0])) });
   await round(); await refused(gm, 'boss:announce', { bossId, attackId: 'dragon_inferno' }, /dans 2 tours/);
   await round(); await refused(gm, 'boss:announce', { bossId, attackId: 'dragon_inferno' }, /prochain tour/);
   await round(); await ok(gm, 'boss:announce', { bossId, attackId: 'dragon_inferno' });
@@ -204,13 +209,14 @@ test('une partie enregistrée se relit, une entrée abîmée est écartée', asy
   const saved = JSON.parse(JSON.stringify(state()));
   assert.deepEqual(readBosses([saved]), [saved]);
   assert.deepEqual(readBosses([{ ...saved, key: 'constructor' }]), []);
+  assert.deepEqual(readBosses([{ ...saved, result: { attack: 'golem_fist', damage: 9, rows: [] } }]), [saved], 'un jet en attente d’avant la v2.24 est oublié');
   assert.deepEqual(readBosses(undefined), []);
   assert.equal(readBosses([{ ...saved, pending: { attack: 'dragon_breath' } }])[0].pending, null, 'l’attaque d’un autre boss');
 });
 
 test('un joueur ne commande rien et n’apprend que ce qu’il voit', async t => {
   const { gm, ada, app, room, hero, bossId, state, token, slotOf } = await fight(t, 'brasecime'), { projectMap } = require('../src/security/projections');
-  for (const event of ['place', 'end', 'refuge', 'arena', 'announce', 'cancel', 'strike', 'resolve', 'hurt']) {
+  for (const event of ['place', 'end', 'refuge', 'arena', 'announce', 'cancel', 'strike', 'hurt']) {
     const answer = await call(ada, `boss:${event}`, { bossId, key: 'basalte', x: 0, y: 0 });
     assert.equal(answer.success, false, event);
     assert.match(answer.error, /réservée/);
@@ -290,7 +296,6 @@ test('spectateur, écran de table et ordinateur sans secrets ne reçoivent aucun
   const { gm, room, bossId, state, token, hero, place } = await fight(t, 'brasecime'), { projectMap } = require('../src/security/projections'), { maskSecrets } = require('../src/security/discreet');
   await place(hero, 575, 825);
   await ok(gm, 'boss:announce', { bossId, attackId: 'dragon_breath', aim: { x: 0, y: token().y } });
-  state().result = { attack: 'dragon_breath', damage: 11, rows: [{ tokenId: hero.id }] };
   const secret = /"(ac|bonus|dc|cool|legend|window|struck|result|damage|aim|hp|x|y)"/;
   for (const viewer of [{ role: 'observer', identityId: 'x' }, { role: 'screen', identityId: 'x' }]) for (const boss of projectMap(room, viewer).bosses) assert.doesNotMatch(JSON.stringify(boss), secret, viewer.role);
   assert.doesNotMatch(JSON.stringify(maskSecrets(room.map).bosses), secret, 'ordinateur sans secrets');

@@ -11,9 +11,10 @@ const { DEFAULT_QUOTA, fail, urlFor, validId } = require('./assetService');
 const { packNpc, validPack, unpackNpc } = require('../state/sheets');
 const { CELL } = require('../../public/js/shared/grid');
 const RandomTables = require('../../public/js/shared/random-tables');
+const Own = require('../../public/js/shared/own-attacks');
 const Encounters = require('../../public/js/shared/encounters');
 
-const TYPES = ['map', 'token', 'encounter', 'image', 'npc', 'table', 'plan']; // encounter : pions déjà posés ; plan : créatures 5E choisies d'avance
+const TYPES = ['map', 'token', 'encounter', 'image', 'npc', 'table', 'plan', 'attack', 'boss']; // encounter : pions déjà posés ; plan : créatures 5E choisies d'avance
 const MAX_ENTRIES = 2000, MAX_TAGS = 12;
 const text = (value, max, label) => {
   if (value === undefined || value === null) return '';
@@ -29,9 +30,10 @@ const tagsOf = value => {
 const libraryUrl = id => `/api/library/images/${id}`;
 const validTable = data => { try { return Boolean(RandomTables.parse(data.source)); } catch { return false; } };
 const validPlan = data => { try { return Boolean(Encounters.read(data.creatures)); } catch { return false; } };
+const readable = (read, data) => { try { return Boolean(read(data)); } catch { return false; } };
 const validData = (type, data) => Boolean(data) && typeof data === 'object' && (type === 'encounter'
   ? Array.isArray(data) && data.length > 0 && data.every(t => t && typeof t === 'object' && !Array.isArray(t) && t.type !== 'player')
-  : type === 'npc' ? validPack(data) : type === 'table' ? validTable(data) : type === 'plan' ? validPlan(data) : !Array.isArray(data) && !(type === 'token' && data.type === 'player') && !(type === 'image' && !assetIds(data.url).size));
+  : type === 'npc' ? validPack(data) : type === 'table' ? validTable(data) : type === 'plan' ? validPlan(data) : type === 'attack' ? readable(Own.readAttack, data) : type === 'boss' ? readable(Own.readBoss, data) : !Array.isArray(data) && !(type === 'token' && data.type === 'player') && !(type === 'image' && !assetIds(data.url).size));
 
 class LibraryService {
   constructor({ directory, roomManager, assetService, quota = DEFAULT_QUOTA, fs = nodeFs }) {
@@ -193,6 +195,8 @@ class LibraryService {
     const image = { map: data.backgroundUrl, token: data.imageUrl, image: data.url, npc: data.npc?.portraitUrl, encounter: tokens.find(t => t.imageUrl)?.imageUrl }[entry.type] || null;
     if (entry.type === 'table') return { ...entry, image: null, ...this.outline(data) };
     if (entry.type === 'plan') return { ...entry, image: null, creatures: data.creatures };
+    if (entry.type === 'attack') return { ...entry, image: null, attack: data };
+    if (entry.type === 'boss') return { ...entry, image: data.imageUrl || null, icon: data.icon, color: data.color, boss: data };
     return { ...entry, image, ...(entry.type === 'npc' ? { icon: data.npc.icon || null, color: data.npc.color } : entry.type === 'token' ? { icon: data.icon || null, color: data.color || null } : tokens.length && { tokens: tokens.map(t => String(t.name || 'Pion')).slice(0, 30) }) };
   }
   /** Une table en bref : son dé et le nombre de résultats. */
@@ -206,6 +210,12 @@ class LibraryService {
     if (!table) throw fail(404, 'Table introuvable.');
     return table;
   }
+  /** Définition d'un boss du MJ, avec son image copiée dans la campagne. */
+  async boss(identityId, room, entryId) {
+    const library = this.of(identityId), entry = library.entries.find(item => item.id === entryId && item.type === 'boss');
+    if (!entry) throw fail(404, 'Ce boss n’est plus dans votre bibliothèque.');
+    return this.giveImages(library, room, entry.data);
+  }
   list(identityId) {
     const library = this.of(identityId);
     return { entries: library.entries.map(entry => this.summary(entry)), used: this.used(library), quota: this.quota };
@@ -217,6 +227,8 @@ class LibraryService {
     if (type === 'image') data = { url };
     if (type === 'npc') data = packNpc(room, npcId);
     if (type === 'table') { RandomTables.parse(data?.source); data = { source: data.source }; } // dit quelle ligne corriger
+    if (type === 'attack') { const { id: _id, ...attack } = Own.readAttack(data); data = attack; }
+    if (type === 'boss') data = Own.readBoss(data);
     if (type === 'plan') data = { creatures: Encounters.read(data?.creatures) };
     if (type === 'encounter' || (type === 'token' && data === undefined)) {
       const scene = requireEntry(room.scenes, sceneId || room.activeSceneId);
@@ -240,8 +252,8 @@ class LibraryService {
       return this.summary(entry);
     });
   }
-  async update(identityId, entryId, fields = {}) {
-    return this.edit(identityId, library => {
+  async update(identityId, entryId, fields = {}, room = null) {
+    return this.edit(identityId, async library => {
       const entry = requireEntry(library.entries, entryId);
       const next = { ...entry, updatedAt: new Date().toISOString() };
       if (fields.name !== undefined) next.name = nameOf(fields.name);
@@ -256,6 +268,11 @@ class LibraryService {
         if (entry.type !== 'plan') throw fail(400, 'Ce modèle n’est pas une rencontre préparée.');
         next.data = { creatures: Encounters.read(fields.creatures) };
       }
+      if (fields.boss !== undefined) {
+        if (entry.type !== 'boss') throw fail(400, 'Ce modèle n’est pas un boss.');
+        const boss = Own.readBoss(fields.boss);
+        Object.assign(next, { name: boss.name, data: await this.takeImages(library, room, clean(boss)) });
+      }
       library.entries[library.entries.indexOf(entry)] = next;
       return this.summary(next);
     });
@@ -268,6 +285,8 @@ class LibraryService {
     if (center && ![center.x, center.y].every(Number.isFinite)) throw fail(400, 'Position invalide');
     const library = this.of(identityId), entry = requireEntry(library.entries, entryId);
     if (entry.type === 'table') throw fail(400, 'Une table se tire, elle ne se pose pas.');
+    if (entry.type === 'attack') throw fail(400, 'Ouvrez la fiche d’attaque d’un monstre pour la lui donner.');
+    if (entry.type === 'boss') throw fail(400, 'Ouvrez « Combat de boss » pour le poser.');
     if (entry.type === 'plan') throw fail(400, 'Ouvrez cette rencontre dans « Préparer une rencontre » pour la poser.');
     const scene = ['token', 'encounter'].includes(entry.type) ? requireEntry(room.scenes, sceneId || room.activeSceneId) : null;
     const before = { ...room.assets }, sheets = room.sheets;

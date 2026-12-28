@@ -72,7 +72,7 @@ async function fight(browser, key, { gm = {}, player = devices['Pixel 7'], local
 
 test('Brasecime : catalogue, annonce, résolution, phase 2 et fournaise', async ({ browser }) => {
   const { master, ada, problems, next, hero, bossId } = await fight(browser, 'brasecime');
-  const panel = master.locator('#boss-panel'), bar = master.locator('.boss-bar');
+  const panel = master.locator('#boss-panel'), bar = master.locator('.boss-bar'), card = master.locator('.strike-card');
   await expect(panel).toContainText('140 / 140 PV');
   await expect(bar).toContainText('Phase 1');
   await expect(panel.getByRole('button', { name: /Souffle des braises/ })).toBeVisible();
@@ -96,15 +96,17 @@ test('Brasecime : catalogue, annonce, résolution, phase 2 et fournaise', async 
   await next(3);
   await expect(ada.locator('.boss-bar')).toContainText('Maintenant.');
   await panel.getByRole('button', { name: 'Résoudre' }).click();
-  await expect(panel.locator('.boss-result')).toContainText('DD 15');
-  await panel.getByRole('button', { name: 'Appliquer les dégâts' }).click();
-  await expect(panel).toContainText('Choisissez un résultat');
-  await panel.getByRole('radio', { name: 'Réussi' }).check({ force: true });
-  await shot(master, 'resolution');
+  // Le héros lance seul son dé, puis le MJ choisit les PV perdus.
+  await expect(card).toContainText('Souffle des braises');
+  await expect(ada.locator('.strike-card')).toBeHidden();
+  await master.waitForTimeout(900);
+  await shot(master, 'resolution'); await shot(ada, 'resolution-joueur');
   await accessible(master);
-  const before = room().characters.find(({ name }) => name === 'Ada').hp, { damage } = boss().result;
-  await panel.getByRole('button', { name: 'Appliquer les dégâts' }).click();
-  await expect.poll(() => room().characters.find(({ name }) => name === 'Ada').hp).toBe(before - Math.floor(damage / 2));
+  const { hp } = room().characters.find(({ name }) => name === 'Ada');
+  await card.locator('input[type="number"]').fill('4');
+  await card.getByRole('button', { name: 'Appliquer' }).click();
+  await expect.poll(() => room().characters.find(({ name }) => name === 'Ada').hp).toBe(hp - 4);
+  await expect(card).toBeHidden();
   // Phase 2 : le surplus est perdu.
   await panel.getByLabel('Dégâts au boss').fill('100');
   await panel.getByRole('button', { name: 'Appliquer', exact: true }).click();
@@ -155,9 +157,9 @@ test('Gardien : la garde se voit et réduit, le rebond répond, au clavier', asy
   const rebound = panel.getByRole('button', { name: /Rebond runique/ });
   await expect(rebound).not.toHaveAttribute('aria-disabled', 'true');
   await rebound.click();
-  await expect(panel.locator('.boss-result')).toContainText('au total');
-  await panel.getByRole('button', { name: 'Ne rien appliquer' }).click();
-  await expect(panel.locator('.boss-result')).toHaveCount(0);
+  await expect(master.locator('.strike-card')).toContainText('Rebond runique');
+  await master.locator('.strike-card').getByRole('button', { name: 'Aucun PV perdu' }).click();
+  await expect(master.locator('.strike-card')).toBeHidden();
   await expect(rebound).toContainText('déjà utilisée');
   expect(problems).toEqual([]);
 });
@@ -240,8 +242,118 @@ test('les attaques s’animent chez le joueur qui les voit, et restent immobiles
     await shot(ada, `anime-${attackId}`); await shot(bob, `fige-${attackId}`);
     await expect.poll(() => acts(ada)).toEqual([]);
     await expect.poll(() => acts(bob)).toEqual([]);
-    if (boss().result) await ask(master, 'boss:resolve', { bossId, outcomes: Object.fromEntries(boss().result.rows.map(row => [row.tokenId, 'none'])) });
+room().map.blows = [];
     await next(3);
   }
+  expect(problems).toEqual([]);
+});
+
+test('composer un boss à trois phases, le poser, le jouer, l’exporter et l’importer', async ({ browser }) => {
+  const { master, ada, problems, bossId, next, hero } = await fight(browser, 'brasecime', { player: { viewport: { width: 1200, height: 800 } } });
+  await ask(master, 'boss:end', { bossId });
+  await master.evaluate(() => window.bossUI());
+  const dialog = master.locator('dialog[open]').last();
+  await dialog.getByRole('button', { name: 'Mes boss' }).click();
+  await expect(dialog).toContainText('Aucun boss à vous');
+  await dialog.getByRole('button', { name: 'Créer un boss' }).click();
+  await dialog.getByLabel('Nom', { exact: true }).fill('La Reine des ronces');
+  await dialog.getByLabel('PV', { exact: true }).fill('90');
+  await dialog.getByLabel('Phases').selectOption('3');
+  await expect(dialog.locator('.boss-warning')).toHaveText('Ajoutez au moins une attaque.');
+  const attack = async (name, fill) => {
+    await dialog.getByRole('button', { name: 'Ajouter une attaque' }).click();
+    await dialog.getByLabel('Nom', { exact: true }).fill(name);
+    await fill();
+    await dialog.getByRole('button', { name: 'Garder cette attaque' }).click();
+    await expect(dialog.getByRole('listitem').filter({ hasText: name })).toBeVisible();
+  };
+  await attack('Fouet d’épines', async () => { await dialog.getByLabel('Phase 3').uncheck(); });
+  await expect(dialog.locator('.boss-warning')).toHaveText('Phase 3 : ajoutez une attaque immédiate ou annoncée.');
+  await dialog.getByRole('button', { name: 'Enregistrer ce boss' }).click();
+  await expect(dialog.locator('.dialog-status')).toContainText('Phase 3');
+  await attack('Pluie de ronces', async () => {
+    await dialog.getByLabel('Quand').selectOption('major');
+    await dialog.getByLabel('Cible').selectOption('disc');
+    await dialog.getByLabel('Rayon, en cases').fill('2');
+    await dialog.getByLabel('Type').selectOption('poison');
+    await dialog.getByLabel('État donné').selectOption('restrained');
+    await master.waitForTimeout(700);
+    await shot(master, 'editeur-attaque');
+    await accessible(master);
+  });
+  await expect(dialog.locator('.boss-warning')).toBeHidden();
+  await shot(master, 'editeur');
+  await accessible(master);
+  await dialog.getByRole('button', { name: 'Enregistrer ce boss' }).click();
+  await expect(dialog.getByRole('combobox', { name: 'Boss' })).toContainText('La Reine des ronces');
+  await expect(dialog).toContainText('Pluie de ronces');
+  await shot(master, 'mes-boss');
+  await accessible(master);
+  // Fichier : ce qui part revient à l'identique.
+  const [download] = await Promise.all([master.waitForEvent('download'), dialog.getByRole('button', { name: 'Enregistrer dans un fichier' }).click()]);
+  const file = path.join(directory, 'reine.json');
+  await download.saveAs(file);
+  await dialog.locator('input[type="file"]').setInputFiles(file);
+  await expect(dialog.locator('.dialog-status')).toContainText('Ajout : La Reine des ronces.');
+  const { result } = await ask(master, 'library:list'), [first, second] = result.entries.filter(({ type }) => type === 'boss');
+  expect(second.boss).toEqual(first.boss);
+  await dialog.getByRole('button', { name: 'Poser sur la carte' }).click();
+  await expect.poll(() => boss()?.key).toBe('own');
+  await ask(master, 'map:move_token', { tokenId: boss().tokenId, x: 825, y: 825 });
+  const panel = master.locator('#boss-panel'), bar = ada.locator('.boss-bar');
+  await expect(bar).toContainText('La Reine des ronces');
+  await expect(bar.locator('.gauge')).toHaveCount(3);
+  // À son tour, elle annonce : le joueur ne reçoit que le nom, la zone et l'animation.
+  if (!room().map.turnSystem.turnOrder.some(({ id }) => id === boss().tokenId)) await ask(master, 'turn:roll_initiative');
+  const order = [`player:${hero('Ada').slot}`, `player:${hero('Bob').slot}`, boss().tokenId];
+  room().map.turnSystem.turnOrder.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  await ask(master, 'turn:set', { id: boss().tokenId });
+  await master.evaluate(() => { mapCamera.zoom = 0.8; mapCamera.x = -60; mapCamera.y = -140; requestMapRender(); });
+  await panel.getByRole('button', { name: /Pluie de ronces/ }).click();
+  const point = await at(master, 575, 825);
+  await master.mouse.click(point.x, point.y);
+  await expect(bar).toContainText('Pluie de ronces. Au prochain tour. Ada est dans la zone.');
+  const seen = await ada.evaluate(() => JSON.stringify(tacticalMapState.bosses));
+  for (const secret of ['Fouet', 'damage', 'bonus', '"dc"', '"own":']) expect(seen).not.toContain(secret);
+  await shot(ada, 'reine-annonce');
+  while (room().map.currentTurn?.tokenId !== boss().tokenId || !boss().pending?.ready) await next();
+  await panel.getByRole('button', { name: 'Résoudre' }).click();
+  await expect(master.locator('.strike-card')).toContainText('Pluie de ronces');
+  await ada.waitForTimeout(500);
+  await shot(ada, 'reine-frappe');
+  // Trois phases : chaque coup s'arrête à la limite suivante.
+  for (const [phase, hp] of [[2, 60], [3, 30]]) {
+    await ask(master, 'boss:hurt', { bossId: boss().id, amount: 500 });
+    expect(bossToken().hp).toBe(hp);
+    await expect(bar).toContainText(`Phase ${phase}`);
+    await expect.poll(() => ada.evaluate(() => spellStatus().acts.length)).toBeGreaterThan(0);
+    await ada.waitForTimeout(500);
+    await shot(ada, `reine-phase-${phase}`);
+  }
+  expect(problems).toEqual([]);
+});
+
+test('au téléphone, copier Brasecime et le modifier', async ({ browser }) => {
+  const { master, problems, bossId } = await fight(browser, 'brasecime', { gm: devices['Pixel 7'], player: { viewport: { width: 900, height: 700 } } });
+  await ask(master, 'boss:end', { bossId });
+  await master.evaluate(() => window.bossUI());
+  const dialog = master.locator('dialog[open]').last();
+  await dialog.getByRole('button', { name: 'Copier et modifier' }).click();
+  await dialog.getByLabel('Nom', { exact: true }).fill('Brasecime l’Ancien');
+  await shot(master, 'editeur-telephone');
+  await accessible(master);
+  await dialog.getByRole('button', { name: 'Modifier Souffle des braises' }).click();
+  await expect(dialog.getByLabel('Cible')).toHaveValue('cone');
+  await dialog.getByLabel('Type').selectOption('cold');
+  await master.waitForTimeout(700);
+  await shot(master, 'editeur-attaque-telephone');
+  await accessible(master);
+  await dialog.getByRole('button', { name: 'Garder cette attaque' }).click();
+  await dialog.getByRole('button', { name: 'Enregistrer ce boss' }).click();
+  await dialog.getByLabel('Arène').selectOption('basalte');
+  await dialog.getByRole('button', { name: 'Créer son arène' }).click();
+  await expect(dialog).toContainText('avec Brasecime l’Ancien et ses murs');
+  await dialog.getByRole('button', { name: 'Ouvrir la scène' }).click();
+  await expect.poll(() => bossToken()?.name).toBe('Brasecime l’Ancien');
   expect(problems).toEqual([]);
 });

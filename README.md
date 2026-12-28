@@ -4,8 +4,9 @@
 
 <p align="center">
   <a href="https://github.com/Tacosknight/Bleu-Donjon/actions/workflows/ci.yml"><img src="https://github.com/Tacosknight/Bleu-Donjon/actions/workflows/ci.yml/badge.svg?branch=main" alt="État des tests"></a>
-  <img src="https://img.shields.io/badge/version-2.23.0-1f5f8b" alt="Version 2.23.0">
+  <img src="https://img.shields.io/badge/version-2.24.0-1f5f8b" alt="Version 2.24.0">
   <img src="https://img.shields.io/badge/Node.js-20.9%2B-1f5f8b" alt="Node.js 20.9 ou plus récent">
+  <img src="https://img.shields.io/badge/sorts-9%C2%A0500-a455f0" alt="9 500 sorts">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-ISC-1f5f8b" alt="Licence ISC"></a>
 </p>
 
@@ -27,12 +28,52 @@
 <br>
 
 <p align="center">
+  <img src="docs/images/magie.webp" alt="Vingt-quatre sorts animés sur un plan bleu, un par matière : feu, glace, foudre, ronces, pierre, eau, vent, lumière, ombre, poison, sang, arcane, force, tonnerre, esprit, spectre, toile, tentacules, insectes, cristal, sable, brume, musique et métal." width="100%">
+</p>
+
+<h1 align="center">9 500 sorts à inventer</h1>
+
+<p align="center">
+  Choisissez une forme, une matière et une fin : votre sort existe, animé et sonore, vu par toute la table.<br>
+  Sans code, en quelques secondes, au téléphone comme à l'ordinateur.
+</p>
+
+<table align="center">
+  <tr>
+    <td align="center"><h2>20</h2><b>formes</b><br><sub>cône, vortex, dôme,<br>pluie, chaîne…</sub></td>
+    <td align="center"><h2>×</h2></td>
+    <td align="center"><h2>25</h2><b>matières</b><br><sub>feu, ombre, musique,<br>insectes, cristal…</sub></td>
+    <td align="center"><h2>×</h2></td>
+    <td align="center"><h2>19</h2><b>effets finaux</b><br><sub>explosion, sommeil,<br>pétrification…</sub></td>
+    <td align="center"><h2>=</h2></td>
+    <td align="center"><h2>9 500</h2><b>sorts différents</b><br><sub>avant même<br>les réglages</sub></td>
+  </tr>
+</table>
+
+<p align="center">
+  Réglez ensuite la taille, la durée et le nombre de manches : <b>14,8 millions</b> de variantes.<br>
+  Ajoutez votre couleur, votre image et votre nom : il devient le vôtre.
+</p>
+
+<details>
+<summary><b>Voir toutes les briques</b></summary>
+<br>
+
+| | |
+| :--- | :--- |
+| **20 formes** | Cercle, Carré, Mur, Dôme, Colonne du ciel, Pluie, Vortex, Nuage, Projectile, Volée, Rayon, Chaîne, Lien, Cône, Croissant, Arme spectrale, Aura, Gardiens, Sur soi, Téléportation |
+| **25 matières** | Runes neutres, Feu, Glace, Foudre, Tonnerre, Eau, Vent, Brume, Pierre, Sable, Cristal, Métal, Ronces, Toile, Tentacules, Insectes, Poison, Sang, Arcane, Force, Lumière, Ombre, Esprit, Spectre, Musique |
+| **19 effets finaux** | Aucun, Explosion, Onde, Rupture, Tranchage, Éblouissement, Cendres, Soin, Bénédiction, Entrave, Cible marquée, Aspiration, Trace au sol, Congélation, Pétrification, Sommeil, Corruption, Invocation, Disparition |
+
+</details>
+
+<br>
+
+<p align="center">
   <img src="docs/images/sort.webp" alt="Sur la carte, la mage Ysolde lance une boule de feu. Elle traverse la salle, explose sur un squelette, qui tombe." width="100%">
 </p>
 
 <p align="center"><i>Un sort composé par une joueuse, vu par toute la table.</i></p>
-
-Une forme, une matière, une fin : chacun compose les siens, sans code.
 
 <table>
   <tr>
@@ -45,7 +86,24 @@ Une forme, une matière, une fin : chacun compose les siens, sans code.
   </tr>
 </table>
 
-Le sort est une animation : dégâts, créatures et déplacements restent décidés à la table.
+Avant même de créer une table, **Essayer les sorts**, à l'accueil, ouvre un bac à sable. Le sort est une animation : dégâts, créatures et déplacements restent décidés à la table.
+
+## Des monstres et des boss qui frappent vraiment
+
+330 créatures 5E, chacune avec au moins trois attaques animées. Le MJ clique sur l'attaque, puis sur le héros : elle part, et le dé du héros se lance seul au-dessus de son pion.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/boss-annonce.webp" alt="Le dragon Brasecime annonce son souffle : les cases dangereuses se hachurent autour d'Ada et Bob." width="100%"></td>
+    <td width="50%"><img src="docs/images/boss-frappe.webp" alt="Au tour suivant, le souffle de flammes traverse la zone et le MJ règle les PV perdus." width="100%"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Annoncée</b> : un tour pour fuir</td>
+    <td align="center"><b>Lancée</b> : les dés tombent, le MJ garde la main</td>
+  </tr>
+</table>
+
+Deux boss sont prêts, avec leur arène. Et vous composez les vôtres : jusqu'à trois phases et douze attaques, parmi 34 animations, avec un aperçu pendant que vous réglez. [Fiche des boss](docs/BOSS.md)
 
 ## Chacun voit ce qu'il doit voir
 
@@ -86,8 +144,8 @@ Des dés gravés qui roulent, rebondissent et s'entrechoquent. Chacun choisit pa
 | Pour | Vos outils |
 | :--- | :--- |
 | **Explorer** | Murs, portes, fenêtres, lumières, torches, brouillard, pièges, téléporteurs, [salles à assembler](docs/SALLES.md), import de cartes Universal VTT |
-| **Combattre** | Initiative commune, états, portée de déplacement, zones de danger, pions qui réagissent aux coups, au moins trois attaques animées par monstre, [combats de boss](docs/BOSS.md) aux attaques annoncées |
-| **Incarner** | Fiches classiques ou à composer sans code, jets reliés à la fiche, sorts en briques |
+| **Combattre** | Initiative commune, états, portée de déplacement, zones de danger, pions qui réagissent aux coups, au moins trois attaques animées par monstre, attaques et [boss](docs/BOSS.md) à composer soi-même |
+| **Incarner** | Fiches classiques ou à composer sans code, jets reliés à la fiche, 9 500 sorts en briques, métamorphoses |
 | **Mettre en scène** | Musiques, bruitages, météo animée, transitions, machine à sous pour les tirages, écran de table pour la télévision |
 | **Enquêter** | Journal partagé, mur d'indices, images montrées, coffres et serrures à crocheter |
 | **Préparer** | 330 créatures, 339 sorts et 414 objets 5E prêts à poser ou à glisser sur une fiche avec leurs jets, classe d'armure et emplacements de sorts calculés, rencontres estimées puis posées d'un coup, bibliothèque commune aux campagnes, tables aléatoires, recueil de PNJ, déclencheurs, actions sur plusieurs pions, annulation, copies automatiques |

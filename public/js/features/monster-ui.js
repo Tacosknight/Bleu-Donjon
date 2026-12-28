@@ -4,10 +4,7 @@
 // d'un monstre sur un héros comme d'un héros sur un ennemi. Le serveur lance les dés.
 (() => {
   const { el, button, field, selectField, ask, run } = window.VttUI;
-  const TYPES = { acid: tr('d’acide'), bludgeoning: tr('contondants'), cold: tr('de froid'), fire: tr('de feu'), force: tr('de force'), lightning: tr('de foudre'), necrotic: tr('nécrotiques'), piercing: tr('perforants'),
-    poison: tr('de poison'), psychic: tr('psychiques'), radiant: tr('radiants'), slashing: tr('tranchants'), thunder: tr('de tonnerre') };
-  const DICE = { dodge: tr('Esquive'), perception: tr('Perception'), strength: tr('Force'), endurance: tr('Résistance'), will: tr('Volonté') };
-  const SAVES = { DEX: DICE.dodge, PER: DICE.perception, STR: DICE.strength, CON: DICE.endurance, WIS: DICE.will, INT: DICE.will, CHA: DICE.will };
+  const { DICE, stateName, cellsText, facts } = window.StrikeWords;
   const MIGHT = [['weak', tr('Faible')], ['medium', tr('Moyenne')], ['strong', tr('Élevée')], ['dread', tr('Redoutable')]];
   const tokenOf = id => (tacticalMapState.tokens || []).find(token => token.id === id) || null;
   const heroes = () => (tacticalMapState.tokens || []).filter(token => token.type === 'player');
@@ -15,18 +12,8 @@
   const chargeOf = id => (tacticalMapState.charges || []).find(charge => charge.tokenId === id) || null;
   const isBoss = id => (tacticalMapState.bosses || []).some(boss => boss.tokenId === id);
   const leads = () => CURRENT_ROLE === 'mj' && !window.secretsAway();
-  const stateName = id => RPG_CONDITIONS_CATALOGUE.find(condition => condition.id === id)?.name || '';
   /** Nom sans sa parenthèse : la recharge se lit à côté. */
   const short = name => name.replace(/ \([^)]*\)$/, '');
-  const cellsText = count => (count > 1 ? tr`${count} cases` : tr('1 case'));
-  /** Ce que fait une attaque, en une ligne. */
-  function facts(attack) {
-    const { kind, shape, range, far, radius, width, save, damage, type, effect, recharge, uses } = attack;
-    const place = { single: () => (range > 1 ? tr`Un héros à ${cellsText(range)}` : tr('Un héros au contact')) + (far ? tr`, ${far} au plus` : ''), cone: () => tr`Cône de ${range} cases`, line: () => tr`Couloir de ${range} × ${width} cases`,
-      ring: () => (range > 15 ? tr('Tous ceux qui l’entendent') : tr`Autour de lui, ${cellsText(range)}`), disc: () => tr`Cercle de ${cellsText(radius)}, visé à ${cellsText(range)}` }[shape]();
-    return [place, kind === 'hit' ? `${DICE.dodge} ${tr`contre ${attack.bonus + 12}`}` : `${SAVES[save]} ${tr`contre ${attack.dc}`}`, damage && `${damage}${type ? ` ${TYPES[type]}` : ''}`, effect && stateName(effect),
-      recharge && (recharge < 6 ? tr`recharge ${recharge} à 6` : tr('recharge 6')), uses && tr`${uses} par jour`].filter(Boolean).join(', ');
-  }
 
   // --- Fiche d'attaque -------------------------------------------------------------------------------
   const panel = document.getElementById('monster-panel'), title = el('strong'), info = el('span'), close = button('', () => shut()), body = el('div', null, 'boss-body'), status = el('p', null, 'form-status');
@@ -41,7 +28,8 @@
   take.type = 'submit';
   hurt.noValidate = true;
   hurt.append(lost.wrapper, take);
-  body.append(notes, status, list, made, hurt);
+  const compose = attack => { const { tokenId, force } = sheet; window.editAttack({ tokenId, attack, force, done: async () => { await window.openMonster(tokenId); panel.scrollTop = 0; } }); }, create = button(tr('Créer une attaque'), () => compose(null));
+  body.append(notes, status, list, create, made, hurt);
   panel.append(head, body);
   // Sur téléphone, elle se range dans l'onglet « Diriger ».
   const phone = matchMedia('(max-width: 700px)');
@@ -69,7 +57,9 @@
     } catch (error) { notify(error.message); }
   };
   /** Ce qui change la liste des attaques : sa forme, son nom, son corps. */
-  const signOf = token => JSON.stringify([token?.name, token?.form?.name, token?.npcId, token?.fight]);
+  const signOf = token => JSON.stringify([token?.name, token?.form?.name, token?.npcId, token?.fight, ownOf(token)]);
+  /** Ses attaques à lui, sur sa fiche ou sur son pion. */
+  const ownOf = token => ((token?.npcId && window.sheetState().npcs.find(npc => npc.id === token.npcId)) || token)?.own;
   function drawSheet() {
     const token = sheet && tokenOf(sheet.tokenId);
     if (!token) { if (sheet) shut(); return; }
@@ -94,16 +84,25 @@
       const why = !standing(token) ? tr('À 0 PV, il n’attaque plus.') : token.spent?.[attack.id] ? tr('Se recharge.') : charge && attack.charged ? tr('Il charge déjà une attaque.') : '';
       const item = el('li'), go = button('', () => (why ? (status.textContent = why) : begin(attack))), name = el('strong', short(attack.name));
       if (attack.charged) name.append(el('span', tr('chargée'), 'monster-tag'));
+      if (attack.own) name.append(el('span', tr('à vous'), 'monster-tag is-own'));
       if (attack.added) name.append(el('span', tr('ajoutée'), 'monster-tag is-added'));
       go.append(name, el('small', why || `${facts(attack)}.`));
-      if (attack.added && !why) go.append(el('small', attack.text));
-      else go.title = attack.text;
+      if ((attack.added || attack.own) && attack.text && !why) go.append(el('small', attack.text));
+      else go.title = attack.text || '';
       go.dataset.attack = attack.id;
       go.classList.add('boss-attack');
       if (why) go.setAttribute('aria-disabled', 'true');
-      item.append(go);
+      // Sous une autre forme, ses attaques sont celles de cette forme : rien à composer.
+      const edit = token.form ? null : el('button', attack.own ? tr('Modifier') : tr('Copier'), 'link');
+      if (edit) {
+        edit.type = 'button';
+        edit.setAttribute('aria-label', `${edit.textContent} ${short(attack.name)}`);
+        edit.addEventListener('click', () => compose(attack.own ? attack : { ...attack, id: undefined, name: short(attack.name).slice(0, 60) }));
+      }
+      item.append(go, ...(edit ? [edit] : []));
       return item;
     }));
+    create.classList.toggle('hidden', Boolean(token.form));
     made.replaceChildren();
     if (sheet.hand) {
       const shape = selectField(tr('Corps'), sheet.bodies), might = selectField(tr('Force du monstre'), MIGHT), { tokenId } = sheet;
@@ -277,7 +276,7 @@
     if (fresh) { cardStatus.textContent = ''; picks = null; }
     const typed = fresh ? {} : Object.fromEntries([...card.querySelectorAll('[data-token]')].filter(input => input.dataset.typed).map(input => [input.dataset.token, input.value])), focus = card.contains(document.activeElement) ? document.activeElement.id : null;
     const attacker = tokenOf(blow.tokenId)?.name || tr('Le monstre'), top = el('p', null, 'strike-title'), rows = [], actions = el('div', null, 'actions');
-    top.append(el('strong', blow.name ? tr`${attacker} : ${short(blow.name)}` : attacker));
+    top.append(el('strong', blow.name ? tr`${attacker} : ${short(isBoss(blow.tokenId) && (tacticalMapState.bosses || [])[0]?.key !== Bosses.OWN ? tr.given(blow.name) : blow.name)}` : attacker));
     if (waiting.length > 1) top.append(el('small', tr`${waiting.length} à régler`));
     let said = '';
     if (blow.slot === undefined) for (const row of blow.rows) {

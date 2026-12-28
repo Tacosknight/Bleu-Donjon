@@ -931,10 +931,8 @@ body:not(.is-joined) :is(.shown-image, .shown-again), body.is-screen .shown-imag
 .boss-bar-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .boss-bar-head strong { overflow: hidden; font: 400 var(--title-s) / 1.2 var(--font-title); text-overflow: ellipsis; white-space: nowrap; }
 .boss-bar-head span { font-size: var(--text-s); white-space: nowrap; }
-.boss-segments { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 5px; }
+.boss-segments { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; margin-top: 5px; }
 .boss-segments .gauge { height: 12px; }
-/* La phase 2 occupe la moitié gauche : la barre se vide de droite à gauche. */
-.boss-segments .gauge:first-child { order: 2; }
 .boss-bar > p:last-child { margin-top: 7px; font-weight: 700; }
 body.is-screen .boss-bar { width: 40rem; }
 body.is-screen .boss-bar > p:last-child { font-size: var(--title-s); }
@@ -958,14 +956,6 @@ body.is-screen .boss-bar > p:last-child { font-size: var(--title-s); }
 .boss-hurt .btn { grid-column: 1 / -1; }
 .boss-numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 12px; margin-top: 12px; }
 .boss-body .form-status:empty { display: none; }
-.boss-row { min-width: 0; margin: 0; padding: 0; border: 0; }
-.boss-row legend { padding: 0 0 4px; font-weight: 700; }
-.boss-row legend small { margin-left: 8px; font-weight: 400; }
-.boss-row .segments label { position: relative; flex: 1; display: grid; place-items: center; min-height: 40px; padding: 4px 8px; font-weight: 600; cursor: pointer; }
-.boss-row .segments label + label { border-left: var(--line-strong); }
-.boss-row .segments input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.boss-row .segments label:has(:checked) { background: var(--plan); color: var(--paper); }
-.boss-row .segments label:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: -3px; }
 :is(.boss-aim, .monster-aim, .rooms-aim) { position: absolute; z-index: 25; bottom: 12px; left: 50%; display: flex; flex-wrap: wrap; align-items: end; gap: 8px 10px; width: max-content; max-width: min(40rem, calc(100% - 24px)); padding: 10px 14px; border: var(--line-strong); background: var(--paper); transform: translateX(-50%); }
 :is(.boss-aim, .monster-aim, .rooms-aim) p { flex: 1 1 100%; margin: 0; font-weight: 600; }
 :is(.boss-aim, .monster-aim, .rooms-aim) .hint { font-weight: 400; }
@@ -977,6 +967,26 @@ body.is-screen .boss-bar > p:last-child { font-size: var(--title-s); }
 .monster-panel .stack:empty, .monster-panel .cols:empty { display: none; }
 .monster-tag { display: inline-block; margin: 0 0 3px 8px; padding: 1px 6px; border: 1px solid var(--blood); font-size: var(--text-s); font-weight: 600; white-space: nowrap; }
 .monster-tag.is-added { border: 1px dashed var(--ink-soft); }
+/* Une attaque garde sa commande « Modifier » ou « Copier » sur la même ligne. */
+.monster-panel .boss-attacks li { display: flex; align-items: center; gap: 10px; }
+.monster-panel .boss-attack { flex: 1; min-width: 0; }
+.monster-tag.is-own { border: 2px solid var(--plan); }
+.attack-preview { position: sticky; z-index: 1; top: 0; height: 230px; background: var(--plan); }
+.attack-preview canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.attack-form .boss-numbers { margin: 0; }
+.attack-form .hidden, .boss-shelf .hidden, .boss-shelf > .hidden { display: none; }
+.attack-form > .btn { justify-self: start; }
+.attack-form p, .boss-shelf p { margin: 0; }
+.attack-phases { display: flex; flex-wrap: wrap; gap: 6px 20px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.attack-phases legend { padding: 0 0 4px; font-weight: 600; }
+.attack-form .cols:not(:has(> :not(.hidden))) { display: none; }
+.attack-more { margin-top: 16px; }
+.attack-more summary { min-height: 44px; align-content: center; font-weight: 700; cursor: pointer; }
+.boss-shelf { margin-top: 16px; }
+.boss-shelf .boss-numbers, .boss-shelf .boss-page { margin: 0; }
+.own-boss .boss-attacks li { display: flex; align-items: center; gap: 4px 14px; padding: 8px 0; border-bottom: 1px solid var(--pale); }
+.own-boss .boss-attacks li > div { flex: 1; min-width: 0; }
+.own-boss h3 { margin: 6px 0 0; }
 .monster-hurt { display: flex; align-items: end; gap: 8px; }
 .monster-hurt .field { flex: 1; margin: 0; }
 .monster-aim.hidden, .monster-aim .hidden, .monster-panel.hidden, .strike-card.hidden { display: none; }
@@ -1078,6 +1088,7 @@ body.is-screen .boss-bar > p:last-child { font-size: var(--title-s); }
 }
 @media (max-width: 700px) {
   .spell-preview { height: 150px; }
+  .attack-preview { height: 170px; }
   /* Le nom prend toute la largeur ; les commandes passent dessous. */
   .spell-list li { grid-template-columns: auto minmax(0, 1fr); padding: 12px 0; }
   .spell-list .actions { grid-column: 2; flex-wrap: wrap; justify-content: flex-start; gap: 4px 16px; }
@@ -1277,7 +1288,7 @@ body.is-screen .boss-bar > p:last-child { font-size: var(--title-s); }
 }
 
 /* Métamorphose ------------------------------------------------------------------ */
-.forms .form-picture { width: 88px; height: 88px; object-fit: cover; border: var(--line-strong); border-radius: 50%; }
+:is(.forms, .own-boss) .form-picture { width: 88px; height: 88px; object-fit: cover; border: var(--line-strong); border-radius: 50%; }
 dialog .field > .input:disabled { border-style: dashed; background: transparent; }
 .forms input[type="color"] { padding: 4px; min-height: 44px; }
 .form-section .dialog-row > span { flex: 1; min-width: 7rem; }

@@ -264,3 +264,17 @@ test('la fiche docs/SORTS.md nomme chaque brique et chaque modèle', () => {
   for (const all of [Parts.FORMS, Parts.MATTERS, Parts.ENDINGS]) for (const [key, value] of Object.entries(all)) if (key !== 'none') assert.ok(page.includes(`- ${value.name || value} (\`${key}\`) :`), key);
   for (const { name } of Parts.PRESETS.flatMap(([, spells]) => spells)) assert.ok(page.includes(`- ${name} : `), name);
 });
+
+test('les deux README annoncent le bon nombre de sorts, et nomment chaque brique', () => {
+  const read = name => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', name), 'utf8');
+  const counts = [Parts.FORMS, Parts.MATTERS, Parts.ENDINGS].map(all => Object.keys(all).length), total = counts.reduce((a, b) => a * b);
+  const lasting = Parts.LASTING.length, choices = ([min, max]) => max - min + 1;
+  const variants = (counts[0] - lasting + lasting * choices(Parts.ROUNDS)) * counts[1] * counts[2] * choices(Parts.SIZE) * choices(Parts.DURATION);
+  for (const [name, comma, point, language] of [['README.md', ' ', ',', 'fr'], ['README.en.md', ',', '.', 'en']]) {
+    const page = read(name);
+    assert.ok(page.includes(`<h2>${String(total).replace(/(\d)(\d{3})$/, `$1${comma}$2`)}</h2>`), `${name} : ${total}`);
+    for (const count of counts) assert.ok(page.includes(`<h2>${count}</h2>`), `${name} : ${count}`);
+    assert.ok(page.includes(`${(Math.round(variants / 1e5) / 10).toString().replace('.', point)} million`), `${name} : ${variants}`);
+    if (language === 'fr') for (const all of [Parts.FORMS, Parts.MATTERS, Parts.ENDINGS]) for (const [key, value] of Object.entries(all)) if (key !== 'none') assert.ok(page.includes(value.name || value), value.name || value);
+  }
+});

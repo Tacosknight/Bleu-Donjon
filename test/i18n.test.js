@@ -41,7 +41,8 @@ test('chaque texte de l’interface a sa traduction anglaise', () => {
   for (const file of files('public/js')) {
     const source = read(file);
     const keys = [...found(source, /\btr[`]/g), ...found(source, /\btr\(['"]/g), ...[...source.matchAll(/\b(?:count|plural)\([^']*?, '([^']+)'\)/g)].map(match => match[1])];
-    for (const key of keys) if (!known(key)) missing.push(`${file} : ${key}`);
+    // `tr` ne lit que l'interface : un texte connu du serveur seul resterait en français (utiliser `tr.given`).
+    for (const key of keys) if (!Object.hasOwn(ui, key)) missing.push(`${file} : ${key}`);
   }
   assert.deepEqual(missing, []);
 });

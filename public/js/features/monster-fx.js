@@ -201,7 +201,8 @@ window.monsterFx = (() => {
     ctx.restore();
   }
   /** Annonce du serveur, déjà réduite à ce que cet appareil a le droit de voir. */
-  function play(note) {
+  /** `show` et `zoom` : pour l'aperçu d'une attaque, qui ne se joue que dans sa fenêtre, sans bruit. */
+  function play(note, { show = null, zoom = null } = {}) {
     if (note.type !== 'strike') return;
     const { act: name, matter, shape, cells = [], targets = [], from, aim, angle = 0, wide, radius, range } = note, key = MATTER[matter] || (name === 'web' ? 'web' : 'stone');
     if (!cells.length && !targets.length && !from) return;
@@ -217,8 +218,8 @@ window.monsterFx = (() => {
     };
     const rolls = step => sequence(number + step)();
     const own = look.length || 1.5;
-    if (from && look.melee && single) window.lungeToken?.(note.tokenId, heading);
-    window.showAct({ ...act, length: Math.max(own, targets.length ? DIE.length : 0),
+    if (!show && from && look.melee && single) window.lungeToken?.(note.tokenId, heading);
+    (show || window.showAct)({ ...act, length: Math.max(own, targets.length ? DIE.length : 0),
       draw(ctx, t, seconds, room) {
         if (t < own && (from || !single)) {
           ctx.save();
@@ -229,14 +230,14 @@ window.monsterFx = (() => {
           ctx.restore();
           ctx.globalAlpha = 1;
         } else this.grains = [];
-        for (const target of targets) verdict(ctx, mapCamera.zoom, target, t, rolls);
+        for (const target of targets) verdict(ctx, zoom || mapCamera.zoom, target, t, rolls);
       },
-      still(ctx, zoom) {
+      still(ctx, seen) {
         for (const [color, width] of [[INK, 9], [act.colors[1], 4]]) { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke(act.edge); }
-        for (const target of targets) verdict(ctx, zoom, target, 1.2, rolls);
+        for (const target of targets) verdict(ctx, seen, target, 1.2, rolls);
       }
     });
-    window.soundBoss?.(ROAR[name] || (single ? 'hit_blunt' : 'hit_wave'));
+    if (!show) window.soundBoss?.(ROAR[name] || (single ? 'hit_blunt' : 'hit_wave'));
   }
   // Une dizaine de bruits suffisent aux vingt-quatre gestes.
   const ROAR = { bite: 'hit_bite', swallow: 'hit_soft', claw: 'hit_blade', blade: 'hit_blade', slam: 'hit_blunt', stomp: 'hit_blunt', tail: 'hit_blunt', charge: 'hit_blunt', gore: 'hit_blunt', sting: 'hit_point', thrust: 'hit_point', shoot: 'hit_point', throw: 'hit_blunt',
@@ -256,5 +257,10 @@ window.monsterFx = (() => {
     }
     ctx.restore();
   }
-  return { play, alert, ACTS: Object.keys(ACTS) };
+  /** Les dés des héros au-dessus d'une attaque de boss : { length, draw, still }. */
+  function verdicts(targets, seed, zoom) {
+    const rolls = step => sequence(seed + step)();
+    return { length: targets.length ? DIE.length : 0, draw(ctx, t) { for (const target of targets) verdict(ctx, zoom || mapCamera.zoom, target, t, rolls); }, still(ctx, seen) { for (const target of targets) verdict(ctx, seen, target, 1.2, rolls); } };
+  }
+  return { play, alert, verdicts, matterOf: type => MATTER[type] || 'stone', ACTS: Object.keys(ACTS) };
 })();

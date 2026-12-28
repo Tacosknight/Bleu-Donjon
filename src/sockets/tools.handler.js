@@ -18,7 +18,7 @@ function registerTools(io, socket, { roomManager, tools, library, images }) {
     'library:list': [true, () => library.list(me())],
     'library:table': [true, (_r, d) => library.table(me(), d.id)],
     'library:create': [true, (r, d) => library.create(me(), room(r), d)],
-    'library:update': [true, (_r, d) => library.update(me(), d.id, d.fields)],
+    'library:update': [true, (r, d) => library.update(me(), d.id, d.fields, room(r))],
     'library:delete': [true, (_r, d) => library.remove(me(), d.id)],
     'library:instantiate': [true, (r, d) => library.instantiate(me(), room(r), d.id, d)],
     'images:list': [true, r => images.list(r)],
