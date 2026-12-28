@@ -18,6 +18,7 @@ const { settingsOf } = require('../rules/settings');
 const { readLock } = require('../rules/locks');
 const { spellMethods } = require('./spells');
 const { formMethods } = require('./forms');
+const { bossMethods } = require('./bosses');
 const { absorb, follow } = require('../rules/forms');
 
 const ROOMS_FILE_PATH = path.join(__dirname, '../../data/rooms.json');
@@ -2243,7 +2244,7 @@ class RoomManager {
   }
 }
 
-Object.assign(RoomManager.prototype, turnMethods, tableOptionMethods, sceneMethods, journalMethods, sheetMethods, spellMethods, formMethods);
+Object.assign(RoomManager.prototype, turnMethods, tableOptionMethods, sceneMethods, journalMethods, sheetMethods, spellMethods, formMethods, bossMethods);
 
 const instance = new RoomManager();
 module.exports = instance;

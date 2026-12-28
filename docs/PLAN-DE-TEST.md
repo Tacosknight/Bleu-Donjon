@@ -168,6 +168,10 @@ Si E1 échoue, regarde d'abord : pare-feu, Wi-Fi « invité », lien en `localho
 | G5r | TÉL : composer Toile d'araignée, la lancer. PC : retirer 26 PV à ce héros, puis répondre « Rompre » | Marque sur le pion ; « DD 13 » sur les deux écrans, sans gêner la carte ; le sort s'efface partout |
 | G6 | PC : « Contenu 5E », poser trois créatures | Trois pions, chacun avec ses PV |
 | G7 | PC : « Préparer une rencontre », poser cachée aux joueurs | Difficulté affichée ; pions visibles du MJ, absents du téléphone |
+| G7b | PC : « Combat de boss », Brasecime, « Créer son arène », l'ouvrir, lancer l'initiative, annoncer « Souffle des braises » | Les héros arrivent à l'entrée ; la zone se hachure sur le TÉL ; derrière un pan de mur, on est à l'abri |
+| G7c | PC : au tour suivant du boss, « Résoudre », répondre pour chaque héros, appliquer. Puis 100 dégâts au boss | Flammes sur les deux écrans, PV justes ; phase 2, surplus affiché au MJ seul |
+| G7d | TÉL en MJ : même combat avec le Gardien depuis « Diriger » ; le frapper de face, puis de côté | Dégâts réduits de moitié de face, entiers sur le flanc ; le panneau se lit et se touche sans gêne |
+| G7e | À plusieurs : un combat complet en Standard, noter sa durée et les héros à terre | Difficulté ressentie notée : les chiffres ne sont pas encore éprouvés |
 | G8 | PC : verrouiller une porte avec une difficulté. TÉL : la crocheter | La serrure tourne au doigt, tremble, casse ou s'ouvre |
 | G9 | PC : exporter un sort et une table aléatoire, puis les importer | Les deux reviennent sans rien remplacer |
 

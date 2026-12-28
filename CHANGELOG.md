@@ -4,6 +4,24 @@ Toutes les modifications notables apportées à Bleu Donjon sont consignées dan
 
 ---
 
+## [v2.21.0] - 2026-12-28
+
+### Ajouté
+- « Combat de boss », pour le MJ : Brasecime, le dragon des remparts, et le Gardien de Basalte. Dix attaques, deux phases, trois difficultés, chiffres modifiables.
+- Les grandes attaques s'annoncent un tour avant : les cases dangereuses se hachurent chez les joueurs, les abris restent nets. Au tour suivant, l'outil lance les dés et liste les héros touchés ; le MJ valide.
+- Les murs arrêtent le souffle du dragon, des refuges protègent de sa fournaise. La garde du Gardien réduit les coups de face : il faut viser ses flancs.
+- « Créer son arène » : une scène prête à jouer par boss, avec murs, refuges et boss posés.
+- Une barre de boss pour toute la table, sans chiffres pour les joueurs, sauf si la campagne montre les PV des créatures.
+- Une animation et un son par attaque et par changement de phase. Animations coupées : contour, symbole et nom.
+- Tout se fait aussi au clavier et depuis « Diriger » au téléphone. `Ctrl + Z` annule une annonce, une attaque ou un changement de phase.
+- [Fiche du système](docs/BOSS.md) : règles, attaques et ce que voit chacun.
+
+### Compatibilité
+- Rien à migrer : une partie d'avant se lit telle quelle.
+- Les chiffres des boss n'ont pas encore été éprouvés en partie.
+
+---
+
 ## [v2.20.0] - 2026-12-28
 
 ### Ajouté

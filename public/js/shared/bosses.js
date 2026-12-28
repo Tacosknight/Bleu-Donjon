@@ -1,0 +1,152 @@
+'use strict';
+
+// Boss : catalogue, zones au sol et garde. Partagé par le serveur, qui décide, et le navigateur du MJ, qui prévisualise.
+// Une case s'écrit [colonne, ligne]. Les portées se comptent depuis le bord du pion, de centre de case à centre de case.
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./grid'));
+  else root.Bosses = factory(root.Grid);
+})(typeof self !== 'undefined' ? self : this, Grid => {
+  const { CELL } = Grid;
+  // `kind` : strike (immédiate, contre la CA), major (annoncée un tour avant), legendary (après le tour d'un héros).
+  // `cover` : murs et refuges protègent. `turns` : elle oriente la garde. `rest` : tours avant de resservir.
+  const BOSSES = {
+    brasecime: {
+      name: 'Brasecime', title: 'Le dragon des remparts', icon: 'dragon', color: '#b4532a', size: 140, hp: 140, ac: 16, bonus: 7, dc: 15,
+      rule: 'Son souffle s’arrête aux murs. Contre la fournaise, il faut atteindre un refuge.',
+      map: { name: 'La cour des remparts', about: 'Une cour en ruine de 18 cases sur 18, avec trois abris.' },
+      attacks: [
+        { id: 'dragon_claw', name: 'Griffe', kind: 'strike', phases: [1, 2], shape: 'single', range: 2, damage: '2d6+3', type: 'perforants' },
+        { id: 'dragon_breath', name: 'Souffle des braises', kind: 'major', phases: [1, 2], shape: 'cone', range: 8, arc: 90, save: 'DEX', damage: '3d6', type: 'feu', cover: true },
+        { id: 'dragon_tail', name: 'Revers de queue', kind: 'legendary', phases: [1, 2], shape: 'cone', range: 3, arc: 140, save: 'DEX', damage: '1d6+2', type: 'contondants', after: 'near', reach: 1 },
+        { id: 'dragon_dive', name: 'Passage rasant', kind: 'major', phases: [2], shape: 'line', range: 12, width: 3, save: 'DEX', damage: '3d6+2', type: 'contondants' },
+        { id: 'dragon_inferno', name: 'Fournaise des remparts', kind: 'major', phases: [2], shape: 'arena', save: 'DEX', damage: '4d6', type: 'feu', refuge: true, rest: 3 }
+      ]
+    },
+    basalte: {
+      name: 'Gardien de Basalte', title: 'Le colosse aux runes', icon: 'statue', color: '#3f4a52', size: 140, hp: 155, ac: 16, bonus: 7, dc: 15, guard: true,
+      rule: 'Sa cuirasse réduit de moitié les coups venus de l’avant, puis aussi de l’arrière. Frappez ses flancs.',
+      map: { name: 'Le temple de basalte', about: 'Une salle de temple de 15 cases sur 15, avec quatre piliers.' },
+      attacks: [
+        { id: 'golem_fist', name: 'Poing de pierre', kind: 'strike', phases: [1, 2], shape: 'single', range: 2, damage: '2d8+3', type: 'contondants' },
+        { id: 'golem_slam', name: 'Fracas du rempart', kind: 'major', phases: [1, 2], shape: 'cone', range: 6, arc: 90, save: 'DEX', damage: '3d6+2', type: 'contondants', turns: true },
+        { id: 'golem_rebuttal', name: 'Rebond runique', kind: 'legendary', phases: [1, 2], shape: 'single', range: 3, damage: '1d6+2', type: 'force', after: 'guarded', reach: 3 },
+        { id: 'golem_cross', name: 'Croix de fractures', kind: 'major', phases: [2], shape: 'cross', range: 6, arm: 5, save: 'DEX', damage: '3d6', type: 'contondants', turns: true },
+        { id: 'golem_ring', name: 'Couronne de séisme', kind: 'major', phases: [2], shape: 'ring', inner: 2, range: 6, save: 'DEX', damage: '4d6', type: 'contondants' }
+      ]
+    }
+  };
+  /** Part des PV, et actions légendaires permises. */
+  const LEVELS = { discovery: { name: 'Découverte', hp: 0.75, legendary: false }, standard: { name: 'Standard', hp: 1, legendary: true }, hard: { name: 'Difficile', hp: 1.2, legendary: true } };
+  const ARENA = 18; // cases de côté
+
+  const attackOf = (key, id) => BOSSES[key]?.attacks.find(attack => attack.id === id) || null;
+  const centerOf = ([cx, cy]) => ({ x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL });
+  const cellAt = ({ x, y }) => [Math.floor(x / CELL), Math.floor(y / CELL)];
+  const keyOf = ([cx, cy]) => `${cx},${cy}`;
+  const wrap = angle => Math.atan2(Math.sin(angle), Math.cos(angle));
+  const angleTo = (from, to) => Math.atan2(to.y - from.y, to.x - from.x);
+  /** Cases couvertes par un pion : au moins celle de son centre. */
+  function cellsOf({ x, y, size }) {
+    const half = Math.max(CELL / 2, (Number(size) || 40) / 2), cells = [], [cx, cy] = cellAt({ x, y }), reach = Math.ceil(half / CELL) + 1;
+    for (let i = cx - reach; i <= cx + reach; i++) for (let j = cy - reach; j <= cy + reach; j++) {
+      const at = centerOf([i, j]);
+      if ((i === cx && j === cy) || (Math.abs(at.x - x) < half && Math.abs(at.y - y) < half)) cells.push([i, j]);
+    }
+    return cells;
+  }
+  const edgeOf = boss => (Number(boss.size) || 40) / 2;
+  /** Cases entre le bord du boss et un pion : la plus proche. */
+  const gap = (boss, token) => Math.min(...cellsOf(token).map(cell => { const at = centerOf(cell); return (Math.hypot(at.x - boss.x, at.y - boss.y) - edgeOf(boss)) / CELL; }));
+  const within = (boss, token, range) => gap(boss, token) <= range + 1e-6;
+
+  const side = (a, b, c) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+  /** Un mur fermé coupe-t-il ce trajet ? */
+  const blocked = (from, to, walls) => walls.some(({ x1, y1, x2, y2, blocksLight }) => {
+    if (blocksLight === false) return false;
+    const a = { x: x1, y: y1 }, b = { x: x2, y: y2 };
+    return side(from, to, a) * side(from, to, b) <= 0 && side(a, b, from) * side(a, b, to) < 0;
+  });
+  const arenaAround = ({ x, y }) => { const [cx, cy] = cellAt({ x, y }); return [Math.max(0, cx - ARENA / 2), Math.max(0, cy - ARENA / 2)]; };
+
+  /**
+   * Zone d'une attaque : { cells, safe }. `boss` : son pion. `aim` : point visé. `safe` : cases protégées de cette zone.
+   * Le tri est toujours le même : deux calculs se comparent directement.
+   */
+  function zone(attack, { boss, aim, arena, refuges = [], walls = [] }) {
+    const cells = [], safe = [], shelter = new Set(refuges.map(keyOf)), body = new Set(cellsOf(boss).map(keyOf)), angle = aim ? angleTo(boss, aim) : 0, edge = edgeOf(boss);
+    const add = (cell, needsLine) => {
+      if (cell[0] < 0 || cell[1] < 0 || body.has(keyOf(cell))) return;
+      const sheltered = (attack.cover || attack.refuge) && shelter.has(keyOf(cell));
+      (sheltered || (needsLine && blocked(boss, centerOf(cell), walls)) ? safe : cells).push(cell);
+    };
+    if (attack.shape === 'arena') {
+      for (let j = 0; j < ARENA; j++) for (let i = 0; i < ARENA; i++) add([arena[0] + i, arena[1] + j]);
+    } else if (attack.shape === 'cross') {
+      const [cx, cy] = cellAt(aim);
+      for (let j = -attack.arm; j <= attack.arm; j++) for (let i = -attack.arm; i <= attack.arm; i++) if (!i || !j) add([cx + i, cy + j]);
+    } else {
+      const reach = Math.ceil((edge + (attack.range + 1) * CELL) / CELL), [cx, cy] = cellAt(boss);
+      for (let j = cy - reach; j <= cy + reach; j++) for (let i = cx - reach; i <= cx + reach; i++) {
+        const at = centerOf([i, j]), dx = at.x - boss.x, dy = at.y - boss.y, far = (Math.hypot(dx, dy) - edge) / CELL;
+        if (attack.shape === 'line') {
+          const along = (dx * Math.cos(angle) + dy * Math.sin(angle) - edge) / CELL, across = Math.abs(dy * Math.cos(angle) - dx * Math.sin(angle)) / CELL;
+          if (along > 0 && along <= attack.range && across < attack.width / 2 + 1e-6) add([i, j]);
+        } else if (far <= attack.range + 1e-6 && far > (attack.inner ?? -Infinity) + 1e-6 && (attack.shape === 'ring' || Math.abs(wrap(Math.atan2(dy, dx) - angle)) <= attack.arc * Math.PI / 360 + 1e-6)) add([i, j], attack.cover);
+      }
+    }
+    return { cells, safe };
+  }
+  /** Pions pris dans ces cases. Un grand pion ne compte qu'une fois. */
+  function caught(cells, tokens) { const danger = new Set(cells.map(keyOf)); return tokens.filter(token => cellsOf(token).some(cell => danger.has(keyOf(cell)))); }
+  /** Ce coup vient-il d'un secteur protégé ? L'avant toujours, l'arrière en phase 2. Au bord exact, le secteur protège. */
+  function guarded({ facing, phase }, boss, attacker) {
+    if (!Number.isFinite(facing) || !attacker) return false;
+    const off = Math.abs(wrap(angleTo(boss, attacker) - facing)), quarter = Math.PI / 4 + 1e-6;
+    return off <= quarter || (phase === 2 && Math.PI - off <= quarter);
+  }
+  const hpFor = (key, level) => Math.floor(BOSSES[key].hp * LEVELS[level].hp);
+  const limitOf = token => Math.floor((Number(token?.maxHp) || 0) / 2);
+
+  // --- État d'un combat, lu dans la scène -------------------------------------------------------
+  const tokenOf = (scene, boss) => (scene.tokens || []).find(token => token.id === boss.tokenId);
+  const hpOf = token => Number(token?.hp) || 0;
+  /** Un boss métamorphosé encaisse avec les PV de sa forme. */
+  const isDown = token => hpOf(token) <= 0 && !(token?.form?.maxHp > 0);
+  const asleep = token => (token?.conditions || []).some(item => (item?.id ?? item) === 'asleep');
+  /** Part restante de chaque phase, de 0 à 1. */
+  function bars({ phase }, token) {
+    const limit = limitOf(token), hp = hpOf(token), share = (part, whole) => (whole > 0 ? Math.max(0, Math.min(1, part / whole)) : 0);
+    return phase === 1 ? [share(hp - limit, Number(token?.maxHp) - limit), 1] : [0, share(hp, limit)];
+  }
+  /** Pourquoi cette attaque est impossible maintenant, ou null. */
+  function barred(scene, boss, attack) {
+    const token = tokenOf(scene, boss), turn = scene.currentTurn, mine = turn?.tokenId === boss.tokenId;
+    if (!token || isDown(token)) return 'Le boss est vaincu.';
+    if (asleep(token)) return 'Le boss est endormi.';
+    if (!attack.phases.includes(boss.phase)) return 'Attaque de la phase 2.';
+    if (boss.result) return 'Réglez d’abord l’attaque en cours.';
+    if (attack.kind === 'legendary') {
+      if (!LEVELS[boss.level].legendary) return 'Pas d’action légendaire en découverte.';
+      if (boss.legend) return 'Action légendaire déjà utilisée.';
+      const hero = boss.window && (scene.tokens || []).find(item => item.type === 'player' && item.slot === boss.window.slot);
+      if (!hero) return 'Seulement après le tour d’un héros.';
+      if (attack.after === 'guarded' && !boss.window.guarded) return 'Seulement après une frappe sur sa garde.';
+      return within(token, hero, attack.reach) ? null : 'Ce héros est trop loin.';
+    }
+    if (boss.pending) return boss.pending.ready ? 'Résolvez d’abord l’attaque annoncée.' : 'Une attaque est déjà annoncée.';
+    if (turn && !mine) return 'Ce n’est pas le tour du boss.';
+    if (turn && boss.acted) return 'Le boss a déjà agi ce tour-ci.';
+    if (attack.kind === 'major' && !turn) return 'Lancez d’abord l’initiative.';
+    const left = attack.rest && boss.cool[attack.id] !== undefined ? attack.rest - (boss.turn - boss.cool[attack.id]) : 0;
+    if (left > 0) return left > 1 ? `De nouveau possible dans ${left} tours.` : 'De nouveau possible au prochain tour.';
+    if (attack.refuge && !openRefuges(boss, token).length) return 'Posez au moins un refuge dans l’arène.';
+    return null;
+  }
+  /** Refuges de l'arène où un héros peut se tenir. */
+  function openRefuges(boss, token) {
+    const body = new Set(cellsOf(token).map(keyOf)), [ax, ay] = boss.arena;
+    return boss.refuges.filter(cell => !body.has(keyOf(cell)) && cell[0] >= ax && cell[1] >= ay && cell[0] < ax + ARENA && cell[1] < ay + ARENA);
+  }
+
+  return { tokenOf, hpOf, isDown, asleep, bars, barred, openRefuges, BOSSES, LEVELS, ARENA, attackOf, centerOf, cellAt, keyOf, cellsOf, gap, within, blocked, arenaAround, zone, caught, guarded, hpFor, limitOf, angleTo };
+});

@@ -1,0 +1,545 @@
+'use strict';
+
+// Combat de boss : le catalogue, le panneau du MJ, la visée, la barre de toute la table et les zones au sol.
+// Le serveur fixe chaque zone et lance les dés ; ici, on prévisualise et on tranche.
+(() => {
+  const { el, button, field, selectField, dialog, ask, run, viewCenter } = window.VttUI;
+  const nameOf = key => tr.given(Bosses.BOSSES[key].name);
+  const current = () => (tacticalMapState.bosses || [])[0] || null;
+  /** Le boss tel que le MJ le dirige : un joueur, ou un ordinateur sans secrets, n'a pas ces champs. */
+  const led = () => { const boss = current(); return CURRENT_ROLE === 'mj' && boss?.cool && Bosses.tokenOf(tacticalMapState, boss) ? boss : null; };
+  const tokenOf = boss => Bosses.tokenOf(tacticalMapState, boss);
+  const heroes = () => (tacticalMapState.tokens || []).filter(token => token.type === 'player');
+  const titleOf = boss => tokenOf(boss)?.name || nameOf(boss.key);
+  const attackOf = (boss, id) => Bosses.attackOf(boss.key, id);
+  const said = attack => tr.given(attack.name);
+  const saves = { DEX: tr('Dextérité') };
+  const list = names => new Intl.ListFormat(LANGUAGE, { type: 'conjunction' }).format(names);
+  /** Ce que fait une attaque, en une ligne. */
+  function facts(attack) {
+    const { shape, range, arc, width, arm, inner, save } = attack;
+    const place = { single: () => tr`Un héros à ${range} cases`, cone: () => tr`Cône de ${range} cases, ${arc}°`, line: () => tr`Couloir de ${range} × ${width} cases`, cross: () => tr`Croix, bras de ${arm} cases`,
+      ring: () => tr`Anneau, de ${inner} à ${range} cases`, arena: () => tr('Toute l’arène, sauf les refuges') }[shape]();
+    return `${place}, ${save ? tr`sauvegarde de ${saves[save]}` : tr('contre la CA')}, ${attack.damage} ${tr.given(attack.type)}`;
+  }
+  const kinds = { strike: tr('Attaque'), major: tr('Annoncée un tour avant'), legendary: tr('Légendaire') };
+
+  // --- Catalogue -----------------------------------------------------------------------------------
+  const levels = Object.entries(Bosses.LEVELS).map(([key, { name }]) => [key, tr.given(name)]);
+  window.bossUI = () => {
+    if (CURRENT_ROLE !== 'mj') return;
+    const d = dialog(tr('Combat de boss'));
+    d.box.classList.add('dialog-wide');
+    const keys = Object.keys(Bosses.BOSSES), who = selectField(tr('Boss'), keys.map(key => [key, nameOf(key)])), level = selectField(tr('Difficulté'), levels), page = el('div', null, 'stack boss-page');
+    level.control.value = 'standard';
+    const cells = el('div', null, 'boss-numbers'), numbers = Object.fromEntries([['hp', tr('PV'), 2, 9999], ['ac', tr('CA'), 0, 99], ['bonus', tr('Bonus d’attaque'), -20, 40], ['dc', tr('DD des sauvegardes'), 0, 60]].map(([key, label, min, max]) => {
+      const view = field(label, 'number');
+      Object.assign(view.control, { min, max, required: true });
+      return [key, view];
+    }));
+    const hint = el('p', null, 'hint');
+    const show = () => {
+      const key = who.control.value, boss = Bosses.BOSSES[key];
+      numbers.hp.control.value = Bosses.hpFor(key, level.control.value);
+      for (const name of ['ac', 'bonus', 'dc']) numbers[name].control.value = boss[name];
+      hint.textContent = Bosses.LEVELS[level.control.value].legendary ? '' : tr('Sans action légendaire.');
+      page.replaceChildren(el('p', tr.given(boss.title), 'boss-title'), el('p', tr.given(boss.rule)), el('p', tr`Son arène : ${tr.given(boss.map.about)}`, 'hint'), ...[1, 2].map(phase => {
+        const box = el('section', null, 'stack'), rows = el('ul', null, 'boss-attacks');
+        for (const attack of boss.attacks.filter(({ phases }) => phases[0] === phase)) {
+          const item = el('li');
+          item.append(el('strong', said(attack)), el('small', `${kinds[attack.kind]}. ${facts(attack)}.`));
+          rows.append(item);
+        }
+        box.append(el('h3', phase === 1 ? tr('Dès la phase 1') : tr('En phase 2, à la moitié des PV')), rows);
+        return box;
+      }));
+    };
+    who.control.addEventListener('change', show);
+    level.control.addEventListener('change', show);
+    const read = () => {
+      const stats = {};
+      for (const [key, { control }] of Object.entries(numbers)) { if (!control.reportValidity()) throw new Error(tr('Corrigez le nombre indiqué.')); stats[key] = Number(control.value); }
+      return { key: who.control.value, level: level.control.value, name: nameOf(who.control.value), ...stats };
+    };
+    const placed = async (event, more) => {
+      const { tokenId } = await ask(event, { ...read(), ...more });
+      d.box.close();
+      switchView('map');
+      window.showTable(false);
+      const token = (tacticalMapState.tokens || []).find(item => item.id === tokenId);
+      if (token) centerCameraOnToken(token);
+    };
+    const go = button(tr('Poser sur la carte'), run(d.status, () => placed('boss:place', viewCenter()))), cols = el('div', null, 'cols'), actions = el('div', null, 'actions');
+    go.classList.add('btn-primary');
+    cols.append(who.wrapper, level.wrapper);
+    cells.append(...Object.values(numbers).map(({ wrapper }) => wrapper));
+    // L'arène se prépare à part : personne ne quitte la scène en cours.
+    const stage = button(tr('Créer son arène'), run(d.status, async () => {
+      stage.disabled = true;
+      try {
+        const { sceneId, name } = await ask('boss:scene', read());
+        const open = button(tr('Ouvrir la scène'), run(d.status, async () => { await ask('scene:switch', { sceneId }); d.box.close(); switchView('map'); window.showTable(false); }));
+        open.classList.add('btn-primary');
+        d.status.textContent = '';
+        d.body.replaceChildren(el('p', tr`« ${tr.given(name)} » est prête, avec ${tr.given(nameOf(who.control.value))} et ses murs.`), el('p', tr('L’ouvrir y emmène toute la table, à l’entrée. Vous pouvez aussi l’ouvrir plus tard, depuis les scènes.'), 'hint'), open);
+        open.focus();
+      } finally { stage.disabled = false; }
+    }));
+    actions.append(go, stage);
+    d.body.append(cols, cells, hint, page, actions);
+    show();
+  };
+  const menu = [...document.querySelectorAll('#campaign-menu-items .menu-item')].find(node => node.textContent === tr('Préparer une rencontre')), entry = button(tr('Combat de boss'), () => window.bossUI());
+  entry.className = menu.className;
+  menu.after(entry);
+
+  // --- Barre de toute la table ---------------------------------------------------------------------
+  const container = document.getElementById('map-canvas-container');
+  const bar = el('section', null, 'boss-bar hidden'), barName = el('strong'), barPhase = el('span'), segments = el('div', null, 'boss-segments'), warning = el('p');
+  bar.setAttribute('aria-label', tr('Boss'));
+  segments.setAttribute('aria-hidden', 'true');
+  const fills = [0, 1].map(() => { const part = el('div', null, 'gauge'), fill = el('div'); part.append(fill); segments.append(part); return fill; });
+  const head = el('p', null, 'boss-bar-head');
+  head.append(barName, barPhase);
+  bar.append(head, segments, warning);
+  container.append(bar);
+  const inDanger = pending => { const mine = CURRENT_ROLE === 'mj' ? [] : heroes().filter(({ slot }) => mySlots.includes(slot)); return Bosses.caught(pending.cells, mine).map(token => token.name); };
+  function syncBar(boss) {
+    const known = boss?.key && tokenOf(boss), pending = boss?.pending;
+    bar.classList.toggle('hidden', !known && !pending);
+    container.classList.toggle('has-boss', Boolean(known || pending));
+    if (!known && !pending) return;
+    const token = known && tokenOf(boss);
+    barName.textContent = known ? titleOf(boss) : tr('Danger');
+    barPhase.textContent = known ? `${tr`Phase ${boss.phase}`}${token.maxHp > 0 ? `, ${tr`${token.hp ?? 0} / ${token.maxHp} PV`}` : ''}` : '';
+    segments.classList.toggle('hidden', !known);
+    if (known) (boss.bars || Bosses.bars(boss, token)).forEach((share, i) => { fills[i].style.width = `${Math.round(share * 100)}%`; });
+    if (pending) {
+      const names = inDanger(pending);
+      warning.textContent = `${pending.attack ? `${said(attackOf(boss, pending.attack))}. ` : ''}${pending.ready ? tr('Maintenant.') : tr('Au prochain tour.')}${names.length ? ` ${names.length > 1 ? tr`${list(names)} sont dans la zone.` : tr`${names[0]} est dans la zone.`}` : ''}`;
+    }
+    warning.classList.toggle('hidden', !pending);
+  }
+
+  // --- Panneau du MJ -------------------------------------------------------------------------------
+  const panel = document.getElementById('boss-panel'), fold = el('details'), summary = el('summary'), sumName = el('strong'), sumInfo = el('span'), body = el('div', null, 'boss-body'), status = el('p', null, 'form-status');
+  fold.open = true;
+  status.setAttribute('role', 'status');
+  summary.append(sumName, sumInfo);
+  const state = el('div', null, 'stack'), attacks = el('ul', null, 'boss-attacks'), hurt = el('form', null, 'boss-hurt'), tools = el('div', null, 'actions');
+  body.append(state, status, attacks, hurt, tools);
+  fold.append(summary, body);
+  panel.append(fold);
+  // Sur téléphone, il se range dans l'onglet « Diriger ».
+  const phone = matchMedia('(max-width: 700px)');
+  const settle = () => { if (phone.matches) document.querySelector('.lead-scroll').prepend(panel); else document.getElementById('initiative-panel').before(panel); };
+  phone.addEventListener('change', settle);
+  settle();
+  const act = action => run(status, async () => { status.textContent = ''; await action(led()); });
+  const send = (event, more) => ask(event, { bossId: led()?.id, ...more });
+
+  // Dégâts reçus : l'attaquant proposé est le héros dont c'est le tour.
+  const amount = field(tr('Dégâts au boss'), 'number'), from = selectField(tr('De'), []), hit = button(tr('Appliquer'), null);
+  Object.assign(amount.control, { min: 1, max: 9999, inputMode: 'numeric' });
+  hit.type = 'submit';
+  hurt.append(amount.wrapper, from.wrapper, hit);
+  hurt.noValidate = true;
+  let picked = null; // attaquant choisi à la main, pour ce tour
+  from.control.addEventListener('change', () => { picked = { turn: turnKey(), id: from.control.value }; });
+  const turnKey = () => { const turn = tacticalMapState.currentTurn; return turn ? `${turn.id ?? turn.slot}|${turn.round}` : ''; };
+  hurt.addEventListener('submit', event => {
+    event.preventDefault();
+    const value = Number(amount.control.value);
+    if (!Number.isInteger(value) || value < 1 || value > 9999) { status.textContent = tr('Indiquez un nombre de PV.'); return amount.control.focus(); }
+    act(async () => {
+      const { dealt, guarded } = await send('boss:hurt', { amount: value, from: from.control.value || null });
+      amount.control.value = '';
+      status.textContent = guarded ? tr`Coup sur la garde : ${value} réduits à ${dealt}.` : tr`${dealt} dégâts appliqués.`;
+    })();
+  });
+  const undoHint = tr('Ctrl + Z revient en arrière.');
+  const drawn = { state: '', attacks: '', from: '', tools: '' };
+  const once = (key, value, draw) => { const sign = JSON.stringify(value); if (drawn[key] !== sign) { drawn[key] = sign; draw(); } };
+
+  /** Une ligne par héros touché : le MJ tranche. */
+  function drawResult(boss) {
+    const { result } = boss, attack = attackOf(boss, result.attack), form = el('form', null, 'stack boss-result'), damage = field(tr`Dégâts (${result.formula})`, 'number');
+    Object.assign(damage.control, { min: 0, max: 9999, value: result.damage, inputMode: 'numeric' });
+    const choices = attack.save ? [['full', tr('Raté')], ['half', tr('Réussi')], ['none', tr('Épargné')]] : [['full', tr('Touché')], ['none', tr('Évité')]];
+    form.append(el('h3', said(attack)), el('p', attack.save ? tr`Sauvegarde de ${saves[attack.save]}, DD ${boss.dc}. Réussi : moitié des dégâts.` : tr('Le dé du boss est lancé : corrigez si besoin.'), 'hint'), damage.wrapper);
+    for (const row of result.rows) {
+      const token = (tacticalMapState.tokens || []).find(item => item.id === row.tokenId);
+      if (!token) continue;
+      const box = el('fieldset', null, 'boss-row'), legend = el('legend', token.name), options = el('div', null, 'segments');
+      if (row.roll !== undefined) legend.append(el('small', row.ac === null ? tr`${row.roll} au total` : tr`${row.roll} contre CA ${row.ac}`));
+      const lands = row.roll === undefined || row.ac === null ? null : row.natural === 20 || (row.natural !== 1 && row.roll >= row.ac) ? 'full' : 'none';
+      for (const [value, text] of choices) {
+        const label = el('label'), input = el('input');
+        Object.assign(input, { type: 'radio', name: `boss-${row.tokenId}`, value, checked: value === lands });
+        label.append(input, el('span', text));
+        options.append(label);
+      }
+      box.append(legend, options);
+      form.append(box);
+    }
+    const apply = button(tr('Appliquer les dégâts'), null), drop = button(tr('Ne rien appliquer'), act(() => send('boss:cancel'))), actions = el('div', null, 'actions');
+    apply.type = 'submit';
+    apply.classList.add('btn-primary');
+    actions.append(apply, drop);
+    form.append(actions);
+    form.noValidate = true;
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      const chosen = [...form.querySelectorAll('fieldset')].map(box => box.querySelector(':checked')), missing = chosen.indexOf(null), value = Number(damage.control.value);
+      if (missing >= 0) { status.textContent = tr('Choisissez un résultat pour chaque héros.'); return form.querySelectorAll('fieldset')[missing].querySelector('input').focus(); }
+      if (damage.control.value === '' || !Number.isInteger(value) || value < 0 || value > 9999) { status.textContent = tr('Corrigez le nombre indiqué.'); return damage.control.focus(); }
+      act(async () => { await send('boss:resolve', { damage: value, outcomes: Object.fromEntries(chosen.map(input => [input.name.slice(5), input.value])) }); status.textContent = tr`Dégâts appliqués. ${undoHint}`; })();
+    });
+    return form;
+  }
+  function drawPending(boss) {
+    const { pending } = boss, attack = attackOf(boss, pending.attack), box = el('div', null, 'boss-pending'), order = tacticalMapState.turnSystem?.turnOrder || [], actions = el('div', null, 'actions');
+    const waiting = order.filter(entry => entry.type === 'player' && !pending.played.includes(entry.slot)).map(entry => entry.name);
+    box.append(el('strong', said(attack)), el('p', pending.ready ? tr('Annoncée au tour d’avant : elle tombe maintenant.') : tr('Annoncée. Elle tombera au prochain tour du boss.')));
+    if (pending.ready && waiting.length) box.append(el('p', tr`N’ont pas joué depuis l’annonce : ${list(waiting)}.`, 'boss-warning'));
+    if (pending.ready) { const go = button(tr('Résoudre'), act(() => send('boss:strike'))); go.classList.add('btn-primary'); actions.append(go); }
+    actions.append(button(tr('Annuler l’attaque'), act(() => send('boss:cancel'))));
+    box.append(actions);
+    return box;
+  }
+  function syncPanel(boss) {
+    panel.classList.toggle('hidden', !boss);
+    if (!boss) { for (const key of Object.keys(drawn)) drawn[key] = ''; status.textContent = ''; return; }
+    const token = tokenOf(boss), scene = tacticalMapState;
+    sumName.textContent = titleOf(boss);
+    sumInfo.textContent = `${tr`Phase ${boss.phase}`}, ${tr`${token.hp ?? 0} / ${token.maxHp} PV`}, ${tr`CA ${boss.ac}`}`;
+    const names = (scene.tokens || []).filter(item => boss.result?.rows.some(row => row.tokenId === item.id)).map(({ id, name }) => [id, name]);
+    once('state', [boss.id, boss.result, names, boss.pending, boss.pending && scene.turnSystem?.turnOrder?.map(({ slot, name }) => [slot, name])], () => {
+      const focused = state.contains(document.activeElement);
+      state.replaceChildren(...(boss.result ? [drawResult(boss)] : boss.pending ? [drawPending(boss)] : []));
+      if (focused) (state.querySelector('button, input') || summary).focus();
+    });
+    const usable = Bosses.BOSSES[boss.key].attacks.filter(attack => attack.phases.includes(boss.phase) && (attack.kind === 'legendary' || (!boss.pending && !boss.result)) && (attack.kind !== 'legendary' || Bosses.LEVELS[boss.level].legendary)).map(attack => ({ attack, why: Bosses.barred(scene, boss, attack) }));
+    once('attacks', [boss.id, usable.map(({ attack, why }) => [attack.id, why])], () => {
+      const focused = document.activeElement?.dataset?.attack;
+      attacks.replaceChildren(...usable.map(({ attack, why }) => {
+        const item = el('li'), go = button('', () => (why ? (status.textContent = tr.server(why)) : begin(attack)));
+        go.append(el('strong', said(attack)), el('small', why ? tr.server(why) : `${kinds[attack.kind]}. ${facts(attack)}.`));
+        go.dataset.attack = attack.id;
+        go.classList.add('boss-attack');
+        go.classList.toggle('is-ready', attack.kind === 'legendary' && !why);
+        if (why) go.setAttribute('aria-disabled', 'true');
+        item.append(go);
+        return item;
+      }));
+      if (focused) (attacks.querySelector(`[data-attack="${focused}"]`) || summary).focus();
+    });
+    const sources = (scene.tokens || []).filter(item => item.id !== token.id).sort((a, b) => (b.type === 'player') - (a.type === 'player')), turn = scene.currentTurn;
+    const own = turn && sources.find(item => item.type === 'player' && item.slot === turn.slot);
+    once('from', [boss.id, sources.map(({ id, name }) => [id, name])], () => from.control.replaceChildren(...[['', tr('Sans direction')], ...sources.map(({ id, name }) => [id, name || tr('Pion')])].map(([value, text]) => { const option = el('option', text); option.value = value; return option; })));
+    from.control.value = picked?.turn === turnKey() && sources.some(({ id }) => id === picked.id) ? picked.id : picked?.turn === turnKey() && picked.id === '' ? '' : own?.id || '';
+    once('tools', boss.id, () => {
+      tools.replaceChildren();
+      if (Bosses.BOSSES[boss.key].attacks.some(({ cover, refuge }) => cover || refuge)) tools.append(button(tr('Refuges et arène'), () => begin(null)));
+      tools.append(button(tr('Terminer le combat de boss'), act(async () => {
+        if (!confirm(tr('Terminer ce combat de boss ? Le pion et sa fiche restent.'))) return;
+        await send('boss:end');
+      })));
+    });
+  }
+
+  // --- Viser ---------------------------------------------------------------------------------------
+  let aim = null; // { boss, attack, to, targetId, zone, key, sending } ; `attack` null : on place les refuges
+  const aiming = el('div', null, 'boss-aim hidden'), title = el('p'), effect = el('p', null, 'hint'), target = selectField(tr('Cible'), []), go = button('', () => confirmAim()), around = button(tr('Arène autour du boss'), null), here = button(tr('Arène autour de la vue'), null), none = button(tr('Tout retirer'), null), stop = button('', () => setMapTool('select'));
+  aiming.setAttribute('role', 'group');
+  go.classList.add('btn-primary');
+  aiming.append(title, effect, target.wrapper, go, around, here, none, stop);
+  container.append(aiming);
+  const tell = promise => promise.catch(error => notify(error.message));
+  around.addEventListener('click', () => tell(send('boss:arena')));
+  here.addEventListener('click', () => tell(send('boss:arena', { at: viewCenter() })));
+  none.addEventListener('click', () => tell(send('boss:refuge', { clear: true })));
+  const aimed = attack => ['cone', 'line', 'cross'].includes(attack?.shape);
+  const reachable = () => { const boss = led(), token = tokenOf(boss); return heroes().filter(hero => Bosses.within(token, hero, aim.attack.range)); };
+  function begin(attack) {
+    const boss = led();
+    if (!boss) return;
+    // Le rebond vise le héros qui vient de frapper : rien à choisir.
+    if (attack?.kind === 'legendary' && attack.shape === 'single') return act(() => send('boss:strike', { attackId: attack.id }))();
+    document.querySelectorAll('dialog[open]').forEach(box => box.close());
+    switchView('map');
+    window.showTable(false);
+    setMapTool('select');
+    const token = tokenOf(boss), near = heroes().sort((a, b) => Bosses.gap(token, a) - Bosses.gap(token, b))[0];
+    aim = { boss: boss.id, attack, to: near ? { x: near.x, y: near.y } : { x: token.x, y: token.y + 200 }, targetId: null };
+    if (attack?.shape === 'single') {
+      const [first] = reachable().sort((a, b) => Bosses.gap(token, a) - Bosses.gap(token, b));
+      if (!first) { aim = null; status.textContent = tr('Aucun héros à portée.'); return notify(status.textContent); }
+      Object.assign(aim, { targetId: first.id, to: { x: first.x, y: first.y } });
+    }
+    if (attack?.shape === 'cross') clampCross();
+    setMapTool('boss');
+    aiming.classList.remove('hidden');
+    requestAim();
+    keepInView(aim.to);
+    mapCanvas.focus({ preventScroll: true });
+    window.announce(title.textContent);
+  }
+  /** Le centre d'une croix reste à portée. */
+  function clampCross() {
+    const token = tokenOf(led()), far = Bosses.gap(token, { ...aim.to, size: 1 }), range = aim.attack.range;
+    if (far <= range) return;
+    const angle = Bosses.angleTo(token, aim.to), reach = token.size / 2 + (range - 0.75) * Grid.CELL;
+    aim.to = { x: token.x + Math.cos(angle) * reach, y: token.y + Math.sin(angle) * reach };
+  }
+  function preview() {
+    const boss = led(), { attack, to, targetId } = aim, token = tokenOf(boss);
+    if (!attack) return { cells: [], safe: [], caught: [] };
+    if (attack.shape === 'single') { const hero = heroes().find(item => item.id === targetId); return { cells: hero ? Bosses.cellsOf(hero) : [], safe: [], caught: hero ? [hero] : [] }; }
+    const key = JSON.stringify([to.x, to.y, token.x, token.y, token.size, boss.arena, boss.refuges]);
+    if (aim.key !== key) Object.assign(aim, { key, zone: Bosses.zone(attack, { boss: token, aim: to, arena: boss.arena, refuges: boss.refuges, walls: tacticalMapState.walls }) });
+    return { ...aim.zone, caught: Bosses.caught(aim.zone.cells, heroes()) };
+  }
+  /** Héros qu'un déplacement ne suffit pas à mettre à l'abri de la fournaise. */
+  function tooFar(boss, caught) {
+    const refuges = Bosses.openRefuges(boss, tokenOf(boss)).map(Bosses.centerOf);
+    return caught.filter(hero => { const reach = getTokenSpeed(hero, [{ x: hero.x, y: hero.y }]).standardPx; return Math.min(...refuges.map(at => Math.hypot(at.x - hero.x, at.y - hero.y))) > reach; });
+  }
+  function requestAim() {
+    if (!aim) return;
+    const boss = led(), { attack } = aim, touch = matchMedia('(pointer: coarse)').matches;
+    if (!boss) return;
+    const { caught } = preview();
+    aiming.setAttribute('aria-label', attack ? said(attack) : tr('Refuges et arène'));
+    title.textContent = !attack ? tr`Refuges : ${boss.refuges.length}. ${touch ? tr('Touchez une case pour l’ajouter ou la retirer.') : tr('Cliquez sur une case pour l’ajouter ou la retirer, ou flèches puis Espace.')}`
+      : `${said(attack)}. ${attack.shape === 'single' ? (touch ? tr('Touchez un héros à portée.') : tr('Cliquez sur un héros à portée, ou choisissez-le ici.')) : aimed(attack) ? (touch ? tr('Touchez la carte ou glissez le doigt.') : tr('Cliquez dans la direction voulue, ou flèches puis Entrée.')) : tr('Vérifiez la zone.')}`;
+    const far = attack?.refuge ? tooFar(boss, caught) : [];
+    effect.textContent = !attack ? '' : `${caught.length ? tr`Touche pour l’instant : ${list(caught.map(({ name }) => name))}.` : tr('Aucun héros dans la zone pour l’instant.')}${far.length ? ` ${tr`Refuge à plus d’un déplacement : ${list(far.map(({ name }) => name))}.`}` : ''}`;
+    effect.classList.toggle('hidden', !attack);
+    go.classList.toggle('hidden', !attack);
+    go.textContent = attack?.kind === 'major' ? tr('Annoncer') : tr('Attaquer');
+    stop.textContent = attack ? tr('Annuler') : tr('Terminé');
+    for (const node of [around, here, none]) node.classList.toggle('hidden', Boolean(attack));
+    none.disabled = !boss.refuges.length;
+    target.wrapper.classList.toggle('hidden', attack?.shape !== 'single');
+    if (attack?.shape === 'single') {
+      const near = reachable(), sign = JSON.stringify(near.map(({ id, name }) => [id, name]));
+      if (target.control.dataset.items !== sign) { target.control.dataset.items = sign; target.control.replaceChildren(...near.map(({ id, name }) => { const option = el('option', name); option.value = id; return option; })); }
+      target.control.value = aim.targetId;
+    }
+    requestMapRender();
+  }
+  target.control.addEventListener('change', () => { aim.targetId = target.control.value; const hero = heroes().find(item => item.id === aim.targetId); if (hero) keepInView(aim.to = { x: hero.x, y: hero.y }); requestAim(); });
+  function setAim(x, y) {
+    const { w, h } = getMapWorldDimensions(), { attack } = aim;
+    aim.to = { x: Math.max(0, Math.min(w, x)), y: Math.max(0, Math.min(h, y)) };
+    if (attack?.shape === 'single') {
+      const hero = reachable().sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
+      if (hero && Math.hypot(hero.x - x, hero.y - y) < Math.max(hero.size / 2, 30)) aim.targetId = hero.id;
+    } else if (attack?.shape === 'cross') clampCross();
+    requestAim();
+  }
+  async function toggleRefuge() {
+    const cell = Bosses.cellAt(aim.to), key = Bosses.keyOf(cell), had = led().refuges.some(item => Bosses.keyOf(item) === key);
+    aim.sending = true;
+    try { await send('boss:refuge', { cell }); window.announce(had ? tr('Refuge retiré.') : tr('Refuge ajouté.')); }
+    catch (error) { notify(error.message); }
+    if (aim) aim.sending = false;
+  }
+  async function confirmAim() {
+    const now = aim, { attack, to, targetId } = aim;
+    if (now.sending) return;
+    now.sending = true;
+    try {
+      const { touched } = await send(attack.kind === 'major' ? 'boss:announce' : 'boss:strike', { attackId: attack.id, ...(aimed(attack) && { aim: { x: to.x, y: to.y } }), ...(targetId && { targetId }) });
+      status.textContent = attack.kind === 'major' ? tr`${said(attack)} : annoncée. ${undoHint}` : touched ? '' : tr`${said(attack)} : aucun héros touché.`;
+      if (aim === now) setMapTool('select');
+      if (touched && phone.matches) document.getElementById('nav-tab-lead').click();
+    } catch (error) { notify(error.message); now.sending = false; }
+  }
+  const onHero = () => { const hero = heroes().find(item => item.id === aim.targetId); return hero && Math.hypot(hero.x - aim.to.x, hero.y - aim.to.y) < Math.max(hero.size / 2, 30); };
+  /** Gestes sur la carte, appelés par map-input.js. À la souris, un clic confirme ; au doigt, c'est le bouton. */
+  window.bossAim = {
+    active: () => mapActiveTool === 'boss' && Boolean(aim) && Boolean(led()),
+    press(x, y, touch) {
+      if (aim.sending) return;
+      setAim(x, y);
+      if (!aim.attack) toggleRefuge();
+      else if (touch) aim.dragging = true;
+      else if (aimed(aim.attack) || (aim.attack.shape === 'single' && onHero())) confirmAim();
+    },
+    move(x, y) { if (!aim.sending && (!touchReach || aim.dragging) && (!aim.attack || aimed(aim.attack))) setAim(x, y); },
+    release() { if (aim) aim.dragging = false; },
+    step([dx, dy]) {
+      if (aim.attack?.shape === 'single') {
+        const near = reachable(), at = near.findIndex(({ id }) => id === aim.targetId), next = near[(at + (dx + dy > 0 ? 1 : near.length - 1)) % near.length];
+        if (next) { aim.targetId = next.id; keepInView(aim.to = { x: next.x, y: next.y }); requestAim(); window.announce(tr`Vise ${next.name}.`); }
+        return;
+      }
+      const at = Grid.snapToken(aim.to, Grid.CELL);
+      setAim(at.x + dx * Grid.CELL, at.y + dy * Grid.CELL);
+      keepInView(aim.to);
+      const [column, row] = Bosses.cellAt(aim.to);
+      window.announce(aim.attack ? effect.textContent : `${tr`Colonne ${column + 1}, ligne ${row + 1}`}${led().refuges.some(([x, y]) => x === column && y === row) ? `, ${tr('refuge')}` : ''}`);
+    },
+    toolChanged(tool) { if (tool !== 'boss' && aim) { aim = null; aiming.classList.add('hidden'); } }
+  };
+  window.addEventListener('keydown', event => {
+    if (!window.bossAim.active() || isAnyModalOpen() || event.isComposing) return;
+    const onMap = [document.body, mapCanvas].includes(document.activeElement);
+    if (event.key === 'Escape') { event.preventDefault(); event.stopImmediatePropagation(); setMapTool('select'); mapCanvas.focus({ preventScroll: true }); }
+    else if (onMap && [' ', 'Enter'].includes(event.key)) { event.preventDefault(); event.stopImmediatePropagation(); if (event.repeat || aim.sending) return; if (!aim.attack) toggleRefuge(); else if (event.key === 'Enter') confirmAim(); }
+  }, true);
+
+  // --- Au sol --------------------------------------------------------------------------------------
+  let shapes = new Map();
+  /** Tracés d'un ensemble de cases, gardés tant qu'il ne change pas : contour, et cases remplies. */
+  function pathsOf(cells) {
+    const key = cells.map(Bosses.keyOf).join(' ');
+    let paths = shapes.get(key);
+    if (paths) return paths;
+    const has = new Set(cells.map(Bosses.keyOf)), fill = new Path2D(), edge = new Path2D(), { CELL } = Grid;
+    let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+    for (const [x, y] of cells) {
+      fill.rect(x * CELL, y * CELL, CELL, CELL);
+      for (const [dx, dy, ax, ay, bx, by] of [[0, -1, 0, 0, 1, 0], [0, 1, 0, 1, 1, 1], [-1, 0, 0, 0, 0, 1], [1, 0, 1, 0, 1, 1]]) if (!has.has(`${x + dx},${y + dy}`)) { edge.moveTo((x + ax) * CELL, (y + ay) * CELL); edge.lineTo((x + bx) * CELL, (y + by) * CELL); }
+      left = Math.min(left, x * CELL); top = Math.min(top, y * CELL); right = Math.max(right, (x + 1) * CELL); bottom = Math.max(bottom, (y + 1) * CELL);
+    }
+    const hatch = new Path2D();
+    for (let at = left - (bottom - top); at < right; at += 18) { hatch.moveTo(at, bottom); hatch.lineTo(at + bottom - top, top); }
+    if (shapes.size > 12) shapes = new Map();
+    shapes.set(key, paths = { fill, edge, hatch });
+    return paths;
+  }
+  const DANGER = '#ffb39c', SAFE = '#bff0cf';
+  /** Danger : cases hachurées et contour plein. Jamais la couleur seule. */
+  function drawDanger(ctx, cells, ready) {
+    if (!cells.length) return;
+    const { fill, edge, hatch } = pathsOf(cells);
+    ctx.save();
+    ctx.fillStyle = ready ? 'rgba(179, 40, 45, 0.42)' : 'rgba(179, 40, 45, 0.26)';
+    ctx.fill(fill);
+    ctx.save();
+    ctx.clip(fill);
+    for (const [color, width] of [['rgba(20, 36, 46, 0.55)', 4], [DANGER, 1.6]]) { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke(hatch); }
+    ctx.restore();
+    ctx.lineCap = 'square';
+    for (const [color, width] of [[MAP_THEME.ink, 7], [DANGER, 3.5]]) { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke(edge); }
+    ctx.restore();
+  }
+  /** Abri : contour pointillé et un toit au milieu de chaque case. */
+  function drawSafe(ctx, cells) {
+    if (!cells.length) return;
+    const { edge } = pathsOf(cells), roofs = new Path2D();
+    for (const cell of cells) { const { x, y } = Bosses.centerOf(cell); roofs.moveTo(x - 11, y + 2); roofs.lineTo(x, y - 9); roofs.lineTo(x + 11, y + 2); roofs.moveTo(x - 7, y); roofs.lineTo(x - 7, y + 10); roofs.lineTo(x + 7, y + 10); roofs.lineTo(x + 7, y); }
+    ctx.save();
+    ctx.lineJoin = 'round';
+    for (const [color, width] of [[MAP_THEME.ink, 6], [SAFE, 2.5]]) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.setLineDash([]);
+      ctx.stroke(roofs);
+      ctx.setLineDash([10, 8]);
+      ctx.stroke(edge);
+    }
+    ctx.restore();
+  }
+  /** Garde : deux traits et un bouclier par secteur protégé, autour du pion. */
+  function drawGuard(ctx, boss, token) {
+    const place = window.tokenPlace?.(token.id) || token, r = token.size / 2 + 16;
+    ctx.save();
+    ctx.translate(place.x, place.y);
+    ctx.lineCap = 'round';
+    for (const turn of boss.phase === 2 ? [0, Math.PI] : [0]) {
+      const middle = boss.facing + turn, quarter = Math.PI / 4;
+      for (const [color, width] of [[MAP_THEME.ink, 11], [MAP_THEME.line, 6]]) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.beginPath(); ctx.arc(0, 0, r, middle - quarter, middle + quarter); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 0, r + 11, middle - quarter / 2, middle + quarter / 2); ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+  window.drawBoss = ctx => {
+    const boss = current();
+    if (!boss) return;
+    const token = boss.tokenId && tokenOf(boss), shown = token && isTokenVisibleToCurrentClient(token);
+    if (!boss.pending && boss.refuges && !aim) drawSafe(ctx, boss.refuges);
+    if (boss.pending) { drawDanger(ctx, boss.pending.cells, boss.pending.ready); drawSafe(ctx, boss.pending.safe); }
+    if (window.bossAim.active()) drawPreview(ctx, boss);
+    if (shown && Number.isFinite(boss.facing)) drawGuard(ctx, boss, token);
+  };
+  /** Aperçu privé, sous les pions : personne d'autre ne le reçoit. */
+  function drawPreview(ctx, boss) {
+    const { attack } = aim, { zoom } = mapCamera, { cells, safe } = preview();
+    ctx.save();
+    if (!attack || attack.refuge) {
+      const [x, y] = boss.arena, side = Bosses.ARENA * Grid.CELL;
+      for (const [color, width] of [[MAP_THEME.ink, 6], [MAP_THEME.line, 2.5]]) { ctx.strokeStyle = color; ctx.lineWidth = width / zoom; ctx.setLineDash([24 / zoom, 10 / zoom]); ctx.strokeRect(x * Grid.CELL, y * Grid.CELL, side, side); }
+      ctx.setLineDash([]);
+    }
+    drawDanger(ctx, cells, false);
+    drawSafe(ctx, attack ? safe : boss.refuges);
+    ctx.restore();
+  }
+  /** Repère de visée, au-dessus de tout. */
+  window.drawBossAim = ctx => {
+    if (!window.bossAim.active()) return;
+    const ratio = Math.min(window.devicePixelRatio || 1, 2), { attack, to } = aim, { zoom } = mapCamera;
+    ctx.save();
+    ctx.setTransform(ratio * zoom, 0, 0, ratio * zoom, ratio * mapCamera.x, ratio * mapCamera.y);
+    const [column, row] = Bosses.cellAt(to);
+    for (const [color, width] of [[MAP_THEME.ink, 5], [MAP_THEME.line, 2]]) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width / zoom;
+      ctx.beginPath();
+      if (!attack) ctx.rect(column * Grid.CELL + 3, row * Grid.CELL + 3, Grid.CELL - 6, Grid.CELL - 6);
+      else if (aimed(attack)) for (const [x, y] of [[1, 0], [0, 1]]) { ctx.moveTo(to.x - x * 14 / zoom, to.y - y * 14 / zoom); ctx.lineTo(to.x + x * 14 / zoom, to.y + y * 14 / zoom); }
+      ctx.stroke();
+    }
+    ctx.restore();
+  };
+
+  // --- Suivre la partie ----------------------------------------------------------------------------
+  let told = '';
+  window.followBoss = () => {
+    const boss = current(), mine = led();
+    syncBar(boss);
+    syncPanel(mine);
+    if (aim) {
+      const why = !mine || mine.id !== aim.boss ? tr('Le combat de boss est terminé.') : aim.attack && !aim.sending && Bosses.barred(tacticalMapState, mine, aim.attack);
+      if (why) { setMapTool('select'); if (!mine || aim?.attack) notify(tr.server(why)); } else requestAim();
+    }
+    const { pending } = boss || {}, sign = pending ? `${boss.id} ${pending.attack} ${pending.cells.length} ${pending.ready}` : '';
+    if (sign && sign !== told) window.announce(`${boss.key ? `${titleOf(boss)}. ` : ''}${warning.textContent}`);
+    told = sign;
+  };
+  /** Pour les tests et le diagnostic. */
+  /** Zone annoncée en mots, pour la liste des pions : son nom, ses bornes, et les héros de cet écran qui s'y tiennent. */
+  window.bossDanger = () => {
+    const pending = current()?.pending;
+    if (!pending?.cells.length) return null;
+    const spread = at => { const all = pending.cells.map(cell => cell[at] + 1); return [Math.min(...all), Math.max(...all)]; }, [left, right] = spread(0), [top, bottom] = spread(1);
+    const inside = Bosses.caught(pending.cells, (tacticalMapState.tokens || []).filter(token => token.type === 'player' && isTokenVisibleToCurrentClient(token))).map(token => token.name);
+    return { name: pending.attack ? said(attackOf(current(), pending.attack)) : tr('Une attaque'),
+      text: [pending.ready ? tr('Maintenant.') : tr('Au prochain tour.'), tr`Colonnes ${left} à ${right}, lignes ${top} à ${bottom}.`, inside.length ? tr`Dans la zone : ${inside.join(', ')}.` : tr('Aucun héros dans la zone pour l’instant.')].join(' ') };
+  };
+  window.bossStatus = () => ({ boss: current(), aim: aim && { attack: aim.attack?.id || null, to: { ...aim.to }, cells: preview().cells.length } });
+  const CANCELLED = { phase: tr('Il change de phase.'), down: tr('Il est vaincu.'), asleep: tr('Il s’endort.'), moved: tr('Il a été déplacé.'), combat: tr('Le combat est fini.'), gone: '', gm: '', lost: '' };
+  socket.on('boss:event', note => {
+    if (!CURRENT_ROOM) return;
+    const named = note.key ? said(Bosses.attackOf(note.key, note.attack) || { name: '' }) : '';
+    if (note.type === 'cancelled') {
+      const text = `${named ? tr`${named} : attaque annulée.` : tr('Le danger est écarté.')} ${CANCELLED[note.why] || ''}`.trim();
+      notify(text);
+      window.announce(text);
+    }
+    if (note.type === 'phase') {
+      window.announce(tr`${nameOf(note.key)} passe en phase 2.`);
+      if (note.excess > 0) { status.textContent = tr`Phase 2. Surplus perdu : ${note.excess} dégâts.`; notify(status.textContent); }
+    }
+    if (note.type === 'strike' && named) window.announce(tr`${nameOf(note.key)} : ${named}.`);
+    window.bossFx?.play(note);
+  });
+})();

@@ -151,7 +151,7 @@ function pressMap(e) {
     return;
   }
 
-  if (e.button === 0 && window.spellAim.active()) return window.spellAim.press(worldX, worldY, touchReach > 0);
+  if (e.button === 0 && mapAim()) return mapAim().press(worldX, worldY, touchReach > 0);
 
   if (e.button === 0) {
     // Raccourci universel Alt + Clic gauche : Signal d'attention lumineux (Ping)
@@ -503,7 +503,7 @@ function moveMap(e) {
     return;
   }
 
-  if (window.spellAim.active()) return window.spellAim.move(worldX, worldY);
+  if (mapAim()) return mapAim().move(worldX, worldY);
 
   // 1b. Tracé de Craie Tactique libre en cours
   if (chalkState.isDrawing) {
@@ -789,6 +789,7 @@ function releaseMap(e) {
   }
   window.gridFitGesture.release();
   window.spellAim.release();
+  window.bossAim.release();
   if (isMapPanning) {
     isMapPanning = false;
     mapCanvas.style.cursor = mapActiveTool === 'pan' ? 'grab' : 'default';
@@ -990,6 +991,7 @@ function releaseMap(e) {
 /** Abandonne le geste en cours sans rien envoyer : second doigt posé, ou geste repris par le système. */
 function cancelMapGesture() {
   window.spellAim.release(true);
+  window.bossAim.release();
   isMapPanning = false;
   window.mapImages.cancel();
   window.groupUI.cancel();
@@ -1032,7 +1034,9 @@ let longPressTimer = null;
 let pinch = null;
 
 const fingerAt = (e) => ({ clientX: e.clientX, clientY: e.clientY, button: 0, altKey: false, shiftKey: false });
-const isTracingTool = (tool) => isWallTool(tool) || ['measure', 'chalk', 'fog-rect', 'fog-circle', 'grid-fit', 'spell'].includes(tool)
+/** Visée en cours sur la carte : un sort, ou l'attaque d'un boss. */
+function mapAim() { return [window.spellAim, window.bossAim].find((aim) => aim.active()); }
+const isTracingTool = (tool) => isWallTool(tool) || ['measure', 'chalk', 'fog-rect', 'fog-circle', 'grid-fit', 'spell', 'boss'].includes(tool)
   || tool.startsWith('aoe-') || (tool.startsWith('zone-') && tool !== 'zone-delete');
 
 function pinchShape() {
@@ -1057,7 +1061,7 @@ function touchDown(e) {
   if (mapTouches.size === 1) {
     touchStart = fingerAt(e);
     longPressTimer = setTimeout(longPressMap, LONG_PRESS);
-    if (!window.spellAim.active() && !localStorage.getItem(TOUCH_HINT_KEY)) {
+    if (!mapAim() && !localStorage.getItem(TOUCH_HINT_KEY)) {
       localStorage.setItem(TOUCH_HINT_KEY, 'vu');
       notify(tr('Un doigt déplace un pion ou la vue, deux doigts zooment, un appui long signale un point.'));
     }
@@ -1141,7 +1145,7 @@ function tapMap(point) {
 function longPressMap() {
   const point = touchStart;
   touchStart = null;
-  if (window.spellAim.active()) return pressMap(point); // le doigt reste posé : il vise
+  if (mapAim()) return pressMap(point); // le doigt reste posé : il vise
   if (isSpectator()) return;
   navigator.vibrate?.(15);
   const { x, y } = screenToWorld(point.clientX, point.clientY);
@@ -1198,7 +1202,7 @@ function handleMapArrows(e) {
   if (!step || !isTacticalMapActive() || isAnyModalOpen() || e.ctrlKey || e.altKey || e.metaKey || e.defaultPrevented) return;
   if (document.activeElement !== document.body && document.activeElement !== mapCanvas) return;
   e.preventDefault();
-  if (window.spellAim.active()) return window.spellAim.step(step);
+  if (mapAim()) return mapAim().step(step);
   if (!e.shiftKey && window.groupUI.step(step)) return;
   const token = !e.shiftKey && !isSpectator() && keyboardToken();
   if (token) return stepToken(token, step);

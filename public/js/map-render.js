@@ -57,6 +57,7 @@ function requestMapRender() {
     renderTacticalMap();
     window.mapImages.drawFrame(mapCtx);
     window.drawSpellAim(mapCtx);
+    window.drawBossAim(mapCtx);
     window.onMapDrawn();
   });
 }
@@ -154,6 +155,9 @@ function renderTacticalMap() {
 
   // 2c. Murs et portes
   drawWalls(mapCtx, tacticalMapState.walls, CURRENT_ROLE === 'mj');
+
+  // 2c bis. Zones annoncées, refuges et garde d'un boss
+  window.drawBoss(mapCtx);
 
   // 2d. Sources de lumière fixes (braseros, feux de camp...)
   drawLights(mapCtx, tacticalMapState.lights);
