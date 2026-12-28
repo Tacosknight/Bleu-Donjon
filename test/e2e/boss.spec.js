@@ -113,6 +113,7 @@ test('Brasecime : catalogue, annonce, résolution, phase 2 et fournaise', async 
   await next(3);
   await expect(panel.getByRole('button', { name: /Fournaise/ })).toContainText('Posez au moins un refuge');
   await panel.getByRole('button', { name: 'Refuges et arène' }).click();
+  // Deux clics de suite, sans attendre la réponse du premier.
   for (const [x, y] of [[575, 675], [625, 675]]) { const spot = await at(master, x, y); await master.mouse.click(spot.x, spot.y); }
   await expect.poll(() => boss().refuges.length).toBe(2);
   await shot(master, 'refuges');

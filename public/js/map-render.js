@@ -58,6 +58,7 @@ function requestMapRender() {
     window.mapImages.drawFrame(mapCtx);
     window.drawSpellAim(mapCtx);
     window.drawBossAim(mapCtx);
+    window.roomsAim.draw(mapCtx);
     window.onMapDrawn();
   });
 }
@@ -823,7 +824,7 @@ function drawMovementHalo(ctx, token, isHover, isDrag, dragStart) {
     let label = Number.isFinite(speed.standardPx) ? tr`${formatDistance(travelled)} sur ${formatDistance(speed.standardPx)}` : formatDistance(travelled);
     if (anyCollision) {
       const isChasm = blockingWall?.wallType === 'chasm';
-      label = isChasm ? tr('Gouffre infranchissable') : tr('Passage bloqué');
+      label = isChasm ? tr('Gouffre infranchissable') : blockingWall?.wallType === 'low' ? tr('Obstacle bas') : tr('Passage bloqué');
     } else if (travelled >= speed.standardPx - 1) {
       label += tr(', déplacement maximal');
     } else if (speed.isSlowed) {
@@ -1309,13 +1310,14 @@ function drawWalls(ctx, walls, isGM) {
   };
 
   const isWindow = (w) => w.wallType === 'window';
-  const isChasm = (w) => w.wallType !== 'door' && !isWindow(w) && (w.wallType === 'chasm' || w.blocksLight === false);
+  const isLow = (w) => w.wallType === 'low';
+  const isChasm = (w) => w.wallType !== 'door' && !isWindow(w) && !isLow(w) && (w.wallType === 'chasm' || w.blocksLight === false);
   const isHovered = (w) => Boolean(hoveredWall && hoveredWall.id === w.id);
   // Murs déjà peints sur l'image : tracé fin pour le MJ, rien pour les joueurs. Les portes restent visibles.
   const discreet = tacticalMapState.showWalls === false;
   if (discreet && !isGM) walls = walls.filter((w) => w.wallType === 'door');
   const thick = discreet ? 0.5 : 1;
-  const solid = walls.filter((w) => w.wallType !== 'door' && !isWindow(w) && !isChasm(w));
+  const solid = walls.filter((w) => w.wallType !== 'door' && !isWindow(w) && !isChasm(w) && !isLow(w));
 
   ctx.save();
   ctx.lineCap = 'round';
@@ -1340,6 +1342,12 @@ function drawWalls(ctx, walls, isGM) {
       ctx.strokeStyle = color;
       ctx.stroke();
     }
+  });
+
+  // Obstacles bas (table, tombe, eau) : tirets fins pour le MJ, le meuble est déjà dessiné sur le fond
+  if (isGM) walls.filter(isLow).forEach((w) => {
+    segment(w, 5 * thick, MAP_THEME.line);
+    segment(w, 3 * thick, isHovered(w) ? MAP_THEME.danger : MAP_THEME.ink, [8, 6]);
   });
 
   // Murs : tous les contours d'abord, pour que les angles se rejoignent sans couture
@@ -1422,7 +1430,7 @@ function drawWalls(ctx, walls, isGM) {
     ctx.lineWidth = 5;
     ctx.strokeStyle = MAP_THEME.danger;
     ctx.stroke();
-    drawMapBadge(ctx, x, y - 26, wallCollisionActive.isDoor ? tr('Porte fermée') : (wallCollisionActive.isChasm ? tr('Gouffre') : tr('Mur')), 'danger');
+    drawMapBadge(ctx, x, y - 26, wallCollisionActive.isDoor ? tr('Porte fermée') : (wallCollisionActive.isLow ? tr('Obstacle bas') : wallCollisionActive.isChasm ? tr('Gouffre') : tr('Mur')), 'danger');
   }
 
   ctx.restore();

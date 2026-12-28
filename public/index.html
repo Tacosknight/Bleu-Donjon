@@ -316,6 +316,7 @@
               <p class="menu-title">Scènes et passages</p>
               <button type="button" id="btn-open-scene-manager" class="menu-item"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-map"></use></svg><span>Gérer les scènes</span><kbd data-shortcut="mj.4.0"></kbd></button>
               <button type="button" id="btn-scene-setup" class="menu-item"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-rect"></use></svg><span>Grille et départ<small>Échelle, aimantation, vue de départ</small></span></button>
+              <button type="button" id="btn-rooms" class="menu-item"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-map"></use></svg><span>Assembler un lieu<small>Des salles toutes faites, avec murs et lumières</small></span></button>
               <button type="button" id="btn-import-map" class="menu-item"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-map"></use></svg><span>Importer une carte<small>Fichier .dd2vtt ou .uvtt, avec murs et lumières</small></span></button>
               <button type="button" id="map-tool-teleport" data-map-tool="teleport" class="menu-item map-tool-btn"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-stairs"></use></svg><span>Poser un passage<small>Escalier, trappe ou portail vers une scène</small></span><kbd data-shortcut="mj.4.1"></kbd></button>
               <button type="button" id="map-tool-teleport-delete" data-map-tool="teleport-delete" class="menu-item map-tool-btn"><svg class="icon" viewBox="0 0 512 512" aria-hidden="true"><use href="#i-eraser"></use></svg><span>Retirer un passage</span><kbd data-shortcut="mj.4.2"></kbd></button>
@@ -539,6 +540,7 @@
       <div class="modal-body"><div><div id="modal-scenes-list" class="rows"></div>
           <p class="scene-preload"><button type="button" id="btn-preload-all-scenes" class="link">Précharger les fonds</button> <span id="preload-scenes-badge" class="hint"></span></p></div>
         <div class="modal-section"><h3>Nouvelle scène</h3>
+          <p class="scene-rooms"><button type="button" id="btn-rooms-scene" class="btn">Assembler un lieu</button> <span class="hint">avec des salles toutes faites, ou partez d’une image ci-dessous.</span></p>
           <div class="cols"><div class="field"><label for="new-scene-name-input">Nom</label><input type="text" id="new-scene-name-input" class="input" placeholder="Crypte" ></div><div class="field"><label for="new-scene-lighting-select">Lumière</label><select id="new-scene-lighting-select" class="input"><option value="day">Jour</option><option value="night">Nuit</option></select></div></div>
           <div class="field"><span class="label">Fond de carte</span><div class="file-line"><button type="button" id="btn-trigger-new-scene-file" class="btn">Choisir une image</button><input type="file" id="new-scene-file-input" accept="image/*" class="hidden"><span id="new-scene-file-label" class="hint">Aucune image, plan quadrillé par défaut</span><button type="button" id="btn-clear-new-scene-file" class="link hidden">Retirer</button></div>
             <div id="new-scene-file-preview-container" class="picked hidden"><img id="new-scene-file-preview" src="" alt="Aperçu"><span id="new-scene-file-name"></span><span id="new-scene-file-size" class="hint"></span></div></div>
@@ -654,6 +656,8 @@
   <script src="/js/shared/dice-charge.js"></script>
   <script src="/js/shared/spell-parts.js"></script>
   <script src="/js/shared/bosses.js"></script>
+  <script src="/js/shared/map-art.js"></script>
+  <script src="/js/shared/rooms.js"></script>
   <script src="/js/shared/game-feel.js"></script>
   <script src="/js/shared/random-tables.js"></script>
   <script src="/js/shared/share-files.js"></script>
@@ -720,6 +724,7 @@
   <script src="/js/features/lead-ui.js"></script>
   <script src="/js/features/boss-fx.js"></script>
   <script src="/js/features/boss-ui.js"></script>
+  <script src="/js/features/rooms-ui.js"></script>
   <script src="/js/features/phone-ui.js"></script>
   <script src="/js/features/accessibility-ui.js"></script>
 </body>

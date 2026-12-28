@@ -6,9 +6,9 @@ const { changeFrame, isStart, moveWithBackground } = require('../rules/scene');
 const LIGHT_RADIUS = { min: 25, max: 5000, default: 400 };
 const lightRadius = value => Math.max(LIGHT_RADIUS.min, Math.min(LIGHT_RADIUS.max, Math.round(Number(value) || LIGHT_RADIUS.default)));
 
-/** Seules les quatre natures connues existent ; ce qu'elles arrêtent en découle. */
+/** Seules les cinq natures connues existent ; ce qu'elles arrêtent en découle. */
 function buildWall(data) {
-  const type = ['door', 'window', 'chasm'].includes(data.wallType) ? data.wallType : data.blocksLight === false ? 'chasm' : 'wall';
+  const type = ['door', 'window', 'chasm', 'low'].includes(data.wallType) ? data.wallType : data.blocksLight === false ? 'chasm' : 'wall';
   const isDoor = type === 'door', isOpen = isDoor && Boolean(data.isOpen);
   return {
     id: `wall_${randomUUID()}`,

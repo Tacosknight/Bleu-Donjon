@@ -842,6 +842,7 @@ function replaceCampaignState(state, { resetView = false } = {}) {
   window.noticeFalls();
   window.followSpells();
   window.followBoss();
+  window.followRooms();
   window.followTokens();
   window.dispatchEvent(new Event('locks'));
 }

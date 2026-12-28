@@ -7,6 +7,9 @@ const { handle, receiver, withFile, identified } = require('./http');
 const { fail } = require('../services/assetService');
 const { parseUvtt } = require('../services/uvttImport');
 const { CELL } = require('../../public/js/shared/grid');
+const Rooms = require('../../public/js/shared/rooms');
+const { drawRooms } = require('../services/roomPainter');
+const { memberIdOf } = require('../rules/members');
 
 const MAP_FILE_BYTES = 96 * 1024 * 1024;
 const MAP_IMAGE = { maxBytes: 64 * 1024 * 1024, maxPixels: 120e6, maxSide: 6144 };
@@ -79,6 +82,30 @@ function createCampaignRouter(services, { incoming, updateCheck }) {
         return { sceneId: scene.id, name, counts: map.counts, cells: map.cells, warnings };
       });
     });
+  }));
+
+  // Salles assemblées : une nouvelle scène, ou un ajout à la scène ouverte. L'image se dessine avant, sans retenir la table.
+  router.post('/scenes/rooms', handle(async req => {
+    asGM(req);
+    const board = Rooms.readBoard(req.body?.board), add = req.body?.add;
+    if (!board) throw fail(400, 'Ce plan est illisible.');
+    const map = Rooms.build(board), file = await drawRooms(map, { clear: Boolean(add), directory: incoming });
+    try {
+      return await runExclusive(services, async () => {
+        const room = asGM(req), name = String(req.body.name || '').trim().slice(0, 80) || 'Lieu assemblé';
+        const image = await assetService.addFile(room, file, { name, by: memberIdOf(room.id, req.identityId) });
+        const content = { map, name, notes: req.body.notes, imageUrl: assetService.urlOf(room.id, image.id) };
+        const captured = add && services.undo.capture('rooms:add', {}, room, req.identityId);
+        let scene;
+        try { scene = add ? roomManager.addRooms(room.id, { ...content, at: add, sceneId: req.body.sceneId }) : roomManager.addRoomsScene(room.id, { ...content, board, night: req.body.night === true }); }
+        catch (error) { delete room.assets[image.id]; await assetService.removeFiles([image.id]); throw fail(400, error.message); }
+        if (captured) services.undo.commit(captured, { success: true }, room, req.identityId);
+        await roomManager.persist(room.id);
+        if (add) services.live.refresh(room.id); else services.live.sceneAdded(room.id, scene);
+        await tools.appendHistory(room.id, { actor: room.access.members[req.identityId].name || 'MJ', action: add ? 'rooms:add' : 'rooms:scene' });
+        return { sceneId: scene.id, name };
+      });
+    } finally { await fs.rm(file, { force: true }); }
   }));
 
   router.delete('/campaigns', handle(async req => {

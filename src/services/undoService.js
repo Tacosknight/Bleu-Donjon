@@ -16,7 +16,7 @@ const TRACKED = {
   zones: { 'map:add_zone': 'zone tracée', 'map:remove_zone': 'zone retirée', 'map:clear_zones': 'zones retirées', 'map:update_zone': 'réglage de la zone' },
   traps: { 'map:add_trap': 'piège posé', 'map:remove_trap': 'piège retiré', 'map:clear_traps': 'pièges retirés', 'map:update_trap': 'réglage du piège' },
   props: { 'prop:add': 'objet posé', 'prop:remove': 'objet retiré' },
-  images: { 'image:add': 'image posée', 'image:update': 'modification de l’image', 'image:remove': 'image retirée' },
+  images: { 'rooms:add': 'salles ajoutées', 'image:add': 'image posée', 'image:update': 'modification de l’image', 'image:remove': 'image retirée' },
   spells: { 'spell:cast': 'sort posé', 'spell:end': 'sort retiré', 'spell:reduce': 'sort diminué', 'spell:move': 'sort déplacé', 'spell:hold': 'concentration maintenue' },
   bosses: { 'boss:place': 'boss posé', 'boss:end': 'combat de boss terminé', 'boss:announce': 'attaque annoncée', 'boss:cancel': 'attaque annulée', 'boss:strike': 'attaque du boss', 'boss:resolve': 'dégâts du boss', 'boss:hurt': 'dégâts au boss', 'boss:refuge': 'refuge', 'boss:arena': 'arène' },
   notes: { 'note:add': 'note ajoutée', 'note:update': 'note modifiée', 'note:remove': 'note retirée' },
@@ -27,7 +27,7 @@ const TRACKED = {
 const COMMANDS = new Map(Object.entries(TRACKED).flatMap(([list, events]) => Object.entries(events).map(([event, label]) => [event, { list, label }])));
 // Les PV d'un groupe touchent des pions et des fiches de héros ; une créature posée entre aussi dans le recueil ;
 // un pion retiré emporte les sorts qui le suivent.
-const ALSO = { 'boss:place': ['tokens', 'npcs'], 'boss:resolve': ['characters', 'tokens'], 'boss:hurt': ['tokens'], 'map:remove_token': ['spells'], 'group:remove': ['spells'], 'group:adjust_hp': ['characters'], 'form:take': ['characters'], 'form:leave': ['characters'], 'form:hp': ['characters'], 'srd:place': ['npcs'], 'encounter:place': ['npcs'] };
+const ALSO = { 'rooms:add': ['walls', 'lights', 'notes'], 'boss:place': ['tokens', 'npcs'], 'boss:resolve': ['characters', 'tokens'], 'boss:hurt': ['tokens'], 'map:remove_token': ['spells'], 'group:remove': ['spells'], 'group:adjust_hp': ['characters'], 'form:take': ['characters'], 'form:leave': ['characters'], 'form:hp': ['characters'], 'srd:place': ['npcs'], 'encounter:place': ['npcs'] };
 const listOf = (room, sceneId, list) => list === 'characters' ? room.characters : list === 'npcs' ? room.sheets?.npcs : room.scenes.find(s => s.id === sceneId)?.[list];
 
 const onlyChecks = ({ fields }) => Boolean(fields?.every(([key]) => key === 'checks'));

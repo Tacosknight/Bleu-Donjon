@@ -339,12 +339,15 @@
     } else if (attack?.shape === 'cross') clampCross();
     requestAim();
   }
+  // Chaque case attend sa propre réponse : poser vite plusieurs refuges n'en perd aucun.
+  const refugesSent = new Set();
   async function toggleRefuge() {
     const cell = Bosses.cellAt(aim.to), key = Bosses.keyOf(cell), had = led().refuges.some(item => Bosses.keyOf(item) === key);
-    aim.sending = true;
+    if (refugesSent.has(key)) return;
+    refugesSent.add(key);
     try { await send('boss:refuge', { cell }); window.announce(had ? tr('Refuge retiré.') : tr('Refuge ajouté.')); }
     catch (error) { notify(error.message); }
-    if (aim) aim.sending = false;
+    refugesSent.delete(key);
   }
   async function confirmAim() {
     const now = aim, { attack, to, targetId } = aim;
