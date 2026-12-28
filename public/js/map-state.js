@@ -625,6 +625,9 @@ function canUserMoveToken(token) {
 /** PV à montrer pour un pion : ceux de sa forme s'il est métamorphosé, sinon ceux du héros ou du pion. */
 const vitalsOf = (token, hero) => (token?.form?.maxHp > 0 ? token.form : hero || token);
 
+/** Ce pion se concentre-t-il sur un sort posé ? Un joueur l'apprend du serveur ; le MJ le lit dans les sorts. */
+const isConcentrating = token => Boolean(token && (token.concentrating || (tacticalMapState.spells || []).some(({ concentration, by, tokenId }) => concentration && by && (by.slot !== undefined ? token.type === 'player' && token.slot === by.slot : token.id === tokenId))));
+
 /**
  * Affiche l'infobulle d'informations tactiques d'un pion
  */
@@ -644,10 +647,10 @@ function showMapTooltip(token, clientX, clientY) {
     document.getElementById('tooltip-token-hp-bar').style.width = `${pct}%`;
   }
 
-  const conditions = getTokenConditions(token);
+  const conditions = getTokenConditions(token).map((c) => `${c.name}${typeof c.duration === 'number' ? tr` (${c.duration} tours)` : ''}`);
+  if (isConcentrating(token)) conditions.push(tr('Concentré'));
   document.getElementById('tooltip-token-conditions-container').classList.toggle('hidden', !conditions.length);
-  document.getElementById('tooltip-token-conditions-list').textContent = conditions
-    .map((c) => `${c.name}${typeof c.duration === 'number' ? tr` (${c.duration} tours)` : ''}`).join(', ');
+  document.getElementById('tooltip-token-conditions-list').textContent = conditions.join(', ');
 
   tooltip.classList.remove('hidden');
   const frame = mapContainer.getBoundingClientRect();

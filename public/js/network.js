@@ -290,6 +290,8 @@ socket.on('map:door_updated', ({ door, action, isLocked }) => {
     if (hoveredWall && hoveredWall.id === door.id) {
       hoveredWall = door;
     }
+    // Avant la prochaine image : sinon la porte se montre ouverte, se referme, puis s'ouvre.
+    window.followTokens();
     if (typeof requestMapRender === 'function') requestMapRender();
   }
 });

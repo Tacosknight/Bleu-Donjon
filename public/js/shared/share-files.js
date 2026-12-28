@@ -28,16 +28,16 @@
 
   /** Le son reste : il appartient à la campagne. `image` : contenu de l'image, ou rien. */
   function packSpell(spell, image = null) {
-    const { name, form, matter, ending, color, size, duration, rounds } = spell;
-    return pack('spell', { spell: { name, form, matter, ending, color, size, duration, rounds, ...(image && { image }) } });
+    const { name, form, matter, ending, color, size, duration, rounds, concentration } = spell;
+    return pack('spell', { spell: { name, form, matter, ending, color, size, duration, rounds, ...(concentration && { concentration }), ...(image && { image }) } });
   }
   /** Rend { spell, image }. Le serveur contrôle ensuite chaque réglage. */
   function readSpell(text) {
     const { spell } = open(text, 'spell');
     if (!isObject(spell) || typeof spell.form !== 'string') throw new Error('Ce fichier de sort est abîmé.');
-    const { name, form, matter, ending, color, size, duration, rounds, image } = spell;
+    const { name, form, matter, ending, color, size, duration, rounds, concentration, image } = spell;
     if (image !== undefined && !IMAGE.test(image)) throw new Error('Ce fichier de sort est abîmé.');
-    return { spell: { name, form, matter, ending, color, size, duration, rounds }, image: image || null };
+    return { spell: { name, form, matter, ending, color, size, duration, rounds, ...(concentration && { concentration }) }, image: image || null };
   }
 
   /** Une table et toutes celles qu'elle cite, de proche en proche. `source(name)` : texte d'une table connue, sinon null. */

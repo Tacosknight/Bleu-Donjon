@@ -260,8 +260,8 @@ test('le MJ dépose une image, la règle sur la carte ; au téléphone, un bouto
   for (const dx of [15, 30, 45, 60]) await finger('touchMove', dx);
   await finger('touchEnd');
   await expect.poll(async () => (await seen(phone))[0].x).toBeGreaterThan(before.x + 20);
-  await phone.waitForTimeout(400); // deux appuis simulés trop proches : Chrome n'en tire pas de clic
-  await small.getByRole('button', { name: 'Supprimer' }).tap();
+  // Un clic, pas un appui : après un glissement simulé, Chrome perd parfois l'appui suivant sur une machine lente, même sur une page vide.
+  await small.getByRole('button', { name: 'Supprimer' }).click();
   await expect.poll(() => seen(phone)).toEqual([]);
   expect(problems).toEqual([]);
 });

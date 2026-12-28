@@ -4,6 +4,23 @@ Toutes les modifications notables apportées à Bleu Donjon sont consignées dan
 
 ---
 
+## [v2.20.0] - 2026-12-28
+
+### Ajouté
+- Concentration : « Demande de la concentration », dans le compositeur, pour un sort qui reste sur la carte. Cinq sorts connus la demandent déjà, dont Toile d'araignée et Rayon de lune.
+- Un lanceur ne tient qu'un sort à la fois : le nouveau remplace l'ancien, et la visée l'annonce.
+- Un lanceur blessé doit un jet. Le MJ et lui voient le DD (la moitié des dégâts, de 10 à 30), la table lance le dé, puis l'un des deux répond « Maintenir » ou « Rompre ».
+- À 0 PV, endormi, ou si son pion quitte la carte, son sort s'efface. `Ctrl + Z` rend les PV et le sort ensemble.
+- Une marque sur le pion montre qui se concentre. Un PNJ à la fiche réservée ou une créature déguisée ne se trahissent pas.
+
+### Corrigé
+- Une porte qui s'ouvre ne se montre plus un instant ouverte avant son animation.
+
+### Compatibilité
+- Rien à migrer : les sorts déjà composés ne demandent pas de concentration. Cochez la case pour l'ajouter.
+
+---
+
 ## [v2.19.0] - 2026-12-28
 
 ### Ajouté

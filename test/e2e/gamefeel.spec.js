@@ -127,8 +127,12 @@ test('attaquant caché : ni direction, ni indice ; PV cachés : rien', async ({ 
   expect(problems).toEqual([]);
 });
 
+/** Le temps avance de 40 ms au plus par image : une machine lente, qui en saute, montre quand même tout le trajet. */
+const byFrame = page => page.evaluate(() => { const real = performance.now.bind(performance); let last = real(), now = last; performance.now = () => now; const step = () => { const at = real(); now += Math.min(40, at - last); last = at; requestAnimationFrame(step); }; requestAnimationFrame(step); });
+
 test('déplacement confirmé : le pion glisse, la partie est déjà à jour et le clic tombe juste', async ({ browser }) => {
   const { pc, ada, problems, orc } = await tableOf(browser);
+  await byFrame(ada);
   // Chaque image dessinée pendant le trajet.
   await ada.evaluate(id => { window.path = []; const { glideToken } = window; window.glideToken = (token, dragged) => { const drawn = glideToken(token, dragged); if (token.id === id) path.push([Math.round(drawn.x), token.x]); return drawn; }; }, orc.id);
   await ask(pc, 'map:move_token', { tokenId: orc.id, x: 650, y: 300 });
@@ -156,11 +160,16 @@ test('vie de la table : porte, piège, dés, tours et objet reçu ; changer de s
   const { pc, ada, problems, slot } = await tableOf(browser);
   const { wall } = await ask(pc, 'map:add_wall', { wall: { x1: 600, y1: 240, x2: 600, y2: 360, wallType: 'door' } });
   await expect.poll(() => ada.evaluate(() => tacticalMapState.walls.length)).toBe(1);
-  await ada.evaluate(() => { window.swings = []; const { doorSwing } = window; window.doorSwing = wall => { const share = doorSwing(wall); swings.push(share); return share; }; });
+  await byFrame(ada);
+  await ada.evaluate(() => { window.swings = []; const { doorSwing } = window; window.doorSwing = wall => { const share = doorSwing(wall); swings.push(share); return share; };
+    // Une image tombe juste après l'annonce de la porte, avant le reste de la partie.
+    socket.on('map:door_updated', () => renderTacticalMap()); });
   await ask(pc, 'map:toggle_door', { wallId: wall.id, doorId: wall.id, isOpen: true });
   await expect.poll(async () => (await heard(ada)).sounds).toEqual(['door']);
   await expect.poll(() => ada.evaluate(() => swings.at(-1))).toBe(1);
-  expect(await ada.evaluate(() => swings.some(share => share > 0 && share < 1))).toBe(true);
+  const swings = await ada.evaluate(() => window.swings);
+  expect(swings.some(share => share > 0 && share < 1)).toBe(true);
+  expect(swings).toEqual(swings.toSorted((a, b) => a - b)); // jamais ouverte, refermée, puis ouverte
 
   // Un piège caché ne dit rien ; déclenché, il apparaît et une impulsion le signale.
   const { trap } = await ask(pc, 'map:add_trap', { trap: { x: 200, y: 500, r: 25, name: 'Fosse' } });
@@ -183,8 +192,7 @@ test('vie de la table : porte, piège, dés, tours et objet reçu ; changer de s
   await ada.waitForTimeout(700);
   await shot(ada, 'repere');
 
-  await ada.evaluate(() => { showBlow({ kind: 'heal', x: 450, y: 300, radius: 22 }); });
-  expect(await ada.evaluate(() => spellStatus().blows.length)).toBe(1);
+  expect(await ada.evaluate(() => { showBlow({ kind: 'heal', x: 450, y: 300, radius: 22 }); return spellStatus().blows.length; })).toBe(1);
   await ada.evaluate(() => { tacticalMapState.activeSceneId = 'ailleurs'; followSpells(); followTokens(); });
   expect(await ada.evaluate(() => [spellStatus().blows.length, tokenLife().reactions.length])).toEqual([0, 0]);
   expect(problems).toEqual([]);

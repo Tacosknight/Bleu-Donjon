@@ -17,7 +17,7 @@ const TRACKED = {
   traps: { 'map:add_trap': 'piège posé', 'map:remove_trap': 'piège retiré', 'map:clear_traps': 'pièges retirés', 'map:update_trap': 'réglage du piège' },
   props: { 'prop:add': 'objet posé', 'prop:remove': 'objet retiré' },
   images: { 'image:add': 'image posée', 'image:update': 'modification de l’image', 'image:remove': 'image retirée' },
-  spells: { 'spell:cast': 'sort posé', 'spell:end': 'sort retiré', 'spell:reduce': 'sort diminué', 'spell:move': 'sort déplacé' },
+  spells: { 'spell:cast': 'sort posé', 'spell:end': 'sort retiré', 'spell:reduce': 'sort diminué', 'spell:move': 'sort déplacé', 'spell:hold': 'concentration maintenue' },
   notes: { 'note:add': 'note ajoutée', 'note:update': 'note modifiée', 'note:remove': 'note retirée' },
   teleporters: { 'scene:add_teleporter': 'passage posé', 'scene:remove_teleporter': 'passage retiré' },
   characters: { 'char:update_vitals': 'PV ou énergie', 'char:update_full': 'fiche du héros', 'sheet:set': 'fiche', 'sheet:assign': 'modèle de fiche', 'spell:save': 'sort', 'spell:delete': 'sort supprimé', 'srd:give': 'don au héros', 'form:allow': 'forme permise', 'form:forbid': 'forme retirée' },
@@ -29,6 +29,7 @@ const COMMANDS = new Map(Object.entries(TRACKED).flatMap(([list, events]) => Obj
 const ALSO = { 'map:remove_token': ['spells'], 'group:remove': ['spells'], 'group:adjust_hp': ['characters'], 'form:take': ['characters'], 'form:leave': ['characters'], 'form:hp': ['characters'], 'srd:place': ['npcs'], 'encounter:place': ['npcs'] };
 const listOf = (room, sceneId, list) => list === 'characters' ? room.characters : list === 'npcs' ? room.sheets?.npcs : room.scenes.find(s => s.id === sceneId)?.[list];
 
+const onlyChecks = ({ fields }) => Boolean(fields?.every(([key]) => key === 'checks'));
 function changesBetween(before, after) {
   const old = new Map(before.map((item, index) => [item.id, { item, index }]));
   const changes = [];
@@ -52,6 +53,8 @@ class UndoService {
     const command = COMMANDS.get(event);
     if (!command || !room || data.preview || room.access?.members[identityId]?.role !== 'mj') return null;
     const { label } = command, lists = [command.list === 'characters' && data.target?.npcId !== undefined ? 'npcs' : command.list, ...ALSO[event] || []];
+    // Une blessure peut rompre une concentration, ou demander un jet.
+    if (!lists.includes('spells') && room.map.spells?.some(spell => spell.concentration)) lists.push('spells');
     return { label, sceneId: room.activeSceneId, epoch: room.epoch, before: lists.map(list => ({ list, items: structuredClone(listOf(room, room.activeSceneId, list) || []) })),
       order: event === 'map:remove_token' || event === 'group:remove' ? structuredClone(room.map.turnSystem?.turnOrder || []) : null };
   }
@@ -85,6 +88,8 @@ class UndoService {
     if (parts.some(({ items }) => !items)) throw new Error(`Annulation impossible (${action.label}) : la scène n’existe plus.`);
     const find = (items, id) => items.find(item => item.id === id);
     const conflict = parts.some(({ items, changes }) => changes.some(change => {
+      // Une réponse à un jet de concentration n'empêche pas de rendre les PV.
+      if (onlyChecks(change)) return false;
       const current = find(items, change.id);
       if (change.removed) return Boolean(current);
       if (change.added) return false; // déjà retiré : rien à faire
@@ -94,6 +99,7 @@ class UndoService {
 
     const scene = room.scenes.find(s => s.id === action.sceneId);
     for (const { list, items, changes } of parts) for (const change of changes.toSorted((a, b) => (a.index ?? 0) - (b.index ?? 0))) {
+      if (onlyChecks(change) && !find(items, change.id)) continue;
       if (change.removed) items.splice(Math.min(change.index, items.length), 0, structuredClone(change.removed));
       else if (change.added) {
         const index = items.findIndex(item => item.id === change.id);

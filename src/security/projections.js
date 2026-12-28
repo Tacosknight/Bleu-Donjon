@@ -6,6 +6,7 @@ const { hasVitals } = require('../rules/forms');
 const {eyesOf,heroAt,heroesOf,isConcealed} = require('../rules/party');
 const {memberIdOf} = require('../rules/members');
 const {lastingFor} = require('../rules/lastingSpells');
+const {openlyConcentrating} = require('../rules/concentration');
 const pick=(o,keys)=>Object.fromEntries(keys.filter(k=>o && Object.hasOwn(o,k)).map(k=>[k,o[k]]));
 const tokenKeys=['id','type','slot','name','x','y','size','color','image','imageUrl','hp','maxHp','conditions','hasTorch','torchRadius','visionRadius','locked','icon'];
 const wallKeys=['id','x1','y1','x2','y2','wallType','blocksLight','blocksMovement','isOpen','isLocked'];
@@ -53,6 +54,7 @@ function projectMap(room,viewer) {
   // Pion réservé à certains joueurs : ni les autres, ni un spectateur, ni l'écran de table ne le reçoivent.
   const me=viewer?.role==='player' ? memberIdOf(room.id,viewer.identityId) : null;
   const allowed=t=>!Array.isArray(t.visibleTo) || t.visibleTo.includes(me);
+  const concentrating=openlyConcentrating(room);
   out.tokens=(map.tokens||[]).filter(t=>mine.has(t) || (allowed(t) && !isConcealed(t) && visible(room,viewer,t))).map(t=>{
     const safe=pick(t,tokenKeys);
     const shown=settings.monsterHp || t.type==='player';
@@ -60,6 +62,7 @@ function projectMap(room,viewer) {
     if(t.form?.secret) { delete safe.hp; delete safe.maxHp; if(hasVitals(t.form)) Object.assign(safe,pick(t.form,['hp','maxHp'])); }
     else if(t.form) safe.form=shown ? pick(t.form,['hp','maxHp']) : {};
     if(!shown) { delete safe.hp; delete safe.maxHp; }
+    if(concentrating.has(t.id)) safe.concentrating=true;
     if (Array.isArray(safe.conditions)) safe.conditions=safe.conditions.map(c=>typeof c === 'string' ? c : pick(c,['id','name','icon','color','desc','duration']));
     return safe;
   });
