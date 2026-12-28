@@ -115,24 +115,44 @@ function firstRoll(text, level) {
   const [first, second] = text.matchAll(ROLL);
   if (!first) return null;
   const after = text.slice(first.index + first[0].length), before = text.slice(Math.max(0, first.index - 90), first.index).split(/\. /).at(-1);
-  let roll = tidy(first[0]);
+  let roll = tidy(first[0]), up = '';
   if (OF_CASTER.test(after)) roll += `+${SPELL_MOD}`;
-  else if (OF_LEVEL.test(after)) roll += `+${level}`;
+  else if (OF_LEVEL.test(after)) { roll += `+${level}`; up = '1'; }
   else if (second && /^ (?:dégâts [^.,;(]{2,25} et|[A-Z][a-z]+ damage and) $/.test(text.slice(first.index + first[0].length, second.index)) && !/^[^.,;]*(?:à la fin|at the end)/.test(text.slice(second.index))) roll += `+${tidy(second[0])}`;
   const harm = /^[^.]{0,20}(?:dégâts|damage)/.test(after) || /(?:dégâts|damage)[^.]*$/i.test(before);
-  return { roll, healing: !harm && /(?:points de vie|Hit Points)/.test(`${before} ${after.slice(0, 20)}`) };
+  return { roll, up, healing: !harm && /(?:points de vie|Hit Points)/.test(`${before} ${after.slice(0, 20)}`) };
 }
+// « Les dégâts augmentent de 1d6 par niveau d'emplacement au-delà du 3e », et sa forme anglaise.
+const SLOT_TEXT = /(?:Emplacement de niveau supérieur|Using a Higher-Level Spell Slot)\.[\s\S]*/;
+const GAIN = /(?:augmentent(?: chacun)? de|increases? by) (\d+(?:d\d+)?)(?= (?:par|for|et ceux|and the damage))/, BOTH = /augmentent chacun de|Fire damage and the Radiant damage increase/;
+const GIVES = /(?:recevez|You gain) (\d+) (?:points de vie temporaires supplémentaires|additional Temporary)/;
+/** Ce qu'ajoute chaque niveau d'emplacement au premier jet, si le texte le dit pour ce même dé. */
+function gainOf(text, roll) {
+  const part = SLOT_TEXT.exec(text)?.[0] || '', flat = GIVES.exec(part)?.[1], gain = GAIN.exec(part)?.[1];
+  if (flat) return flat;
+  if (!gain?.includes('d') || !roll.includes(gain.slice(gain.indexOf('d')))) return '';
+  return BOTH.test(part) ? `${2 * parseInt(gain, 10)}${gain.slice(gain.indexOf('d'))}` : gain;
+}
+const CANTRIP = /(?:Amélioration de sort mineur|Cantrip Upgrade)\.[^]*?5 \(2(d\d+)\)/;
+/** Sort mineur : un dé de plus aux niveaux 5, 11 et 17 du héros. */
+const growing = (text, roll) => { const die = CANTRIP.exec(text)?.[1]; return die && new RegExp(`^1${die}(?!\\d)`).test(roll) ? roll.replace('1', '[1+(@niveau+1)/6]') : roll; };
+
 const SPELL_HIT = /attaques? de sort|spell attack(?! modifier)/i;
 const SAVE = /jets? de sauvegarde (?:de |d’)(Force|Dextérité|Constitution|Intelligence|Sagesse|Charisme)|(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) saving throw/;
-/** Lignes de la liste « Sorts » : l'attaque si le sort en demande une, puis le premier jet de dégâts ou de soins. */
-function spellRows(spell, language) {
+/**
+ * Lignes de la liste « Sorts » : l'attaque si le sort en demande une, puis le premier jet de dégâts ou de soins.
+ * `grows` : la fiche connaît le niveau du héros, un sort mineur peut donc le suivre.
+ */
+function spellRows(spell, language, grows = true) {
   const text = spell.text.join(' '), body = plain(spell.text), words = WORDS[language], save = SAVE.exec(body);
   const head = [spell.type.replace(/ \(.*/, ''), spell.time, spell.range, spell.components.replace(/ \(.*/, ''), spell.duration, save && words.save(save[1] || save[2])].filter(Boolean).join(', ');
   const note = `${head}. ${short(text, 598 - head.length)}`, hit = SPELL_HIT.exec(body);
   // Les dégâts d'une attaque sont annoncés après elle.
   const found = (hit && firstRoll(body.slice(hit.index), spell.level)) || firstRoll(body, spell.level);
-  if (!hit) return [{ name: spell.name, note, roll: found?.roll || '' }];
-  return [{ name: spell.name, note, roll: SPELL_ATTACK }, ...(found ? [{ name: words[found.healing ? 'healing' : 'damage'](spell.name), note: '', roll: found.roll }] : [])];
+  if (found && !spell.level && grows) found.roll = growing(text, found.roll);
+  const cast = spell.level ? { spell: spell.id, level: spell.level } : {}, up = spell.level && found ? found.up || gainOf(text, found.roll) : '';
+  if (!hit) return [{ name: spell.name, note, roll: found?.roll || '', ...cast, ...(up && { up }) }];
+  return [{ name: spell.name, note, roll: SPELL_ATTACK, ...cast }, ...(found ? [{ name: words[found.healing ? 'healing' : 'damage'](spell.name), note: '', roll: found.roll, ...cast, ...(up && { up }) }] : [])];
 }
 
 const RANGED = /à distance|Ranged/, FINESSE = /Finesse/, VERSATILE = /(?:Polyvalente|Versatile) \((\d+d\d+)\)/, WEAPON = /^\*\*(?:Dégâts :|Damage:)\*\* (\d+(?:d\d+)?) /;
@@ -154,10 +174,25 @@ function itemRows(item, language, better) {
   const roll = (item.category === 'gear' || item.form === 'potion') && USED.exec(plain(item.text))?.[1];
   return roll ? [{ name: item.name, note: short(plain(item.text), 600), roll: tidy(roll) }] : [];
 }
+const ARMOR = /^\*\*(?:Classe d’armure :|Armor Class:)\*\* (\+?)(\d+)( \+ [^(]+)?(\(max 2\))?/;
+// Objets magiques dont le texte donne une armure ou un bonus précis. Les autres dépendent de l'armure choisie.
+const MAGIC_ARMOR = {
+  'glamoured-studded-leather': ['light', 13], 'elven-chain': ['medium', 14], 'dragon-scale-mail': ['medium', 15], 'dwarven-plate': ['heavy', 20], 'armor-of-invulnerability': ['heavy', 18], 'plate-armor-of-etherealness': ['heavy', 18],
+  'armor-1-2-or-3': ['other', 1], 'demon-armor': ['other', 1], 'shield-1-2-or-3': ['shield', 3], 'shield-of-the-cavalier': ['shield', 4],
+  'animated-shield': ['shield', 2], 'arrow-catching-shield': ['shield', 2], 'shield-of-missile-attraction': ['shield', 2], 'spellguard-shield': ['shield', 2], 'sentinel-shield': ['shield', 2],
+  'ring-of-protection': ['other', 1], 'cloak-of-protection': ['other', 1], 'scarab-of-protection': ['other', 1], 'bracers-of-defense': ['other', 2]
+};
+/** Ligne « Armures et protections », ou `null` si l'objet ne change pas la classe d'armure. */
+function armorRow(item) {
+  const row = (kind, ac) => ({ name: item.name, note: short(item.category === 'armor' ? item.text.join('. ') : plain(item.text), 600), kind, ac, worn: false });
+  if (MAGIC_ARMOR[item.id]) return row(...MAGIC_ARMOR[item.id]);
+  const [, plus, ac, dex, max] = (item.category === 'armor' && ARMOR.exec(item.text[0])) || [];
+  return ac ? row(plus ? 'shield' : max ? 'medium' : dex ? 'light' : 'heavy', Number(ac)) : null;
+}
 const ITEM_ICONS = { weapon: '⚔', armor: '🛡', gear: '🎒', tool: '🔨', magic: '✨' };
 const FORM_ICONS = { ring: '💍', potion: '🧪', scroll: '📜', staff: '🪄', wand: '🪄', rod: '🪄', weapon: '⚔', armor: '🛡' };
 function inventoryItem(item) {
   const text = item.text.filter(part => !part.startsWith('|')).join(' ');
   return { name: item.name, desc: `${item.type}. ${short(text, 500)}`.trim(), qty: 1, icon: FORM_ICONS[item.form] || ITEM_ICONS[item.category] };
 }
-module.exports = { LANGUAGES, languageOf, file, index, find, creatureNpc, attackRows, spellRows, itemRows, inventoryItem, short };
+module.exports = { LANGUAGES, languageOf, file, index, find, creatureNpc, attackRows, spellRows, itemRows, armorRow, inventoryItem, short };

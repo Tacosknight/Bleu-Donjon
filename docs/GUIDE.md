@@ -219,7 +219,10 @@ Sur l'accueil, « Essayer une partie d'exemple » crée « Le Donjon bleu », do
 - **Donner un sort ou un objet :** le MJ choisit le héros, un joueur l'ajoute au sien. Tout peut aussi se faire depuis la fiche.
 - **Depuis la fiche d'un héros (modèle 5E) :** « Sorts et objets 5E » ouvre un volet. Glissez une ligne sur la fiche, ou touchez son bouton +. Cliquez sur un nom pour lire le texte.
 - **Jets d'une arme :** « toucher », dégâts, et une ligne à deux mains si elle est polyvalente. Ils suivent le niveau, la Force ou la Dextérité. L'arme va aussi dans le sac.
-- **Jets d'un sort :** l'attaque s'il en demande une, puis son premier jet de dégâts ou de soins. Ajustez-le pour un niveau supérieur. Si le DD des sorts est à 0, la fiche propose de le remplir.
+- **Jets d'un sort :** l'attaque s'il en demande une, puis son premier jet de dégâts ou de soins. Si le DD des sorts est à 0, la fiche propose de le remplir.
+- **Lancer plus haut :** sous le sort, choisissez « Lancer au niveau », puis lancez ses dés. « Dépenser l'emplacement » le décompte.
+- **Emplacements de sorts :** choisissez le « Type de lanceur ». Ils suivent le niveau du héros ; « Récupérer les emplacements » les rend après un repos. « Réglage à la main » les laisse libres.
+- **Classe d'armure :** une armure ajoutée est portée si la place est libre. Cochez ou décochez « Porté » : la classe d'armure se recalcule. Un objet magique se coche une fois lié.
 
 ### 27. Préparer une rencontre 5E
 - **Ouvrir :** menu Campagne, « Préparer une rencontre » (sur téléphone : Diriger, « Rencontre »).

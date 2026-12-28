@@ -47,7 +47,7 @@ L'import crée toujours un nouveau modèle. Une propriété inconnue est ignoré
 | `counter` | Valeur et maximum | `default`, `defaultMax` |
 | `check` | Case | |
 | `choice` | Un choix parmi plusieurs | `options`, de 1 à 60 textes |
-| `list` | Lignes avec nom et note | `rolls` : chaque ligne a aussi son jet |
+| `list` | Lignes avec nom et note | `rolls` : chaque ligne a aussi son jet. `armor` : chaque ligne a un type, une valeur et une case « Porté » |
 | `calc` | Nombre calculé | `formula` |
 | `roll` | Bouton de jet | `formula` |
 | `portrait` | Image, une par modèle | |
@@ -70,6 +70,13 @@ Sans lien `initiative`, le modificateur vient de la Dextérité.
 - `calc` accepte nombres entiers, champs, `+ - * /` et parenthèses. La division arrondit à l'inférieur.
 - Un jet suit la syntaxe des dés du chat (`1d20+3`, `2d20kh1`). Un calcul s'y met entre crochets : `1d20+[(@force-10)/2]`, `[@muscle]d6`.
 - Un champ visible ne peut pas utiliser un champ caché : son résultat le trahirait.
+
+## Champs reconnus de la fiche 5E
+
+Un modèle copié du « 5E minimal » garde ces automatismes tant qu'il garde ces identifiants, sans les cacher ni les réserver au MJ :
+
+- `protections` (liste `armor`), `ca` et `mod_dex` : la classe d'armure suit ce qui est porté.
+- `lanceur`, `niveau` et `empl_1` à `empl_9` : les emplacements suivent le type de lanceur et le niveau.
 
 ## Limites
 

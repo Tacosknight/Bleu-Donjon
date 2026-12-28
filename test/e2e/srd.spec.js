@@ -167,6 +167,50 @@ test('fiche 5E : une arme et un sort glissés ou touchés arrivent avec leurs je
     await sheet.getByRole('button', { name: 'Lancer Trait de feu', exact: true }).click();
     await expect(note).toContainText('(1d20+1)');
 
+    // Une armure s'enfile et règle la classe d'armure ; un anneau attend d'être coché.
+    await panel.getByRole('button', { name: 'Équipement' }).click();
+    const ca = sheet.getByLabel('Classe d’armure', { exact: true });
+    await panel.getByLabel('Rechercher').fill('armure d’écailles');
+    await panel.locator('[data-id="scale-mail"]').press('Enter');
+    await panel.locator('li', { has: ada.locator('[data-id="scale-mail"]') }).getByRole('button', { name: /^Ajouter/ }).click();
+    await expect(ca).toHaveValue('16');
+    await sheet.getByRole('checkbox', { name: 'porté' }).uncheck();
+    await expect(ca).toHaveValue('14');
+    await sheet.getByRole('checkbox', { name: 'porté' }).check();
+    await expect(ca).toHaveValue('16');
+
+    // Les emplacements suivent le niveau ; un sort se lance plus haut, avec ses dés en plus.
+    await expect(sheet.getByLabel('Niveau 1', { exact: true })).toBeHidden();
+    await sheet.getByLabel('Type de lanceur').selectOption({ label: 'Lanceur complet (barde, clerc, druide, ensorceleur, magicien)' });
+    await expect(sheet.getByLabel('Niveau 1', { exact: true })).toHaveValue('2');
+    await sheet.getByLabel('Niveau', { exact: true }).fill('9');
+    await sheet.getByLabel('Niveau', { exact: true }).press('Tab');
+    await expect(sheet.getByLabel('Niveau 5', { exact: true })).toHaveValue('1');
+    await expect(sheet.getByLabel('Niveau 6', { exact: true })).toBeHidden();
+    await panel.getByRole('button', { name: 'Sorts', exact: true }).click();
+    await panel.getByLabel('Rechercher').fill('fireball');
+    await panel.getByRole('button', { name: 'Ajouter Boule de feu', exact: true }).click();
+    const level = sheet.getByLabel('Boule de feu : lancer au niveau'), fire = sheet.getByRole('button', { name: 'Lancer Boule de feu', exact: true });
+    await expect(level).toHaveValue('3');
+    await fire.click();
+    await expect(note).toContainText('Boule de feu : ');
+    await expect(note).toContainText('(8d6)');
+    await level.selectOption('5');
+    await fire.click();
+    await expect(note).toContainText('Boule de feu (niveau 5) : ');
+    await expect(note).toContainText('(10d6)');
+    const spend = sheet.getByRole('button', { name: 'Boule de feu : dépenser l’emplacement' });
+    await spend.click();
+    await expect(note).toHaveText('Emplacement de niveau 5 dépensé, reste 0.');
+    await expect(sheet.getByLabel('Niveau 5', { exact: true })).toHaveValue('0');
+    await expect(spend).toHaveAttribute('aria-disabled', 'true');
+    expect(await flaws(ada)).toEqual([]);
+    if (process.env.SHOTS) { await level.scrollIntoViewIfNeeded(); await ada.screenshot({ path: `${process.env.SHOTS}/c1.png` }); await sheet.getByLabel('Type de lanceur').scrollIntoViewIfNeeded(); await ada.screenshot({ path: `${process.env.SHOTS}/c2.png` }); await ca.scrollIntoViewIfNeeded(); await ada.screenshot({ path: `${process.env.SHOTS}/c3.png` }); }
+    await sheet.getByRole('button', { name: 'Récupérer les emplacements' }).click();
+    await expect(sheet.getByLabel('Niveau 5', { exact: true })).toHaveValue('1');
+    await sheet.getByRole('button', { name: 'Lancer Trait de feu, dégâts' }).click();
+    await expect(note).toContainText('(2d10)');
+
     const bob = await hero('Bob', '#ef4444', { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
     const pocket = bob.locator('dialog.sheet');
     await pocket.getByRole('button', { name: 'Sorts et objets 5E' }).tap();
@@ -175,6 +219,15 @@ test('fiche 5E : une arme et un sort glissés ou touchés arrivent avec leurs je
     await pocket.getByRole('button', { name: 'Ajouter Arc court', exact: true }).tap();
     await expect(pocket.locator('.sheet-status')).toHaveText('Arc court est sur la fiche et dans le sac de Bob.');
     await expect(pocket.getByRole('button', { name: 'Lancer Arc court, dégâts' })).toBeVisible();
+    await pocket.getByLabel('Rechercher').fill('bouclier');
+    await pocket.locator('[data-id="shield"]').locator('..').getByRole('button', { name: 'Ajouter Bouclier', exact: true }).tap();
+    await expect(pocket.getByLabel('Classe d’armure', { exact: true })).toHaveValue('16');
+    await pocket.getByLabel('Type de lanceur').selectOption({ index: 1 });
+    await pocket.getByRole('button', { name: 'Sorts', exact: true }).tap();
+    await pocket.getByLabel('Rechercher').fill('cure wounds');
+    await pocket.getByRole('button', { name: /^Ajouter/ }).first().tap();
+    await expect(pocket.locator('.sheet-cast')).toBeVisible();
+    if (process.env.SHOTS) { await pocket.locator('.sheet-cast').scrollIntoViewIfNeeded(); await bob.screenshot({ path: `${process.env.SHOTS}/p1.png` }); await pocket.locator('.sheet-ac').scrollIntoViewIfNeeded(); await bob.screenshot({ path: `${process.env.SHOTS}/p2.png` }); }
     expect(await pocket.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
     expect(await flaws(bob)).toEqual([]);
     expect(errors).toEqual([]);

@@ -5,7 +5,7 @@ const Rules = require('../../public/js/shared/sheet-rules');
 const Encounters = require('../../public/js/shared/encounters');
 
 // Listes de la fiche 5E, présentes aussi dans les modèles qui en sont copiés.
-const SPELLS = 'sorts', ATTACKS = 'attaques';
+const SPELLS = 'sorts', ATTACKS = 'attaques', WORN = 'protections';
 
 /** Contenu 5E : le MJ pose une créature, chacun range un sort ou un objet chez son héros. */
 function registerSrdHandlers(_io, socket, { roomManager }) {
@@ -42,9 +42,18 @@ function registerSrdHandlers(_io, socket, { roomManager }) {
     const better = number('mod_dex') > number('mod_for') ? 'dex' : 'for';
     // Un modèle copié peut avoir perdu des champs : une ligne qui les cite ne se lancerait pas.
     const usable = row => Rules.refsIn(row.roll).every(key => number(key) !== null);
-    const made = kind === 'items' ? srd.itemRows(entry, lang, better) : srd.spellRows(entry, lang);
+    const made = kind === 'items' ? srd.itemRows(entry, lang, better) : srd.spellRows(entry, lang, number('niveau') !== null);
     const before = list?.type === 'list' ? Rules.stored(list, hero) : [], known = before.some(row => row.name === entry.name);
     const add = rows => roomManager.setSheetValues(roomId, { slot }, { changes: { [list.key]: [...before, ...rows] } }, { gm: true });
+    const armor = kind === 'items' && srd.armorRow(entry), rack = armor && Rules.fieldAt(template, WORN);
+    if (rack?.armor) {
+      const held = Rules.stored(rack, hero), have = held.some(row => row.name === entry.name), suit = item => ['light', 'medium', 'heavy'].includes(item.kind) ? 'suit' : item.kind;
+      // Une armure ordinaire s'enfile si la place est libre ; un objet magique attend que son porteur le coche.
+      armor.worn = entry.category === 'armor' && !held.some(row => row.worn && suit(row) === suit(armor));
+      if (!have) roomManager.setSheetValues(roomId, { slot }, { changes: { [WORN]: [...held, armor] } }, { gm: true });
+      roomManager.addItemToInventory(roomId, slot, srd.inventoryItem(entry));
+      return { hero: hero.name, where: have ? 'bag' : 'both' };
+    }
     if (kind === 'items') {
       // Un second exemplaire va dans le sac ; ses jets sont déjà sur la fiche.
       const rows = fits && !known ? made.filter(usable) : [];
@@ -53,8 +62,15 @@ function registerSrdHandlers(_io, socket, { roomManager }) {
       return { hero: hero.name, where: rows.length ? 'both' : 'bag' };
     }
     if (list?.type !== 'list') { roomManager.addItemToInventory(roomId, slot, { name: made[0].name, desc: made[0].note, type: 'spell', icon: '📜' }); return { hero: hero.name, where: 'bag' }; }
-    if (known) throw new Error(`« ${entry.name} » est déjà sur cette fiche.`);
-    add(fits ? made.filter((row, at) => !at || usable(row)).map(row => (usable(row) ? row : { ...row, roll: '' })) : made.slice(0, 1).map(({ name, note }) => ({ name, note })));
+    const ready = fits ? made.filter((row, at) => !at || usable(row)).map(row => (usable(row) ? row : { ...row, roll: '' })) : made.slice(0, 1).map(({ name, note }) => ({ name, note }));
+    if (known) {
+      // Ligne d'avant la v2.11, sans son niveau : elle est remplacée sur place.
+      const old = before.findIndex(row => row.name === entry.name), names = made.map(row => row.name);
+      if (!fits || !entry.level || before[old].level) throw new Error(`« ${entry.name} » est déjà sur cette fiche.`);
+      const rest = before.filter(row => !names.includes(row.name));
+      rest.splice(old, 0, ...ready);
+      roomManager.setSheetValues(roomId, { slot }, { changes: { [list.key]: rest } }, { gm: true });
+    } else add(ready);
     return { hero: hero.name, where: 'sheet' };
   });
 }

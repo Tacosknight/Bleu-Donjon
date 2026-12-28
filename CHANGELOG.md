@@ -4,6 +4,30 @@ Toutes les modifications notables apportées à Bleu Donjon sont consignées dan
 
 ---
 
+## [v2.11.0] - 2026-12-28
+
+La fiche 5E calcule la classe d'armure, tient les emplacements de sorts et lance les sorts à un niveau supérieur.
+
+### Ajouté
+- « Armures et protections » : une armure ou un bouclier du contenu 5E arrive sur la fiche, déjà porté si la place est libre. La classe d'armure suit ce qui est porté et la Dextérité.
+- Les objets magiques au bonus précis (anneau de protection, bracelets de défense, bouclier animé…) arrivent aussi. On les coche une fois liés.
+- « Emplacements de sorts » : choisissez le type de lanceur, les emplacements suivent le niveau. Un bouton les récupère tous.
+- Sous chaque sort, « Lancer au niveau » : les dés de dégâts ou de soins augmentent comme le dit le texte. « Dépenser l'emplacement » décompte celui choisi.
+- Les sorts mineurs gagnent leurs dés aux niveaux 5, 11 et 17.
+
+### Compatibilité
+- Rien à migrer : les fiches 5E existantes reçoivent ces champs. Leur classe d'armure écrite à la main reste tant qu'aucune protection n'est portée.
+- Un sort déjà sur une fiche se met à jour en l'ajoutant de nouveau. Un sort mineur est à retirer d'abord.
+- Un modèle copié du « 5E minimal » avant cette version n'a pas ces champs : copiez-le de nouveau pour en profiter.
+
+### Limites
+- Une valeur de classe d'armure écrite à la main est remplacée au prochain changement de protection ou de Dextérité, si une protection est portée.
+- Les capacités de classe (défense sans armure) et l'incantation de plusieurs classes se règlent à la main.
+- Les sorts qui gagnent un projectile, un rayon ou une cible (projectile magique, rayon ardent) gardent leur jet : lancez-le une fois de plus. Pour le couteau de glace, ajoutez vous-même les dés de froid.
+- Armure +1, +2 ou +3 : la ligne arrive avec le bonus de +1 (soit 3 pour un bouclier). Corrigez la valeur pour un +2 ou un +3. Les bonus des armes magiques restent à ajouter au jet.
+
+---
+
 ## [v2.10.0] - 2026-12-28
 
 Jouer par Internet en un clic : les joueurs ouvrent un lien, sans rien installer ni régler.

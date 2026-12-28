@@ -116,7 +116,7 @@ test('jets attendus de quelques armes, sorts et objets', async () => {
   assert.deepEqual(ready('items', 'blowgun')[1], ['Sarbacane, dégâts', '1+2']);
   assert.deepEqual(ready('items', 'potion-of-healing'), [['Potion de guérison', '2d4+2']]);
   assert.deepEqual(ready('items', 'leather-armor'), []);
-  assert.deepEqual(ready('spells', 'fire-bolt'), [['Trait de feu', '1d20+6'], ['Trait de feu, dégâts', '1d10']]);
+  assert.deepEqual(ready('spells', 'fire-bolt'), [['Trait de feu', '1d20+6'], ['Trait de feu, dégâts', '2d10']]);
   assert.deepEqual(ready('spells', 'fireball'), [['Boule de feu', '8d6']]);
   assert.deepEqual(ready('spells', 'healing-word'), [['Mot de guérison', '2d4+3']]);
   assert.deepEqual(ready('spells', 'disintegrate'), [['Désintégration', '10d6+40']]);
@@ -159,4 +159,97 @@ test('un sort va sur la fiche 5E, sinon dans le sac ; un objet dans le sac', asy
   assert.equal(hero.inventory.at(-1).name, 'Épée longue');
   await refused(bob, 'srd:give', { slot, kind: 'items', id: 'longsword' });
   await refused(ada, 'srd:give', { slot, kind: 'creatures', id: 'aboleth' });
+});
+
+test('chaque armure du SRD donne sa classe d’armure, la même dans les deux langues', async () => {
+  const [fr, en] = await both();
+  const ac = (rows, dex) => Rules.armorClass(rows.map(row => ({ ...row, worn: row.worn !== null })), dex);
+  for (const [id, item] of fr.items) {
+    const pair = [srd.armorRow(item), srd.armorRow(en.items.get(id))];
+    assert.deepEqual(pair[0] && [pair[0].kind, pair[0].ac], pair[1] && [pair[1].kind, pair[1].ac], id);
+    if (item.category === 'armor') assert.ok(pair[0]?.ac > 0, id);
+  }
+  const of = id => srd.armorRow(fr.items.get(id));
+  assert.deepEqual([ac([], 3), ac([of('leather-armor')], 3), ac([of('scale-mail')], 3), ac([of('scale-mail')], -1), ac([of('plate-armor')], 3)], [13, 14, 16, 13, 18]);
+  assert.equal(ac([of('plate-armor'), of('leather-armor'), of('shield'), of('ring-of-protection')], 0), 21, 'une seule armure compte');
+  assert.equal(ac([{ ...of('plate-armor'), worn: null }], 2), 12);
+});
+
+test('emplacements de sorts : tables du SRD 5.2.1', () => {
+  const [none, full, half, pact, hand] = Rules.fieldAt(five, 'lanceur').options, at = (caster, level) => Rules.slotsFor(caster, level).join('');
+  assert.deepEqual([at(none, 20), at(full, 1), at(full, 5), at(full, 11), at(full, 20)], ['000000000', '200000000', '432000000', '433321000', '433332211']);
+  assert.deepEqual([at(half, 1), at(half, 2), at(half, 5), at(half, 9), at(half, 20)], ['200000000', '200000000', '420000000', '432000000', '433320000']);
+  assert.deepEqual([at(pact, 1), at(pact, 2), at(pact, 5), at(pact, 11), at(pact, 17)], ['100000000', '200000000', '002000000', '000030000', '000040000']);
+  assert.equal(Rules.slotsFor(hand, 5), null);
+});
+
+test('un sort lancé plus haut gagne ce que dit son texte ; un sort mineur suit le niveau du héros', async () => {
+  const [fr, en] = await both(), hero = level => sheet({ dd_sorts: 14, niveau: level });
+  const raised = (id, steps) => { const row = srd.spellRows(fr.spells.get(id), 'fr').at(-1); return Rules.expand(five, hero(5), Rules.raise(row.roll, row.up, steps)); };
+  assert.deepEqual(['fireball', 'healing-word', 'cure-wounds', 'disintegrate', 'false-life', 'ice-storm', 'flame-strike', 'acid-arrow'].map(id => raised(id, 2)),
+    ['10d6', '6d4+3', '6d8+3', '16d6+40', '2d4+14', '4d10+4d6', '9d6+5d6', '6d4']);
+  // Le couteau de glace gagne du froid, pas du perforant : son premier jet ne change pas.
+  assert.equal(raised('ice-knife', 2), '1d10');
+  // Tout sort dont le texte annonce des dés de plus les a, sauf ces exceptions connues.
+  const silent = [...en.spells.values()].filter(spell => spell.level && /increases? by \d+d/.test(spell.text.join(' ')) && !srd.spellRows(spell, 'en').some(row => row.up)).map(spell => spell.id);
+  assert.deepEqual(silent.sort(), ['animate-objects', 'heroes-feast', 'ice-knife']);
+  for (const [id, spell] of fr.spells) {
+    const pair = [srd.spellRows(spell, 'fr'), srd.spellRows(en.spells.get(id), 'en')];
+    assert.deepEqual(pair[0].map(row => row.up), pair[1].map(row => row.up), id);
+    for (const row of pair[0]) if (row.up) assert.doesNotThrow(() => parseFormula(Rules.expand(five, hero(20), Rules.raise(row.roll, row.up, 9 - row.level))), id);
+  }
+  const bolt = srd.spellRows(fr.spells.get('fire-bolt'), 'fr')[1].roll;
+  assert.deepEqual([1, 4, 5, 10, 11, 16, 17, 20].map(level => Rules.expand(five, hero(level), bolt)), ['1d10', '1d10', '2d10', '2d10', '3d10', '3d10', '4d10', '4d10']);
+  assert.equal(srd.spellRows(fr.spells.get('fire-bolt'), 'fr', false)[1].roll, '1d10', 'une fiche sans niveau garde un jet simple');
+});
+
+test('la fiche règle la classe d’armure et les emplacements, sans toucher à ce qui est écrit à la main', async t => {
+  const { gm, ada, room } = await table(t);
+  const { slot } = room.characters.find(c => c.name === 'Ada'), hero = () => room.characters.find(c => c.slot === slot);
+  await ok(gm, 'sheet:assign', { target: { slot }, templateId: Rules.FIVE });
+  const set = changes => ok(ada, 'sheet:set', { target: { slot }, changes }), give = id => ok(ada, 'srd:give', { slot, kind: 'items', id, language: 'fr' });
+  await set({ ca: 17 });
+  await set({ dexterite: 16 });
+  assert.equal(hero().values.ca, 17, 'sans armure portée, la valeur écrite reste');
+  assert.equal((await give('scale-mail')).where, 'both');
+  assert.equal(hero().values.ca, 16);
+  await give('shield');
+  assert.equal(hero().values.ca, 18);
+  await give('plate-armor');
+  assert.deepEqual([hero().values.ca, hero().values.protections.at(-1).worn], [18, false], 'une seconde armure attend');
+  await give('ring-of-protection');
+  assert.equal(hero().values.protections.at(-1).worn, false, 'un objet magique attend son lien');
+  await set({ protections: hero().values.protections.map(row => ({ ...row, worn: row.kind !== 'medium' })) });
+  assert.equal(hero().values.ca, 21);
+  assert.equal((await give('shield')).where, 'bag');
+  await set({ ca: 25 });
+  await set({ classe: 'Mage' });
+  assert.equal(hero().values.ca, 25);
+
+  const [, full, half] = Rules.fieldAt(five, 'lanceur').options;
+  await set({ niveau: 5, lanceur: full });
+  assert.deepEqual([hero().values.empl_1, hero().values.empl_3], [{ value: 4, max: 4 }, { value: 2, max: 2 }]);
+  await set({ empl_3: { delta: -1 } });
+  await set({ niveau: 6 });
+  assert.deepEqual(hero().values.empl_3, { value: 2, max: 3 }, 'un niveau gagné ne rend pas un emplacement dépensé');
+  await set({ lanceur: half });
+  assert.deepEqual(hero().values.empl_3, { value: 0, max: 0 });
+  await ok(ada, 'srd:give', { slot, kind: 'spells', id: 'fireball', language: 'fr' });
+  assert.deepEqual([hero().values.sorts[0].spell, hero().values.sorts[0].level, hero().values.sorts[0].up], ['fireball', 3, '1d6']);
+  // Une ligne d'avant la v2.11 est mise à jour sur place.
+  await set({ sorts: [{ name: 'Avant', note: '', roll: '' }, { name: 'Boule de feu', note: '', roll: '8d6' }, { name: 'Après', note: '', roll: '' }] });
+  await ok(ada, 'srd:give', { slot, kind: 'spells', id: 'fireball', language: 'fr' });
+  assert.deepEqual(hero().values.sorts.map(row => [row.name, row.level]), [['Avant', undefined], ['Boule de feu', 3], ['Après', undefined]]);
+});
+
+test('un calcul n’écrit pas dans un champ réservé au MJ et ne lit pas un champ caché', async t => {
+  const { gm, ada, room } = await table(t), { slot } = room.characters.find(c => c.name === 'Ada');
+  const copy = lock => { const made = { ...structuredClone(five), name: 'Copie' }; delete made.id; for (const field of Rules.fieldsOf(made)) lock(field); return made; };
+  for (const lock of [field => { if (field.key === 'ca') field.gm = true; }, field => { if (field.key === 'protections') field.secret = true; }]) {
+    const { template } = await ok(gm, 'sheet:save_template', { template: copy(lock), create: true });
+    await ok(gm, 'sheet:assign', { target: { slot }, templateId: template.id });
+    await ok(gm, 'sheet:set', { target: { slot }, changes: { ca: 12, protections: [] } });
+    await ok(ada, 'srd:give', { slot, kind: 'items', id: 'plate-armor', language: 'fr' });
+    assert.equal(room.characters.find(c => c.slot === slot).values.ca, 12);
+  }
 });

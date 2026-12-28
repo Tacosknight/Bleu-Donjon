@@ -795,6 +795,14 @@ body:not(.is-joined) :is(.shown-image, .shown-again), body.is-screen .shown-imag
 .sheet-row .btn-icon, .template-row .btn-icon:disabled { padding: 0; }
 .template-row .btn-icon:disabled, .template-section .btn-icon:disabled { opacity: 0.35; }
 .sheet-field.is-list > .btn { justify-self: start; }
+.sheet-row:has(.sheet-cast) { flex-wrap: wrap; }
+.sheet-row .sheet-ac { flex: 0 0 4rem; }
+.sheet-row:has(.sheet-ac) select { flex-basis: 6rem; }
+.sheet-row .check { flex: none; align-items: center; }
+.sheet-cast { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-bottom: 6px; font-size: var(--text-s); }
+.sheet-row .sheet-cast .input { flex: 0 1 9rem; }
+.sheet-cast [aria-disabled="true"] { opacity: .55; cursor: default; }
+.sheet-rest { margin-top: 12px; }
 .my-hero .btn-s { justify-self: end; }
 .my-hero .my-stats { grid-column: 1 / -1; overflow: hidden; text-overflow: ellipsis; }
 .team-npcs { margin: 20px 28px; }
@@ -817,6 +825,7 @@ body:not(.is-joined) :is(.shown-image, .shown-again), body.is-screen .shown-imag
 @media (max-width: 700px) {
   .sheet-row { flex-wrap: wrap; padding-bottom: 8px; border-bottom: var(--line); }
   .sheet-row .input:first-child, .sheet-row .input:nth-of-type(2) { flex: 1 0 100%; }
+  .sheet-row .sheet-ac { flex-basis: 3.25rem; }
 }
 
 /* Impression d'une fiche : elle seule, en noir sur blanc. */

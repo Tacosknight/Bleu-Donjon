@@ -24,6 +24,7 @@ if (LANGUAGE !== 'fr') {
   }
   for (const bind of Object.values(SheetRules.BINDS)) bind.name = tr.given(bind.name);
   for (const names of [SheetRules.TYPES, SpellParts.FORMS, SpellParts.ENDINGS]) for (const key of Object.keys(names)) names[key] = tr.given(names[key]);
+  for (const kind of Object.keys(SheetRules.WORN)) SheetRules.WORN[kind] = tr.given(SheetRules.WORN[kind]);
   for (const matter of Object.values(SpellParts.MATTERS)) matter.name = tr.given(matter.name);
 }
 
