@@ -221,3 +221,12 @@ test('DD par défaut : celui de la fiche, sinon calculé, sinon 13', async t => 
   const { npc } = await ok(gm, 'srd:recruit', { id: 'mage', language: 'fr' });
   assert.equal(spellDcOf(room, room.sheets.npcs.find(item => item.id === npc.id)), 14);
 });
+
+test('secrets gardés au téléphone : le PC du MJ ne reçoit pas l’effet du sort d’une créature', () => {
+  const { maskSecrets } = require('../src/security/discreet');
+  const acts = { damage: '5d8', save: 'DEX', dc: 17, slow: true }, spells = [{ id: 'a', name: 'Toile', by: { npcId: 'n1' }, acts, struck: { turn: 't', ids: ['x'] } }, { id: 'b', name: 'Mur', by: { slot: 1 }, acts }];
+  const [foe, hero] = maskSecrets({ map: { spells } }, { map: { tokens: [] }, sheets: { npcs: [] } }).map.spells;
+  assert.equal(foe.slow, true);
+  assert.equal(foe.acts ?? foe.struck, undefined);
+  assert.deepEqual(hero.acts, acts);
+});

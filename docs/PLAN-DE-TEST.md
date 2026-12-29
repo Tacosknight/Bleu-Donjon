@@ -192,6 +192,10 @@ Si E1 échoue, regarde d'abord : pare-feu, Wi-Fi « invité », lien en `localho
 | G7w | TÉL : ajouter un objet, puis un pouvoir. PC : refuser le premier, accepter le second | Rien n'arrive sur la fiche avant la réponse ; le TÉL annonce chaque réponse |
 | G7x | PC : lancer l'initiative. TÉL : à son tour, attaquer trois fois, puis une fois au tour d'un monstre | Action, action bonus, puis demande ; hors du tour, demande de réaction ; un clic du MJ sur le compteur rend l'action |
 | G7y | PC : couper les deux réglages de campagne, puis TÉL : ajouter un objet | L'objet arrive aussitôt |
+| G7z | TÉL : composer un « Mur de feu » et le poser. PC en combat : faire traverser un monstre, puis appliquer les PV | Le dé se lance seul ; « Sort posé : Mur de feu » propose les dégâts ; une seule fois par tour |
+| G7za | PC : lancer « Toile d'araignée » d'un mage sur le héros du TÉL | Le périmètre de déplacement du TÉL diminue de moitié |
+| G7zb | PC : troll, « Attaques multiples », cliquer sur un héros | Trois attaques l'une après l'autre sur les deux écrans, puis un seul panneau de PV avec le total |
+| G7zc | PC : créer une attaque « 1 par jour », la lancer, puis « Nouveau jour » | « Reste 0 sur 1 », attaque grisée, puis rendue |
 | G8 | PC : verrouiller une porte avec une difficulté. TÉL : la crocheter | La serrure tourne au doigt, tremble, casse ou s'ouvre |
 | G9 | PC : exporter un sort et une table aléatoire, puis les importer | Les deux reviennent sans rien remplacer |
 
