@@ -4,6 +4,24 @@ Toutes les modifications notables apportées à Bleu Donjon sont consignées dan
 
 ---
 
+## [v2.33.0] - 2026-12-29
+
+### Ajouté
+- « Assembler un lieu » peuple ses salles. Choisissez Faible, Modérée ou Élevée : des créatures 5E adaptées au décor et au niveau du groupe sont tirées. Vous changez leur nombre, en ajoutez par leur nom, ou en tirez d'autres.
+- « Peupler tout le lieu » remplit d'un coup les salles vides et les coffres vides. Environ une salle sur trois reste sans monstre, l'entrée aussi. Ce que vous avez réglé ne change pas.
+- Une salle est visible dès qu'un héros voit ses monstres, ou en « Embuscade » : cachée jusqu'à votre geste. Clic droit ou appui long sur un monstre : « Révéler la salle » et « Combat avec la salle », aussi sur le téléphone du MJ.
+- Les coffres contiennent des pièces d'or et des objets, tirés au hasard ou choisis par vous. À l'ouverture, un joueur prend une ligne ou tout ; chaque objet part une seule fois, dans le sac du héros proche.
+
+### Modifié
+- « Lancer l'initiative » ne prend, parmi les monstres d'un lieu peuplé, que les salles vues par un héros. Les autres entrent au combat quand on les découvre, au plus tard à la manche suivante. Les créatures posées à la main entrent comme avant.
+
+### Compatibilité
+- Les lieux déjà créés ne changent pas. Un coffre qui n'a qu'un texte marche comme avant.
+- Un joueur ne reçoit ni une embuscade, ni le contenu d'un coffre fermé.
+- Créatures et objets viennent du SRD 5.2.1. La difficulté suit ses budgets ; les proportions du butin sont celles de Bleu Donjon, car le SRD n'a pas de table de trésor.
+
+---
+
 ## [v2.32.0] - 2026-12-29
 
 ### Ajouté

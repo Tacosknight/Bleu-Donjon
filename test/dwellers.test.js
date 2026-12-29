@@ -114,6 +114,34 @@ test('un lieu se crée avec ses monstres ; une embuscade n’est vue que du MJ',
   assert.ok(room.map.tokens.filter(token => token.squad === squad).every(token => token.visibleTo === null));
   assert.equal(duplicateScene(scene).tokens.filter(token => token.squad).length, 6);
 });
+test('l’initiative ne prend que les salles vues ; une salle engagée rejoint le combat en cours', async t => {
+  const { gm, ada, room } = await table(t);
+  const { sceneId } = await post(gm, { board: PLAN, language: 'fr' });
+  await ok(gm, 'scene:switch', { sceneId });
+  const { map } = room, [first, , , second] = map.tokens.filter(token => token.squad), slot = room.characters.find(hero => hero.name === 'Ada').slot;
+  const inFight = () => map.turnSystem.turnOrder.filter(entry => entry.tokenId && entry.type === 'monster').map(entry => map.tokens.find(token => token.id === entry.tokenId).squad);
+  await ok(gm, 'map:spawn_player_token', { slot, x: 20, y: 20 });
+  const hero = map.tokens.find(token => token.type === 'player');
+  Object.assign(hero, { x: -9000, y: -9000 });
+  await ok(gm, 'turn:roll_initiative');
+  assert.deepEqual(inFight(), []);
+  Object.assign(hero, { x: first.x, y: first.y });
+  for (const { round } = map.turnSystem; map.turnSystem.round === round;) await ok(gm, 'turn:next');
+  assert.deepEqual(new Set(inFight()), new Set([first.squad]), 'vue pendant la manche, elle entre à la suivante');
+  await refused(ada, 'turn:engage', { squad: second.squad }, /MJ/);
+  const turn = map.currentTurn.id;
+  await ok(gm, 'turn:engage', { squad: second.squad });
+  assert.equal(map.currentTurn.id, turn);
+  assert.equal(inFight().filter(squad => squad === second.squad).length, 3);
+  await refused(gm, 'turn:engage', { squad: second.squad }, /déjà en combat/);
+  await refused(gm, 'turn:engage', { squad: 'squad_autre' }, /plus d’habitants/);
+  await settle(ada, gm);
+  assert.doesNotMatch(JSON.stringify(ada.view.state.map.tokens), /squad|awake/);
+  await ok(gm, 'turn:end_combat');
+  assert.ok(map.tokens.every(token => !token.awake));
+  await ok(gm, 'turn:engage', { squad: second.squad });
+  assert.ok(map.currentTurn && inFight().includes(second.squad));
+});
 test('sans vision des joueurs, tout le monde est en embuscade ; un ajout s’annule en entier', async t => {
   const { gm, room } = await table(t);
   await ok(gm, 'campaign:update_settings', { settings: { vision: false } });

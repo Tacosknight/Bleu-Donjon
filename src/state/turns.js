@@ -21,19 +21,27 @@ function initiativeModifier(char, room) {
   return Number.isFinite(dexterity) ? Math.floor((dexterity - 10) / 2) : 0;
 }
 
-/** Tous les combattants possibles de la scène active : héros forgés, puis créatures. */
-function combatants(room) {
+/** Habitant d'une salle dont le combat n'a pas commencé : il attend chez lui, hors de l'initiative. */
+const waits = token => Boolean(token.squad) && !token.awake;
+/** Tous les combattants possibles de la scène active : héros forgés, puis créatures. `all` : même celles qui attendent dans leur salle. */
+function combatants(room, all = false) {
   const list = (room.characters || []).filter(c => c && c.created).map(char => {
     const token = playerToken(room.map, char);
     return { id: playerId(char.slot), type: 'player', slot: char.slot, tokenId: token?.id || null, name: char.name,
       icon: char.classIcon || char.raceIcon || '', color: char.color || '#ef4444', ...(token?.form && { name: token.name, icon: token.icon, color: token.color }), modifier: initiativeModifier(char, room), token };
   });
   for (const token of room.map.tokens || []) {
-    if (token.type !== 'monster') continue;
+    if (token.type !== 'monster' || (!all && waits(token))) continue;
     list.push({ id: token.id, type: 'monster', slot: null, tokenId: token.id, name: token.name || 'Monstre',
       icon: token.icon || '', color: token.color || '#dc2626', modifier: Number(token.initiativeMod) || 0, token });
   }
   return list;
+}
+/** Une salle entre en combat dès qu'un héros voit l'un de ses habitants. */
+function rouse(room) {
+  const { visible } = require('../security/projections'), tokens = (room.map.tokens || []).filter(waits);
+  const seen = new Set(tokens.filter(token => !(Array.isArray(token.visibleTo) && !token.visibleTo.length) && visible(room, { role: 'observer' }, token)).map(({ squad }) => squad));
+  for (const token of tokens) if (seen.has(token.squad)) token.awake = true;
 }
 const toEntry = ({ token, ...entry }, roll) => ({ ...entry, roll, startX: token?.x ?? 0, startY: token?.y ?? 0 });
 function rolled(combatant) { return toEntry(combatant, d20() + combatant.modifier); }
@@ -97,6 +105,7 @@ const methods = {
     const room = this.getRoom(roomId);
     const system = turnSystemOf(room.map);
     const effects = { expiredConditions: [], updatedTokens: [], endedSpells: [] };
+    rouse(room);
     const present = combatants(room).filter(c => c.type === 'player' || !defeated(c.token));
     if (!present.length) { this.endCombat(roomId); return null; }
     if (room.map.currentTurn) {
@@ -110,6 +119,21 @@ const methods = {
     return this._turnResult(room, true, effects);
   },
 
+  /** Les habitants d'une salle entrent en combat : l'initiative est lancée, ou ils rejoignent celle en cours sans prendre le tour. */
+  engageSquad(roomId, squad) {
+    const room = this.getRoom(roomId), group = typeof squad === 'string' && squad ? (room.map.tokens || []).filter(token => token.squad === squad) : [];
+    if (!group.length) throw new Error('Cette salle n’a plus d’habitants.');
+    for (const token of group) token.awake = true;
+    if (!room.map.currentTurn) return this.startNewRound(roomId);
+    const system = turnSystemOf(room.map), known = new Set(system.turnOrder.map(entryId));
+    const fresh = combatants(room).filter(({ id, token }) => group.includes(token) && !known.has(id) && !defeated(token));
+    if (!fresh.length) throw new Error('Ces habitants sont déjà en combat.');
+    for (const combatant of fresh) insertByRoll(system.turnOrder, rolled(combatant));
+    system.excluded = (system.excluded || []).filter(id => !fresh.some(combatant => combatant.id === id));
+    this._syncTurn(room);
+    return this._turnResult(room);
+  },
+
   /** Donne la main à un combattant précis (slot de héros ou identifiant). */
   setTurn(roomId, target) {
     const room = this.getRoom(roomId);
@@ -117,8 +141,9 @@ const methods = {
     const system = turnSystemOf(room.map);
     let entry = system.turnOrder.find(e => entryId(e) === id);
     if (!entry) {
-      const combatant = combatants(room).find(c => c.id === id);
+      const combatant = combatants(room, true).find(c => c.id === id);
       if (!combatant) throw new Error('Combattant introuvable.');
+      if (combatant.token && waits(combatant.token)) combatant.token.awake = true;
       entry = rolled(combatant);
       insertByRoll(system.turnOrder, entry);
       system.excluded = (system.excluded || []).filter(e => e !== id);
@@ -137,6 +162,7 @@ const methods = {
       return { ...result, expiredConditions: [...effects.expiredConditions, ...result.expiredConditions], updatedTokens: [...effects.updatedTokens, ...result.updatedTokens], endedSpells: [...effects.endedSpells, ...result.endedSpells] };
     };
     this._endActiveTurn(roomId, room, effects);
+    rouse(room);
     const present = new Map(combatants(room).map(c => [c.id, c]));
     if (!present.size) { this.endCombat(roomId); return null; }
     const playable = entry => present.has(entryId(entry)) && (entry.slot != null || !defeated(present.get(entryId(entry)).token));
@@ -177,6 +203,7 @@ const methods = {
   endCombat(roomId) {
     const room = this.getRoom(roomId);
     room.map.currentTurn = null;
+    for (const token of room.map.tokens || []) delete token.awake;
     room.map.turnSystem = { round: 1, turnOrder: [], currentIndex: 0, active: false };
     const endedSpells = clearLasting(room.map);
     room.updatedAt = new Date().toISOString();

@@ -65,6 +65,10 @@
     return data;
   }).catch(error => { loading = null; throw error; }));
 
+  let indexed = null;
+  /** Créatures et objets par identifiant, pour peupler un lieu. */
+  window.srdIndex = async () => (indexed ||= await content().then(data => ({ creatures: new Map(data.creatures.map(entry => [entry.id, entry])), items: new Map(data.items.map(entry => [entry.id, entry])), simple })));
+
   /** Texte du SRD : `**gras**`, `## titre`, `• puce`, `| cellule | cellule`. Rien n'est lu comme du HTML. */
   function prose(paragraphs) {
     const box = el('div', null, 'srd-text');

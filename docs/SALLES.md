@@ -1,6 +1,6 @@
 # Salles à assembler
 
-Fiche de référence pour un MJ, une IA ou un nouveau contributeur. État : v2.32.0.
+Fiche de référence pour un MJ, une IA ou un nouveau contributeur. État : v2.33.0.
 
 ## S'en servir
 
@@ -178,11 +178,31 @@ Aucune n'impose un monstre, un piège ou un trésor. Une note du MJ par salle pr
 | **Obstacle bas** : table, banc, caisse, sarcophage, étal, eau, cercle rituel | arrêtés | passent |
 | Tapis, dalles gravées, fissures, pont, ponton | passent | passent |
 
+## Habitants
+
+1. Au plateau, touchez la salle posée. Sous « Habitants », choisissez Faible, Modérée ou Élevée.
+2. Changez les nombres, ajoutez une créature 5E par son nom, ou « Tirer d'autres ».
+3. Cochez « Embuscade » pour cacher la salle jusqu'à votre geste.
+
+- **Tirage :** 1 à 3 sortes, 8 monstres au plus, selon la catégorie de la salle et le budget du SRD. À la main, 12 par salle.
+- **Niveau du groupe :** lu sur les fiches, à corriger sous « Le groupe ». Sans héros : quatre personnages de niveau 1.
+- **Place :** jamais sur un meuble, un passage ou une pièce d'énigme, et loin de l'entrée si la salle le permet. Une créature trop grande est refusée.
+- **Apparition :** murs et portes fermées cachent les monstres. Si la vision des joueurs est désactivée à la table, toutes les salles sont en embuscade.
+- **Sur la carte :** clic droit ou appui long sur un monstre, ou sa fiche dans « Diriger » : « Révéler la salle », « Combat avec la salle ».
+- **Initiative :** les salles qu'aucun héros n'a vues n'y entrent pas.
+
+## Butin
+
+- Un coffre garde des pièces d'or et 12 objets différents au plus, du SRD ou à vous. « Remplir au hasard » suit le niveau du groupe.
+- Un objet magique une fois sur cinq : peu courant au départ, rare à partir du niveau 5, très rare à partir du 11. Jamais légendaire, ni artefact, ni maudit. Ces proportions sont celles de Bleu Donjon.
+- Le joueur ouvre le coffre, puis prend une ligne ou tout. Le MJ peut aussi prendre : l'objet va au héros le plus proche.
+- En combat, prendre hors de son tour demande votre accord, comme les autres actions.
+
 Les feux dessinés sont de vraies lumières : en scène de nuit, eux seuls éclairent.
 
 ## Secret
 
-Le plan, les noms des salles et les notes restent chez le MJ. Un joueur, un spectateur ou l'écran de table ne reçoit que l'image, les murs et les meubles à actionner de la scène ouverte. La solution d'une énigme, un indice que son héros n'a pas lu de près, la cible d'un mécanisme, le contenu d'un coffre fermé et vos réglages ne lui sont jamais envoyés.
+Le plan, les noms des salles et les notes restent chez le MJ. Un joueur, un spectateur ou l'écran de table ne reçoit que l'image, les murs et les meubles à actionner de la scène ouverte. La solution d'une énigme, un indice que son héros n'a pas lu de près, la cible d'un mécanisme, le contenu d'un coffre fermé, une embuscade et vos réglages ne lui sont jamais envoyés.
 
 ## Ajouter une salle
 
@@ -190,6 +210,7 @@ Quatre fichiers de `public/js/shared/`, lus par le navigateur et par le serveur 
 
 - `room-furniture.js` : les meubles, leur dessin et ce qu'ils arrêtent ;
 - `puzzles.js` : les énigmes, le rayon et les indices ; tirage et gestes dans `src/rules/puzzles.js` ;
+- `dwellers.js` : les familles de créatures par catégorie, le tirage des monstres et du butin ;
 - `room-list.js` : les 66 salles et leurs catégories ;
 - `own-rooms.js` : les salles dessinées par le MJ, leur lecture stricte et le contrôle des passages ;
 - `rooms.js` : le plateau, les raccords, les murs et le dessin.

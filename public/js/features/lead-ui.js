@@ -130,6 +130,8 @@
     const forms = first.token && window.formSection(first.hero ? { slot: first.hero.slot } : { tokenId: first.token.id }, d.status);
     d.body.append(vitals, steps, custom);
     if (first.token) d.body.append(el('h3', tr('États')), states, add, forms.node);
+    const squad = first.token && !first.hero && window.dwellersUI.squadTools(first.token.id, d.status, () => d.box.close());
+    if (squad) d.body.append(squad);
     d.body.append(actions);
 
     let shown = '';

@@ -35,29 +35,19 @@
     return heroes.length ? heroes.slice(0, Encounters.MAX_HEROES) : Array.from({ length: 4 }, () => ({ name: '', level: 1 }));
   }
 
-  window.encounterUI = saved => {
-    if (CURRENT_ROLE !== 'mj') return;
-    if (saved) draft = { id: saved.id, name: saved.name, chosen: structuredClone(saved.creatures) };
+  /** Niveaux du groupe, à corriger : { node, more }. Les mêmes servent à une rencontre et à un lieu. */
+  window.partyEditor = changed => {
     // Les corrections du MJ restent, tant que les fiches n'ont pas changé.
     const sheets = heroLevels(), signature = JSON.stringify(sheets);
     if (signature !== readFrom) { levels = sheets; readFrom = signature; }
-    const d = dialog(tr('Préparer une rencontre'));
-    d.box.classList.add('dialog-wide', 'encounter');
-    const kept = el('div', null, 'stack'), party = el('section', null, 'stack'), chosen = el('section', null, 'stack'), foot = el('section', null, 'stack'), book = el('section', null, 'stack');
-    const heading = (node, text) => { const title = el('h3', text); title.id = `encounter-${node}`; return title; };
-    const meter = el('div', null, 'encounter-meter'), rows = el('ul', null, 'dialog-list'), hints = el('ul', null, 'encounter-hints'), verdict = el('p', null, 'encounter-verdict');
-    verdict.setAttribute('role', 'status');
-    let byId = new Map();
-
-    // --- Héros ---
-    const heroes = el('div', null, 'encounter-party');
+    const node = el('div', null, 'stack'), heroes = el('div', null, 'encounter-party');
     function drawParty(focus) {
       heroes.replaceChildren(...levels.map((hero, at) => {
         const box = el('div', null, 'encounter-hero'), name = hero.name || tr`Personnage ${at + 1}`, level = field(tr`${name}, niveau`, 'number');
         Object.assign(level.control, { min: 1, max: 20, value: hero.level });
-        level.control.addEventListener('input', () => { const value = Number(level.control.value); if (Number.isInteger(value) && value >= 1 && value <= 20) { hero.level = value; review(); } });
+        level.control.addEventListener('input', () => { const value = Number(level.control.value); if (Number.isInteger(value) && value >= 1 && value <= 20) { hero.level = value; changed(); } });
         level.control.addEventListener('change', () => { level.control.value = hero.level; });
-        const remove = button('', () => { levels.splice(at, 1); drawParty(Math.min(at, levels.length - 1)); review(); });
+        const remove = button('', () => { levels.splice(at, 1); drawParty(Math.min(at, levels.length - 1)); changed(); });
         remove.innerHTML = Icons.html('close');
         remove.classList.add('btn-icon');
         remove.setAttribute('aria-label', tr`Ne pas compter ${name}`);
@@ -68,8 +58,28 @@
       if (focus >= 0) heroes.children[focus].querySelector('input').focus();
       else if (focus !== undefined) more.focus();
     }
-    const more = button(tr('Ajouter un personnage'), () => { levels.push({ name: '', level: levels.at(-1)?.level || 1 }); drawParty(levels.length - 1); review(); });
-    party.append(heading('party', tr('Les héros')), heroes, more);
+    const more = button(tr('Ajouter un personnage'), () => { levels.push({ name: '', level: levels.at(-1)?.level || 1 }); drawParty(levels.length - 1); changed(); });
+    node.append(heroes, more);
+    drawParty();
+    return { node, more };
+  };
+  window.partyLevels = () => (levels || heroLevels()).map(({ level }) => level);
+  Object.assign(window, { DIFFICULTY_NAMES: NAMES });
+
+  window.encounterUI = saved => {
+    if (CURRENT_ROLE !== 'mj') return;
+    if (saved) draft = { id: saved.id, name: saved.name, chosen: structuredClone(saved.creatures) };
+    const d = dialog(tr('Préparer une rencontre'));
+    d.box.classList.add('dialog-wide', 'encounter');
+    const kept = el('div', null, 'stack'), party = el('section', null, 'stack'), chosen = el('section', null, 'stack'), foot = el('section', null, 'stack'), book = el('section', null, 'stack');
+    const heading = (node, text) => { const title = el('h3', text); title.id = `encounter-${node}`; return title; };
+    const meter = el('div', null, 'encounter-meter'), rows = el('ul', null, 'dialog-list'), hints = el('ul', null, 'encounter-hints'), verdict = el('p', null, 'encounter-verdict');
+    verdict.setAttribute('role', 'status');
+    let byId = new Map();
+
+    // --- Héros ---
+    const group = window.partyEditor(() => review());
+    party.append(heading('party', tr('Les héros')), group.node);
 
     // --- Créatures choisies ---
     const step = (item, delta) => run(d.status, () => {
@@ -95,7 +105,7 @@
       if (!draft.chosen.length) rows.append(el('li', tr('Aucune créature. Ajoutez-en depuis la liste.'), 'hint'));
       if (focusId) rows.querySelector(`[data-id="${focusId}"]`)?.querySelectorAll('button')[delta > 0 ? 1 : 0].focus();
       review();
-      if (focusId && !draft.chosen.some(item => item.id === focusId)) (place.disabled ? more : place).focus();
+      if (focusId && !draft.chosen.some(item => item.id === focusId)) (place.disabled ? group.more : place).focus();
     }
 
     // --- Difficulté ---
@@ -181,7 +191,6 @@
     d.body.append(split);
     name.control.value = draft.name;
     book.append(heading('book', tr('Créatures 5E')), el('p', tr('Chargement…'), 'hint'));
-    drawParty();
     drawChosen();
     run(d.status, async () => {
       const [picker] = await Promise.all([window.srdCreatures(entry => run(d.status, () => { add(entry.id); d.status.textContent = tr`Ajout : ${entry.name}. ${tr.count(total(), 'pion')} en tout.`; drawChosen(); })()), drawKept()]);
