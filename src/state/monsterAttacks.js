@@ -21,7 +21,10 @@ const monsterMethods = {
     const id = (shape && await srd.creatureNamed(shape)) || (npc?.srd && Object.hasOwn(Monsters.BODY_OF, npc.srd) ? npc.srd : null) || (npc?.templateId === CREATURE && await srd.creatureNamed(npc.name))
       || (!npc && !token.form && !token.fight && await srd.creatureNamed(bare)) || null;
     // Sous une autre forme, il a les attaques de cette forme.
-    const own = token.form ? [] : Own.readList((npc || token).own).map(attack => ({ ...attack, own: true, section: 'own' })), withOwn = found => ({ ...found, attacks: [...own, ...found.attacks] });
+    const own = token.form ? [] : Own.readList((npc || token).own).map(attack => ({ ...attack, own: true, section: 'own' })), withOwn = found => {
+      const attacks = [...own, ...found.attacks], kept = token.form ? [] : Own.readPlan((npc || token).series, attacks);
+      return { ...found, attacks, custom: kept.length > 0, plan: kept.length ? kept : Own.readPlan(found.groups.map(({ any: [first], count }) => ({ id: first, count })), attacks) };
+    };
     if (id) return { room, token, npc, hand: false, ...withOwn(await Monsters.creatureAttacks(id, language)) };
     const fight = npc?.fight || token.fight, chosen = Monsters.isFight(fight) ? fight : Monsters.guess({ icon: npc?.icon || token.icon, maxHp: token.maxHp });
     return { room, token, npc, hand: true, ...withOwn(Monsters.handAttacks(chosen, token, srd.languageOf(language))) };
@@ -50,16 +53,58 @@ const monsterMethods = {
     if (left.length) keeper.own = left; else delete keeper.own;
     this._touch(room);
   },
-  /** L'attaque part, ou commence à se charger. Rend l'annonce pour la table. */
-  monsterStrike(roomId, { room, token }, attack, input) {
+  /** L'attaque prête à partir, sans ce qui ne sert qu'à la fiche. Refuse ce que le monstre ne peut pas faire. */
+  _ready(token, attack) {
     const why = Strikes.stops(token);
     if (why) throw new Error(why === 'down' ? 'Ce monstre est à terre, à 0 PV.' : 'Ce monstre ne peut pas agir.');
     if (Object.hasOwn(token.spent || {}, attack.id)) throw new Error('Cette attaque se recharge.');
+    if (!Own.usesLeft(attack, token.used)) throw new Error('Cette attaque a servi autant que possible aujourd’hui.');
     const { section: _section, text: _text, added: _added, own: _own, uses: _uses, reach: _reach, ranged: _ranged, ...kept } = attack, ready = Strikes.readAttack(kept);
     if (!ready) throw new Error('Attaque illisible.');
+    return ready;
+  },
+  /** Un usage du jour en moins. */
+  _spend(token, attack) { if (attack.uses) token.used = { ...token.used, [attack.id]: (token.used?.[attack.id] || 0) + 1 }; },
+  /** L'attaque part, ou commence à se charger. Rend l'annonce pour la table. */
+  monsterStrike(roomId, { room, token }, attack, input) {
+    const ready = this._ready(token, attack);
     const note = ready.charged ? Strikes.charge(room, token, ready, input) : Strikes.launch(room, token, ready, Strikes.readAim(room.map, token, ready, input));
+    this._spend(token, attack);
     this._touch(room);
     return note;
+  },
+  /** Suite d'attaques sur un même héros. */
+  monsterSeries(roomId, { room, token, attacks, groups }, { plan: asked, targetId, blowId }) {
+    const plan = Own.readPlan(asked, attacks);
+    if (!plan.length) throw new Error('Choisissez au moins une attaque.');
+    const why = Strikes.stops(token);
+    if (why) throw new Error(why === 'down' ? 'Ce monstre est à terre, à 0 PV.' : 'Ce monstre ne peut pas agir.');
+    const done = Strikes.series(room, token, { plan, attacks, groups, targetId, blowId }, { ready: attack => this._ready(token, attack), spend: attack => this._spend(token, attack) });
+    this._touch(room);
+    return done;
+  },
+  /** La suite réglée par le MJ. Elle suit la fiche du monstre, ou son pion ; vide : retour à celle de son bloc. */
+  saveSeries(roomId, { room, token, npc, attacks }, asked) {
+    const keeper = npc || token, plan = Own.readPlan(asked, attacks);
+    if (token.form) throw new Error('Rendez-lui sa forme pour modifier ses attaques.');
+    if (plan.length) keeper.series = plan; else delete keeper.series;
+    this._touch(room);
+  },
+  /** Rend un usage du jour. */
+  giveUse(roomId, { tokenId, attackId }) {
+    const { room, token } = this._monster(roomId, tokenId), count = token.used?.[attackId] || 0;
+    if (!count) throw new Error('Cette attaque a déjà tous ses usages.');
+    const { [attackId]: _count, ...others } = token.used, next = count > 1 ? { ...others, [attackId]: count - 1 } : others;
+    if (Object.keys(next).length) token.used = next; else delete token.used;
+    this._touch(room);
+  },
+  /** Nouveau jour : usages et recharges reviennent à tous les monstres, sur toutes les scènes. Rend leur nombre. */
+  newDay(roomId) {
+    const room = this.getRoom(roomId);
+    let count = 0;
+    for (const scene of room.scenes) for (const token of scene.tokens || []) if (token.used || token.spent) { delete token.used; delete token.spent; count++; }
+    this._touch(room);
+    return count;
   },
   _charge(roomId, chargeId) {
     const room = this.getRoom(roomId), pending = (room.map.charges || []).find(item => item.id === chargeId);
@@ -74,7 +119,7 @@ const monsterMethods = {
     return { type: 'cancelled', tokenId: pending.tokenId, cells: pending.cells, why: 'gm' };
   },
   /** Le MJ a choisi les PV perdus par chaque héros touché : { tokenId: PV }. `effect` : héros qui reçoivent aussi l'état. */
-  resolveMonster(roomId, { blowId, lost = {}, effect = [], part = null }) {
+  resolveMonster(roomId, { blowId, lost = {}, effect = [], effects = {}, part = null }) {
     const room = this.getRoom(roomId), { map } = room, blow = (map.blows || []).find(item => item.id === blowId);
     if (!blow) throw new Error('Cette attaque est déjà réglée.');
     if (blow.slot !== undefined) return this._hurtFoes(room, blow, lost, part);
@@ -90,6 +135,8 @@ const monsterMethods = {
       if (!boss) this.adjustCreature(roomId, token.id, -amount); else if (!isDown(token)) this.hurtBoss(roomId, { bossId: boss.id, amount });
     }
     for (const { tokenId } of rows) if (blow.effect && marked.includes(tokenId) && Strikes.tokenAt(map, tokenId)) this.setTokenCondition(roomId, tokenId, blow.effect, blow.spellId && map.currentTurn?.tokenId === tokenId ? 2 : 1); // son propre tour, qui s'achève, ne compte pas
+    // Une suite peut donner plusieurs états : seulement ceux de ses coups qui ont porté.
+    if (blow.series) for (const { tokenId, steps } of rows) for (const id of new Set(steps.map(step => step.effect).filter(Boolean))) if (Array.isArray(effects?.[id]) && effects[id].includes(tokenId) && Strikes.tokenAt(map, tokenId)) this.setTokenCondition(roomId, tokenId, id, 1);
     this._touch(room);
   },
   /** Attaque d'un héros : le MJ peut avoir changé d'ennemi. Un boss garde sa règle de garde. */

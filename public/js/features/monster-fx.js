@@ -7,7 +7,7 @@ window.monsterFx = (() => {
   const { front, crack, slash, seed, somewhere, inCells, outline, spot, span, INK } = window.bossFx.tools;
   const MATTER = { fire: 'fire', cold: 'ice', lightning: 'lightning', acid: 'poison', poison: 'poison', necrotic: 'shadow', radiant: 'light', psychic: 'mind', force: 'force', thunder: 'thunder', bludgeoning: 'stone', piercing: 'blood', slashing: 'blood' };
   const HIT = 0.42; // s : le coup porte
-  const DIE = { roll: 0.72, length: 2.5 };
+  const DIE = { roll: 0.72, length: 2.5, quick: 0.45 }; // `quick` : dans une suite d'attaques, le dé se pose plus vite et laisse la place au suivant (`target.brief`)
   const NAMES = { dodge: tr('Esquive'), perception: tr('Perception'), strength: tr('Force'), endurance: tr('Résistance'), will: tr('Volonté') };
   const WORDS = { hit: tr('Touché'), half: tr('Moitié'), safe: { dodge: tr('Esquivé'), perception: tr('Déjoué') } };
   const wordOf = ({ out, die }) => (out === 'safe' ? WORDS.safe[die] || tr('Résiste') : WORDS[out]);
@@ -177,7 +177,7 @@ window.monsterFx = (() => {
   face.closePath();
   /** Le dé d'un héros, puis son résultat en toutes lettres. Jamais ce qu'il fallait atteindre. */
   function verdict(ctx, zoom, target, t, random) {
-    const { size, natural, total, out, die } = target, place = window.tokenPlace?.(target.tokenId) || target, scale = clamp(1 / zoom, 0.8, 2.2), rolling = t < DIE.roll, alpha = clamp(t / 0.12) * (1 - span(t, DIE.length - 0.35, 0.35));
+    const { size, natural, total, out, die } = target, place = window.tokenPlace?.(target.tokenId) || target, scale = clamp(1 / zoom, 0.8, 2.2), { length, roll } = target.brief ? { length: target.brief, roll: DIE.quick } : DIE, rolling = t < roll, alpha = clamp(t / 0.12) * (1 - span(t, length - 0.35, 0.35));
     ctx.save();
     ctx.translate(place.x, place.y - (Number(size) || 40) / 2 - 16 * scale);
     ctx.scale(scale, scale);
@@ -189,7 +189,7 @@ window.monsterFx = (() => {
     if (face20) {
       ctx.save();
       ctx.translate(0, -30);
-      if (rolling) ctx.rotate(t * 9); else { const pop = 1 + 0.3 * Math.max(0, 1 - (t - DIE.roll) / 0.16); ctx.scale(pop, pop); }
+      if (rolling) ctx.rotate(t * 9); else { const pop = 1 + 0.3 * Math.max(0, 1 - (t - roll) / 0.16); ctx.scale(pop, pop); }
       ctx.fillStyle = INK; ctx.strokeStyle = rolling ? '#ffffff' : tone; ctx.lineWidth = 3;
       ctx.fill(face); ctx.stroke(face);
       ctx.restore();
@@ -223,7 +223,7 @@ window.monsterFx = (() => {
     const rolls = step => sequence(number + step)();
     const own = look.length || 1.5;
     if (!show && from && look.melee && single) window.lungeToken?.(note.tokenId, heading);
-    (show || window.showAct)({ ...act, length: Math.max(own, targets.length ? DIE.length : 0),
+    (show || window.showAct)({ ...act, length: Math.max(targets[0]?.brief && !window.motionAllowed() ? 0 : own, targets.length ? targets[0].brief || DIE.length : 0),
       draw(ctx, t, seconds, room) {
         if (t < own && (from || !single)) {
           ctx.save();
@@ -238,7 +238,7 @@ window.monsterFx = (() => {
       },
       still(ctx, seen) {
         for (const [color, width] of [[INK, 9], [act.colors[1], 4]]) { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke(act.edge); }
-        for (const target of targets) verdict(ctx, seen, target, 1.2, rolls);
+        for (const target of targets) verdict(ctx, seen, target, Math.min(1.2, (target.brief || 9) / 2), rolls);
       }
     });
     if (!show) window.soundBoss?.(ROAR[name] || (single ? 'hit_blunt' : 'hit_wave'));

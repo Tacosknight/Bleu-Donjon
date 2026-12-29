@@ -15,8 +15,8 @@ function registerMonsterHandlers(io, socket, { roomManager }) {
   });
   const tell = (roomId, note) => io.to(roomId).emit('monster:event', note);
   on('monster:sheet', async (roomId, { tokenId, language }) => {
-    const { token, hand, body, might, multi, force, attacks } = await roomManager.monsterAttacks(roomId, tokenId, language);
-    return { tokenId: token.id, hand, multi, force, attacks, ...(hand && { body, might, bodies: Monsters.bodies(languageOf(language)) }) };
+    const { token, hand, body, might, multi, force, attacks, groups, plan, custom } = await roomManager.monsterAttacks(roomId, tokenId, language);
+    return { tokenId: token.id, hand, multi, force, attacks, groups, plan, custom, ...(hand && { body, might, bodies: Monsters.bodies(languageOf(language)) }) };
   });
   on('monster:body', (roomId, data) => { roomManager.setMonsterBody(roomId, data); });
   on('monster:own', (roomId, data) => ({ attack: roomManager.setOwnAttack(roomId, data) }));
@@ -28,6 +28,15 @@ function registerMonsterHandlers(io, socket, { roomManager }) {
     tell(roomId, note);
     return note.type === 'charge' ? { charging: true } : { results: note.targets.map(({ tokenId: id, die, natural, total, dc, out }) => ({ tokenId: id, die, natural, total, dc, out })) };
   });
+  // Attaques multiples : tout part sur le même héros. `left` attend une autre cible si le premier tombe.
+  on('monster:multi', async (roomId, { tokenId, language, plan, targetId, blowId }) => {
+    const { note, left, out, blowId: open } = roomManager.monsterSeries(roomId, await roomManager.monsterAttacks(roomId, tokenId, language), { plan, targetId, blowId });
+    tell(roomId, note);
+    return { count: note.notes.length, left, out, blowId: open };
+  });
+  on('monster:plan', async (roomId, { tokenId, language, plan }) => { roomManager.saveSeries(roomId, await roomManager.monsterAttacks(roomId, tokenId, language), plan); });
+  on('monster:use', (roomId, data) => { roomManager.giveUse(roomId, data); });
+  on('monster:day', roomId => ({ count: roomManager.newDay(roomId) }));
   on('monster:release', (roomId, { chargeId }) => { tell(roomId, roomManager.releaseMonster(roomId, chargeId)); });
   on('monster:cancel', (roomId, { chargeId }) => { tell(roomId, roomManager.cancelMonster(roomId, chargeId)); });
   on('monster:resolve', (roomId, data) => { for (const { boss, part } of roomManager.resolveMonster(roomId, data)?.cuts || []) io.to(roomId).emit('boss:event', { type: 'head', boss, head: part, state: 'cut' }); });

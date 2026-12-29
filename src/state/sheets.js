@@ -195,6 +195,7 @@ const finite = value => (Number.isFinite(value) ? value : null);
 function normalizeNpc(npc, templates) {
   if (!npc || !bareId(npc.id)) throw new Error('PNJ invalide.');
   const templateId = Rules.templateOf(templates, npc.templateId) ? npc.templateId : Rules.GENERIC;
+  const series = (Array.isArray(npc.series) ? npc.series : []).filter(item => bareId(item?.id) && Number.isInteger(item.count) && item.count >= 1 && item.count <= 10).slice(0, 10).map(({ id, count }) => ({ id, count }));
   return {
     id: npc.id, name: line(npc.name, 'Nom du PNJ', 80, true), folder: line(npc.folder, 'Dossier', 60), templateId,
     icon: typeof npc.icon === 'string' ? npc.icon.slice(0, 8) : '', color: COLOR.test(npc.color) ? npc.color : '#dc2626', size: Math.max(20, Math.min(400, Number(npc.size) || 40)),
@@ -205,7 +206,7 @@ function normalizeNpc(npc, templates) {
     ...(npc.spells?.length && { spells: readSpells(npc.spells) }),
     // Bloc 5E dont il vient, ou corps et force choisis par le MJ : ses attaques en dépendent.
     ...(bareId(npc.srd) && { srd: npc.srd }), ...(isFight(npc.fight) && { fight: { body: npc.fight.body, might: npc.fight.might } }),
-    ...(npc.own?.length && { own: readOwn(npc.own) })
+    ...(npc.own?.length && { own: readOwn(npc.own) }), ...(series.length && { series })
   };
 }
 function normalizeSheets(input) {
@@ -250,7 +251,7 @@ function sheetsFor(room, viewer, discreet = false) {
   if (viewer.role === 'mj') return structuredClone({ templates, offered, npcs: discreet ? npcs.filter(npc => npc.sheetShared).map(npc => discreetSheet(room, npc)) : npcs });
   if (viewer.role === 'screen') return { templates: [], offered: [], npcs: [] };
   return { templates: templates.map(withoutSecrets), offered, npcs: npcs.filter(npc => npc.sheetShared).map(npc => {
-    const { folder, sheetShared, srd, fight, own, ...shown } = npc;
+    const { folder, sheetShared, srd, fight, own, series, ...shown } = npc;
     return { ...shown, values: readable(room, npc), spells: publicSpells(npc.spells, true) };
   }) };
 }
