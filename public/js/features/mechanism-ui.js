@@ -101,7 +101,7 @@
   let places = new Map(), sceneId = null;
   /** Suivi à chaque nouvel état : fiche ouverte tenue à jour, et vue qui suit un héros emmené au loin. */
   window.followMechanisms = () => {
-    const props = tacticalMapState.props || [], same = sceneId === tacticalMapState.activeSceneId;
+    const props = tacticalMapState.props || [], same = sceneId === tacticalMapState.id;
     if (selectedPropForDetail) {
       const now = props.find(prop => prop.id === selectedPropForDetail.id);
       if (!now) closeDetail();
@@ -123,7 +123,7 @@
       if (px < 60 || py < 60 || px > mapCanvas.clientWidth - 60 || py > mapCanvas.clientHeight - 60) centerCameraOnToken(gone);
     }
     places = next;
-    sceneId = tacticalMapState.activeSceneId;
+    sceneId = tacticalMapState.id;
   };
   socket.on('request:answered', ({ what, accepted }) => { if (what === 'device' && !accepted) waiting.clear(); });
 

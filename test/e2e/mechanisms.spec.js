@@ -97,6 +97,8 @@ test('relier au plateau une vanne et une trappe, puis jouer : demande, accord, p
   await dialog.getByRole('button', { name: 'Créer la scène' }).click();
   await dialog.getByRole('button', { name: 'Ouvrir la scène' }).click();
   await expect.poll(() => room().map.props.length).toBeGreaterThan(5);
+  // Chaque écran reçoit la scène à son rythme ; avant cela, le serveur refuse ses gestes.
+  for (const page of [gm, ada]) await expect.poll(() => page.evaluate(() => tacticalMapState.id), { timeout: 20000 }).toBe(room().activeSceneId);
 
   const wheel = room().map.props.find(prop => prop.device.actions[0]?.type === 'door'), hatch = room().map.props.find(prop => prop.device.actions[0]?.type === 'teleport');
   const hero = () => room().map.tokens.find(token => token.type === 'player'), door = room().map.walls.find(wall => wall.wallType === 'door');
