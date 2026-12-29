@@ -450,6 +450,15 @@ class RoomManager {
     const short = (value, max) => String(value ?? '').trim().slice(0, max);
     return { name: short(item.name, 120) || 'Objet Sans Nom', desc: short(item.desc, 2000), qty: this.itemCount(item.qty), imgUrl: item.imgUrl ? short(item.imgUrl, 500) : null, type: /^[a-z_-]{1,20}$/.test(item.type) ? item.type : 'item', icon: short(item.icon, 16) || '📦' };
   }
+  /** Range un objet trouvé : il rejoint les mêmes déjà dans le sac, sinon il prend une ligne. */
+  stowItem(roomId, slot, item) {
+    const char = heroAt(this.getRoom(roomId), slot), ready = this.readItem(item);
+    const same = (char?.inventory || []).find(other => (ready.type === 'coins' ? other.type === 'coins' : other.name === ready.name && other.desc === ready.desc && other.type === ready.type) && this.itemCount(other.qty) + ready.qty <= MAX_COUNT);
+    if (!same) return this.addItemToInventory(roomId, slot, ready);
+    same.qty = this.itemCount(same.qty) + ready.qty;
+    this._touch(this.getRoom(roomId));
+    return { character: char, item: same };
+  }
   /**
    * Ajoute un objet à l'inventaire d'un personnage
    * @param {string} roomId
@@ -641,9 +650,17 @@ class RoomManager {
   addToken(roomId, tokenData) {
     const room = this.getRoom(roomId);
     if (!room.map) room.map = this.createDefaultMap();
-    const id = `token_monster_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
-    const newToken = {
-      id,
+    const newToken = this.makeToken(tokenData);
+    Object.assign(newToken, landing(room.map, newToken.x, newToken.y, newToken.size));
+    room.map.tokens.push(newToken);
+    room.updatedAt = new Date().toISOString();
+    this.triggerAutoSave(roomId);
+    return newToken;
+  }
+  /** Pion de créature, sans le poser. */
+  makeToken(tokenData) {
+    return {
+      id: `token_monster_${crypto.randomUUID()}`,
       type: 'monster',
       name: tokenData.name || 'Monstre',
       imageUrl: typeof tokenData.imageUrl === 'string' ? tokenData.imageUrl : null,
@@ -657,11 +674,6 @@ class RoomManager {
       maxHp: tokenData.maxHp != null && tokenData.maxHp !== '' && Number.isFinite(Number(tokenData.maxHp)) ? Number(tokenData.maxHp) : 10,
       conditions: Array.isArray(tokenData.conditions) ? tokenData.conditions : []
     };
-    Object.assign(newToken, landing(room.map, newToken.x, newToken.y, newToken.size));
-    room.map.tokens.push(newToken);
-    room.updatedAt = new Date().toISOString();
-    this.triggerAutoSave(roomId);
-    return newToken;
   }
 
   /**

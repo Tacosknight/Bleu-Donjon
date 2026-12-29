@@ -13,7 +13,7 @@ const MEMBER_EVENTS = new Set([
   'turn:finish', 'map:measure', 'map:clear_measure', 'map:toggle_door', 'map:toggle_torch',
   'token:get_conditions_catalogue', 'scene:list', 'scene:trigger_teleporter', 'investigation:get',
   'investigation:add_clue', 'investigation:add_deduction', 'investigation:add_link',
-  'draw:stroke', 'draw:erase', 'draw:clear', 'dice:roll', 'dice:saved_list', 'dice:save', 'dice:delete', 'map:ping', 'prop:trigger_door', 'prop:use', 'puzzle:play', 'prop:export_investigation', 'history:list', 'safety:raise',
+  'draw:stroke', 'draw:erase', 'draw:clear', 'dice:roll', 'dice:saved_list', 'dice:save', 'dice:delete', 'map:ping', 'prop:trigger_door', 'prop:use', 'prop:take', 'puzzle:play', 'prop:export_investigation', 'history:list', 'safety:raise',
   'journal:read', 'journal:save', 'sheet:set', 'sheet:share', 'sheet:submit', 'request:cancel', 'spell:save', 'spell:delete', 'spell:cast', 'spell:end', 'spell:hold', 'srd:give', 'form:take', 'form:leave',
   'boss:destroy', 'boss:aim', 'boss:close', 'lock:begin', 'lock:turn', 'lock:release', 'lock:leave', 'lock:roll'
 ]);

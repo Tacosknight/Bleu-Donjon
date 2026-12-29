@@ -9,6 +9,7 @@ const {lastingFor} = require('../rules/lastingSpells');
 const {bossFor,tokenOf} = require('../rules/bosses');
 const {chargeFor} = require('../rules/strikes');
 const {deviceFor} = require('../rules/devices');
+const {lootFor} = require('../rules/loot');
 const Puzzles = require('../rules/puzzles');
 const {openlyConcentrating} = require('../rules/concentration');
 const pick=(o,keys)=>Object.fromEntries(keys.filter(k=>o && Object.hasOwn(o,k)).map(k=>[k,o[k]]));
@@ -88,6 +89,7 @@ function projectMap(room,viewer) {
     if(p.lock?.locked) prop.canPick=true;
     if(p.look) prop.look=pick(p.look,['kind','w','h','turn']);
     if(p.device) prop.device=deviceFor(room,p);
+    if(p.device?.on && p.loot) prop.loot=lootFor(p.loot);
     if(p.piece) prop.piece=Puzzles.pieceFor(room,p,{eyes,heroes,sees});
     return prop;
   });

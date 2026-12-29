@@ -9,6 +9,8 @@ const { isUserMJ, ownHero } = require('./context');
 const { heroAt, heroOfToken } = require('../rules/party');
 const Devices = require('../rules/devices');
 const Puzzles = require('../rules/puzzles');
+const Loot = require('../rules/loot');
+const { languageOf } = require('../rules/srd');
 const { entered } = require('../rules/triggers');
 const { addImage, updateImage, removeImage } = require('../rules/sceneImages');
 const { shiftOf } = require('../rules/groups');
@@ -2277,6 +2279,48 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
       if (moved && token.type === 'player') exploreFrom(roomId, token.id);
       if (travels) announceCrossing(roomId, { triggered: true, teleporter: { name: prop.name }, ...roomManager.switchScene(roomId, device.scene) });
       callback?.({ success: true, used: { ...used, on: device.on } });
+    } catch (err) { callback?.({ success: false, error: err.message }); }
+  });
+
+  // --- Butin ---------------------------------------------------------------------------------
+  /** Le MJ remplit un coffre : { propId, loot: { coins, items: [{ id | name, qty }] } }. */
+  socket.on('prop:loot', async (data, callback) => {
+    try {
+      const { roomId } = socket.data, chest = () => (roomManager.getRoom(roomId).map.props || []).find((p) => p.id === data?.propId && p.device?.kind === 'chest');
+      if (!isUserMJ(socket, roomId)) throw new Error('Action réservée au MJ.');
+      if (!chest()) throw new Error('Mécanisme introuvable.');
+      chest().loot = await Loot.fill(data.loot, languageOf(data.language));
+      roomManager._touch(roomManager.getRoom(roomId));
+      callback?.({ success: true });
+    } catch (err) { callback?.({ success: false, error: err.message }); }
+  });
+  /** Un héros prend une ligne du coffre (`key`), les pièces ('coins') ou tout ('all'). */
+  socket.on('prop:take', (data, callback) => {
+    try {
+      const { roomId } = socket.data, room = roomManager.getRoom(roomId), { propId, key } = data || {};
+      let prop, hero;
+      if (isUserMJ(socket, roomId)) {
+        prop = (room.map.props || []).find((p) => p.id === propId);
+        const why = Devices.emptyFor(room, prop);
+        if (why) throw new Error(why);
+        const near = (t) => tactical.distance(t, prop), token = room.map.tokens.filter((t) => t.type === 'player' && near(t) <= Devices.reachOf(prop)).sort((a, b) => near(a) - near(b))[0];
+        hero = token && heroOfToken(room, token);
+        if (!hero) throw new Error('Aucun héros n’est assez près du coffre.');
+      } else ({ prop, hero } = Devices.approach(room, socket.data.identityId, data || {}, Devices.emptyFor));
+      const { loot } = prop, coins = { key: 'coins', name: languageOf(data.language) === 'en' ? 'Gold pieces' : 'Pièces d’or', desc: '', icon: '💰', type: 'coins', qty: loot.coins };
+      const wanted = [...(loot.coins ? [coins] : []), ...loot.items].filter((item) => key === 'all' || item.key === key);
+      if (!wanted.length) throw new Error('Quelqu’un l’a déjà pris.');
+      const taken = [];
+      for (const item of wanted) {
+        // Sac plein : ce qui est déjà pris le reste, le reste attend dans le coffre.
+        try { roomManager.stowItem(roomId, hero.slot, item); } catch (error) { if (taken.length) break; throw error; }
+        if (item === coins) loot.coins = 0; else loot.items = loot.items.filter((other) => other !== item);
+        taken.push({ name: item.name, qty: item.qty });
+      }
+      roomManager._touch(room);
+      const list = taken.map(({ name, qty }) => (qty > 1 ? `${name} × ${qty}` : name)).join(', ');
+      if (!isUserMJ(socket, roomId)) tellMasters(roomId, `${hero.name} a pris dans « ${prop.name} » : ${list}.`);
+      callback?.({ success: true, taken: { name: prop.name, hero: hero.name, count: taken.length, left: wanted.length - taken.length, list: taken } });
     } catch (err) { callback?.({ success: false, error: err.message }); }
   });
 

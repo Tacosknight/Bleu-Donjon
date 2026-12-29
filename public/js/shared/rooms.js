@@ -3,9 +3,9 @@
 // Plateau d'assemblage des salles, murs et dessin. Le serveur crée la carte avec ce code, le navigateur en tire l'aperçu.
 // Une salle tient dans un module de 24 cases sur 24, avec une ouverture de deux cases au milieu de chaque côté.
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./map-art'), require('./room-furniture'), require('./room-list'), require('./own-rooms'));
-  else root.Rooms = factory(root.MapArt, root.RoomFurniture, root.RoomList, root.OwnRooms);
-})(typeof self !== 'undefined' ? self : this, (Art, Furniture, List, Own) => {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./map-art'), require('./room-furniture'), require('./room-list'), require('./own-rooms'), require('./dwellers'));
+  else root.Rooms = factory(root.MapArt, root.RoomFurniture, root.RoomList, root.OwnRooms, root.Dwellers);
+})(typeof self !== 'undefined' ? self : this, (Art, Furniture, List, Own, Dwellers) => {
   const { INK, LINE, range, box, outline, sheet } = Art, { fire } = Furniture, { ROOMS, CATEGORIES } = List;
   const { MODULE, GAP, gridOf } = Own, BOARD = 4;
   for (const [id, room] of Object.entries(ROOMS)) {
@@ -15,7 +15,8 @@
 
   // --- Plateau ---------------------------------------------------------------------------------
   // { rooms: [{ id, x, y, turn }], gates: { 'h:x:y' | 'v:x:y': 'closed' | 'open' | 'door' | 'locked' }, own: { 'own:…': salle du MJ } }
-  // Une salle garde le réglage de ses mécanismes dans `devices` : { 'valve:7:9': { who, door | to, text, lock } }, d'après la case du meuble dans la salle.
+  // Une salle garde le réglage de ses mécanismes dans `devices` : { 'valve:7:9': { who, door | to, text, lock, loot } }, d'après la case du meuble dans la salle.
+  // Ses habitants sont dans `dwellers` : { creatures: [{ id, count }], ambush }.
   // `door` : une ouverture munie d'une porte, comme dans `gates` ; `to` : la trappe ou le portail d'arrivée, 'x:y/trapdoor:7:9'.
   // Une salle du MJ voyage avec le plateau : la modifier ou l'effacer ensuite ne change pas les lieux déjà créés.
   // `h:x:y` : la ligne au-dessus de la case (x, y) ; `v:x:y` : la ligne à sa gauche. Sans réglage : ouvert entre deux salles, fermé ailleurs.
@@ -54,7 +55,11 @@
       const kind = deviceOf(key), next = { ...(who !== 'ask' && { who }) };
       if (kind === 'lever' && doors.includes(door)) next.door = door;
       if (['trapdoor', 'portal'].includes(kind) && arrivals.includes(to) && to !== `${room.x}:${room.y}/${key}`) next.to = to;
-      if (kind === 'chest') Object.assign(next, text.trim() && { text }, lock && { lock });
+      if (kind === 'chest') {
+        let loot;
+        try { loot = Dwellers.readLoot(value.loot); } catch { return null; }
+        Object.assign(next, text.trim() && { text }, lock && { lock }, loot && { loot });
+      }
       if (Object.keys(next).length) kept[key] = next;
     }
     return kept;
@@ -117,7 +122,7 @@
     }
     const doors = doorsOf(board), arrivals = arrivalsOf(board);
     for (const [at, room] of rooms.entries()) {
-      for (const [field, read] of [['devices', given => readDevices(board, room, given, doors, arrivals)], ['puzzles', given => readPuzzles(board, room, given, doors)]]) {
+      for (const [field, read] of [['devices', given => readDevices(board, room, given, doors, arrivals)], ['puzzles', given => readPuzzles(board, room, given, doors)], ['dwellers', given => { try { return Dwellers.readDwellers(given) || {}; } catch { return null; } }]]) {
         const given = input.rooms[at][field];
         if (given === undefined) continue;
         const kept = read(given);
@@ -180,6 +185,51 @@
     return spots.reduce((near, spot) => (far(spot) < far(near) ? spot : near), spots[0] || point);
   }
 
+  // --- Places des habitants --------------------------------------------------------------------------
+  const roomy = new WeakMap();
+  /** Cases où un pion peut se tenir, dans le sens propre de la salle : reliées aux ouvertures, hors des passages et de tout ce qui s'actionne. */
+  function standing(room) {
+    if (roomy.has(room)) return roomy.get(room);
+    const free = room.grid.map(row => [...row].map(cell => cell === '.')), walked = range(MODULE).map(() => Array(MODULE).fill(false)), queue = [], deep = room.start + 2;
+    const gates = range(deep).flatMap(n => GAP.flatMap(g => [[g, n], [g, MODULE - 1 - n], [n, g], [MODULE - 1 - n, g]]));
+    const visit = (x, y) => { if (free[y]?.[x] && !walked[y][x]) { walked[y][x] = true; queue.push([x, y]); } };
+    for (const [x, y] of gates) visit(x, y);
+    while (queue.length) { const [x, y] = queue.pop(); visit(x + 1, y); visit(x - 1, y); visit(x, y + 1); visit(x, y - 1); }
+    for (const [x, y] of gates) walked[y][x] = false;
+    for (const piece of [...devicesOf(room).values(), ...Object.values(puzzlesOf(room)).flat().map(part => part.piece)]) {
+      const [w, h] = Furniture.spanOf(piece);
+      for (const y of range(h)) for (const x of range(w)) if (walked[piece.y + y]) walked[piece.y + y][piece.x + x] = false;
+    }
+    roomy.set(room, walked);
+    return walked;
+  }
+  /** Range des carrés de `spans` cases dans cet ordre de coins, ou null. Rend le centre de chacun. */
+  function pack(free, spans, corners, wanted = () => true) {
+    const taken = free.map(row => [...row]), places = [];
+    for (const index of spans.map((_span, at) => at).sort((a, b) => spans[b] - spans[a])) {
+      const span = spans[index], cells = ([x, y]) => range(span).flatMap(dy => range(span).map(dx => [x + dx, y + dy]));
+      const corner = corners.find(at => cells(at).every(([x, y]) => taken[y]?.[x]) && wanted(at[0] + span / 2, at[1] + span / 2));
+      if (!corner) return null;
+      for (const [x, y] of cells(corner)) taken[y][x] = false;
+      places[index] = { x: corner[0] + span / 2, y: corner[1] + span / 2 };
+    }
+    return places;
+  }
+  const CORNERS = range(MODULE).flatMap(y => range(MODULE).map(x => [x, y]));
+  /** Ces pions tiennent-ils dans la salle ? */
+  const fits = (room, spans) => Boolean(pack(standing(room), spans, CORNERS));
+  /** Places au hasard pour des pions, en cases de la carte. Loin des entrées du lieu et hors de `taken` si possible ; null si la salle est trop petite. */
+  function settle(map, { room, ox, oy, turn }, spans, { random = Math.random, taken = () => false } = {}) {
+    const free = standing(room), onMap = (x, y) => { const [tx, ty] = turnPoint(x, y, turn); return { x: ox + tx, y: oy + ty }; };
+    const clear = free.map((row, y) => row.map((cell, x) => { if (!cell) return false; const at = onMap(x + 0.5, y + 0.5); return !taken(at.x, at.y); }));
+    const away = (x, y) => { const at = onMap(x, y); return map.entries.every(entry => Math.hypot(entry.x - at.x, entry.y - at.y) >= 5); };
+    const shuffled = () => { const list = [...CORNERS]; for (let n = list.length - 1; n > 0; n--) { const other = Math.floor(random() * (n + 1)); [list[n], list[other]] = [list[other], list[n]]; } return list; };
+    let places = null;
+    for (let attempt = 0; attempt < 12 && !places; attempt++) places = pack(clear, spans, shuffled(), attempt < 8 ? away : undefined);
+    places ||= pack(clear, spans, CORNERS) || pack(free, spans, CORNERS);
+    return places && places.map(({ x, y }) => onMap(x, y));
+  }
+
   /** Dessin de la carte. `cell` : pixels par case ; `doors` : avec les portes, que la carte dessine d'habitude elle-même. */
   function draw(map, { cell = 40, id = 'rooms-hatch', attributes = '', clear = false, doors = false } = {}) {
     const art = map.rooms.map(({ room, ox, oy, turn }) => `<g transform="translate(${ox} ${oy})${turn ? ` rotate(${turn * 90} 12 12)` : ''}">${room.items.map(entry => entry.art).join('')}${room.lights.map(([x, y, , from]) => (from === 'sky' ? '' : fire(x, y))).join('')}</g>`).join('');
@@ -224,5 +274,5 @@
     if (board.rooms.some(room => isOwn(room.id) && Own.troubles(roomOf(board, room.id), openSides(board, room)).cut.length)) list.push('blocked');
     return list;
   }
-  return { ROOMS, CATEGORIES, MODULE, BOARD, GATES, SIDES, STEP, LINE, roomAt, beside, gateOf, MAX_TEXT, devicesOf, deviceOf, puzzlesOf, doorsOf, arrivalsOf, isOwn, roomOf, readBoard, build, draw, single, crossed, warnings };
+  return { ROOMS, CATEGORIES, MODULE, BOARD, GATES, SIDES, STEP, LINE, roomAt, beside, gateOf, MAX_TEXT, devicesOf, deviceOf, puzzlesOf, doorsOf, arrivalsOf, isOwn, roomOf, readBoard, build, fits, settle, draw, single, crossed, warnings };
 });
