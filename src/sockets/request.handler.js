@@ -3,6 +3,7 @@ const { heroesOf, heroAt } = require('../rules/party');
 const { settingsOf } = require('../rules/settings');
 const { replay } = require('../security/authorization');
 const Requests = require('../rules/requests');
+const Puzzles = require('../rules/puzzles');
 const TurnActions = require('../rules/turnActions');
 
 /** Demandes des joueurs : le MJ répond, le joueur peut se raviser. Un accord rejoue la commande d'origine. */
@@ -24,6 +25,8 @@ function registerRequestHandlers(io, socket, services) {
     // Un gain se donne même sans le joueur ; une action part de chez lui.
     const doer = item.kind === 'gain' ? socket : services.live.playerSocket(room.id, item.ownerId);
     if (!doer) throw new Error('Ce joueur n’est plus connecté.');
+    // Un seul accord par énigme : ce héros y touche ensuite librement.
+    if (item.what === 'puzzle') Puzzles.allow(room.map, item.key, item.slot);
     const result = await replay(doer, item.event, structuredClone(item.data));
     if (result?.success !== true) throw new Error(result?.error || 'Action impossible.');
     if (item.kind === 'action' && item.reason !== 'ask' && room.map.currentTurn?.timestamp === item.turn) TurnActions.pay(room.map, hero, item.act, item.reason);

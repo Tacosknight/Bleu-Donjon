@@ -18,14 +18,18 @@
   /** État en quelques mots, écrit par le MJ ou tiré du mécanisme. */
   window.mechanismState = prop => {
     const written = tr.given(prop.stateLabel || '');
+    if (prop.piece) return [written, window.puzzles.state(prop)].filter(Boolean).join(', ');
     if (!prop.device) return written;
     if (gm() && !isLinked(prop)) return labelOf(prop);
     const locked = gm() ? prop.lock?.locked : prop.canPick;
     return [prop.device.kind === 'chest' && written ? '' : written, locked ? tr('verrouillé') : STATES[prop.device.kind][Number(prop.device.on)]].filter(Boolean).join(', ');
   };
   window.reachOfProp = prop => (prop.interactionRadius || 120) + (prop.look ? Math.max(0, Math.max(prop.look.w, prop.look.h) - 1) * CELL / 2 : 0);
-  /** Mécanisme dont le dessin couvre ce point. */
-  window.mechanismAt = (x, y) => (tacticalMapState.props || []).findLast(prop => prop.device && Math.max(Math.abs(x - prop.x), Math.abs(y - prop.y)) <= (prop.size || 44) / 2 + 3) || null;
+  /** Mécanisme ou pièce d'énigme dont le dessin couvre ce point. */
+  window.mechanismAt = (x, y) => (tacticalMapState.props || []).findLast(prop => {
+    const [w, h] = prop.piece ? window.puzzles.zone(prop) : [(prop.size || 44) / 2 + 3, (prop.size || 44) / 2 + 3];
+    return (prop.device || prop.piece) && Math.abs(x - prop.x) <= w && Math.abs(y - prop.y) <= h;
+  }) || null;
 
   // --- Dessin ------------------------------------------------------------------------------------
   const pictures = new Map();
@@ -34,18 +38,22 @@
     if (!pictures.has(key)) {
       const [across, down] = odd ? [h, w] : [w, h], image = new Image();
       image.addEventListener('load', requestMapRender);
-      image.src = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${across} ${down}" width="${across * 100}" height="${down * 100}"><g fill="none" stroke="${RoomFurniture.INK}" stroke-width=".07" stroke-linecap="round" stroke-linejoin="round">${RoomFurniture.artOf({ kind, x: 0, y: 0, w, h, turn }, undefined, 'on')}</g></svg>`)}`;
+      image.src = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${across} ${down}" width="${across * 100}" height="${down * 100}"><g fill="none" stroke="${RoomFurniture.INK}" stroke-width=".07" stroke-linecap="round" stroke-linejoin="round">${RoomFurniture.artOf({ kind, x: 0, y: 0, w, h, turn }, undefined, RoomFurniture.KINDS[kind].on ? 'on' : 'art')}</g></svg>`)}`;
       pictures.set(key, image);
     }
     return pictures.get(key);
   }
+  window.furniturePicture = picture;
   /** Meuble actionné, par-dessus son dessin au repos, et quatre coins autour de ce qui répond. */
   window.drawMechanism = (ctx, prop, active) => {
     const { look, device, x, y } = prop, [w, h] = RoomFurniture.spanOf(look).map(n => n * CELL);
+    if (prop.piece) return window.puzzles.draw(ctx, prop, active);
     if (!device) return;
     if (device.on) { const image = picture(look); if (image.complete && image.naturalWidth) ctx.drawImage(image, x - w / 2, y - h / 2, w, h); }
     const linked = gm() ? isLinked(prop) : device.can || prop.canPick;
-    if (!linked && !gm()) return;
+    if (linked || gm()) window.drawCorners(ctx, { x, y, w, h, linked, active });
+  };
+  window.drawCorners = (ctx, { x, y, w, h, linked, active }) => {
     const a = w / 2 + 2, b = h / 2 + 2, arm = Math.min(12, w / 4);
     ctx.setLineDash(linked ? [] : [3, 4]);
     for (const [color, width] of [[MAP_THEME.line, active ? 7 : 5], [MAP_THEME.ink, active ? 4 : 2.2]]) {
@@ -105,11 +113,12 @@
     if (selectedPropForDetail) {
       const now = props.find(prop => prop.id === selectedPropForDetail.id);
       if (!now) closeDetail();
-      else if (JSON.stringify(now) !== JSON.stringify(selectedPropForDetail)) {
-        const input = document.getElementById('prop-action-input'), text = input.value, focused = detail.contains(document.activeElement);
+      else if (JSON.stringify(now) !== JSON.stringify(selectedPropForDetail) || window.puzzles.changed(now)) {
+        const input = document.getElementById('prop-action-input'), text = input.value, focused = detail.contains(document.activeElement), back = window.puzzles.focus();
         openPropDetailModal(now);
         input.value = text;
-        if (focused) (detail.querySelector('button') || document.getElementById('btn-close-modal-prop-detail')).focus();
+        if (back) back();
+        else if (focused) (detail.querySelector('button') || document.getElementById('btn-close-modal-prop-detail')).focus();
       }
     }
     for (const id of waiting) {
@@ -132,6 +141,7 @@
   /** `kept` : réglages en cours, quand la fenêtre revient d'un choix sur la carte. */
   window.openMechanism = (prop, kept = null) => {
     if (!gm()) return;
+    if (prop.piece) { window.puzzles.edit(prop); return; }
     const { device } = prop;
     const draft = kept || { kind: device?.kind || '', who: device?.who || 'ask', on: Boolean(device?.on), scene: device?.scene || '', main: null, actions: [], text: prop.revealedDoc || '', lock: prop.lock?.level || '' };
     if (!kept) for (const action of structuredClone(device?.actions || [])) { if (!draft.main && action.type === MAIN[device.kind]) draft.main = action; else draft.actions.push(action); }

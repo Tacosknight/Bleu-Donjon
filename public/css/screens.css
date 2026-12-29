@@ -1091,6 +1091,16 @@ body.is-screen .attack-banner.is-big strong { font-size: clamp(2.6rem, 9vmin, 6.
 .rooms-machine summary { min-height: 44px; padding: 10px 12px; cursor: pointer; }
 .rooms-machine[open] { padding-bottom: 12px; }
 .rooms-machine > :not(summary) { margin: 0 12px 10px; }
+.puzzle-clue { margin: 0; padding: 10px 14px; border: var(--line); border-left-width: 6px; font-weight: 600; }
+.puzzle-sign { display: inline-block; width: 1.5em; height: 1.5em; vertical-align: middle; fill: none; stroke: currentcolor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.puzzle-detail { justify-items: stretch; width: 100%; }
+.puzzle-detail > button { justify-self: start; }
+.puzzle-weight { align-items: center; }
+.puzzle-weight > span { min-width: 7.5em; }
+.puzzle-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 8px 12px; }
+.puzzle-line { display: flex; flex-wrap: wrap; align-items: end; gap: 6px 14px; }
+.puzzle-line .field { flex: 1 1 14rem; margin: 0; }
+.puzzle-line .check { align-items: center; min-height: 44px; }
 .rooms-marks { position: absolute; inset: 0; pointer-events: none; }
 .rooms-marks span { position: absolute; display: grid; place-items: center; min-width: 1.5rem; height: 1.5rem; padding: 0 3px; border: 2px solid var(--ink); border-radius: 50%; background: var(--gm); color: var(--ink); font-size: 0.8rem; font-weight: 700; line-height: 1; transform: translate(-50%, -50%); }
 .rooms-gates { display: grid; grid-template-columns: 1fr 1fr; align-items: end; gap: 10px; }

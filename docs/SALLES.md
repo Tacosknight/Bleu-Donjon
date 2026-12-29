@@ -1,6 +1,6 @@
 # Salles à assembler
 
-Fiche de référence pour un MJ, une IA ou un nouveau contributeur. État : v2.31.0.
+Fiche de référence pour un MJ, une IA ou un nouveau contributeur. État : v2.32.0.
 
 ## S'en servir
 
@@ -30,7 +30,7 @@ Elle arrive en tête du catalogue, sous « Mes salles », et dans la bibliothèq
 
 ## Mécanismes
 
-Coffres, vannes, leviers, trappes et portail fonctionnent. Les autres meubles sont du décor.
+Coffres, vannes, leviers, trappes et portail fonctionnent. Statues, balances, dalles et miroirs pivotants forment des énigmes, voir plus bas. Les autres meubles sont du décor.
 
 | Meuble | Effet |
 | :--- | :--- |
@@ -58,6 +58,36 @@ Tourner ou déplacer une salle garde les liens. Retirer la cible efface le lien,
 - Quatre coins autour d'un meuble : il répond. En pointillés, chez vous seul : il reste à relier ou à remplir.
 - En combat, un joueur l'actionne pendant son tour ; hors de son tour, c'est une réaction que vous acceptez ou refusez.
 - `Ctrl + Z` annule un mécanisme actionné.
+
+## Énigmes
+
+| Salle | Le joueur | Résolue quand |
+| :--- | :--- | :--- |
+| G01, dalles à symboles | Touche les dalles | Les bons signes sont touchés dans l'ordre. Une erreur éteint la suite |
+| G03, labyrinthe de miroirs | Tourne les miroirs pivotants | Le rayon atteint le cristal. Un des miroirs est un leurre |
+| G04, balances | Pose les poids des socles sur les plateaux | Les deux plateaux pèsent pareil |
+| G05, statues tournantes | Tourne les statues | Chacune regarde du bon côté |
+
+1. Au plateau, touchez la salle posée. Sous « Énigme », choisissez la porte à ouvrir et qui touche aux pièces.
+2. Créez la scène. La solution est tirée au hasard.
+3. Sur la carte, clic droit ou appui long sur une pièce : solution, indices, effet, « Résoudre maintenant », « Remettre au départ », « Tirer une autre solution ».
+
+- **Indices :** un par socle gravé, lisible par un héros assez près. Changer la solution réécrit les indices, sauf les vôtres.
+- **Accord :** par défaut, un joueur le demande une fois par énigme. Remettre au départ l'efface.
+- **Effet :** cinq actions au plus, porte, message ou révélation. Sans effet, l'énigme marche et un message vous le rappelle.
+- **Rayon :** un mur ou une porte fermée l'arrête, un pion non. Les miroirs longs ne le renvoient pas.
+- `Ctrl + Z` annule votre dernier geste sur une énigme, pas celui d'un joueur.
+
+**Dans vos salles,** les meubles suffisent ; une énigme de chaque type au plus :
+
+| Énigme | Il faut |
+| :--- | :--- |
+| Dalles | 4 dalles gravées de signes différents ; le signe dépend de la place |
+| Statues | 2 statues |
+| Balance | 1 balance et 3 socles, qui deviennent les poids (6 au plus) |
+| Rayon | 1 source, 1 cristal et 1 miroir pivotant, sur un trajet possible |
+
+Les socles restants portent les indices. Pour garder un décor : « Dans cette salle », « Simple décor ».
 
 ## Les 66 salles
 
@@ -152,13 +182,14 @@ Les feux dessinés sont de vraies lumières : en scène de nuit, eux seuls écla
 
 ## Secret
 
-Le plan, les noms des salles et les notes restent chez le MJ. Un joueur, un spectateur ou l'écran de table ne reçoit que l'image, les murs et les meubles à actionner de la scène ouverte. La cible d'un mécanisme, le contenu d'un coffre fermé et vos réglages ne lui sont jamais envoyés.
+Le plan, les noms des salles et les notes restent chez le MJ. Un joueur, un spectateur ou l'écran de table ne reçoit que l'image, les murs et les meubles à actionner de la scène ouverte. La solution d'une énigme, un indice que son héros n'a pas lu de près, la cible d'un mécanisme, le contenu d'un coffre fermé et vos réglages ne lui sont jamais envoyés.
 
 ## Ajouter une salle
 
 Quatre fichiers de `public/js/shared/`, lus par le navigateur et par le serveur :
 
 - `room-furniture.js` : les meubles, leur dessin et ce qu'ils arrêtent ;
+- `puzzles.js` : les énigmes, le rayon et les indices ; tirage et gestes dans `src/rules/puzzles.js` ;
 - `room-list.js` : les 66 salles et leurs catégories ;
 - `own-rooms.js` : les salles dessinées par le MJ, leur lecture stricte et le contrôle des passages ;
 - `rooms.js` : le plateau, les raccords, les murs et le dessin.

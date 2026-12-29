@@ -4,6 +4,23 @@ Toutes les modifications notables apportées à Bleu Donjon sont consignées dan
 
 ---
 
+## [v2.32.0] - 2026-12-29
+
+### Ajouté
+- Quatre salles de « Assembler un lieu » ont une énigme prête à jouer : dalles à toucher dans l'ordre, balance à équilibrer, statues à tourner, rayon de lumière à mener d'un miroir à l'autre jusqu'au cristal.
+- Une fois résolue, l'énigme ouvre la porte choisie au plateau. Sur la carte, elle peut aussi envoyer un message ou révéler un pion, un piège, une zone ou une page du journal.
+- La solution est tirée au hasard et toujours réalisable. Vous seul la voyez. Clic droit ou appui long sur une pièce : changer la solution, en tirer une autre, résoudre, remettre au départ.
+- Les socles gravés portent les indices. Un héros les lit de près. Vous pouvez les réécrire ou les retirer.
+- Un joueur demande votre accord une fois par énigme, puis y touche librement. Vous pouvez la laisser libre, ou la garder pour vous.
+- Quatre meubles de plus dans « Dessiner une salle », soit 72 : dalle gravée, miroir pivotant, source de lumière, cristal récepteur. Vos salles forment aussi des énigmes.
+
+### Compatibilité
+- Le Labyrinthe de miroirs a un nouveau dessin. Les 65 autres salles gardent la même image et les mêmes murs. Les lieux déjà créés ne changent pas.
+- Un joueur ne reçoit jamais la solution, ni un indice qu'aucun de ses héros ne lit de près.
+- Statues et socles des autres salles du catalogue, engrenages et contrepoids restent du décor.
+
+---
+
 ## [v2.31.0] - 2026-12-29
 
 ### Ajouté
