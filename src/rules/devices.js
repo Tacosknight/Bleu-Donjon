@@ -39,7 +39,7 @@ const leads = (room, device) => Boolean(device.scene) && device.scene !== room.a
 /** Ce mécanisme fait-il quelque chose ? Sinon, il reste un décor. */
 function isReady(room, prop) {
   const { device } = prop;
-  return Boolean(device) && ((device.kind === 'chest' && Boolean(prop.revealedDoc)) || leads(room, device) || device.actions.some(action => aimed(room, action)));
+  return Boolean(device) && ((device.kind === 'chest' && Boolean(prop.revealedDoc || prop.lock)) || leads(room, device) || device.actions.some(action => aimed(room, action)));
 }
 /** Pourquoi un joueur ne peut pas l'actionner, ou null. */
 function blockedFor(room, prop) {
