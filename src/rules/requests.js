@@ -10,11 +10,12 @@ const { distanceToSegment } = require('./tactical');
 const { rowOf } = require('./heroStrikes');
 const srd = require('./srd');
 const TurnActions = require('./turnActions');
+const Devices = require('./devices');
 
 const MAX_PENDING = 10, MAX_LINES = 8, DOOR_REACH = 120;
 // Chaque commande permise à un joueur a sa place ici ; un test refuse une commande oubliée.
 const GAINS = new Set(['inv:add_item', 'inv:update_qty', 'srd:give', 'spell:save', 'sheet:set']);
-const ACTIONS = new Set(['dice:roll', 'spell:cast', 'form:take', 'map:toggle_door', 'map:toggle_torch']);
+const ACTIONS = new Set(['dice:roll', 'spell:cast', 'form:take', 'map:toggle_door', 'map:toggle_torch', 'prop:use']);
 const FREE = new Set(['char:create', 'char:rename', 'char:roll_stats', 'char:get_all', 'chat:message', 'chat:history', 'inv:remove_item', 'map:get_state', 'map:move_token', 'map:explore_fog', 'map:drag_token', 'campaign:sync',
   'turn:finish', 'map:measure', 'map:clear_measure', 'token:get_conditions_catalogue', 'scene:list', 'scene:trigger_teleporter', 'investigation:get', 'investigation:add_clue', 'investigation:add_deduction', 'investigation:add_link',
   'draw:stroke', 'draw:erase', 'draw:clear', 'dice:saved_list', 'dice:save', 'dice:delete', 'map:ping', 'prop:trigger_door', 'prop:export_investigation', 'history:list', 'safety:raise', 'journal:read', 'journal:save',
@@ -99,6 +100,7 @@ function actOf(room, event, data, { roomManager, own }) {
 async function gate(room, event, data, { role, identityId, roomManager, canUse }) {
   if (role !== 'player' || !room || (!GAINS.has(event) && !ACTIONS.has(event))) return null;
   const settings = settingsOf(room), own = heroesOf(room, identityId);
+  if (event === 'prop:use') return deviceGate(room, data, { identityId, settings });
   if (GAINS.has(event)) {
     const request = settings.approvals ? await gainOf(room, event, data, { roomManager, canUse, own }) : null;
     return request && { request: { ...request, event } };
@@ -114,6 +116,18 @@ async function gate(room, event, data, { role, identityId, roomManager, canUse }
   if (cost !== 'reaction' && cost !== 'over') return { done: () => { if (map.currentTurn === turn) TurnActions.pay(map, hero, act, cost); } };
   if (cost === 'reaction' && listOf(room).some(item => item.reason === 'reaction' && item.slot === hero.slot)) throw new Error('Votre réaction attend déjà la réponse du MJ.');
   return { request: { kind: 'action', event, slot: hero.slot, reason: cost, ...rest, act: act || { kind: rest.what }, scene: room.activeSceneId, turn: turn.timestamp } };
+}
+
+/** Actionner un mécanisme : le MJ choisit pour chacun s'il faut demander. En combat, comme pour une porte. */
+function deviceGate(room, data, { identityId, settings }) {
+  const { map } = room, { prop, hero } = Devices.approach(room, identityId, data), turn = map.currentTurn;
+  let reason = prop.device.who === 'ask' ? 'ask' : null;
+  if (turn && settings.turnActions && !TurnActions.isTurnOf(map, hero)) {
+    if (TurnActions.reactionOf(map, hero)) throw new Error('Ce n’est pas votre tour, et votre réaction de cette manche est déjà utilisée.');
+    if (listOf(room).some(item => item.reason === 'reaction' && item.slot === hero.slot)) throw new Error('Votre réaction attend déjà la réponse du MJ.');
+    reason = 'reaction';
+  }
+  return reason && { request: { kind: 'action', event: 'prop:use', slot: hero.slot, reason, what: 'device', key: prop.id, title: prop.name, data: { propId: prop.id, slot: hero.slot }, act: { kind: 'device' }, scene: room.activeSceneId, turn: turn?.timestamp } };
 }
 
 /** Dépose une demande. Deux demandes sur la même valeur n'en font qu'une. */
@@ -143,7 +157,10 @@ function file(room, request, { identityId, name }) {
 function lapsed(room, item) {
   const hero = heroAt(room, item.slot);
   if (!hero || hero.ownerId !== item.ownerId) return 'Ce héros a changé de main.';
-  if (item.kind === 'action') return item.scene !== room.activeSceneId ? 'La scène a changé.' : item.turn !== room.map.currentTurn?.timestamp ? 'Le tour est passé.' : null;
+  if (item.kind === 'action') {
+    const late = item.scene !== room.activeSceneId ? 'La scène a changé.' : (item.turn ?? null) !== (room.map.currentTurn?.timestamp ?? null) ? 'Le tour est passé.' : null;
+    return late || (item.what === 'device' ? Devices.blockedFor(room, (room.map.props || []).find(prop => prop.id === item.data.propId)) : null);
+  }
   if (item.what === 'spell-edit' && !isDeepStrictEqual((hero.spells || []).find(spell => spell.id === item.was.id), item.was)) return 'Ce pouvoir a changé entre-temps.';
   if (item.what === 'sheet' && hero.sheetOpen !== true) return 'La fiche est déjà verrouillée.';
   return null;

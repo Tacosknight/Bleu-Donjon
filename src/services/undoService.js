@@ -16,7 +16,7 @@ const TRACKED = {
   lights: { 'map:add_light': 'lumière posée', 'map:remove_light': 'lumière retirée', 'map:clear_lights': 'lumières retirées', 'map:update_light': 'réglage de la lumière' },
   zones: { 'map:add_zone': 'zone tracée', 'map:remove_zone': 'zone retirée', 'map:clear_zones': 'zones retirées', 'map:update_zone': 'réglage de la zone' },
   traps: { 'map:add_trap': 'piège posé', 'map:remove_trap': 'piège retiré', 'map:clear_traps': 'pièges retirés', 'map:update_trap': 'réglage du piège' },
-  props: { 'prop:add': 'objet posé', 'prop:remove': 'objet retiré' },
+  props: { 'prop:add': 'objet posé', 'prop:remove': 'objet retiré', 'prop:update': 'modification de l’objet', 'prop:use': 'mécanisme' },
   images: { 'rooms:add': 'salles ajoutées', 'image:add': 'image posée', 'image:update': 'modification de l’image', 'image:remove': 'image retirée' },
   spells: { 'spell:cast': 'sort posé', 'spell:end': 'sort retiré', 'spell:reduce': 'sort diminué', 'spell:move': 'sort déplacé', 'spell:hold': 'concentration maintenue' },
   bosses: { 'boss:place': 'boss posé', 'boss:end': 'combat de boss terminé', 'boss:announce': 'attaque annoncée', 'boss:cancel': 'attaque annulée', 'boss:strike': 'attaque du boss', 'boss:hurt': 'dégâts au boss', 'boss:refuge': 'refuge', 'boss:sow': 'bourgeons semés', 'boss:burst': 'effet du boss', 'boss:defer': 'effet différé', 'boss:cut': 'objet retiré', 'boss:anchor': 'sablier déplacé', 'boss:arena': 'arène', 'boss:post': 'poteau', 'boss:steady': 'état du boss', 'boss:seal': 'moignon neutralisé' },
@@ -30,7 +30,7 @@ const TRACKED = {
 const COMMANDS = new Map(Object.entries(TRACKED).flatMap(([list, events]) => Object.entries(events).map(([event, label]) => [event, { list, label }])));
 // Les PV d'un groupe touchent des pions et des fiches de héros ; une créature posée entre aussi dans le recueil ;
 // un pion retiré emporte les sorts qui le suivent.
-const ALSO = { 'monster:multi': ['blows', 'tokens'], 'monster:plan': ['npcs'], 'monster:attack': ['blows', 'tokens'], 'monster:release': ['blows', 'tokens'], 'monster:resolve': ['characters', 'tokens'], 'monster:body': ['npcs'], 'monster:own': ['npcs'], 'monster:own:remove': ['npcs'], 'rooms:add': ['walls', 'lights', 'notes'], 'boss:place': ['tokens', 'npcs'], 'boss:strike': ['blows'], 'boss:burst': ['blows'], 'boss:hurt': ['tokens'], 'map:remove_token': ['spells'], 'group:remove': ['spells'], 'group:adjust_hp': ['characters'], 'form:take': ['characters'], 'form:leave': ['characters'], 'form:hp': ['characters'], 'srd:place': ['npcs'], 'encounter:place': ['npcs'] };
+const ALSO = { 'monster:multi': ['blows', 'tokens'], 'monster:plan': ['npcs'], 'monster:attack': ['blows', 'tokens'], 'monster:release': ['blows', 'tokens'], 'monster:resolve': ['characters', 'tokens'], 'monster:body': ['npcs'], 'monster:own': ['npcs'], 'monster:own:remove': ['npcs'], 'rooms:add': ['walls', 'lights', 'notes', 'props'], 'prop:use': ['walls', 'tokens', 'traps'], 'boss:place': ['tokens', 'npcs'], 'boss:strike': ['blows'], 'boss:burst': ['blows'], 'boss:hurt': ['tokens'], 'map:remove_token': ['spells'], 'group:remove': ['spells'], 'group:adjust_hp': ['characters'], 'form:take': ['characters'], 'form:leave': ['characters'], 'form:hp': ['characters'], 'srd:place': ['npcs'], 'encounter:place': ['npcs'] };
 const listOf = (room, sceneId, list) => list === 'characters' ? room.characters : list === 'npcs' ? room.sheets?.npcs : room.scenes.find(s => s.id === sceneId)?.[list];
 
 /** Suites d'une commande qui ont pu changer depuis, sans empêcher de l'annuler. */

@@ -49,11 +49,13 @@ function entered(scene, token, from, to) {
 }
 /** Copie de scène : les actions suivent les nouveaux identifiants ; celles dont la cible n'est pas copiée disparaissent. */
 function remapTriggers(scene, remaps) {
-  for (const zone of scene.zones || []) if (zone.trigger) zone.trigger.actions = zone.trigger.actions.flatMap(action => {
+  const follow = actions => actions.flatMap(action => {
     if (action.type === 'door') { const doorId = remaps.walls.get(action.doorId); return doorId ? [{ ...action, doorId }] : []; }
     if (action.type === 'reveal' && TARGETS[action.kind]) { const id = remaps[TARGETS[action.kind]].get(action.id); return id ? [{ ...action, id }] : []; }
     return [action];
   });
+  for (const zone of scene.zones || []) if (zone.trigger) zone.trigger.actions = follow(zone.trigger.actions);
+  for (const prop of scene.props || []) if (prop.device) prop.device.actions = follow(prop.device.actions || []);
 }
 
-module.exports = { readTrigger, normalizeTriggers, remapTriggers, entered, TARGETS };
+module.exports = { MAX_ACTIONS, readAction, readTrigger, normalizeTriggers, remapTriggers, entered, TARGETS };

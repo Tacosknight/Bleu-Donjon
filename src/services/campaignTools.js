@@ -99,6 +99,7 @@ function duplicateScene(source, name) {
   }
   for (const prop of scene.props) if (prop.linkedDoorId) prop.linkedDoorId = remaps.walls.get(prop.linkedDoorId) || null;
   remapTriggers(scene, remaps);
+  for (const { device } of scene.props) if (device?.scene === oldSceneId) device.scene = scene.id;
   for (const portal of scene.teleporters) {
     if (portal.targetSceneId === oldSceneId) portal.targetSceneId = scene.id;
     else if (portal.targetSceneId) { portal.targetSceneId = null; portal.active = false; }

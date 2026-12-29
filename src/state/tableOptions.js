@@ -8,6 +8,7 @@ const { readTrigger, TARGETS } = require('../rules/triggers');
 const { pagesOf } = require('./journal');
 const { heroOfToken } = require('../rules/party');
 const { plain } = require('../rules/forms');
+const { formation } = require('../rules/formation');
 const { shiftOf } = require('../rules/groups');
 const { assetIds } = require('../services/imageUrls');
 
@@ -214,10 +215,14 @@ const tableOptionMethods = {
   runTrigger(roomId, zoneId, tokenId) {
     const room = this.getRoom(roomId), { map } = room;
     const { trigger } = map.zones.find(z => z.id === zoneId);
-    const token = map.tokens.find(t => t.id === tokenId);
-    const done = { messages: [], moved: false };
     if (trigger.once) trigger.enabled = false;
-    for (const action of trigger.actions) {
+    return this.runActions(roomId, trigger.actions, map.tokens.find(t => t.id === tokenId));
+  },
+  /** Joue les actions d'un déclencheur ou d'un mécanisme. Sans pion, personne n'est déplacé. `spread` : ne pas arriver sur un autre pion. */
+  runActions(roomId, actions, token, { spread = false } = {}) {
+    const room = this.getRoom(roomId), { map } = room;
+    const done = { messages: [], moved: false };
+    for (const action of actions) {
       if (action.type === 'message') done.messages.push({ text: action.text, to: action.to });
       else if (action.type === 'door') {
         const door = map.walls.find(w => w.id === action.doorId && w.wallType === 'door');
@@ -226,7 +231,9 @@ const tableOptionMethods = {
         if (door.isOpen) door.isLocked = false;
         door.blocksMovement = door.blocksLight = !door.isOpen;
       } else if (action.type === 'teleport') {
-        Object.assign(token, landing(map, action.x, action.y, token.size));
+        if (!token) continue;
+        const others = map.tokens.filter(t => t !== token), spot = landing(map, action.x, action.y, token.size), taken = others.some(t => Math.max(Math.abs(t.x - spot.x), Math.abs(t.y - spot.y)) < ((Number(t.size) || 40) + token.size) / 2);
+        Object.assign(token, spread && taken ? formation({ ...map, tokens: others }, [token.size], spot)[0] : spot);
         done.moved = true;
       } else if (action.kind === 'page') {
         const page = pagesOf(room).find(p => p.id === action.id);

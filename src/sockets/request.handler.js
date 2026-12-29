@@ -26,7 +26,7 @@ function registerRequestHandlers(io, socket, services) {
     if (!doer) throw new Error('Ce joueur n’est plus connecté.');
     const result = await replay(doer, item.event, structuredClone(item.data));
     if (result?.success !== true) throw new Error(result?.error || 'Action impossible.');
-    if (item.kind === 'action' && room.map.currentTurn?.timestamp === item.turn) TurnActions.pay(room.map, hero, item.act, item.reason);
+    if (item.kind === 'action' && item.reason !== 'ask' && room.map.currentTurn?.timestamp === item.turn) TurnActions.pay(room.map, hero, item.act, item.reason);
   }
   on('request:answer', async (room, { ids, accept }) => {
     if (!Array.isArray(ids) || !ids.length || ids.length > 200 || typeof accept !== 'boolean') throw new Error('Réponse invalide.');

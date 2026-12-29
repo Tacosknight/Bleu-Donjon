@@ -8,6 +8,7 @@ const {memberIdOf} = require('../rules/members');
 const {lastingFor} = require('../rules/lastingSpells');
 const {bossFor,tokenOf} = require('../rules/bosses');
 const {chargeFor} = require('../rules/strikes');
+const {deviceFor} = require('../rules/devices');
 const {openlyConcentrating} = require('../rules/concentration');
 const pick=(o,keys)=>Object.fromEntries(keys.filter(k=>o && Object.hasOwn(o,k)).map(k=>[k,o[k]]));
 const tokenKeys=['id','type','slot','name','x','y','size','color','image','imageUrl','hp','maxHp','conditions','hasTorch','torchRadius','visionRadius','locked','icon'];
@@ -83,6 +84,8 @@ function projectMap(room,viewer) {
     const prop=pick(p,['id','x','y','name','type','imageUrl','description','icon','size','stateLabel','interactionRadius','isDocRevealed']);
     if(p.isDocRevealed) prop.revealedDoc=p.revealedDoc;
     if(p.lock?.locked) prop.canPick=true;
+    if(p.look) prop.look=pick(p.look,['kind','w','h','turn']);
+    if(p.device) prop.device=deviceFor(room,p);
     return prop;
   });
   // Une créature que le joueur ne voit pas ne doit révéler ni son nom, ni sa présence dans l'ordre.
