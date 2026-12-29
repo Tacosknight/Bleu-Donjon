@@ -18,8 +18,8 @@ function readSpells(list) {
   const seen = new Set();
   return (Array.isArray(list) ? list : []).filter(item => item && typeof item === 'object').map(item => readSpell(item)).filter(spell => !seen.has(spell.id) && seen.add(spell.id)).slice(0, Parts.MAX_SPELLS);
 }
-/** Pour un joueur : il sait qu'un son est posé, pas lequel. */
-const publicSpells = list => (list || []).map(({ soundId, ...spell }) => ({ ...spell, hasSound: Boolean(soundId) }));
+/** Pour un joueur : il sait qu'un son est posé, pas lequel. `foe` : sort d'une créature, son effet chiffré reste au MJ. */
+const publicSpells = (list, foe = false) => (list || []).map(({ soundId, acts, ...spell }) => ({ ...spell, ...(acts && !foe && { acts }), hasSound: Boolean(soundId) }));
 
 const LEAVES_CASTER = new Set(['projectile', 'volley', 'ray', 'cone', 'crescent']);
 /** Dernier point vu en allant de `from` vers `to`. */

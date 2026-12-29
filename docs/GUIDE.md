@@ -195,11 +195,13 @@ Sur l'accueil, « Essayer une partie d'exemple » crée « Le Donjon bleu », do
 - **Le retirer :** clic droit ou appui long sur le sort, ou « Sorts » sous la carte. Le MJ les retire tous, un joueur les siens. Le MJ peut aussi « Diminuer » les manches et la taille.
 - **Le déplacer (MJ) :** même menu, « Déplacer », puis cliquez sur sa nouvelle place. Au doigt : touchez la place, puis « Poser ici ». Au clavier : flèches, Entrée, et Q ou E pour pivoter un mur ou un carré. Une aura ou des gardiens suivent leur pion.
 - **Concentration :** cochez « Demande de la concentration » sous « Reste sur la carte ». Le lanceur n'en tient qu'un à la fois. S'il est blessé, une barre donne le DD au MJ et à lui : lancez le dé, puis « Maintenir » ou « Rompre ». Le sort s'efface seul s'il tombe à 0 PV, s'endort ou quitte la carte.
-- **Partir d'un sort connu :** vingt modèles (Boule de feu, Bouclier, Esprits gardiens, etc.) remplissent les réglages. Tout reste modifiable.
+- **Partir d'un sort connu :** vingt-six modèles (Boule de feu, Bouclier, Esprits gardiens, etc.) remplissent les réglages. Tout reste modifiable.
 - **Chaîne :** touchez jusqu'à quatre cibles, puis « Lancer ». « Retirer la dernière » corrige ; au clavier, `Espace` choisit et `Entrée` lance.
 - **Gardiens :** ils partent sans viser et suivent le pion. Ils s'effacent s'il disparaît de la vue.
 - **Partager :** « Exporter » enregistre le sort et son image dans un petit fichier ; « Importer un sort » l'ajoute à une autre fiche. Le bruitage reste dans la campagne.
-- **Sans effet sur les règles :** un sort ne change ni PV, ni état, ni jet. Un lanceur caché ou une cible hors de vue ne se devinent pas.
+- **Un sort posé qui agit :** dans le compositeur, « Effet sur la zone » : dégâts, jet et difficulté, état, terrain difficile, tout le monde ou les adversaires seulement. Mur de feu, Toile d'araignée et sept autres modèles l'ont déjà.
+- **Quand il agit :** à son apparition, quand on y entre ou le traverse, quand il arrive sur quelqu'un, et en fin de tour. Une fois par tour et par créature ; hors combat, à chaque entrée. Le dé se lance seul, le MJ règle les PV.
+- **À savoir :** sans « Effet sur la zone », un sort reste une image : ni PV, ni état, ni jet. L'état donné dure une manche, même si l'on sort de la zone. Un lanceur caché ou une cible hors de vue ne se devinent pas.
 - **Pions vivants :** des PV perdus montrent un coup et un léger recul ; à partir de 40 % des PV d'un seul coup, il est plus lourd (si les barres de PV sont montrées). Un soin, un état gagné ou perdu et une chute à 0 PV ont chacun leur signe.
 - **D'où vient le coup :** du pion dont c'est le tour, si vous le voyez. Sinon, le contact n'indique aucune direction.
 - **Sort puis PV retirés :** si un sort vient de toucher le pion, seul le chiffre s'ajoute, sans second coup.
@@ -286,12 +288,16 @@ Sur l'accueil, « Essayer une partie d'exemple » crée « Le Donjon bleu », do
 - **Ouvrir la fiche :** pendant un combat, cliquez sur le monstre. Hors combat : clic droit sur le pion, fiche du PNJ ou « Diriger », puis « Attaques ».
 - **Attaquer :** choisissez l'attaque, puis cliquez sur le héros. Pour un souffle ou un cri, cliquez l'endroit visé. L'attaque part aussitôt.
 - **Régler les PV :** si le héros est touché, le total des dés est proposé. Modifiez-le, puis « Appliquer », ou « Aucun PV perdu ». La case de l'état (À terre, Empoisonné…) est cochée d'avance.
+- **Attaques multiples :** le bouton en tête de la fiche. Cliquez sur un héros : les attaques partent l'une après l'autre, puis un seul panneau donne le détail et le total. Hors de portée, une attaque est signalée et ne part pas.
+- **Le héros tombe avant la fin :** cliquez sur un autre héros pour le reste, ou « Arrêter là ».
+- **Changer la suite :** écrivez le nombre de chaque attaque, dix coups au plus. La suite reste sur la fiche du monstre ; « Reprendre la suite officielle » l'efface.
+- **Limites par jour :** « Reste 1 sur 2 » à côté de l'attaque. Cliquez dessus pour rendre un usage. « Nouveau jour » les rend à tous les monstres, sur toutes les scènes.
 - **Attaque chargée :** un « ! » marque le monstre. Elle part seule au début de son prochain tour. « Lâcher maintenant » et « Annuler la charge » sont sur sa fiche.
 - **Trop loin ou derrière un mur :** la fiche le dit. « Attaquer quand même » passe outre, pour une cible unique.
 - **Un héros attaque :** son jet ouvre le même panneau, avec l'ennemi le plus proche. Mauvais ennemi : cliquez sur le bon. « Manqué » ferme sans rien retirer.
 - **Monstre fait à la main :** réglez « Corps » et « Force du monstre » en bas de sa fiche d'attaque.
 - **Vos attaques :** « Créer une attaque », ou « Copier » à côté d'une attaque. L'aperçu joue l'animation. Elle s'ajoute en tête de la fiche, avec l'étiquette « à vous » ; « Modifier » permet aussi de la supprimer. « Garder et partager » la range dans la bibliothèque ou dans un fichier.
-- **À savoir :** les attaques multiples se lancent une par une, et les limites par jour s'affichent sans être comptées. Avec les secrets gardés au téléphone, la fiche n'est que sur le téléphone.
+- **À savoir :** seules les attaques sur un héros s'enchaînent ; un souffle, un cri ou une attaque chargée se lance à part. Un boss garde son propre panneau. Avec les secrets gardés au téléphone, la fiche n'est que sur le téléphone.
 
 ### 33. Demandes au MJ et actions comptées
 

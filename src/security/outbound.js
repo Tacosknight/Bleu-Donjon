@@ -2,6 +2,7 @@
 const { projectMap, visible, spellSeen } = require('./projections');
 const { tokenOf } = require('../rules/bosses');
 const { noteFor } = require('../rules/strikes');
+const SpellEffects = require('../rules/spellEffects');
 const { centerOf } = require('../../public/js/shared/bosses');
 const { castFor } = require('../rules/spells');
 const { heroesOf } = require('../rules/party');
@@ -71,6 +72,7 @@ function project(value, socket, roomManager, event = '') {
   if (event === 'hero:attack') return viewer.role === 'mj' || projectMap(room, viewer).tokens.some(token => token.id === value.tokenId) ? value : null;
   if (event === 'monster:event') {
     if (viewer.role === 'mj' && !isDiscreet(socket, room)) return value;
+    if (value.type === 'spell') return SpellEffects.noteFor(value, { tokens: viewer.role === 'mj' ? room.map.tokens : projectMap(room, viewer).tokens });
     // Le PC sans secrets du MJ voit toute la carte, mais pas les chiffres.
     const veiled = Boolean(room.map.tokens.find(token => token.id === value.tokenId)?.form?.secret);
     return noteFor(value, viewer.role === 'mj' ? { tokens: room.map.tokens, sees: () => true, veiled } : { tokens: projectMap(room, viewer).tokens, sees: point => visible(room, viewer, point), veiled });

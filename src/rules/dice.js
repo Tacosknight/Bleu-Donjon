@@ -1,5 +1,5 @@
 'use strict';
-const { randomInt } = require('node:crypto');
+const crypto = require('node:crypto');
 
 const MAX_LENGTH = 120, MAX_TERMS = 20, MAX_DICE = 100, MAX_SIDES = 1000, MAX_NUMBER = 1000000;
 const EXAMPLES = 'Exemples : 1d20+3, 2d20kh1+5, 1d20+1d4+2, 4d6dl1.';
@@ -44,7 +44,7 @@ function parseFormula(raw) {
 }
 
 /** Lance une formule. `random(faces)` renvoie un entier de 1 à `faces`. */
-function rollFormula(raw, random = sides => randomInt(1, sides + 1)) {
+function rollFormula(raw, random = sides => crypto.randomInt(1, sides + 1)) {
   const { formula, terms } = parseFormula(raw);
   let total = 0, modifier = 0;
   const detail = terms.map(term => {

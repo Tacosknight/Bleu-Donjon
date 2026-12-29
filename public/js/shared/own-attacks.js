@@ -66,6 +66,7 @@
       if (saved ? !whole(input.dc, 1, 40) : !whole(input.bonus, -5, 30)) throw new Error('Corrigez la difficulté de cette attaque.');
       Object.assign(attack, saved ? { kind: 'save', dc: input.dc } : { kind: 'hit', bonus: input.bonus }, input.charged === true && { charged: true });
       if (input.recharge) { if (!whole(input.recharge, 2, 6)) throw new Error('Recharge invalide.'); attack.recharge = input.recharge; }
+      if (input.uses) { if (!whole(input.uses, 1, 9)) throw new Error('Usages par jour : de 1 à 9.'); attack.uses = input.uses; }
       return attack;
     }
     if (!KINDS.includes(input.kind)) throw new Error('Dites quand cette attaque sert.');
@@ -135,6 +136,38 @@
   }
 
   // --- Chiffres proposés --------------------------------------------------------------------------
+  // --- Attaques multiples : une suite [{ id, count }] ----------------------------------------------------
+  const MAX_CHAIN = 10;
+  /** Seule une attaque sur une cible, qui part aussitôt, s'enchaîne. */
+  const chains = ({ shape, charged, recharge, section = 'own' }) => shape === 'single' && !charged && !recharge && ['actions', 'own'].includes(section);
+  /** Suite réduite aux attaques connues, dix coups au plus. */
+  function readPlan(list, attacks) {
+    const plan = [];
+    let left = MAX_CHAIN;
+    for (const item of Array.isArray(list) ? list : []) {
+      const attack = attacks.find(({ id }) => id === item?.id);
+      if (!attack || !chains(attack) || !whole(item.count, 1, MAX_CHAIN) || plan.some(({ id }) => id === attack.id) || !left) continue;
+      const count = Math.min(item.count, left);
+      plan.push({ id: attack.id, count });
+      left -= count;
+    }
+    return plan;
+  }
+  /** Usages du jour qui restent, ou l'infini. */
+  const usesLeft = (attack, used) => (attack.uses ? Math.max(0, attack.uses - (used?.[attack.id] || 0)) : Infinity);
+  /**
+   * Coups qui partent vraiment. `can` : cette attaque atteint-elle la cible ? Quand le bloc officiel laisse le choix (`groups`),
+   * une attaque hors de portée est remplacée par une autre du même choix. Rend { go, out }, des identifiants, dans l'ordre.
+   */
+  function resolvePlan(plan, attacks, groups, used, can) {
+    const spent = {}, go = [], out = [], attackOf = id => attacks.find(attack => attack.id === id);
+    const ready = id => { const attack = attackOf(id); return Boolean(attack) && chains(attack) && usesLeft(attack, used) > (spent[id] || 0) && can(attack); };
+    for (const { id, count } of plan) for (let i = 0; i < count; i++) {
+      const pick = ready(id) ? id : (groups || []).find(({ any }) => any.includes(id))?.any.find(ready);
+      if (pick) { go.push(pick); spent[pick] = (spent[pick] || 0) + 1; } else out.push(id);
+    }
+    return { go, out };
+  }
   const average = formula => (formula.match(/[+-]?[^+-]+/g) || []).reduce((sum, part) => {
     const dice = /^([+-]?)(\d+)d(\d+)$/.exec(part);
     return sum + (dice ? (dice[1] === '-' ? -1 : 1) * dice[2] * (Number(dice[3]) + 1) / 2 : Number(part));
@@ -154,5 +187,5 @@
   /** Dégâts proposés pour ces réglages. `force` : { damage, flat } de ce monstre. */
   const suggest = ({ damage, flat }, { effect, range, shape, charged }) => diceFor(damage * strengthOf({ effect, range, zone: shape !== 'single', charged }), flat);
 
-  return { ECHOES, leavesMarks, MAX_OWN, MAX_BOSS, MAX_PHASES, TYPES, EFFECTS, SAVES, KINDS, MONSTER_SHAPES, SHAPES: Object.keys(RULERS), RULERS, GRAND, actsFor, readDamage, readAttack, readList, readBoss, idlePhase, copyOf, average, diceFor, strengthOf, suggest };
+  return { MAX_CHAIN, chains, readPlan, usesLeft, resolvePlan, ECHOES, leavesMarks, MAX_OWN, MAX_BOSS, MAX_PHASES, TYPES, EFFECTS, SAVES, KINDS, MONSTER_SHAPES, SHAPES: Object.keys(RULERS), RULERS, GRAND, actsFor, readDamage, readAttack, readList, readBoss, idlePhase, copyOf, average, diceFor, strengthOf, suggest };
 });

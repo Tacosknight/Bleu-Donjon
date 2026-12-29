@@ -2,6 +2,7 @@
 const Concentration = require('../rules/concentration');
 const BossRules = require('../rules/bosses');
 const Strikes = require('../rules/strikes');
+const SpellEffects = require('../rules/spellEffects');
 const { captureBefore } = require('./commandJournal');
 const { heroesOf } = require('../rules/party');
 const { settingsOf } = require('../rules/settings');
@@ -107,6 +108,7 @@ function installGuard(socket, services, project = value => value, afterCommand =
         const fighting = watched && BossRules.before(watched);
         const charging = watched && Strikes.before(watched);
         const concentrating = watched && Concentration.before(watched);
+        const burning = watched && SpellEffects.before(watched);
         if (args.length === 0) await handler(reply);
         else await handler(data, reply);
         // Limite de phase, tour du boss, annonce devenue impossible : au même endroit, pour tous les dégâts.
@@ -126,6 +128,11 @@ function installGuard(socket, services, project = value => value, afterCommand =
         const { ended, changed } = watched ? Concentration.after(room, concentrating, event) : { ended: [] };
         if (changed) {
           for (const spell of ended) services.live?.spellEnded(room.id, spell);
+          services.roomManager._touch(room);
+        }
+        // Un sort posé agit sur qui y entre, le traverse ou y finit son tour. Un sort rompu à l'instant n'agit plus.
+        for (const note of watched ? SpellEffects.after(room, burning, event, result) : []) {
+          services.live?.monsterEvent(room.id, note);
           services.roomManager._touch(room);
         }
         const dropped = Requests.prune(room);

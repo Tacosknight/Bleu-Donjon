@@ -4,6 +4,23 @@ Toutes les modifications notables apportées à Bleu Donjon sont consignées dan
 
 ---
 
+## [v2.28.0] - 2026-12-29
+
+### Ajouté
+- Des sorts posés qui agissent : « Effet sur la zone » donne des dégâts, un jet, un état ou un terrain difficile à un sort qui reste sur la carte. Il touche tout le monde, ou les adversaires seulement.
+- Il agit en apparaissant, quand on y entre ou le traverse, quand il arrive sur quelqu'un et en fin de tour, une fois par tour. Le dé se lance seul et le MJ règle les PV.
+- Six nouveaux modèles, comme Mur de feu, Barrière de lames ou Graisse. Neuf modèles ont déjà leur effet officiel.
+- Attaques multiples d'un clic, pour 178 créatures : tout part sur le même héros, puis se règle en une fois. Si le héros tombe, le reste attend une autre cible.
+- « Changer la suite » : le MJ choisit les attaques et leur nombre, pour tout monstre.
+- Attaques limitées par jour : « Reste 1 sur 2 », comptées et rendues d'un clic. « Nouveau jour » les rend à tous les monstres. Vos propres attaques peuvent aussi avoir une limite.
+
+### Compatibilité
+- Les sorts déjà créés ou posés restent des images tant qu'on ne leur donne pas d'effet.
+- L'effet ajouté par un joueur passe par les demandes au MJ. Un joueur ne reçoit ni la difficulté ni les dégâts du sort d'un monstre.
+- Les boss gardent leur propre panneau : ni attaques multiples, ni limite par jour.
+
+---
+
 ## [v2.27.0] - 2026-12-28
 
 ### Ajouté

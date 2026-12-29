@@ -94,6 +94,8 @@
     const damage = field(tr('Dégâts')), mean = el('p', null, 'hint'), type = selectField(tr('Type'), OwnAttacks.TYPES.map(key => [key, DAMAGE[key]])), half = checkbox(tr('Dé réussi : moitié des dégâts'), draft.half !== false);
     const effect = selectField(tr('État donné'), [['', tr('Aucun')], ...OwnAttacks.EFFECTS.map(id => [id, stateName(id)])]), charged = checkbox(tr('Se charge un tour, avec un « ! » au-dessus du monstre'), draft.charged === true);
     const recharge = selectField(tr('Recharge, au début de son tour'), [['', tr('Aucune')], ...[6, 5, 4, 3, 2].map(from => [from, from === 6 ? tr('Sur un 6') : tr`De ${from} à 6`])]);
+    const uses = field(tr('Usages par jour (vide : sans limite)'), 'number');
+    Object.assign(uses.control, { min: 1, max: 9, value: draft.uses || '', inputMode: 'numeric' });
     damage.control.placeholder = '2d6+3';
     shape.control.value = draft.shape;
     roll.control.value = draft.save || '';
@@ -141,7 +143,7 @@
         damage: damage.control.value, type: type.control.value, effect: effect.control.value, half: half.control.checked, ...(save && { save })
       };
       return boss ? { ...attackNow, kind: kind.control.value, phases: boxes.flatMap(({ control }, i) => (control.checked ? [i + 1] : [])), cover: cover.control.checked, inner: integer(inner), rest: Number(rest.control.value), later: later.control.value, ...(echo.control.checked && { echo: { damage: echoHurt.control.value, type: echoType.control.value, save: draft.echo?.save } }), after: after.control.value, reach: integer(near) }
-        : { ...attackNow, [save ? 'dc' : 'bonus']: integer(level), charged: charged.control.checked, recharge: Number(recharge.control.value) };
+        : { ...attackNow, [save ? 'dc' : 'bonus']: integer(level), charged: charged.control.checked, recharge: Number(recharge.control.value), uses: uses.control.value.trim() === '' ? 0 : integer(uses) || -1 };
     }
     const read = () => OwnAttacks.readAttack(raw(), { boss });
     function replay() {
@@ -194,7 +196,7 @@
 
     const cols = (...views) => { const box = el('div', null, 'cols'); box.append(...views.map(view => view.wrapper || view)); return box; };
     node.append(stage.node, name.wrapper, ...(boss ? [cols(kind, rest), phases, cols(after, near)] : []), cols(shape, act), measures, ...(boss ? [cover.wrapper, inner.wrapper] : []), again,
-      boss ? roll.wrapper : cols(roll, level), reach, cols(damage, type), mean, half.wrapper, effect.wrapper, ...(boss ? [echo.wrapper, echoRow, later.wrapper] : [charged.wrapper, recharge.wrapper]), text.wrapper);
+      boss ? roll.wrapper : cols(roll, level), reach, cols(damage, type), mean, half.wrapper, effect.wrapper, ...(boss ? [echo.wrapper, echoRow, later.wrapper] : [charged.wrapper, cols(recharge, uses)]), text.wrapper);
     sync();
     requestAnimationFrame(replay);
     return { node, read, name: name.control, stop: () => { clearTimeout(waiting); stage.clear(); } };

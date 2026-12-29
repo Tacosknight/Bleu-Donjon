@@ -1,6 +1,7 @@
 'use strict';
 const { distance: measured } = require('../../public/js/shared/grid');
 const HeroTraits = require('../../public/js/shared/hero-traits');
+const { covers, slowsHero, needsAim } = require('../../public/js/shared/spell-parts');
 
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 function distanceToSegment(p, a, b) {
@@ -57,6 +58,8 @@ function visionRadius(token, character, map) {
   else if(token.type==='player' && character && !token.hasTorch) n=25;
   return n;
 }
+/** Centre d'un sort posé : celui de son pion s'il le suit. */
+function centerOf(map,spell) { return (!needsAim(spell.form) && (map.tokens||[]).find(t=>t.id===spell.tokenId)) || spell; }
 // speedLimit / traps : automatisations que le MJ peut couper pour sa campagne.
 // free : déplacement par le MJ (ni vitesse, ni pièges) ; ignoreWalls : passe-muraille volontaire du MJ.
 function validateMove({map,token,character,x,y,spent=0,previouslySlowed=false,free=false,ignoreWalls=false,speedLimit=true,traps:useTraps=true}) {
@@ -67,7 +70,7 @@ function validateMove({map,token,character,x,y,spent=0,previouslySlowed=false,fr
     if(intersects(a,b,c,d) || distanceToSegment(b,c,d)<radius || distanceToSegment(c,a,b)<radius || distanceToSegment(d,a,b)<radius) throw new Error('Mur infranchissable.');
   }
   if(free) return {x,y,length:measured(a,b,map.grid?.measure),limit:Infinity,slowed:false,trap:null};
-  const slowed=previouslySlowed || (map.zones||[]).some(z=>z.type==='difficult' && segmentInZone(a,b,z));
+  const slowed=previouslySlowed || (map.zones||[]).some(z=>z.type==='difficult' && segmentInZone(a,b,z)) || (map.spells||[]).some(spell=>slowsHero(spell,token) && covers(spell,{...b,size:token.size},{from:a,at:centerOf(map,spell)}));
   // Le trajet est droit, mais son coût suit la règle de mesure de la scène.
   const length=distance(a,b), cost=measured(a,b,map.grid?.measure), limit=speedLimit ? speed(token,character,slowed) : Infinity;
   if(spent+cost>limit+1e-6) throw new Error('Vitesse de déplacement dépassée.');

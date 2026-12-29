@@ -3,7 +3,7 @@
 // Les chiffres sont toujours lus dans le texte anglais, où 5 pieds font une case ; le nom et le texte suivent la langue.
 const srd = require('./srd');
 const Rules = require('../../public/js/shared/sheet-rules');
-const { average, diceFor, strengthOf } = require('../../public/js/shared/own-attacks');
+const { average, diceFor, strengthOf, chains } = require('../../public/js/shared/own-attacks');
 const { attacks: ADDED, bodies: BODIES, creatures: BODY_OF } = require('../data/monster-attacks.json');
 
 const LEAST = 3, CHARGED_FROM = 2; // attaques au moins ; indice de danger à partir duquel l'une d'elles se charge
@@ -46,7 +46,7 @@ function readEntry({ name, text }, section) {
         : disc ? { shape: 'disc', radius: cells(disc[1]), range: cells(far?.[1] || 60) } : { range: cells(far?.[1] || 5) });
   }
   const effect = [...text.slice(text.search(/Hit:|Failure:/)).matchAll(/has the (\w+)(?:(?:,| and) (\w+))* condition/g)].map(match => EFFECTS[match[1]]).find(Boolean);
-  const again = /Recharge (\d)/.exec(name), uses = /\((\d+)\/Day\)/.exec(name);
+  const again = /Recharge (\d)/.exec(name), uses = /\((\d+)\/Day\b/.exec(name);
   return { ...attack, act: actOf(bare, attack.shape), ...(effect && { effect }), ...(again && { charged: true, recharge: Number(again[1]) }), ...(uses && { uses: Number(uses[1]) }) };
 }
 
@@ -88,21 +88,42 @@ function complete(list, body, base, language, needsCharge) {
   return all;
 }
 
+const COUNTS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 }, NUMBER = Object.keys(COUNTS).join('|');
+/**
+ * Suite décrite par « Multiattack », en anglais : [{ any, count }], `any` étant les attaques au choix. `ids` : nom anglais → identifiant.
+ * Seule la première possibilité est lue ; ce qui ne s'enchaîne pas (un souffle, un sort) reste au rappel écrit.
+ */
+function groupsOf(text, ids) {
+  const first = text.split(/, or it makes| or uses | It can replace/)[0].replace(/if (?:it|available).*$/, ''), groups = [];
+  const named = words => words.replace(/^either /, '').split(/, or | or |, and | and |, /).map(name => ids.get(name.trim())).filter(Boolean);
+  const push = (any, count) => { if (any.length) groups.push({ any, count }); };
+  const every = new RegExp(`(${NUMBER}) (?:other )?attacks, using ([^.]+?)(?: in any combination|$)|(${NUMBER}) ([A-Z][\\w’ -]*?) attacks?|as many ([A-Z]\\w+) attacks|uses ([^.]+?)(?=, and (?:it )?(?:makes|uses)|$|\\.)`, 'g');
+  for (const [, many, choice, number, what, heads, use] of first.matchAll(every)) {
+    if (many) push(named(choice), COUNTS[many]);
+    else if (number) push(named(what), COUNTS[number]);
+    else if (heads) push(named(heads), 5); // une hydre a cinq têtes
+    else push(named(use.replace(/ twice$/, '')), / twice$/.test(use) ? 2 : 1);
+  }
+  return groups;
+}
+
 const known = new Map();
-/** Attaques d'une créature 5E : { body, attacks, multi }. `multi` : le rappel de ses attaques multiples. */
+/** Attaques d'une créature 5E : { body, attacks, multi, groups }. `multi` : le rappel de ses attaques multiples ; `groups` : la même chose, prête à lancer. */
 async function creatureAttacks(id, language) {
   const lang = srd.languageOf(language), key = `${lang}|${id}`;
   if (known.has(key)) return known.get(key);
   const [source, shown] = await Promise.all([srd.find('creatures', id, 'en'), srd.find('creatures', id, lang)]), list = [], pb = Number(/PB \+(\d+)/.exec(source.challenge)?.[1]) || 2;
-  let multi = null;
+  let multi = null, chained = '';
+  const ids = new Map();
   source.sections.forEach((section, at) => section.list.forEach(entry => {
     const others = shown.sections[at].list;
     if (section.name === 'Traits') return;
-    if (/^Multiattack/.test(entry.name)) { multi = others.find(({ name }) => /^(Multiattack|Attaques multiples)/.test(name))?.text.replace(/\*\*/g, '') || null; return; }
+    if (/^Multiattack/.test(entry.name)) { chained = entry.text; multi = others.find(({ name }) => /^(Multiattack|Attaques multiples)/.test(name))?.text.replace(/\*\*/g, '') || null; return; }
     const attack = readEntry(entry, SECTIONS[section.name]);
     if (!attack) return;
-    const { name, text } = twin(entry, others, lang);
-    list.push({ ...attack, id: list.some(item => item.id === attack.id) ? `${attack.id}_${list.length}` : attack.id, name, text: text.replace(/\*\*/g, '') });
+    const { name, text } = twin(entry, others, lang), key = list.some(item => item.id === attack.id) ? `${attack.id}_${list.length}` : attack.id;
+    list.push({ ...attack, id: key, name, text: text.replace(/\*\*/g, '') });
+    if (chains(list.at(-1)) && !ids.has(entry.name.replace(/ \(.*/, ''))) ids.set(entry.name.replace(/ \(.*/, ''), key);
   }));
   // Elle se mesure à sa meilleure attaque ordinaire ; sans aucune attaque, elle ne fait presque pas mal.
   const usual = list.filter(item => item.damage && !item.charged && !item.uses && item.section === 'actions'), main = (usual.some(item => item.kind === 'hit') ? usual.filter(item => item.kind === 'hit') : usual).toSorted((a, b) => average(b.damage) - average(a.damage))[0];
@@ -111,7 +132,7 @@ async function creatureAttacks(id, language) {
     damage: main ? average(main.damage) : 1, flat: Math.max(0, mightiest), type: main?.type, bonus: main?.bonus ?? Math.max(0, pb + mightiest), size: source.size,
     reach: Math.max(1, ...list.filter(item => item.kind === 'hit' && !item.ranged).map(item => item.reach || item.range)), dcOf: ability => 8 + pb + mods[ability]
   };
-  const body = BODY_OF[id], ready = { body, multi, force: { damage: base.damage, flat: base.flat, bonus: base.bonus, dc: 8 + pb + Math.max(...Object.values(mods)) }, attacks: complete(list, body, base, lang, crOf(source.cr) >= CHARGED_FROM) };
+  const body = BODY_OF[id], ready = { body, multi, groups: groupsOf(chained, ids), force: { damage: base.damage, flat: base.flat, bonus: base.bonus, dc: 8 + pb + Math.max(...Object.values(mods)) }, attacks: complete(list, body, base, lang, crOf(source.cr) >= CHARGED_FROM) };
   known.set(key, ready);
   return ready;
 }
@@ -126,7 +147,7 @@ const guess = ({ icon, maxHp }) => ({ body: BODY_BY_ICON[icon] || 'brute', might
 const sizeOf = token => [45, 90, 140, 190].findIndex(limit => (Number(token.size) || 40) < limit + 1) + 1 || 4;
 function handAttacks({ body, might }, token, language) {
   const { dc, ...force } = MIGHT[might], size = sizeOf(token);
-  return { body, might, multi: null, force: MIGHT[might], attacks: complete([], body, { ...force, size, reach: size > 1 ? 2 : 1, dcOf: () => dc }, language, might !== 'weak') };
+  return { body, might, multi: null, groups: [], force: MIGHT[might], attacks: complete([], body, { ...force, size, reach: size > 1 ? 2 : 1, dcOf: () => dc }, language, might !== 'weak') };
 }
 const bodies = language => Object.entries(BODIES).map(([id, body]) => [id, body[language === 'en' ? 'en' : 'fr']]).toSorted((a, b) => a[1].localeCompare(b[1], language));
 

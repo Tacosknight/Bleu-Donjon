@@ -1,0 +1,96 @@
+'use strict';
+// Attaques multiples et limites par jour : un clic sur un héros, tout part, un seul règlement.
+const { test, expect, devices } = require('@playwright/test');
+const table = require('./boss-table');
+const { fight, ask, at, room, accessible } = table;
+const crypto = require('node:crypto'), { randomInt } = crypto;
+// Un 20 naturel fait toujours esquiver : le d20 tombe ici sur 10, seuls les bonus décident.
+test.beforeEach(() => { crypto.randomInt = (min, max) => (max === 21 ? 10 : randomInt(min, max)); });
+test.afterEach(() => { crypto.randomInt = randomInt; });
+table.useTable();
+const shot = (page, name) => table.shot(page, `suite-${name}`);
+const blows = () => room().map.blows || [];
+const click = async (page, x, y) => { const point = await at(page, x, y); await page.mouse.click(point.x, point.y); };
+const weak = (name, hp) => { const hero = room().characters.find(item => item.name === name); Object.assign(hero, { hp, maxHp: 900 }); hero.attributes.dexterite = -60; };
+
+test('troll : trois attaques d’un clic, puis un autre héros quand le premier tombe', async ({ browser }) => {
+  const { master, ada, problems, hero, tokenId } = await fight(browser, null, { foe: 'troll', x: 675, y: 825 }), panel = master.locator('#monster-panel'), card = master.locator('.strike-card'), bar = master.locator('.monster-aim');
+  weak('Ada', 900); weak('Bob', 900);
+  await ask(master, 'map:move_token', { tokenId: hero('Bob').id, x: 725, y: 725 });
+  await master.evaluate(id => openMonster(id), tokenId);
+  const go = panel.getByRole('button', { name: /^Attaques multiples/ });
+  await expect(go).toContainText('× 3');
+  await accessible(master);
+  await go.click();
+  await expect(bar).toContainText('Cliquez sur le héros visé.');
+  await expect(bar).toContainText(/Sur (Ada|Bob) : .+ × 3\./);
+  await shot(master, 'visee');
+  await click(master, hero('Ada').x, hero('Ada').y);
+  await expect.poll(() => blows().length).toBe(1);
+  await expect(card).toBeHidden(); // les attaques se jouent d'abord
+  await master.waitForTimeout(1500);
+  await shot(master, 'attaques'); await shot(ada, 'joueur');
+  await expect(card).toBeVisible();
+  await expect(card.locator('.strike-title')).toHaveText('Troll : Attaques multiples');
+  const [{ rows: [{ lost, steps }] }] = blows();
+  expect(steps).toHaveLength(3);
+  await expect(card.getByLabel(/^Ada/)).toHaveValue(String(lost));
+  await shot(master, 'pv');
+  await accessible(master);
+  await card.getByRole('button', { name: 'Appliquer' }).click();
+  await expect(card).toBeHidden();
+  expect(room().characters.find(item => item.name === 'Ada').hp).toBe(900 - lost);
+  // Ada tombe au premier coup : le reste attend, puis va sur Bob, au clavier.
+  weak('Ada', 1);
+  await panel.getByRole('button', { name: /^Attaques multiples/ }).click();
+  await bar.getByLabel('Cible').selectOption(hero('Ada').id);
+  await bar.getByRole('button', { name: 'Attaquer' }).click();
+  await expect(bar).toContainText('Ada tombe si vous appliquez ces dégâts. Touchez un autre héros pour la suite.');
+  await expect(bar.getByRole('button', { name: 'Arrêter là' })).toBeVisible();
+  await expect(card).toBeHidden();
+  await shot(master, 'autre-cible');
+  await master.locator('#tactical-map-canvas').focus();
+  await master.keyboard.press('Enter');
+  await expect(card).toBeVisible();
+  await expect(card.locator('.strike-row')).toHaveCount(2);
+  expect(blows()[0].rows.map(row => row.steps.length)).toEqual([1, 2]);
+  await card.getByRole('button', { name: 'Aucun PV perdu' }).click();
+  await expect(card).toBeHidden();
+  expect(problems).toEqual([]);
+});
+
+test('au téléphone : suite composée, attaque limitée par jour, puis nouveau jour', async ({ browser }) => {
+  const { master, problems, hero, tokenId } = await fight(browser, null, { gm: devices['Pixel 7'], player: { viewport: { width: 900, height: 700 } }, foe: 'ogre', x: 675, y: 825 }), panel = master.locator('#monster-panel');
+  weak('Ada', 900);
+  await ask(master, 'monster:own', { tokenId, attack: { name: 'Cri', act: 'slam', shape: 'single', range: 5, save: 'WIS', dc: 15, damage: '3', type: 'psychic', uses: 1 } });
+  await master.evaluate(id => openMonster(id), tokenId);
+  await panel.getByText('Composer des attaques multiples').tap();
+  await panel.getByRole('spinbutton', { name: 'Cri' }).fill('1');
+  await panel.getByRole('spinbutton', { name: 'Cri' }).blur();
+  await expect(panel.getByRole('button', { name: /^Attaques multiples/ })).toContainText('Cri');
+  await panel.getByRole('spinbutton', { name: 'Massue' }).fill('2');
+  await panel.getByRole('spinbutton', { name: 'Massue' }).blur();
+  await expect(panel.getByRole('button', { name: /^Attaques multiples/ })).toContainText('× 2');
+  await expect(panel.getByText('Reste 1 sur 1')).toBeVisible();
+  await accessible(master);
+  await shot(master, 'fiche-telephone');
+  await panel.getByRole('button', { name: /^Attaques multiples/ }).tap();
+  await master.locator('.monster-aim').getByRole('button', { name: 'Attaquer' }).tap();
+  await expect(master.locator('.strike-card')).toBeVisible();
+  await shot(master, 'pv-telephone');
+  await master.locator('.strike-card').getByRole('button', { name: 'Aucun PV perdu' }).tap();
+  await master.evaluate(id => openMonster(id), tokenId);
+  const uses = panel.getByRole('button', { name: /^Reste 0 sur 1/ });
+  await expect(uses).toBeVisible();
+  await expect(panel.locator('.boss-attacks .boss-attack[aria-disabled]')).toContainText('Plus d’usage aujourd’hui.');
+  await shot(master, 'usage');
+  await uses.tap();
+  await expect(panel.getByText('Reste 1 sur 1')).toBeVisible();
+  room().map.tokens.find(token => token.id === tokenId).used = { autre: 1 };
+  master.once('dialog', dialog => dialog.accept());
+  await panel.getByRole('button', { name: 'Nouveau jour' }).tap();
+  await expect(panel.getByRole('status')).toHaveText('Nouveau jour : les monstres ont retrouvé leurs attaques.');
+  expect(room().map.tokens.find(token => token.id === tokenId).used).toBeUndefined();
+  expect(hero('Ada')).toBeTruthy();
+  expect(problems).toEqual([]);
+});
