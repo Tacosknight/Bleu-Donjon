@@ -1663,12 +1663,20 @@ function drawProps(ctx, props, isGM) {
     ctx.globalAlpha *= window.revealOf(`prop:${prop.id}`);
     if (isActive) {
       ctx.beginPath();
-      ctx.arc(x, y, prop.interactionRadius || 120, 0, Math.PI * 2);
+      ctx.arc(x, y, window.reachOfProp(prop), 0, Math.PI * 2);
       ctx.strokeStyle = MAP_THEME.line;
       ctx.lineWidth = 1.5;
       ctx.setLineDash([4, 6]);
       ctx.stroke();
       ctx.setLineDash([]);
+    }
+
+    // Meuble du plan : la carte le montre déjà, on n'ajoute que son état
+    if (prop.look) {
+      window.drawMechanism(ctx, prop, isActive);
+      ctx.restore();
+      if (isActive) drawMapBadge(ctx, x, y - (Math.max(prop.look.w, prop.look.h) * Grid.CELL) / 2 - 18, [tr.given(prop.name), window.mechanismState(prop)].filter(Boolean).join(', '));
+      return;
     }
 
     // Les objets sont carrés, les pions sont ronds
@@ -1709,7 +1717,7 @@ function drawProps(ctx, props, isGM) {
     ctx.restore();
 
     if (isActive) {
-      drawMapBadge(ctx, x, y - half - 18, `${tr.given(prop.name) || tr('Objet')}${prop.stateLabel ? `, ${tr.given(prop.stateLabel)}` : ''}`);
+      drawMapBadge(ctx, x, y - half - 18, `${tr.given(prop.name) || tr('Objet')}${window.mechanismState(prop) ? `, ${window.mechanismState(prop)}` : ''}`);
     }
   });
 }

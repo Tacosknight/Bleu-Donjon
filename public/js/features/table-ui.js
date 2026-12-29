@@ -267,16 +267,10 @@
     cancel.focus();
   });
 
-  /** Réglage du déclencheur d'une zone. `leave(suite)` ferme la fenêtre le temps d'un choix sur la carte. */
-  function triggerFields(trigger, leave) {
-    const draft = structuredClone(trigger || { enabled: false, once: true, who: 'heroes', actions: [] });
-    const box = el('fieldset', null, 'dialog-set'), details = el('div', null, 'stack'), list = el('ol', null, 'trigger-actions');
-    const enabled = checkbox(tr('Déclencher quelque chose à l’entrée'), draft.enabled), once = checkbox(tr('Une seule fois'), draft.once);
-    const who = selectField(tr('Qui le déclenche'), [['heroes', tr('Les héros')], ['all', tr('Tous les pions')]]);
-    who.control.value = draft.who;
-    who.control.addEventListener('change', () => { draft.who = who.control.value; });
-    once.control.addEventListener('change', () => { draft.once = once.control.checked; });
-    enabled.control.addEventListener('change', () => { draft.enabled = enabled.control.checked; sync(); });
+  const TYPES = () => [['message', tr('Envoyer un message')], ['door', tr('Agir sur une porte')], ['teleport', tr('Téléporter le pion')], ['reveal', tr('Révéler')]];
+  /** Liste d'actions d'un déclencheur ou d'un mécanisme, modifiée sur place dans `draft.actions`. `leave(suite)` ferme la fenêtre le temps d'un choix sur la carte. */
+  function actionList(draft, leave, { types = ['message', 'door', 'teleport', 'reveal'], max = 5 } = {}) {
+    const list = el('ol', null, 'trigger-actions');
     const scene = tacticalMapState, named = items => items.map(item => [item.id, tr.given(item.name) || item.label || tr('Sans nom')]);
     const targets = {
       token: () => named((scene.tokens || []).filter(t => t.type !== 'player')), trap: () => named(scene.traps || []),
@@ -285,7 +279,7 @@
     const kinds = { token: tr('Un pion réservé'), trap: tr('Un piège ou passage caché'), area: tr('Le brouillard d’une zone'), page: tr('Une page du journal') };
     const row = (action, index) => {
       const item = el('li', null, 'stack');
-      const type = selectField(tr('Action'), [['message', tr('Envoyer un message')], ['door', tr('Agir sur une porte')], ['teleport', tr('Téléporter le pion')], ['reveal', tr('Révéler')]]);
+      const type = selectField(tr('Action'), TYPES().filter(([key]) => types.includes(key) || key === action.type));
       type.control.value = action.type;
       type.control.addEventListener('change', () => { draft.actions[index] = fresh(type.control.value); draw(); });
       item.append(type.wrapper);
@@ -297,7 +291,7 @@
       };
       const place = (text, message, apply) => {
         const line = el('div', null, 'actions');
-        line.append(el('span', text), button(tr('Choisir sur la carte'), () => leave(draft, async () => { const point = await pickOnMap(message); if (point) apply(point); })));
+        line.append(el('span', text), button(tr('Choisir sur la carte'), () => leave(async () => { const point = await pickOnMap(message); if (point) apply(point); })));
         item.append(line);
       };
       if (action.type === 'message') {
@@ -331,11 +325,25 @@
     };
     const fresh = type => ({ message: { type, text: '', to: 'all' }, door: { type, doorId: '', state: 'open' }, teleport: { type }, reveal: { type, kind: 'token', id: '' } })[type];
     const add = button(tr('Ajouter une action'), () => { draft.actions.push(fresh('message')); draw(); list.lastChild.querySelector('select').focus(); });
-    const draw = () => { list.replaceChildren(...draft.actions.map(row)); add.classList.toggle('hidden', draft.actions.length >= 5); };
-    const sync = () => { details.classList.toggle('hidden', !draft.enabled); if (draft.enabled && !draft.actions.length) { draft.actions.push(fresh('message')); draw(); } };
-    details.append(who.wrapper, once.label, list, add);
-    box.append(el('legend', tr('Déclencheur')), enabled.label, details);
+    const draw = () => { list.replaceChildren(...draft.actions.map(row)); add.classList.toggle('hidden', draft.actions.length >= max); };
     draw();
+    return { list, add, draw, start: () => { if (!draft.actions.length) { draft.actions.push(fresh('message')); draw(); } } };
+  }
+  Object.assign(window, { pickOnMap, actionList });
+
+  /** Réglage du déclencheur d'une zone. `leave(suite)` ferme la fenêtre le temps d'un choix sur la carte. */
+  function triggerFields(trigger, leave) {
+    const draft = structuredClone(trigger || { enabled: false, once: true, who: 'heroes', actions: [] });
+    const box = el('fieldset', null, 'dialog-set'), details = el('div', null, 'stack'), actions = actionList(draft, choose => leave(draft, choose));
+    const enabled = checkbox(tr('Déclencher quelque chose à l’entrée'), draft.enabled), once = checkbox(tr('Une seule fois'), draft.once);
+    const who = selectField(tr('Qui le déclenche'), [['heroes', tr('Les héros')], ['all', tr('Tous les pions')]]);
+    who.control.value = draft.who;
+    who.control.addEventListener('change', () => { draft.who = who.control.value; });
+    once.control.addEventListener('change', () => { draft.once = once.control.checked; });
+    enabled.control.addEventListener('change', () => { draft.enabled = enabled.control.checked; sync(); });
+    const sync = () => { details.classList.toggle('hidden', !draft.enabled); if (draft.enabled) actions.start(); };
+    details.append(who.wrapper, once.label, actions.list, actions.add);
+    box.append(el('legend', tr('Déclencheur')), enabled.label, details);
     sync();
     return { box, value: () => (draft.enabled || draft.actions.length ? draft : null) };
   }

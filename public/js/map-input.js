@@ -61,7 +61,7 @@ function useDoor(door) {
 
 /** Ouvre la fiche d'un objet, si l'un de mes héros en est assez proche. */
 function inspectProp(prop) {
-  const maxDist = prop.interactionRadius || 120;
+  const maxDist = window.reachOfProp(prop);
   if (CURRENT_ROLE !== 'mj' && getMyPlayerToken()) {
     const dist = Math.min(...getMyPlayerTokens().map((t) => Math.hypot(t.x - prop.x, t.y - prop.y)));
     if (dist > maxDist) {
@@ -80,6 +80,14 @@ function openMapContext(e) {
   if (hoveredToken) {
     isMapPanning = false;
     window.openTokenEditor(hoveredToken.id);
+    return true;
+  }
+
+  // Clic droit par le MJ sur un mécanisme : avant les murs, car le meuble en est entouré
+  const mechanism = window.mechanismAt(worldX, worldY);
+  if (mechanism) {
+    isMapPanning = false;
+    window.openMechanism(mechanism);
     return true;
   }
 
@@ -440,6 +448,10 @@ function pressMap(e) {
         window.openNoteEditor(clickedNote);
         return;
       }
+
+      // Un meuble du plan reste à sa place : on l'actionne, on ne le glisse pas
+      const furniture = window.mechanismAt(worldX, worldY);
+      if (furniture?.look) return inspectProp(furniture);
 
       const clickedDoor = findWallAtPoint(worldX, worldY, Math.max(18, touchReach));
       if (clickedDoor?.wallType === 'door') return useDoor(clickedDoor);

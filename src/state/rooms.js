@@ -20,7 +20,7 @@ function propOf(device, map, doorIds, at) {
   const to = device.to && map.devices.find(({ id }) => id === device.to), doorId = device.door && doorIds.get(device.door);
   const actions = [...(doorId ? [{ type: 'door', doorId, state: 'toggle' }] : []), ...(to ? [{ type: 'teleport', ...place(to) }] : [])];
   return {
-    id: `prop_${randomUUID()}`, name, icon: ICONS[kind], imageUrl: null, ...place(device), size: Math.max(30, Math.min(200, Math.min(device.w, device.h) * CELL - 10)),
+    id: `prop_${randomUUID()}`, name, icon: ICONS[kind], imageUrl: null, ...place(device), size: Math.max(30, Math.min(90, Math.min(device.w, device.h) * CELL - 10)),
     description: '', secretNotes: '', revealedDoc: device.text?.trim() || '', isDocRevealed: false, linkedDoorId: null, lock: device.lock ? readLock({ level: device.lock }) : null, stateLabel: kind === 'chest' ? 'Fermé' : '',
     interactionRadius: 120, createdAt: Date.now(), look: readLook(device), device: readDevice({ kind, who: device.who, actions })
   };

@@ -439,6 +439,7 @@
     } else if (kind === 'heal') { synth({ tone: [587 * sway, 784 * sway], length: 0.6, volume: 0.22 * loud, rise: 0.12 }); synth({ noise: [1800, 3600], length: 0.5, volume: 0.1 * loud, rise: 0.2 }); }
     else if (kind === 'shape') { synth({ noise: [500 * sway, 2400 * sway], length: 0.32, volume: 0.35 * loud, rise: 0.2 }); synth({ tone: [196 * sway, 392 * sway], type: 'triangle', start: 0.2, length: 0.4, volume: 0.3 * loud, rise: 0.06 }); }
     else if (kind === 'ask') { synth({ tone: [784, 784], length: 0.14, volume: 0.2 * loud, rise: 0.01 }); synth({ tone: [988, 988], start: 0.12, length: 0.22, volume: 0.18 * loud, rise: 0.01 }); }
+    else if (kind === 'device') { synth({ noise: [1900, 700], length: 0.05, volume: 0.55 * loud, q: 1.4, rise: 0.002 }); synth({ tone: [(strong ? 150 : 200) * sway, (strong ? 82 : 130) * sway], type: 'triangle', start: 0.07, length: 0.2, volume: 0.55 * loud, rise: 0.004 }); }
     else if (kind === 'yes') { synth({ tone: [659, 880], length: 0.3, volume: 0.2 * loud, rise: 0.03 }); }
     else if (kind === 'no') { synth({ tone: [330, 247], type: 'triangle', length: 0.28, volume: 0.3 * loud, rise: 0.02 }); }
     else if (kind === 'door') { synth({ tone: [(strong ? 190 : 240) * sway, (strong ? 260 : 170) * sway], type: 'sawtooth', length: 0.2, volume: 0.05 * loud, rise: 0.05 }); synth({ noise: [420, 160], start: strong ? 0.02 : 0.22, length: 0.13, volume: 0.6 * loud, rise: 0.004 }); }

@@ -17,10 +17,10 @@ function openPropDetailModal(prop) {
   if (nameEl) nameEl.textContent = tr.given(prop.name) || tr('Objet sans nom');
 
   const stateEl = document.getElementById('prop-detail-state');
-  if (stateEl) stateEl.textContent = tr.given(prop.stateLabel) || tr('Intact');
+  if (stateEl) stateEl.textContent = window.mechanismState(prop) || (prop.look ? '' : tr('Intact'));
 
   const descEl = document.getElementById('prop-detail-desc');
-  if (descEl) descEl.textContent = prop.description || tr('Aucune description disponible.');
+  if (descEl) descEl.textContent = prop.description || (prop.device ? '' : tr('Aucune description disponible.'));
 
   // Image d'illustration
   const imgBox = document.getElementById('prop-detail-img-box');
@@ -33,6 +33,7 @@ function openPropDetailModal(prop) {
   }
 
   window.showPropLock(prop);
+  window.showMechanism(prop);
 
   // Document secret / Parchemin
   const docBox = document.getElementById('prop-detail-doc-box');
@@ -106,6 +107,7 @@ function openPropEditModal(prop = null, defaultCoords = null) {
   if (btnDelete) {
     btnDelete.classList.toggle('hidden', !prop);
   }
+  document.getElementById('btn-prop-mechanism').classList.toggle('hidden', !prop);
 
   const nameInput = document.getElementById('prop-edit-name');
   if (nameInput) nameInput.value = prop?.name || '';
@@ -332,6 +334,12 @@ function initPropsUI() {
       closeEdit();
     });
   }
+
+  document.getElementById('btn-prop-mechanism').addEventListener('click', () => {
+    const prop = selectedPropForEdit;
+    closeEdit();
+    if (prop) window.openMechanism(prop);
+  });
 
   // Suppression d'un objet depuis la modale d'édition
   const btnDeleteEdit = document.getElementById('btn-prop-delete-edit');

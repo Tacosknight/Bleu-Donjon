@@ -96,9 +96,10 @@
     const next = new Map(), nextDoors = new Map();
     for (const [list, kind] of [[tacticalMapState.props, 'prop'], [tacticalMapState.traps, 'trap']]) for (const item of list || []) {
       const key = `${kind}:${item.id}`, before = things.get(key), shown = kind === 'prop' || CURRENT_ROLE === 'mj' || item.revealed || item.triggered;
-      next.set(key, { shown, triggered: Boolean(item.triggered) });
+      next.set(key, { shown, triggered: Boolean(item.triggered), on: Boolean(item.device?.on) });
       if (!same || !shown) continue;
       if (!before?.shown) reactions.push({ id: key, kind: 'appear', at });
+      if (before && item.device && Boolean(item.device.on) !== before.on) { window.soundStrike('device', item.device.on); window.showBlow({ kind: 'pulse', x: item.x, y: item.y, radius: 34 }); }
       if (item.triggered && !before?.triggered) window.showBlow({ kind: 'pulse', x: item.x, y: item.y, radius: (item.r || 25) * 1.4 });
     }
     for (const wall of tacticalMapState.walls || []) if (wall.wallType === 'door') {
