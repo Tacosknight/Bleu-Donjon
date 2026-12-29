@@ -123,10 +123,14 @@ class LockService {
     if (door) free(door);
     else {
       Object.assign(prop.lock, { locked: false });
-      prop.stateLabel = 'Ouvert';
-      if (prop.lock.reveal && prop.revealedDoc) prop.isDocRevealed = true;
-      const linked = prop.linkedDoorId && (room.map.walls || []).find(wall => wall.id === prop.linkedDoorId);
-      if (linked) free(linked);
+      // Un mécanisme n'est que déverrouillé : l'actionner suit ensuite le choix du MJ.
+      if (prop.device) prop.stateLabel = 'Déverrouillé';
+      else {
+        prop.stateLabel = 'Ouvert';
+        if (prop.lock.reveal && prop.revealedDoc) prop.isDocRevealed = true;
+        const linked = prop.linkedDoorId && (room.map.walls || []).find(wall => wall.id === prop.linkedDoorId);
+        if (linked) free(linked);
+      }
     }
     delete room.picks?.[key];
     this.save(room);

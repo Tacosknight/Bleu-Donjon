@@ -7,6 +7,7 @@ const { isDiscreet } = require('../security/discreet');
 const { assertUnchanged } = require('../rules/conflicts');
 const { isUserMJ, ownHero } = require('./context');
 const { heroAt, heroOfToken } = require('../rules/party');
+const Devices = require('../rules/devices');
 const { entered } = require('../rules/triggers');
 const { addImage, updateImage, removeImage } = require('../rules/sceneImages');
 const { shiftOf } = require('../rules/groups');
@@ -31,7 +32,9 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
    * Bascule la table vers la scène liée au téléporteur et prévient les joueurs.
    */
   function useTeleporter(roomId, teleporterId, tokenId) {
-    const res = roomManager.triggerTeleporter(roomId, teleporterId, tokenId);
+    return announceCrossing(roomId, roomManager.triggerTeleporter(roomId, teleporterId, tokenId));
+  }
+  function announceCrossing(roomId, res) {
     if (res?.triggered) {
       const room = roomManager.getRoom(roomId);
       io.to(roomId).emit('scene:switched', {
@@ -66,19 +69,25 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
     catch (err) { console.error('[MapHandler Error] téléporteur :', err.message); }
   }
 
+  const mastersOf = roomId => roomService.getRoom(roomId)?.users.filter((u) => u.role === 'mj').map((u) => u.identityId) || [];
+  const say = (roomId, text, target, extra = {}) => target.emit('chat:broadcast', { id: `msg-${crypto.randomUUID()}`, roomId, sender: 'Récit', color: '#facc15', isMJ: true, text, timestamp: new Date().toISOString(), ...extra });
+  const tellMasters = (roomId, text, masters = mastersOf(roomId)) => { if (masters.length) say(roomId, text, io.toIdentities(roomId, masters), { whisper: true, to: 'Maître du Jeu' }); };
+  /** Messages d'un déclencheur ou d'un mécanisme, à ceux que le MJ a choisis. */
+  function tell(roomId, messages, token, masters = mastersOf(roomId)) {
+    const owner = token?.type === 'player' ? heroOfToken(roomManager.getRoom(roomId), token)?.ownerId : null;
+    for (const { text, to: audience } of messages) {
+      if (audience === 'all') say(roomId, text, io.to(roomId));
+      else say(roomId, text, io.toIdentities(roomId, audience === 'hero' && owner ? [owner, ...masters] : masters), { whisper: true, to: audience === 'hero' && owner ? token.name : 'Maître du Jeu' });
+    }
+  }
+
   /** Déclencheurs franchis par ce déplacement. Rend vrai si le pion a été téléporté : il ne va alors pas plus loin. */
   function runTriggers(roomId, map, token, from, to) {
-    const room = roomManager.getRoom(roomId);
-    const masters = roomService.getRoom(roomId)?.users.filter((u) => u.role === 'mj').map((u) => u.identityId) || [];
-    const owner = token.type === 'player' ? heroOfToken(room, token)?.ownerId : null;
-    const say = (text, target, extra = {}) => target.emit('chat:broadcast', { id: `msg-${crypto.randomUUID()}`, roomId, sender: 'Récit', color: '#facc15', isMJ: true, text, timestamp: new Date().toISOString(), ...extra });
+    const masters = mastersOf(roomId);
     for (const zone of entered(map, token, from, to)) {
       const { messages, moved } = roomManager.runTrigger(roomId, zone.id, token.id);
-      for (const { text, to: audience } of messages) {
-        if (audience === 'all') say(text, io.to(roomId));
-        else say(text, io.toIdentities(roomId, audience === 'hero' && owner ? [owner, ...masters] : masters), { whisper: true, to: audience === 'hero' && owner ? token.name : 'Maître du Jeu' });
-      }
-      if (!messages.length && masters.length) say(`${token.name} a activé « ${zone.name} ».`, io.toIdentities(roomId, masters), { whisper: true, to: 'Maître du Jeu' });
+      tell(roomId, messages, token, masters);
+      if (!messages.length) tellMasters(roomId, `${token.name} a activé « ${zone.name} ».`, masters);
       if (moved) return true;
     }
     return false;
@@ -2231,6 +2240,43 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
       console.error('[MapHandler Error] prop:remove :', err.message);
       if (typeof callback === 'function') callback({ success: false, error: err.message });
     }
+  });
+
+  /**
+   * Actionne un mécanisme : coffre, levier, trappe ou portail. La demande au MJ, s'il en faut une, est déjà passée.
+   */
+  socket.on('prop:use', (data, callback) => {
+    try {
+      const { roomId } = socket.data, room = roomManager.getRoom(roomId), isMJ = isUserMJ(socket, roomId), { propId, tokenId } = data || {};
+      let prop, token = null, hero = null;
+      if (isMJ) {
+        prop = (room.map.props || []).find((p) => p.id === propId);
+        if (!prop?.device) throw new Error('Mécanisme introuvable.');
+        if (!Devices.isReady(room, prop) && !prop.device.on) throw new Error('Ce mécanisme n’est relié à rien. Réglez-le d’abord.');
+        const near = (t) => tactical.distance(t, prop);
+        token = tokenId ? room.map.tokens.find((t) => t.id === tokenId) || null : room.map.tokens.filter((t) => t.type === 'player' && near(t) <= Devices.reachOf(prop)).sort((a, b) => near(a) - near(b))[0] || null;
+      } else ({ prop, token, hero } = Devices.approach(room, socket.data.identityId, data || {}));
+      const { device } = prop, { kind } = device, travels = Devices.leads(room, device), moves = device.actions.some((action) => action.type === 'teleport');
+      if (!isMJ && (travels || moves) && roomManager.getSettings(roomId).movementPaused) throw new Error('Le MJ a suspendu les déplacements.');
+      if (isMJ && moves && !travels && !token) throw new Error('Aucun héros n’est assez près. Choisissez un pion, puis actionnez.');
+      const used = { name: prop.name, hero: hero?.name || token?.name || null };
+      // Un coffre ouvert que le MJ actionne se referme, et reprend son secret.
+      if (kind === 'chest' && device.on) {
+        Object.assign(prop, { isDocRevealed: false, stateLabel: 'Fermé' });
+        device.on = false;
+        roomManager._touch(room);
+        callback?.({ success: true, used: { ...used, on: false } });
+        return;
+      }
+      device.on = kind === 'lever' ? !device.on : true;
+      if (kind === 'chest') { Object.assign(prop, { isDocRevealed: Boolean(prop.revealedDoc), stateLabel: 'Ouvert' }); if (prop.lock) prop.lock.locked = false; }
+      const { messages, moved } = roomManager.runActions(roomId, device.actions, token, { spread: true });
+      tell(roomId, messages, token);
+      if (!isMJ) tellMasters(roomId, `${hero.name} a actionné « ${prop.name} ».`);
+      if (moved && token.type === 'player') exploreFrom(roomId, token.id);
+      if (travels) announceCrossing(roomId, { triggered: true, teleporter: { name: prop.name }, ...roomManager.switchScene(roomId, device.scene) });
+      callback?.({ success: true, used: { ...used, on: device.on } });
+    } catch (err) { callback?.({ success: false, error: err.message }); }
   });
 
   /**

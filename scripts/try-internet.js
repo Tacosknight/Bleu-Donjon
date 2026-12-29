@@ -15,7 +15,9 @@ const check = (value, message) => { if (!value) throw new Error(message); consol
     await new Promise(resolve => app.server.listen(0, resolve));
     const { internet } = app.services, started = Date.now(), closed = new Promise(resolve => { internet.onChange = state => { if (['open', 'closed'].includes(state.status)) resolve(state); }; });
     // Chaque étape, avec son heure : un relais lent se comprend sans relancer l'essai.
-    const log = text => console.log(`  ${((Date.now() - started) / 1000).toFixed(1)} s  ${text}`), { fetch: ask, run } = internet;
+    const log = text => console.log(`  ${((Date.now() - started) / 1000).toFixed(1)} s  ${text}`), { fetch: ask, run, authority } = internet;
+    let before;
+    internet.authority = async (...of) => { const answer = await authority(...of); if (answer !== before) log(`serveurs de Cloudflare : ${{ true: 'adresse publiée', false: 'pas encore publiée', null: 'sans réponse' }[answer]}`); before = answer; return answer; };
     internet.run = (program, args, options) => {
       const child = run(program, args, options);
       child.stderr?.on('data', chunk => { for (const line of String(chunk).split('\n')) if (/ ERR |Registered|has been created|Initial protocol/.test(line)) log(line.slice(21, 180)); });

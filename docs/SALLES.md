@@ -1,6 +1,6 @@
 # Salles à assembler
 
-Fiche de référence pour un MJ, une IA ou un nouveau contributeur. État : v2.30.0.
+Fiche de référence pour un MJ, une IA ou un nouveau contributeur. État : v2.31.0.
 
 ## S'en servir
 
@@ -27,6 +27,37 @@ Elle arrive en tête du catalogue, sous « Mes salles », et dans la bibliothèq
 - **Meubles :** 150 au plus, sur du sol, sans se recouvrir ; ce qui n'arrête personne, comme un tapis ou un pont, peut se superposer, et tout se pose sur l'eau. Tracer un mur retire ce qu'il recouvre. 16 feux au plus.
 - **Au clavier :** flèches et `Entrée` ; `Maj` et une flèche pour un trait ; `R` pour tourner, `Suppr` pour retirer, `Ctrl + Z` et `Ctrl + Y`, `Échap` pour abandonner le geste.
 - **Copie :** un lieu garde sa copie de la salle. Modifier ou supprimer la salle ensuite ne change ni la scène, ni « Repartir de ce plan ».
+
+## Mécanismes
+
+Coffres, vannes, leviers, trappes et portail fonctionnent. Les autres meubles sont du décor.
+
+| Meuble | Effet |
+| :--- | :--- |
+| Coffre | Montre le contenu que vous avez écrit. Serrure à crocheter au choix |
+| Roue de vanne, levier | Ouvre la porte reliée, la ferme la fois suivante |
+| Trappe | Emmène le héros à son arrivée, sur la même carte |
+| Portail | Pareil, ou emmène toute la table vers une autre scène |
+
+**Relier au plateau :**
+
+1. Touchez une salle posée : ses mécanismes sont listés, avec leur numéro sur le plateau.
+2. Choisissez la cible. Une vanne demande une porte : réglez un côté sur « Porte ». Une trappe ou un portail arrive sur une autre trappe ou un autre portail du plan.
+3. Choisissez qui l'actionne.
+
+Tourner ou déplacer une salle garde les liens. Retirer la cible efface le lien, avec un avertissement.
+
+**Relier sur la carte :** clic droit sur le mécanisme, ou appui long. « Choisir sur la carte » ferme la fenêtre le temps de toucher la porte ou l'arrivée. Pour un objet ordinaire : clic droit, puis « Mécanisme ».
+
+| Qui l'actionne | Ce qui se passe |
+| :--- | :--- |
+| Un joueur, avec votre accord | La demande arrive dans « Demandes » |
+| Un joueur, librement | Effet immédiat si le héros est assez près ; vous recevez un message |
+| Vous seul | Aucun bouton chez les joueurs |
+
+- Quatre coins autour d'un meuble : il répond. En pointillés, chez vous seul : il reste à relier ou à remplir.
+- En combat, un joueur l'actionne pendant son tour ; hors de son tour, c'est une réaction que vous acceptez ou refusez.
+- `Ctrl + Z` annule un mécanisme actionné.
 
 ## Les 66 salles
 
@@ -121,7 +152,7 @@ Les feux dessinés sont de vraies lumières : en scène de nuit, eux seuls écla
 
 ## Secret
 
-Le plan, les noms des salles et les notes restent chez le MJ. Un joueur, un spectateur ou l'écran de table ne reçoit que l'image et les murs de la scène ouverte.
+Le plan, les noms des salles et les notes restent chez le MJ. Un joueur, un spectateur ou l'écran de table ne reçoit que l'image, les murs et les meubles à actionner de la scène ouverte. La cible d'un mécanisme, le contenu d'un coffre fermé et vos réglages ne lui sont jamais envoyés.
 
 ## Ajouter une salle
 
@@ -144,6 +175,7 @@ Quatre fichiers de `public/js/shared/`, lus par le navigateur et par le serveur 
 - Pas de générateur automatique, ni d'image personnelle en fond d'une salle dessinée.
 - Une salle dessinée garde ses quatre ouvertures au milieu des côtés.
 - Copier une salle du catalogue reprend murs, meubles et feux, sans les gravures du sol.
-- Vannes, coffres, trappes, portail, balance et engrenages sont du décor : le MJ décide de leur effet.
+- Statues, balance, miroirs et engrenages sont du décor : le MJ décide de leur effet.
+- Un portail vers une autre scène emmène toute la table.
 - Une salle ajoutée à une carte ne se déplace pas avec ses murs : annulez, puis reposez-la.
 - Une carte complète de seize salles se crée en deux secondes environ sur la machine de test.

@@ -10,6 +10,7 @@ const { readBosses } = require('./bosses');
 const { readCharges, readBlows } = require('./strikes');
 const { normalizeTokens } = require('./forms');
 const { isLevel, readLock } = require('./locks');
+const { normalizeDevices } = require('./devices');
 const { readBoard } = require('../../public/js/shared/rooms');
 
 const DEFAULT_BACKGROUND = Object.freeze({ x: 0, y: 0, scale: 1 }); // pixels du monde par pixel d'image
@@ -90,6 +91,7 @@ function normalizeScene(scene) {
   if (scene.layout !== undefined && !(scene.layout = readBoard(scene.layout))) delete scene.layout;
   for (const wall of scene.walls || []) if (wall.lockLevel !== undefined && !isLevel(wall.lockLevel)) delete wall.lockLevel;
   for (const prop of scene.props || []) if (prop.lock !== undefined) prop.lock = readLock(prop.lock);
+  normalizeDevices(scene);
   scene.ambience = readMood('ambience', scene.ambience);
   scene.weather = readMood('weather', scene.weather);
   // Champs d'avant la v1.6, enregistrés mais jamais utilisés.

@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/Tacosknight/Bleu-Donjon/actions/workflows/ci.yml"><img src="https://github.com/Tacosknight/Bleu-Donjon/actions/workflows/ci.yml/badge.svg?branch=main" alt="Test status"></a>
-  <img src="https://img.shields.io/badge/version-2.30.0-1f5f8b" alt="Version 2.30.0">
+  <img src="https://img.shields.io/badge/version-2.31.0-1f5f8b" alt="Version 2.31.0">
   <img src="https://img.shields.io/badge/Node.js-20.9%2B-1f5f8b" alt="Node.js 20.9 or later">
   <img src="https://img.shields.io/badge/spells-9%2C500-a455f0" alt="9,500 spells">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-ISC-1f5f8b" alt="ISC license"></a>
@@ -161,7 +161,7 @@ Carved dice that roll, bounce and knock together. Everyone picks one of ten mate
 
 | To | Your tools |
 | :--- | :--- |
-| **Explore** | Walls, doors, windows, lights, torches, fog, traps, teleporters, [66 rooms to assemble (French)](docs/SALLES.md) and an editor to draw your own, Universal VTT map import |
+| **Explore** | Walls, doors, windows, lights, torches, fog, traps, teleporters, [66 rooms to assemble (French)](docs/SALLES.md) and an editor to draw your own, working chests, levers, trapdoors and portals, Universal VTT map import |
 | **Fight** | Shared initiative, actions and reactions counted, conditions, movement range, hazard zones, tokens that react to hits, at least three animated attacks per monster, attacks and [bosses (French)](docs/BOSS.md) of your own |
 | **Play a role** | Built-in sheets or your own without code, rolls linked to the sheet, 9,500 brick-built spells, shapeshifting |
 | **Set the scene** | Music, sound effects, animated weather, transitions, a slot machine for table draws, a table screen for the TV |

@@ -110,7 +110,7 @@
 
     const props = tacticalMapState.props || [];
     if (props.length) {
-      d.body.append(el('h3', tr('Objets')), rows(props, prop => [place(prop), tr.given(prop.stateLabel)].filter(Boolean).join(', '),
+      d.body.append(el('h3', tr('Objets')), rows(props, prop => [place(prop), window.mechanismState(prop)].filter(Boolean).join(', '),
         prop => isSpectator() ? [] : [act(tr('Examiner'), tr`Examiner ${prop.name || tr('cet objet')}`, () => inspectProp(prop))]));
     }
   }

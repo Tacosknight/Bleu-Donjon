@@ -13,7 +13,7 @@
   const TITLES = {
     values: () => tr('Changer la fiche'), item: title => tr`Objet : ${title}`, qty: title => tr`Quantité : ${title}`, 'srd-item': title => tr`Objet 5E : ${title}`, 'srd-spell': title => tr`Sort 5E : ${title}`,
     spell: title => tr`Nouveau pouvoir : ${title}`, 'spell-edit': title => tr`Pouvoir modifié : ${title}`, sheet: () => tr('Fiche terminée, à verrouiller'),
-    attack: title => tr`Attaque : ${title}`, cast: title => tr`Sort : ${title}`, form: title => tr`Métamorphose : ${title}`, door: () => tr('Ouvrir ou fermer une porte'), torch: () => tr('Allumer ou éteindre sa torche')
+    attack: title => tr`Attaque : ${title}`, cast: title => tr`Sort : ${title}`, form: title => tr`Métamorphose : ${title}`, door: () => tr('Ouvrir ou fermer une porte'), torch: () => tr('Allumer ou éteindre sa torche'), device: title => tr`Actionner : ${tr.given(title)}`
   };
   const titleOf = ({ what, title = '', count }) => `${(TITLES[what] || TITLES.values)(title)}${count > 1 ? ` × ${count}` : ''}`;
   const REASONS = { reaction: () => tr('Réaction, hors de son tour'), over: () => tr('En plus de son action et de son action bonus') };

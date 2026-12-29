@@ -38,8 +38,20 @@
     const moved = carried.map(({ item }) => item), next = { rooms: board.rooms.filter(item => !moved.includes(item)).concat(carried.map(({ next: item }) => item)), gates: { ...board.gates } };
     for (const { item } of carried) for (const [side] of outside(item)) delete next.gates[SIDES[side](item)];
     for (const { next: item, gates } of carried) for (const [side, gate] of gates) if (!Rooms.beside(next, item, side)) next.gates[SIDES[side](item)] = gate;
+    // Les mécanismes reliés à une salle ou à une porte qui bouge la suivent.
+    const spots = new Map(carried.map(({ item, next: to }) => [`${item.x}:${item.y}`, `${to.x}:${to.y}`]));
+    const lines = new Map(carried.flatMap(({ item, next: to, gates }) => gates.map(([side]) => [SIDES[side](item), SIDES[side](to)])));
+    const follow = ({ door, to, ...rest }) => { const [spot, key] = to?.split('/') || []; return { ...rest, ...(door && { door: lines.get(door) || door }), ...(to && { to: `${spots.get(spot) || spot}/${key}` }) }; };
+    next.rooms = next.rooms.map(item => (item.devices ? { ...item, devices: Object.fromEntries(Object.entries(item.devices).map(([key, value]) => [key, follow(value)])) } : item));
     return tidy(next);
   }
+
+  /** Liens de ces salles vers une porte ou une arrivée. */
+  const linksOf = rooms => rooms.flatMap(room => Object.values(room.devices || {})).filter(({ door, to }) => door || to).length;
+  const deviceNames = room => {
+    const seen = {}, keys = [...Rooms.devicesOf(known(room.id)).keys()], kindOf = key => key.split(':')[0], many = kind => keys.filter(key => kindOf(key) === kind).length > 1;
+    return new Map(keys.map(key => { const kind = kindOf(key), name = tr.given(RoomFurniture.KINDS[kind].name); seen[kind] = (seen[kind] || 0) + 1; return [key, many(kind) ? `${name} ${seen[kind]}` : name]; }));
+  };
 
   // --- Fenêtre -------------------------------------------------------------------------------------
   window.roomsUI = plan => {
@@ -72,15 +84,19 @@
     }
     const cellAt = ({ x, y }) => cells[y * BOARD + x], chosen = () => Rooms.roomAt(draft.board, spot.x, spot.y);
     const where = ({ x, y }) => tr`Colonne ${x + 1}, ligne ${y + 1}`;
+    let lost = false;
+    /** Remplace le plan. `gone` : la salle retirée, dont les propres liens ne manquent à personne. */
+    const change = (next, gone = null) => { lost = linksOf(next.rooms) < linksOf(draft.board.rooms.filter(room => room !== gone)); draft.board = next; };
     const turned = room => (room.turn ? tr`tournée de ${room.turn * 90} degrés` : '');
 
     function touch(at) {
+      lost = false;
       const there = Rooms.roomAt(draft.board, at.x, at.y);
       spot = at;
       if (hand?.room) {
         const moving = Rooms.roomAt(draft.board, hand.room.x, hand.room.y);
         hand = null;
-        if (moving && moving !== there) { draft.board = move(draft.board, moving, at); say(there ? tr`${nameOf(moving)} et ${nameOf(there)} échangées.` : tr`${nameOf(moving)} déplacée.`); }
+        if (moving && moving !== there) { change(move(draft.board, moving, at)); say(there ? tr`${nameOf(moving)} et ${nameOf(there)} échangées.` : tr`${nameOf(moving)} déplacée.`); }
         else say('');
       } else if (hand && !there) {
         draft.board = place(draft.board, hand.id, at);
@@ -91,8 +107,8 @@
     }
     let word = '';
     const say = text => { word = text; };
-    const remove = () => { const room = chosen(); if (!room) return; draft.board = without(draft.board, room); say(tr`${nameOf(room)} retirée.`); show(); cellAt(spot).focus(); };
-    const turn = () => { const room = chosen(); if (!room) return; draft.board = tidy({ ...draft.board, rooms: draft.board.rooms.map(item => (item === room ? { ...item, turn: (item.turn + 1) % 4 } : item)) }); say(`${nameOf(room)} ${turned(chosen()) || tr('remise droite')}.`); show(); };
+    const remove = () => { const room = chosen(); if (!room) return; change(without(draft.board, room), room); say(tr`${nameOf(room)} retirée.`); show(); cellAt(spot).focus(); };
+    const turn = () => { const room = chosen(); if (!room) return; change(tidy({ ...draft.board, rooms: draft.board.rooms.map(item => (item === room ? { ...item, turn: (item.turn + 1) % 4 } : item)) })); say(`${nameOf(room)} ${turned(chosen()) || tr('remise droite')}.`); show(); };
     const lift = () => { const room = chosen(); if (!room) return; hand = { room }; say(''); show(); cellAt(spot).focus(); };
     board.addEventListener('keydown', event => {
       const at = cells.indexOf(document.activeElement), step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
@@ -114,12 +130,69 @@
     const title = el('h3'), about = el('p', null, 'hint'), gates = el('div', null, 'rooms-gates'), tools = el('div', null, 'actions'), idea = el('p');
     const sides = Object.fromEntries(Object.keys(SIDES).map(side => {
       const view = selectField(sideNames[side], gateNames);
-      view.control.addEventListener('change', () => { const room = chosen(); draft.board = tidy({ ...draft.board, gates: { ...draft.board.gates, [SIDES[side](room)]: view.control.value } }); say(''); show(); });
+      view.control.addEventListener('change', () => { const room = chosen(); change(tidy({ ...draft.board, gates: { ...draft.board.gates, [SIDES[side](room)]: view.control.value } })); say(''); show(); });
       gates.append(view.wrapper);
       return [side, view];
     }));
     tools.append(button(tr('Tourner'), turn), button(tr('Déplacer'), lift), button(tr('Retirer'), remove));
     settings.append(title, about, gates, tools, idea);
+
+    // --- Mécanismes de la salle choisie
+    const machines = el('section', null, 'rooms-machines'), marks = el('div', null, 'rooms-marks');
+    machines.setAttribute('aria-label', tr('Mécanismes de la salle'));
+    marks.setAttribute('aria-hidden', 'true');
+    board.append(marks);
+    settings.append(machines);
+    const labelled = room => (draft.board.rooms.filter(item => nameOf(item) === nameOf(room)).length > 1 ? `${nameOf(room)} (${room.x + 1}, ${room.y + 1})` : nameOf(room));
+    /** Portes et arrivées du plan, en toutes lettres. */
+    const doorChoices = () => Rooms.doorsOf(draft.board).map(key => {
+      const [room, side] = draft.board.rooms.flatMap(item => Object.keys(SIDES).filter(name => SIDES[name](item) === key).map(name => [item, name]))[0], next = Rooms.beside(draft.board, room, side);
+      return [key, next ? tr`Entre ${labelled(room)} et ${labelled(next)}` : `${labelled(room)}, ${sideNames[side].toLowerCase()}`];
+    });
+    const arrivalChoices = () => Rooms.arrivalsOf(draft.board).map(id => { const [spot, key] = id.split('/'), room = draft.board.rooms.find(item => `${item.x}:${item.y}` === spot); return [id, `${deviceNames(room).get(key)}, ${labelled(room)}`]; });
+    let drawn = '';
+    function drawMachines(room) {
+      const names = room ? deviceNames(room) : new Map(), doors = doorChoices(), arrivals = arrivalChoices(), signature = JSON.stringify([room && [room.x, room.y, room.id], [...names], doors, arrivals]);
+      machines.hidden = !names.size;
+      if (signature === drawn) return;
+      drawn = signature;
+      machines.replaceChildren(el('h4', tr('Mécanismes')), ...[...names].map(([key, name], at) => {
+        const kind = Rooms.deviceOf(key), item = el('details', null, 'rooms-machine'), summary = el('summary'), state = el('small'), id = `${room.x}:${room.y}/${key}`;
+        const now = () => chosen()?.devices?.[key] || {};
+        const set = (field, value) => {
+          const { [field]: _old, ...rest } = now(), next = { ...rest, ...(value && { [field]: value }) };
+          draft.board = { ...draft.board, rooms: draft.board.rooms.map(other => (other === chosen() ? { ...other, devices: { ...other.devices, [key]: next } } : other)) };
+          tell();
+        };
+        const tell = () => { const { door, to, text, lock } = now(); state.textContent = kind === 'chest' ? (text?.trim() ? tr('rempli') : lock ? tr('vide, à crocheter') : tr('à remplir')) : door || to ? tr('relié') : tr('à relier'); };
+        const pick = (label, field, options, none) => {
+          const view = selectField(label, [['', none], ...options]);
+          view.control.value = now()[field] || '';
+          view.control.addEventListener('change', () => set(field, view.control.value));
+          item.append(view.wrapper);
+        };
+        summary.append(el('b', `${at + 1}. ${name}`), ' ', state);
+        item.append(summary);
+        if (kind === 'chest') {
+          const label = el('label', null, 'field'), text = el('textarea', null, 'input');
+          Object.assign(text, { rows: 3, maxLength: Rooms.MAX_TEXT, value: now().text || '' });
+          text.addEventListener('input', () => set('text', text.value));
+          label.append(el('span', tr('Contenu, montré à l’ouverture'), 'label'), text);
+          item.append(label);
+          pick(tr('Serrure à crocheter'), 'lock', window.MECHANISM_LOCKS.slice(1), tr('Aucune'));
+        } else if (kind === 'lever') {
+          if (doors.length) pick(tr('Porte actionnée'), 'door', doors, tr('Aucune'));
+          else item.append(el('p', tr('Réglez d’abord un côté sur « Porte ».'), 'hint'));
+        } else {
+          const others = arrivals.filter(([other]) => other !== id);
+          if (others.length) pick(tr('Arrivée'), 'to', others, tr('Aucune'));
+          else item.append(el('p', tr('Posez une autre salle avec une trappe ou un portail, ou choisissez l’arrivée plus tard sur la carte.'), 'hint'));
+        }
+        pick(tr('Qui l’actionne'), 'who', window.MECHANISM_WHO.slice(1), window.MECHANISM_WHO[0][1]);
+        tell();
+        return item;
+      }));
+    }
 
     // --- Catalogue
     const search = field(tr('Chercher une salle'), 'search'), kind = selectField(tr('Catégorie'), [['', tr('Toutes')], ['own', tr('Mes salles')], ...Object.entries(CATEGORIES).filter(([key]) => Object.values(ROOMS).some(room => room.category === key)).map(([key, name]) => [key, tr.given(name)])]);
@@ -160,7 +233,7 @@
     /** Une salle modifiée change aussi dans le plan en cours ; les scènes déjà créées gardent la leur. */
     const drawnRoom = async entry => {
       const id = `own:${entry.id}`;
-      if (draft.board.own?.[id]) draft.board = tidy({ ...draft.board, own: { ...draft.board.own, [id]: entry.room } });
+      if (draft.board.own?.[id]) change(tidy({ ...draft.board, own: { ...draft.board.own, [id]: entry.room } }));
       await refresh(id);
       d.status.textContent = tr`« ${entry.name} » est dans vos salles.`;
     };
@@ -252,7 +325,14 @@
           view.control.value = Rooms.gateOf(draft.board, room, side);
         }
       }
-      alerts.replaceChildren(...Rooms.warnings(draft.board).map(key => el('li', troubles[key])));
+      drawMachines(room);
+      marks.replaceChildren();
+      if (room && !machines.hidden) {
+        const left = Math.min(...rooms.map(item => item.x)) * MODULE, top = Math.min(...rooms.map(item => item.y)) * MODULE, spot = `${room.x}:${room.y}/`;
+        const mine = new Map(Rooms.build(draft.board).devices.filter(({ id }) => id.startsWith(spot)).map(device => [device.id, device]));
+        [...Rooms.devicesOf(known(room.id)).keys()].forEach((key, at) => { const device = mine.get(spot + key), mark = el('span', String(at + 1)); Object.assign(mark.style, { left: `${(left + device.x) * 100 / (BOARD * MODULE)}%`, top: `${(top + device.y) * 100 / (BOARD * MODULE)}%` }); marks.append(mark); });
+      }
+      alerts.replaceChildren(...(lost ? [el('li', tr('Un mécanisme a perdu sa cible : reliez-le de nouveau.'))] : []), ...Rooms.warnings(draft.board).map(key => el('li', troubles[key])));
       create.disabled = add.disabled = !rooms.length;
     }
     filter();

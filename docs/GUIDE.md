@@ -251,7 +251,7 @@ Sur l'accueil, « Essayer une partie d'exemple » crée « Le Donjon bleu », do
 - **Garder :** donnez un nom, puis « Garder ». La rencontre se retrouve ici et dans la bibliothèque, pour toutes vos campagnes.
 
 ### 28. Jouer par Internet
-- **Ouvrir (MJ)** : **Campagne**, **Jouer par Internet**, **Ouvrir la table sur Internet**, depuis l'ordinateur où tourne Bleu Donjon.
+- **Ouvrir (MJ)** : **Campagne**, **Jouer par Internet**, **Ouvrir la table sur Internet**, depuis l'ordinateur où tourne Bleu Donjon. Ouvrez-la un quart d'heure avant la partie : Cloudflare tarde parfois à publier l'adresse.
 - **Nouveau joueur** : **Inviter une nouvelle personne**. Le lien porte déjà la bonne adresse.
 - **Joueur qui revient** : **Copier son lien** à côté de son nom. Il retrouve sa place et son héros.
 - **Finir** : **Couper l'accès**. L'adresse change à la prochaine ouverture. Limites et dépannage : [Jouer à distance](OPERATIONS.md#jouer-à-distance-tunnel).
@@ -281,6 +281,7 @@ Sur l'accueil, « Essayer une partie d'exemple » crée « Le Donjon bleu », do
 - **Poser :** choisissez une salle, puis une case du plateau. Touchez une salle posée pour la tourner, la déplacer, la retirer ou régler ses côtés.
 - **Créer :** « Créer la scène » l'ajoute à la liste, avec murs, portes et lumières. « Ajouter à la scène ouverte » pose les salles sur la carte en cours.
 - **Refaire :** « Repartir de ce plan », dans la liste des scènes.
+- **Mécanismes :** choisissez une salle posée pour relier ses vannes à une porte, ses trappes et portails à une arrivée, et remplir ses coffres. Sur la carte : clic droit ou appui long.
 - **Dessiner la vôtre :** « Dessiner une salle ». Tracez murs et sol, posez meubles et feux, donnez un nom, puis « Enregistrer cette salle ». Elle rejoint « Mes salles » et se raccorde à toutes les autres.
 - **Être prévenu :** l'éditeur signale un passage coupé ou trop étroit. Vous pouvez enregistrer quand même.
 - **Partager :** choisissez votre salle, puis « Enregistrer dans un fichier ». « Importer une salle » la relit.

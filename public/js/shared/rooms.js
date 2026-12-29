@@ -15,6 +15,8 @@
 
   // --- Plateau ---------------------------------------------------------------------------------
   // { rooms: [{ id, x, y, turn }], gates: { 'h:x:y' | 'v:x:y': 'closed' | 'open' | 'door' | 'locked' }, own: { 'own:…': salle du MJ } }
+  // Une salle garde le réglage de ses mécanismes dans `devices` : { 'valve:7:9': { who, door | to, text, lock } }, d'après la case du meuble dans la salle.
+  // `door` : une ouverture munie d'une porte, comme dans `gates` ; `to` : la trappe ou le portail d'arrivée, 'x:y/trapdoor:7:9'.
   // Une salle du MJ voyage avec le plateau : la modifier ou l'effacer ensuite ne change pas les lieux déjà créés.
   // `h:x:y` : la ligne au-dessus de la case (x, y) ; `v:x:y` : la ligne à sa gauche. Sans réglage : ouvert entre deux salles, fermé ailleurs.
   const GATES = ['closed', 'open', 'door', 'locked'];
@@ -27,6 +29,36 @@
   const isOwn = id => /^own:[\w-]{1,64}$/.test(id);
   /** Salle posée, dans sa forme de catalogue. */
   const roomOf = (board, id) => (isOwn(id) ? board.own?.[id] && Own.compile(board.own[id]) : ROOMS[id]) || null;
+
+  // --- Mécanismes --------------------------------------------------------------------------------
+  const WHO = ['ask', 'free', 'gm'], LOCKS = ['easy', 'simple', 'medium', 'hard', 'master'], MAX_TEXT = 2000;
+  const found = new WeakMap();
+  /** Meubles à actionner d'une salle : { 'valve:7:9': pièce }, dans l'ordre de lecture. */
+  function devicesOf(room) {
+    if (!found.has(room)) found.set(room, new Map(room.items.flatMap(item => item.pieces || []).filter(piece => Furniture.KINDS[piece.kind].device).sort((a, b) => a.y - b.y || a.x - b.x).map(piece => [`${piece.kind}:${piece.x}:${piece.y}`, piece])));
+    return found.get(room);
+  }
+  const deviceOf = key => Furniture.KINDS[key.split(':')[0]].device;
+  /** Où mènent les mécanismes : portes et arrivées du plateau. */
+  const doorsOf = board => [...new Set(board.rooms.flatMap(room => Object.keys(SIDES).filter(side => ['door', 'locked'].includes(gateOf(board, room, side))).map(side => SIDES[side](room))))];
+  const arrivalsOf = board => board.rooms.flatMap(room => [...devicesOf(roomOf(board, room.id)).keys()].filter(key => ['trapdoor', 'portal'].includes(deviceOf(key))).map(key => `${room.x}:${room.y}/${key}`));
+  /** Réglages d'une salle posée, relus. Rend null s'ils sont illisibles ; ce qui vise une cible disparue est oublié. */
+  function readDevices(board, room, input, doors, arrivals) {
+    if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
+    const known = devicesOf(roomOf(board, room.id)), kept = {};
+    for (const [key, value] of Object.entries(input)) {
+      if (!value || typeof value !== 'object') return null;
+      const { who = 'ask', door, to, text = '', lock = '' } = value;
+      if (!WHO.includes(who) || typeof text !== 'string' || text.length > MAX_TEXT || (lock !== '' && !LOCKS.includes(lock))) return null;
+      if (!known.has(key)) continue;
+      const kind = deviceOf(key), next = { ...(who !== 'ask' && { who }) };
+      if (kind === 'lever' && doors.includes(door)) next.door = door;
+      if (['trapdoor', 'portal'].includes(kind) && arrivals.includes(to) && to !== `${room.x}:${room.y}/${key}`) next.to = to;
+      if (kind === 'chest') Object.assign(next, text.trim() && { text }, lock && { lock });
+      if (Object.keys(next).length) kept[key] = next;
+    }
+    return kept;
+  }
 
   const isSpot = n => Number.isInteger(n) && n >= 0 && n < BOARD;
   /** Lecture stricte d'un plateau reçu ou enregistré. Rend null s'il est illisible. */
@@ -50,6 +82,14 @@
       if (!GATES.includes(gate)) return null;
       if (gate !== (beside(board, room, side) ? 'open' : 'closed')) gates[key] = gate;
     }
+    const doors = doorsOf(board), arrivals = arrivalsOf(board);
+    for (const [at, room] of rooms.entries()) {
+      const given = input.rooms[at].devices;
+      if (given === undefined) continue;
+      const devices = readDevices(board, room, given, doors, arrivals);
+      if (!devices) return null;
+      if (Object.keys(devices).length) room.devices = devices;
+    }
     return board;
   }
 
@@ -63,7 +103,7 @@
   function build(board) {
     const left = Math.min(...board.rooms.map(room => room.x)), top = Math.min(...board.rooms.map(room => room.y));
     const columns = (Math.max(...board.rooms.map(room => room.x)) - left + 1) * MODULE, rows = (Math.max(...board.rooms.map(room => room.y)) - top + 1) * MODULE;
-    const grid = range(rows).map(() => Array(columns).fill('#')), lights = [], rooms = [], entries = [], doors = [], open = new Set();
+    const grid = range(rows).map(() => Array(columns).fill('#')), lights = [], rooms = [], entries = [], doors = [], devices = [], open = new Set();
     for (const placed of board.rooms) {
       const room = roomOf(board, placed.id), ox = (placed.x - left) * MODULE, oy = (placed.y - top) * MODULE;
       for (const y of range(MODULE)) for (const x of range(MODULE)) { const [tx, ty] = turnCell(x, y, placed.turn); grid[oy + ty][ox + tx] = room.grid[y][x]; }
@@ -74,9 +114,13 @@
         const edge = far ? MODULE : 0, line = flat ? [ox + GAP[0], oy + edge, ox + GAP[1] + 1, oy + edge] : [ox + edge, oy + GAP[0], ox + edge, oy + GAP[1] + 1];
         const outside = !beside(board, placed, side);
         if (outside) { const inside = far ? MODULE - room.start - 1 : room.start + 1; entries.push(flat ? { x: ox + 12, y: oy + inside } : { x: ox + inside, y: oy + 12 }); open.add(line.join()); }
-        if (gate !== 'open' && (outside || side === 'N' || side === 'W')) doors.push({ line, locked: gate === 'locked' });
+        if (gate !== 'open' && (outside || side === 'N' || side === 'W')) doors.push({ line, locked: gate === 'locked', key: SIDES[side](placed) });
       }
       for (const [x, y, reach] of room.lights) { const [tx, ty] = turnPoint(x, y, placed.turn); lights.push({ x: ox + tx, y: oy + ty, reach }); }
+      for (const [key, piece] of devicesOf(room)) {
+        const [w, h] = Furniture.spanOf(piece), [cx, cy] = turnPoint(piece.x + w / 2, piece.y + h / 2, placed.turn);
+        devices.push({ id: `${placed.x}:${placed.y}/${key}`, kind: piece.kind, x: ox + cx, y: oy + cy, w: piece.w, h: piece.h, turn: (piece.turn + placed.turn) % 4, ...placed.devices?.[key] });
+      }
       rooms.push({ ...placed, ox, oy, name: room.name, room });
     }
     const kindAt = ([x, y]) => grid[y]?.[x] || '#', inGate = new Set([...open].flatMap(key => { const [a, b, c, d] = key.split(',').map(Number); return a === c ? range(d - b).map(n => `v${a},${b + n}`) : range(c - a).map(n => `h${a + n},${b}`); }));
@@ -91,7 +135,7 @@
     const edges = outline(columns, rows, (a, b) => (kindAt(a) === '#') !== (kindAt(b) === '#') && !inGate.has(`${a[0] === b[0] ? 'h' : 'v'}${b[0]},${b[1]}`) && 'wall');
     // Une salle du MJ peut avoir un mur ou un meuble juste derrière son entrée : on y arrive alors à l'endroit libre le plus proche.
     const spots = (entries.length ? entries : [{ x: rooms[0].ox + 12, y: rooms[0].oy + rooms[0].room.start + 1 }]).map(point => freeNear(grid, point));
-    return { columns, rows, grid, walls, edges, doors, lights, rooms, entries: entries.length ? spots : [], start: spots[0] };
+    return { columns, rows, grid, walls, edges, doors, lights, devices, rooms, entries: entries.length ? spots : [], start: spots[0] };
   }
 
   /** Coin le plus proche dont les quatre cases sont libres, ou à défaut une case libre. */
@@ -146,5 +190,5 @@
     if (board.rooms.some(room => isOwn(room.id) && Own.troubles(roomOf(board, room.id), openSides(board, room)).cut.length)) list.push('blocked');
     return list;
   }
-  return { ROOMS, CATEGORIES, MODULE, BOARD, GATES, SIDES, STEP, LINE, roomAt, beside, gateOf, isOwn, roomOf, readBoard, build, draw, single, crossed, warnings };
+  return { ROOMS, CATEGORIES, MODULE, BOARD, GATES, SIDES, STEP, LINE, roomAt, beside, gateOf, MAX_TEXT, devicesOf, deviceOf, doorsOf, arrivalsOf, isOwn, roomOf, readBoard, build, draw, single, crossed, warnings };
 });

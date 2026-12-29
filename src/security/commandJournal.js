@@ -97,6 +97,10 @@ async function recordCommand({ event, data = {}, result, before, socket, service
       if (!before?.door || !result.door) return;
       details = { sceneId: before.sceneId, doorId: before.doorId, before: before.door, after: doorState(result.door) };
       break;
+    case 'prop:use':
+      if (!result.used) return;
+      details = { name: text(result.used.name), hero: text(result.used.hero), on: Boolean(result.used.on) };
+      break;
     case 'token:set_condition':
     case 'token:remove_condition':
     case 'token:clear_conditions':

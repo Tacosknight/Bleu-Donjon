@@ -128,6 +128,43 @@ test('une adresse que la box ne connaît pas encore est confirmée plus tard', a
   assert.equal((await api(gm, 'GET', '/internet')).state.confirmed, true);
 });
 
+test('une adresse que Cloudflare tarde à publier : le lien attend, puis arrive', async t => {
+  const { gm, internet } = await online(t);
+  let known = false;
+  internet.authority = async () => known;
+  await api(gm, 'POST', '/internet', { body: {} });
+  await until(() => internet.state.status === 'publishing');
+  assert.equal((await ok(gm, 'room:invite')).internet ?? null, null, 'aucun lien avant l’heure');
+  assert.equal('origin' in (await api(gm, 'GET', '/internet')).state, false);
+  known = true;
+  await until(() => internet.state.status === 'open');
+  assert.equal(internet.state.confirmed, true);
+  await internet.close();
+  // Annuler pendant l'attente, puis une adresse jamais publiée.
+  known = false;
+  internet.open();
+  await until(() => internet.state.status === 'publishing');
+  await internet.close();
+  assert.deepEqual(internet.state, { status: 'closed' });
+  internet.publication = 200;
+  internet.open();
+  await until(() => internet.state.error);
+  assert.match(internet.state.error, /pas publié/);
+});
+
+test('sans réponse directe, un DNS public suffit, et le second sert de secours', async () => {
+  const asked = [], known = (fetch, direct, tries = 0) => new InternetService({ directory: '', port: () => 1, authority: async () => direct, fetch: async url => { asked.push(new URL(url).hostname); return fetch(url); } })._isKnown({ origin: ORIGIN, abort: new AbortController(), dns: {} }, tries);
+  const yes = () => Response.json({ Answer: [{}] }), no = () => Response.json({ Status: 3 });
+  assert.equal(await known(no, true), true);
+  assert.equal(await known(yes, false), false);
+  assert.deepEqual(asked, [], 'une réponse directe évite les autres');
+  assert.equal(await known(yes, false, 9), true, 'vérifié de temps en temps');
+  assert.equal(await known(no, null), false);
+  assert.equal(await known(url => (url.includes('google') ? Promise.reject(new TypeError('bloqué')) : no()), null), false);
+  assert.deepEqual(asked.slice(-2), ['dns.google', 'cloudflare-dns.com']);
+  assert.equal(await known(() => Promise.reject(new TypeError('hors ligne')), null), true);
+});
+
 test('par le relais, la page tient en peu de fichiers et garde tous ses scripts', async t => {
   const { gm, open } = await online(t);
   const page = (route, host) => new Promise((resolve, reject) => http.get({ port: new URL(gm.url).port, host: '127.0.0.1', path: route, headers: host ? { Host: host } : {} }, response => {

@@ -156,6 +156,26 @@ test('un plateau emporte ses salles dessinées, et seulement celles qu’il mont
   assert.doesNotMatch(Rooms.draw(map), /Ma cave/);
 });
 
+test('les mécanismes gardent leurs liens quand la salle tourne, et les perdent avec leur cible', () => {
+  const rooms = [{ id: 'C04', x: 0, y: 0, turn: 0 }, { id: 'J03', x: 1, y: 0, turn: 0 }, { id: 'J04', x: 2, y: 0, turn: 0 }];
+  const [valve] = [...Rooms.devicesOf(Rooms.ROOMS.C04).keys()].filter(key => key.startsWith('valve')), [trap] = [...Rooms.devicesOf(Rooms.ROOMS.J03).keys()].filter(key => key.startsWith('trapdoor')), [arrival] = [...Rooms.devicesOf(Rooms.ROOMS.J04).keys()].filter(key => key.startsWith('trapdoor'));
+  const board = Rooms.readBoard({ rooms: [{ ...rooms[0], devices: { [valve]: { who: 'free', door: 'v:1:0', junk: 1, text: 'x' }, 'valve:0:0': { who: 'gm' } } }, { ...rooms[1], devices: { [trap]: { to: `2:0/${arrival}` } } }, { ...rooms[2], devices: {} }], gates: { 'v:1:0': 'door' } });
+  assert.deepEqual(board.rooms.map(room => room.devices), [{ [valve]: { who: 'free', door: 'v:1:0' } }, { [trap]: { to: `2:0/${arrival}` } }, undefined]);
+  assert.deepEqual(Rooms.readBoard(board), board);
+  for (const turn of [0, 1, 2, 3]) {
+    const map = Rooms.build(Rooms.readBoard({ ...board, rooms: board.rooms.map((room, at) => (at ? room : { ...room, turn })) })), device = map.devices.find(({ id }) => id === `0:0/${valve}`);
+    assert.equal(device.door, 'v:1:0');
+    assert.equal(map.grid[Math.floor(device.y)][Math.floor(device.x)], 'L', `tour ${turn}`);
+  }
+  assert.equal(Rooms.readBoard({ ...board, gates: {} }).rooms[0].devices[valve].door, undefined);
+  assert.equal(Rooms.readBoard({ rooms: board.rooms.slice(0, 2), gates: {} }).rooms[1].devices, undefined);
+  const bad = devices => Rooms.readBoard({ rooms: [{ ...rooms[0], devices }], gates: {} });
+  for (const devices of [null, [], 'x', { [valve]: null }, { [valve]: { who: 'tous' } }, { [valve]: { text: 'a'.repeat(2001) } }, { [valve]: { lock: 'constructor' } }]) assert.equal(bad(devices), null, JSON.stringify(devices)?.slice(0, 60));
+  // Tous les meubles à actionner du catalogue ont un dessin pour leurs deux états.
+  const { KINDS, artOf } = require('../public/js/shared/room-furniture');
+  for (const [kind, { device, w, h }] of Object.entries(KINDS)) if (device) assert.doesNotMatch(artOf({ kind, x: 0, y: 0, w, h, turn: 1 }, undefined, 'on'), /NaN|undefined/, kind);
+});
+
 // --- Côté serveur --------------------------------------------------------------------------------
 const { ok, refused, table, settle } = require('./support/table');
 const post = async (socket, body, roomId = 'table') => {
@@ -251,4 +271,34 @@ test('un lieu aux murs innombrables est refusé sans laisser d’image', async t
   const { status, error } = await post(gm, { board: { rooms, gates: {}, own: { 'own:a': { ...Own.blank(20), name: 'Damier', floor } } } });
   assert.deepEqual([status, /trop de murs/.test(error)], [400, true], error);
   assert.deepEqual([room.scenes.length, Object.keys(room.assets || {}).length], [1, 0]);
+});
+
+test('un lieu créé a ses mécanismes prêts : la vanne ouvre la porte, la trappe mène à l’autre, le coffre garde son secret', async t => {
+  const { gm, ada, room } = await table(t), key = (id, kind) => [...Rooms.devicesOf(Rooms.ROOMS[id]).keys()].find(item => item.startsWith(kind));
+  const valve = key('C04', 'valve'), trap = key('J03', 'trapdoor'), arrival = key('J04', 'trapdoor'), chest = ['J03', 'J04', 'C04'].map(id => [id, key(id, 'chest')]).find(([, found]) => found);
+  const rooms = ['C04', 'J03', 'J04'].map((id, x) => ({ id, x, y: 0, turn: x, devices: { ...(id === 'C04' && { [valve]: { who: 'free', door: 'v:1:0' } }), ...(id === 'J03' && { [trap]: { to: `2:0/${arrival}` } }), ...(chest?.[0] === id && { [chest[1]]: { text: 'Rubis maudit', lock: 'hard' } }) } }));
+  const board = Rooms.readBoard({ rooms, gates: { 'v:0:0': 'open', 'v:1:0': 'locked' } });
+  const { status, sceneId, error } = await post(gm, { board, name: 'Cave' });
+  assert.equal(status, 200, error);
+  await ok(gm, 'scene:switch', { sceneId });
+  const { map } = room, built = Rooms.build(board), hero = map.tokens.find(token => token.type === 'player'), prop = id => map.props[built.devices.findIndex(device => device.id === id)];
+  assert.equal(map.props.length, built.devices.length);
+  const wheel = prop(`0:0/${valve}`), hatch = prop(`1:0/${trap}`), goal = prop(`2:0/${arrival}`), door = map.walls.find(wall => wall.wallType === 'door');
+  assert.deepEqual([wheel.device.who, wheel.device.actions, wheel.look.kind], ['free', [{ type: 'door', doorId: door.id, state: 'toggle' }], 'valve']);
+  Object.assign(hero, { x: wheel.x, y: wheel.y + 50 });
+  await ok(ada, 'prop:use', { propId: wheel.id });
+  assert.deepEqual([door.isOpen, door.isLocked], [true, false]);
+  await ok(gm, 'prop:use', { propId: hatch.id, tokenId: hero.id });
+  assert.ok(Math.hypot(hero.x - goal.x, hero.y - goal.y) <= 36);
+  await settle(ada);
+  if (chest) assert.equal(map.props.filter(item => item.revealedDoc === 'Rubis maudit' && item.lock.level === 'hard').length, 1);
+  assert.doesNotMatch(JSON.stringify(ada.received), /Rubis|"who"|doorId|"actions"/);
+  const { normalizeScene } = require('../src/rules/scene');
+  assert.deepEqual(normalizeScene(structuredClone(map)).layout, board);
+  // Ajoutées à une scène ouverte, les salles s'annulent avec leurs mécanismes.
+  const count = map.props.length, more = await post(gm, { board: { rooms: [{ id: 'J04', x: 0, y: 0, turn: 0 }], gates: {} }, name: 'Aile', add: { x: 0, y: 2000 }, sceneId });
+  assert.equal(more.status, 200, more.error);
+  assert.ok(map.props.length > count);
+  await ok(gm, 'map:undo');
+  assert.equal(map.props.length, count);
 });

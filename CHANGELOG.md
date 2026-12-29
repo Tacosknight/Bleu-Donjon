@@ -4,6 +4,34 @@ Toutes les modifications notables apportées à Bleu Donjon sont consignées dan
 
 ---
 
+## [v2.31.0] - 2026-12-29
+
+### Ajouté
+- Dans « Assembler un lieu », les coffres, vannes, trappes et le portail fonctionnent dès la création du lieu. La salle choisie liste ses mécanismes, numérotés sur le plateau.
+- Coffre : montre son contenu à l'ouverture, avec une serrure à crocheter si vous voulez. Vanne et levier : ouvrent ou ferment une porte. Trappe : emmène le héros. Portail : emmène le héros, ou toute la table vers une autre scène.
+- Chaque mécanisme a son réglage : un joueur avec votre accord (au départ), un joueur librement, ou vous seul. La demande arrive dans « Demandes ».
+- « Mécanisme », dans la fiche d'un objet : tout objet posé sur la carte peut en devenir un, même sur une carte importée. Il peut aussi envoyer un message, ou révéler un pion, un piège, une zone ou une page du journal.
+- Un meuble de plus dans « Dessiner une salle », soit 68 : le levier.
+
+### Compatibilité
+- Les 66 salles gardent la même image et les mêmes murs. Les lieux déjà créés ne changent pas.
+- Un mécanisme sans cible reste un décor pour les joueurs ; vous voyez « à relier » ou « à remplir ».
+- Un joueur ne reçoit jamais la cible, le contenu ou le réglage d'un mécanisme avant l'effet.
+- Statues, balances, miroirs et engrenages restent du décor.
+
+---
+
+## [v2.30.1] - 2026-12-29
+
+### Corrigé
+- « Jouer par Internet » : Cloudflare publie parfois l'adresse avec plusieurs minutes de retard. La fenêtre annonçait une table ouverte, avec un lien qui ne menait nulle part. Elle dit maintenant que l'adresse n'est pas encore publiée, attend jusqu'à 20 minutes, et ne montre le lien qu'une fois l'adresse publiée.
+- Un joueur n'ouvre plus un lien trop tôt, ce qui pouvait empêcher sa box de le trouver ensuite.
+
+### Limite
+- Le retard vient de Cloudflare et ne peut pas être supprimé ici.
+
+---
+
 ## [v2.30.0] - 2026-12-29
 
 ### Ajouté

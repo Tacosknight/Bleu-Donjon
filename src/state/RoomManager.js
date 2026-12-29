@@ -16,6 +16,7 @@ const HeroTraits = require('../../public/js/shared/hero-traits');
 const { sceneMethods, buildWall, buildLight, landing } = require('./sceneSetup');
 const { settingsOf } = require('../rules/settings');
 const { readLock } = require('../rules/locks');
+const { readDevice } = require('../rules/devices');
 const { readRequests } = require('../rules/requests');
 const { spellMethods } = require('./spells');
 const { formMethods } = require('./forms');
@@ -2107,6 +2108,7 @@ class RoomManager {
       isDocRevealed: Boolean(propData.isDocRevealed),
       linkedDoorId: propData.linkedDoorId || null,
       lock: readLock(propData.lock),
+      ...(propData.device && { device: readDevice(propData.device) }),
       stateLabel: (propData.stateLabel || 'Intact').trim(),
       interactionRadius: Math.max(40, Number(propData.interactionRadius) || 120), // Rayon d'interaction ~2m
       createdAt: propData.createdAt || Date.now()
@@ -2134,12 +2136,15 @@ class RoomManager {
       'name', 'icon', 'imageUrl', 'x', 'y', 'size',
       'description', 'secretNotes', 'revealedDoc',
       'isDocRevealed', 'linkedDoorId', 'stateLabel',
-      'interactionRadius', 'lock'
+      'interactionRadius', 'lock', 'device'
     ];
 
+    const device = updates.device === undefined ? undefined : readDevice(updates.device); // une erreur ne laisse rien à moitié changé
     allowed.forEach((field) => {
       if (updates[field] !== undefined) {
-        if (field === 'x' || field === 'y') {
+        if (field === 'device') {
+          prop.device = device;
+        } else if (field === 'x' || field === 'y') {
           prop[field] = Math.round(Number(updates[field]));
         } else if (field === 'size' || field === 'interactionRadius') {
           prop[field] = Number(updates[field]);
