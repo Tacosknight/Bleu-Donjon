@@ -104,7 +104,7 @@
 
   /** Dessin de la carte. `cell` : pixels par case ; `doors` : avec les portes, que la carte dessine d'habitude elle-même. */
   function draw(map, { cell = 40, id = 'rooms-hatch', attributes = '', clear = false, doors = false } = {}) {
-    const art = map.rooms.map(({ room, ox, oy, turn }) => `<g transform="translate(${ox} ${oy})${turn ? ` rotate(${turn * 90} 12 12)` : ''}">${room.items.map(entry => entry.art).join('')}${room.lights.map(([x, y]) => fire(x, y)).join('')}</g>`).join('');
+    const art = map.rooms.map(({ room, ox, oy, turn }) => `<g transform="translate(${ox} ${oy})${turn ? ` rotate(${turn * 90} 12 12)` : ''}">${room.items.map(entry => entry.art).join('')}${room.lights.map(([x, y, , from]) => (from === 'sky' ? '' : fire(x, y))).join('')}</g>`).join('');
     const leaves = doors ? map.doors.map(({ line: [x1, y1, x2, y2], locked }) => box(x1 - (x1 === x2 ? 0.45 : 0), y1 - (y1 === y2 ? 0.45 : 0), x2 - x1 || 0.9, y2 - y1 || 0.9, `fill="${locked ? INK : '#fff'}" stroke-width=".2"`)).join('') : '';
     return sheet({ columns: map.columns, rows: map.rows, cell, id, attributes, clear, lines: map.edges, art: art + leaves, isFloor: (x, y) => map.grid[y][x] !== '#' });
   }

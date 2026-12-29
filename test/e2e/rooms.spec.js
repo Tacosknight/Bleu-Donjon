@@ -50,12 +50,12 @@ test('assembler trois salles, créer la scène, l’ouvrir, la traverser, puis r
   const dialog = page.locator('dialog[open]');
   await expect(dialog.getByRole('heading', { name: 'Assembler un lieu' })).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Créer la scène' })).toBeDisabled();
-  await expect(page.locator('.rooms-card')).toHaveCount(40);
+  await expect(page.locator('.rooms-card')).toHaveCount(66);
   await dialog.getByLabel('Chercher une salle').fill('VESTIBULE pierre');
   await expect(page.locator('.rooms-card')).toHaveCount(1);
   await dialog.getByLabel('Chercher une salle').fill('');
   await dialog.getByLabel('Catégorie').selectOption('A');
-  await expect(page.locator('.rooms-card')).toHaveCount(5);
+  await expect(page.locator('.rooms-card')).toHaveCount(6);
   await dialog.getByLabel('Catégorie').selectOption('');
   const [entry, middle, end] = await page.evaluate(() => ['A01', 'B01', 'D01'].map(id => Rooms.ROOMS[id].name));
   await put(page, entry, 1, 1);
@@ -370,5 +370,37 @@ test('dessiner au doigt, en anglais', async ({ browser }) => {
   expect(await box.innerText()).not.toMatch(/[àâéèêîôûç]|\b(salle|Mur|Meuble|Feu)\b/);
   await shot(page, 'editor-phone');
   await accessible(page);
+  expect(problems).toEqual([]);
+});
+
+test('les dernières salles s’assemblent, et une barque flotte dans l’éditeur', async ({ browser }) => {
+  const { page, problems } = await table(browser);
+  await page.evaluate(() => window.roomsUI());
+  const dialog = page.locator('dialog[open]');
+  await put(page, 'Labyrinthe de miroirs', 1, 1);
+  await dialog.getByLabel('Ouest, dehors').selectOption('open');
+  await put(page, 'Quai et embarcadère', 2, 1);
+  await dialog.getByLabel('Nom', { exact: true }).fill('Reflets');
+  await dialog.getByRole('button', { name: 'Créer la scène' }).click();
+  await dialog.getByRole('button', { name: 'Ouvrir la scène' }).click();
+  await expect.poll(() => room().map.name).toBe('Reflets');
+  await page.waitForTimeout(700);
+  await page.evaluate(() => centerMapCamera());
+  await shot(page, 'last');
+  // Un miroir arrête ; l'eau arrête ; le ponton laisse passer ; le quai aussi.
+  const steps = [[450, 370, 450, 480], [1650, 520, 1650, 620], [1950, 300, 2050, 300], [1150, 600, 1400, 600], [1825, 225, 1675, 225]];
+  expect(await page.evaluate(list => list.map(([x1, y1, x2, y2]) => checkWallCollision(x1, y1, x2, y2, 20).collided), steps)).toEqual([true, false, false, false, true]);
+  await page.evaluate(() => window.editRoom());
+  const box = editor(page), told = box.locator('.rooms-told'), choose = async (family, name) => { await box.getByLabel('Famille').selectOption(family); await box.locator('.room-kinds').getByRole('button', { name, exact: true }).click(); };
+  await box.getByRole('button', { name: 'Meuble', exact: true }).click();
+  await choose('nature', 'Eau');
+  await box.getByLabel('Largeur').selectOption('6');
+  await clickOn(page, [5, 5]);
+  await choose('nature', 'Barque');
+  await clickOn(page, [5, 5]);
+  await expect(told).toHaveText('Barque en place.');
+  await box.getByRole('button', { name: 'Choisir', exact: true }).click();
+  await clickOn(page, [5, 5]);
+  await expect(told).toContainText('Sélection : Barque.');
   expect(problems).toEqual([]);
 });

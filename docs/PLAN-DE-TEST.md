@@ -200,6 +200,8 @@ Si E1 échoue, regarde d'abord : pare-feu, Wi-Fi « invité », lien en `localho
 | G7ze | PC : la raccorder à la Forge, créer la scène de nuit, l'ouvrir, pousser un héros contre un mur dessiné | Le héros est arrêté ; le feu éclaire ; le TÉL ne montre ni nom de salle ni note |
 | G7zf | TÉL en MJ : « Dessiner une salle » au doigt, déplacer un meuble, « Annuler le geste » | Le doigt trace sans faire défiler la page ; tout tient dans l'écran |
 | G7zg | PC : enregistrer la salle dans un fichier, la supprimer, l'importer, puis « Repartir de ce plan » sur l'ancienne scène | La salle revient à l'identique ; l'ancien lieu l'a gardée |
+| G7zh | PC : assembler le Labyrinthe de miroirs et le Quai, créer la scène, l'ouvrir. TÉL : avancer le héros vers un miroir, puis vers l'eau, puis sur un ponton | Arrêté par le miroir et par l'eau ; il marche sur le ponton |
+| G7zi | PC : « Dessiner une salle », poser de l'eau, une barque dessus, une tente et un miroir | La barque se pose sur l'eau ; les quatre se déplacent et se retirent |
 | G8 | PC : verrouiller une porte avec une difficulté. TÉL : la crocheter | La serrure tourne au doigt, tremble, casse ou s'ouvre |
 | G9 | PC : exporter un sort et une table aléatoire, puis les importer | Les deux reviennent sans rien remplacer |
 

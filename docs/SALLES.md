@@ -1,6 +1,6 @@
 # Salles à assembler
 
-Fiche de référence pour un MJ, une IA ou un nouveau contributeur. État : v2.29.0.
+Fiche de référence pour un MJ, une IA ou un nouveau contributeur. État : v2.30.0.
 
 ## S'en servir
 
@@ -24,54 +24,80 @@ Fiche de référence pour un MJ, une IA ou un nouveau contributeur. État : v2.2
 Elle arrive en tête du catalogue, sous « Mes salles », et dans la bibliothèque. Choisissez-la pour la modifier, la copier, la supprimer ou l'enregistrer dans un fichier.
 
 - **Avertissements :** croix rouge pour un passage coupé ou une case sans accès, deux barres pour un passage trop étroit pour un pion de deux cases. Rien n'empêche d'enregistrer.
-- **Meubles :** 150 au plus, sur du sol, sans se recouvrir ; ce qui n'arrête personne, comme un tapis ou un pont, peut se superposer. Tracer un mur retire ce qu'il recouvre. 16 feux au plus.
+- **Meubles :** 150 au plus, sur du sol, sans se recouvrir ; ce qui n'arrête personne, comme un tapis ou un pont, peut se superposer, et tout se pose sur l'eau. Tracer un mur retire ce qu'il recouvre. 16 feux au plus.
 - **Au clavier :** flèches et `Entrée` ; `Maj` et une flèche pour un trait ; `R` pour tourner, `Suppr` pour retirer, `Ctrl + Z` et `Ctrl + Y`, `Échap` pour abandonner le geste.
 - **Copie :** un lieu garde sa copie de la salle. Modifier ou supprimer la salle ensuite ne change ni la scène, ni « Repartir de ce plan ».
 
-## Les quarante salles
+## Les 66 salles
 
 | Code | Salle | Catégorie |
 | :--- | :--- | :--- |
 | A01 | Vestibule de pierre | Circulation |
 | A02 | Carrefour aux quatre arches | Circulation |
 | A03 | Galerie des colonnes | Circulation |
+| A04 | Rotonde au puits | Circulation |
 | A05 | Palier d’escalier | Circulation |
 | A06 | Passage partiellement effondré | Circulation |
 | B01 | Corps de garde | Forteresse |
 | B02 | Armurerie | Forteresse |
 | B03 | Caserne et dortoir | Forteresse |
 | B04 | Salle des cartes | Forteresse |
+| B05 | Cour d’entraînement | Forteresse |
+| B06 | Salle des officiers | Forteresse |
 | C01 | Cuisine médiévale | Services |
 | C02 | Grenier et réserve | Services |
 | C03 | Forge | Services |
 | C04 | Citerne | Services |
+| C05 | Lavoir | Services |
 | C06 | Infirmerie | Services |
 | D01 | Crypte à sarcophages | Ruines et cryptes |
+| D02 | Ossuaire | Ruines et cryptes |
 | D03 | Mausolée | Ruines et cryptes |
 | D04 | Hall aux statues | Ruines et cryptes |
+| D05 | Chantier archéologique | Ruines et cryptes |
+| D06 | Salle du plafond brisé | Ruines et cryptes |
 | E01 | Chapelle | Temples et savoir |
 | E02 | Salle du rituel | Temples et savoir |
 | E03 | Laboratoire d’alchimie | Temples et savoir |
 | E04 | Bibliothèque | Temples et savoir |
+| E05 | Observatoire | Temples et savoir |
+| E06 | Salle du portail | Temples et savoir |
 | F01 | Grotte à stalactites | Grottes et mines |
 | F02 | Forêt de champignons | Grottes et mines |
 | F03 | Rivière souterraine | Grottes et mines |
 | F04 | Mine à galeries | Grottes et mines |
+| F05 | Géode cristalline | Grottes et mines |
+| F06 | Tanière animale | Grottes et mines |
 | G01 | Salle des dalles à symboles | Énigmes |
+| G02 | Galerie du mécanisme à contrepoids | Énigmes |
+| G03 | Labyrinthe de miroirs | Énigmes |
+| G04 | Salle des balances | Énigmes |
+| G05 | Chambre aux statues tournantes | Énigmes |
 | G06 | Salle des vannes | Énigmes |
 | H01 | Salle commune d’auberge | Lieux sociaux |
 | H02 | Refuge souterrain | Lieux sociaux |
 | H03 | Salle du conseil | Lieux sociaux |
 | H04 | Boutique et comptoir | Lieux sociaux |
+| H05 | Campement | Lieux sociaux |
+| H06 | Salle du tribunal | Lieux sociaux |
 | I01 | Place de marché | Extérieurs |
 | I02 | Carrefour forestier | Extérieurs |
 | I03 | Cour de la fontaine | Extérieurs |
 | I04 | Pont et berges | Extérieurs |
+| I05 | Cimetière | Extérieurs |
+| I06 | Quai et embarcadère | Extérieurs |
 | J01 | Bloc de cellules | Prisons et trésors |
 | J02 | Chambre forte | Prisons et trésors |
+| J03 | Galerie des caches | Prisons et trésors |
+| J04 | Atelier de contrebandiers | Prisons et trésors |
 | J05 | Salle des reliques | Prisons et trésors |
+| J06 | Cache de passage | Prisons et trésors |
 | K01 | Salle du trône | Palais et intérieurs |
+| K02 | Chambre noble | Palais et intérieurs |
+| K03 | Grand salon | Palais et intérieurs |
 | K04 | Salle de bal | Palais et intérieurs |
+| K05 | Jardin d’hiver | Palais et intérieurs |
+| K06 | Bureau du magistrat | Palais et intérieurs |
 
 Aucune n'impose un monstre, un piège ou un trésor. Une note du MJ par salle propose une idée de jeu et une variante ; décochez-la si elle ne sert pas.
 
@@ -87,9 +113,9 @@ Aucune n'impose un monstre, un piège ou un trésor. Une note du MJ par salle pr
 
 | Élément | Pions | Vue et lumière |
 | :--- | :--- | :--- |
-| Mur, pilier, gravats, étagère, guérite | arrêtés | arrêtées |
+| Mur, pilier, gravats, étagère, guérite, tente, miroir, amas de cristal | arrêtés | arrêtées |
 | **Obstacle bas** : table, banc, caisse, sarcophage, étal, eau, cercle rituel | arrêtés | passent |
-| Tapis, dalles gravées, fissures, pont | passent | passent |
+| Tapis, dalles gravées, fissures, pont, ponton | passent | passent |
 
 Les feux dessinés sont de vraies lumières : en scène de nuit, eux seuls éclairent.
 
@@ -102,7 +128,7 @@ Le plan, les noms des salles et les notes restent chez le MJ. Un joueur, un spec
 Quatre fichiers de `public/js/shared/`, lus par le navigateur et par le serveur :
 
 - `room-furniture.js` : les meubles, leur dessin et ce qu'ils arrêtent ;
-- `room-list.js` : les quarante salles et leurs catégories ;
+- `room-list.js` : les 66 salles et leurs catégories ;
 - `own-rooms.js` : les salles dessinées par le MJ, leur lecture stricte et le contrôle des passages ;
 - `rooms.js` : le plateau, les raccords, les murs et le dessin.
 
@@ -115,10 +141,9 @@ Quatre fichiers de `public/js/shared/`, lus par le navigateur et par le serveur 
 
 ## Limites
 
-- Quarante salles sur les 66 du catalogue de départ.
 - Pas de générateur automatique, ni d'image personnelle en fond d'une salle dessinée.
 - Une salle dessinée garde ses quatre ouvertures au milieu des côtés.
 - Copier une salle du catalogue reprend murs, meubles et feux, sans les gravures du sol.
-- Vannes, coffres et trappes sont du décor : le MJ décide de leur effet.
+- Vannes, coffres, trappes, portail, balance et engrenages sont du décor : le MJ décide de leur effet.
 - Une salle ajoutée à une carte ne se déplace pas avec ses murs : annulez, puis reposez-la.
 - Une carte complète de seize salles se crée en deux secondes environ sur la machine de test.

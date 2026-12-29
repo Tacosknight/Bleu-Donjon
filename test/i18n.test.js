@@ -67,6 +67,12 @@ test('chaque refus du serveur a sa traduction anglaise', () => {
   assert.deepEqual(missing.filter(text => !/persistence|services requis|Dépendances manquantes|Configuration des assets/i.test(text)), []);
 });
 
+test('chaque salle et chaque meuble ont leur traduction anglaise', () => {
+  const { ROOMS, CATEGORIES } = require('../public/js/shared/room-list'), { KINDS, GROUPS } = require('../public/js/shared/room-furniture');
+  const texts = [...Object.values(CATEGORIES), ...Object.values(GROUPS), ...Object.values(KINDS).map(kind => kind.name), ...Object.values(ROOMS).flatMap(({ name, about, play, variant }) => [name, about, play, variant])];
+  assert.deepEqual(texts.filter(text => !Object.hasOwn(server, text)), []);
+});
+
 test('une traduction n’invente aucune valeur', () => {
   for (const [key, text] of [...Object.entries(ui), ...Object.entries(server)]) {
     for (const [, index] of text.matchAll(/\{(\d+)/g)) assert.ok(key.includes(`{${index}}`), `${key} → ${text}`);

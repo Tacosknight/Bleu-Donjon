@@ -39,16 +39,16 @@
     const isFloor = (x, y) => draft.floor[y - origin()]?.[x - origin()] === '.';
     const solid = item => ['H', 'L'].includes(KINDS[item.kind].stops);
     const bounds = item => { const [w, h] = spanOf(item); return RoomFurniture.rect(item.x, item.y, w, h); };
-    /** Pourquoi ce meuble ne tient pas là, ou rien. */
+    /** Pourquoi ce meuble ne tient pas là, ou rien. L'eau passe sous tout le reste. */
     function blocked(item, except) {
       if (!bounds(item).every(([x, y]) => isFloor(x, y))) return tr('Il faut du sol sous tout le meuble.');
       const cells = new Set(cellsOf(item).map(String));
-      if (solid(item) && draft.pieces.some(other => other !== except && solid(other) && cellsOf(other).some(cell => cells.has(String(cell))))) return tr('Un autre meuble occupe cette place.');
+      if (solid(item) && draft.pieces.some(other => other !== except && solid(other) && (other.kind === 'river') === (item.kind === 'river') && cellsOf(other).some(cell => cells.has(String(cell))))) return tr('Un autre meuble occupe cette place.');
       return '';
     }
     const lightAt = (x, y) => draft.lights.find(([lx, ly]) => Math.floor(lx) === x && Math.floor(ly) === y);
     /** Ce que l'on voit au-dessus, à cette case. */
-    const pieceAt = (x, y) => { const here = draft.pieces.filter(item => bounds(item).some(([px, py]) => px === x && py === y)); return here.findLast(solid) || here.at(-1); };
+    const pieceAt = (x, y) => { const here = draft.pieces.filter(item => bounds(item).some(([px, py]) => px === x && py === y)); return here.findLast(item => solid(item) && item.kind !== 'river') || here.findLast(solid) || here.at(-1); };
     const foundAt = ({ x, y }) => { const light = lightAt(x, y), item = pieceAt(x, y); return light ? { light } : item ? { piece: item } : null; };
     const placeName = ({ x, y }) => tr`Colonne ${x - origin() + 1}, ligne ${y - origin() + 1}`;
     const contentName = ({ x, y }) => [isFloor(x, y) ? tr('sol') : tr('mur'), lightAt(x, y) && tr('feu'), pieceAt(x, y) && nameOf(pieceAt(x, y).kind)].filter(Boolean).join(', ');

@@ -24,7 +24,7 @@ const masks = Array.from({ length: 15 }, (_, n) => SIDES.filter((_side, at) => (
 const alone = (id, turn, open) => ({ rooms: [{ id, x: 0, y: 0, turn }], gates: Object.fromEntries(SIDES.map(side => [Rooms.SIDES[side]({ x: 0, y: 0 }), open.includes(side) ? 'open' : 'closed'])) });
 
 test('chaque salle relie ses ouvertures, meubles posés, pour 15 combinaisons, 4 rotations et deux tailles de pion', () => {
-  assert.equal(Object.keys(Rooms.ROOMS).length, 40);
+  assert.equal(Object.keys(Rooms.ROOMS).length, 66);
   assert.ok(Object.values(Rooms.ROOMS).every(room => Object.hasOwn(Rooms.CATEGORIES, room.category) && room.about && room.play && room.variant));
   for (const id of Object.keys(Rooms.ROOMS)) for (const turn of [0, 1, 2, 3]) for (const open of masks) {
     const map = Rooms.build(alone(id, turn, open));
@@ -107,7 +107,7 @@ test('chaque salle du catalogue se copie avec ses murs, ses meubles et ses feux'
   for (const id of Object.keys(Rooms.ROOMS)) {
     const copy = Own.readRoom(Own.fromList(id)), room = Rooms.ROOMS[id];
     assert.deepEqual(Own.compile(copy).grid, room.grid, id);
-    assert.deepEqual(copy.lights, room.lights, id);
+    assert.deepEqual(copy.lights, room.lights.map(light => light.slice(0, 3)), id);
     assert.deepEqual(Own.troubles(room), { cut: [], tight: [], lost: [] }, id);
   }
 });
