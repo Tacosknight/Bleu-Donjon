@@ -38,7 +38,7 @@ test('réglage : seulement pour un sort qui reste, gardé dans un fichier partag
   assert.ok(!('concentration' in Parts.readParts({ ...base, concentration: false }, base)), 'on peut la décocher');
   assert.equal(ShareFiles.readSpell(ShareFiles.packSpell(WEB)).spell.concentration, true);
   const named = Parts.PRESETS.flatMap(([, spells]) => spells).filter(spell => spell.concentration).map(spell => spell.name);
-  assert.deepEqual(named, ['Rayon de lune', 'Globe d’invulnérabilité', 'Esprits gardiens', 'Arme spirituelle', 'Toile d’araignée']);
+  assert.deepEqual(named, ['Rayon de lune', 'Globe d’invulnérabilité', 'Esprits gardiens', 'Arme spirituelle', 'Toile d’araignée', 'Mur de feu', 'Barrière de lames', 'Brume mortelle', 'Fléau d’insectes', 'Tentacules noirs']);
   const placed = { ...WEB, id: 'a', x: 1, y: 1, by: { slot: 0 }, checks: [12, 5, 'x', 31, 10] };
   assert.deepEqual(readLasting([placed])[0].checks, [12, 10]);
   assert.ok(!('checks' in readLasting([{ ...placed, concentration: false }])[0]));

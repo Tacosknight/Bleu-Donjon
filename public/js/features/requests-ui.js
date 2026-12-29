@@ -32,7 +32,7 @@
   }
   const detailsOf = ({ lines = [], look, spell = look, reason, what }) => [
     ...(REASONS[reason] ? [REASONS[reason]()] : []), ...lines.flatMap(lineText).slice(0, 10),
-    ...(what.startsWith('spell') && spell ? [[tr.given(SpellParts.FORMS[spell.form]), tr.given(SpellParts.MATTERS[spell.matter]?.name || ''), tr`taille ${spell.size}`, spell.rounds > 0 ? tr`${spell.rounds} manches` : ''].filter(Boolean).join(', ')] : [])
+    ...(what.startsWith('spell') && spell ? [[tr.given(SpellParts.FORMS[spell.form]), tr.given(SpellParts.MATTERS[spell.matter]?.name || ''), tr`taille ${spell.size}`, spell.rounds > 0 ? tr`${spell.rounds} manches` : ''].filter(Boolean).join(', '), ...(spell.acts ? [tr`Effet sur la zone : ${window.spellActs(spell.acts)}`] : [])] : [])
   ];
 
   // --- Panneaux --------------------------------------------------------------------------------

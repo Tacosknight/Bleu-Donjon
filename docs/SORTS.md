@@ -1,11 +1,11 @@
 # Système de sorts de Bleu Donjon
 
-Fiche de référence pour une IA ou un nouveau contributeur. État : v2.20.0.
+Fiche de référence pour une IA ou un nouveau contributeur. État : v2.28.0.
 
 ## En bref
 - Bleu Donjon est une table de jeu de rôle dans le navigateur. Un **MJ** (maître du jeu) dirige, les joueurs ont chacun un pion sur la carte.
 - Un sort est une **animation** que toute la table voit : **une forme + une matière + un effet final**. 20 × 25 × 19 = 9 500 combinaisons, choix neutres compris.
-- **Un sort ne change jamais les règles** : ni points de vie, ni état, ni jet, ni position. Les dégâts se décident à la table.
+- **Un sort de passage ne change rien aux règles** : ni points de vie, ni état, ni jet, ni position. Un sort qui **reste sur la carte** peut porter un effet (`acts`) ; le serveur lance alors les dés et le MJ valide les PV.
 - À ne pas confondre avec les 339 sorts du « Contenu 5E », qui sont des textes de règles avec leurs jets de dés, sans animation.
 
 ## Réglages d'un sort
@@ -45,6 +45,16 @@ Avec `rounds` supérieur à 0, le sort reste posé sur la scène après son lanc
 - **Copie :** modifier ou supprimer le sort de la fiche ne change pas celui qui est posé.
 - **Concentration (`concentration`) :** facultative, seulement si le sort reste. Un seul sort par héros, ou par pion pour un PNJ. Des PV perdus, forme comprise, ajoutent un DD à `checks` (moitié des dégâts, de 10 à 30) ; le MJ ou le lanceur répond par `spell:hold` ou `spell:end`. 0 PV, « Endormi », pion retiré ou nouveau sort à concentration : il s'efface. Seuls le MJ et le lanceur reçoivent `checks` ; le pion porte `concentrating` pour les autres, sauf PNJ réservé ou créature déguisée.
 - **Secret :** un joueur reçoit un sort posé s'il voit un point de sa zone, ou le pion suivi. Le nom et la vraie orientation ne vont qu'à ceux qui voyaient le lanceur (orientation montrée à tous si le MJ a pivoté le sort) ; les manches restantes, au MJ et au lanceur.
+
+## Effet d'un sort posé (`acts`)
+Facultatif, seulement si `rounds` est supérieur à 0. Sans lui, le sort posé reste une image.
+
+- **Réglages :** `damage` (« 5d8 »), `effect` (un état), `slow` (terrain difficile), `save` (DEX, STR, CON, WIS, INT, CHA), `dc` (absent : DD de la fiche, fixé au lancer), `half` (moitié si réussi), `foes` (adversaires du lanceur seulement).
+- **Quand :** à l'apparition ; quand un pion entre, traverse ou voit le sort arriver sur lui ; quand il y finit son tour (`turn:next`, `turn:finish`). Une fois par pion et par tour (`struck`). Hors combat, à chaque entrée.
+- **Qui :** tout le monde, ou les adversaires. Aura, gardiens et « sur soi » épargnent leur porteur. Un pion à 0 PV n'est plus concerné.
+- **Résultat :** le jet se voit au-dessus du pion ; les PV et l'état attendent le MJ dans `map.blows` (`spellId`), réunis par sort et par tour, réglés par `monster:resolve`. Un boss le reçoit comme une zone.
+- **Terrain difficile :** la vitesse d'un héros est divisée par deux, comme dans une zone du MJ.
+- **Secret :** l'effet va au MJ et au lanceur. Les autres savent seulement si le sort les ralentit. Le total d'une créature n'est pas dit aux joueurs, et rien ne s'anime pour un pion qu'ils ne voient pas.
 
 ## Formes (20)
 **Attaque**
@@ -137,7 +147,7 @@ Chaque matière a ses deux couleurs, ses particules et son bruit fabriqué par l
 - Invocation (`summon`) : cercle de runes et colonne de lumière.
 - Disparition (`vanish`) : tout se replie sur un point.
 
-## Modèles « Partir d'un sort connu » (20)
+## Modèles « Partir d'un sort connu » (26)
 Noms tirés du SRD 5.2.1. Ils remplissent les réglages, tout reste modifiable.
 
 **Attaque**
@@ -150,7 +160,7 @@ Noms tirés du SRD 5.2.1. Ils remplissent les réglages, tout reste modifiable.
 **Foudre et ciel**
 - Chaîne d’éclairs : Chaîne, foudre, explosion ; 2 cases, 1 s.
 - Appel de la foudre : Colonne du ciel, foudre, explosion ; 3 cases, 1 s.
-- Rayon de lune : Colonne du ciel, lumière ; 2 cases, 5 s, couleur #a9c4ff ; 10 manches, concentration.
+- Rayon de lune : Colonne du ciel, lumière ; 2 cases, 5 s, couleur #a9c4ff ; 10 manches, concentration. Effet : 2d10, Constitution, moitié.
 - Colonne de flamme : Colonne du ciel, feu, explosion ; 4 cases, 2 s.
 - Vague tonnante : Carré, tonnerre, onde ; 3 cases, 1 s.
 
@@ -162,11 +172,19 @@ Noms tirés du SRD 5.2.1. Ils remplissent les réglages, tout reste modifiable.
 - Globe d’invulnérabilité : Dôme, arcane ; 4 cases, 6 s ; 10 manches, concentration.
 
 **Contrôle et présence**
-- Esprits gardiens : Gardiens, spectre ; 6 cases, 10 s ; 20 manches, concentration.
+- Esprits gardiens : Gardiens, spectre ; 6 cases, 10 s ; 20 manches, concentration. Effet : 3d8, Sagesse, moitié, terrain difficile, adversaires.
 - Arme spirituelle : Arme spectrale, lumière ; 2 cases, 3 s ; 10 manches, concentration.
-- Toile d’araignée : Carré, toile, entrave ; 4 cases, 4 s ; 20 manches, concentration.
+- Toile d’araignée : Carré, toile, entrave ; 4 cases, 4 s ; 20 manches, concentration. Effet : entravé, Dextérité, terrain difficile.
 - Marque du chasseur : Projectile, sang, cible marquée ; 2 cases, 3 s.
 - Foulée brumeuse : Téléportation, vent, disparition ; 2 cases, 1 s.
+
+**Zones qui agissent**
+- Mur de feu : Mur, feu ; 12 cases, 4 s ; 10 manches, concentration. Effet : 5d8, Dextérité, moitié.
+- Barrière de lames : Mur, métal ; 12 cases, 4 s ; 20 manches, concentration. Effet : 6d10, Dextérité, moitié, terrain difficile.
+- Brume mortelle : Nuage, poison ; 8 cases, 4 s ; 20 manches, concentration. Effet : 5d8, Constitution, moitié.
+- Fléau d’insectes : Nuage, insectes ; 8 cases, 4 s ; 20 manches, concentration. Effet : 4d10, Constitution, moitié, terrain difficile.
+- Tentacules noirs : Carré, tentacules, entrave ; 4 cases, 4 s ; 10 manches, concentration. Effet : 3d6, entravé, Force, terrain difficile.
+- Graisse : Carré, sable ; 2 cases, 2 s, couleur #7a6a3a ; 10 manches. Effet : à terre, Dextérité, terrain difficile.
 
 ## Règles à respecter pour toute évolution
 - **Secret :** un lanceur caché ou une cible hors de vue ne doivent jamais se deviner. Le serveur filtre, pas le navigateur. Un trait s'arrête au dernier point vu ; un saut de chaîne se montre seulement si ses deux bouts sont vus ; un lien sans cible visible ne montre que l'incantation, et sans lanceur visible, que la boucle sur la cible.
@@ -179,7 +197,7 @@ Noms tirés du SRD 5.2.1. Ils remplissent les réglages, tout reste modifiable.
 
 ## Pas encore possible
 - Lancer soi-même le jet de concentration, ou faire avancer un sort tout seul à chaque manche.
-- Appliquer des dégâts ou un ralentissement dans la zone : les zones de danger du MJ le font.
+- Blesser d'un seul côté d'un mur, ou retirer l'état en sortant de la zone.
 - Transformer un pion : la métamorphose est une commande à part, sans lien avec les briques (`form-ui.js`, `src/rules/forms.js`).
 
 ## Où c'est dans le code
@@ -194,6 +212,7 @@ Noms tirés du SRD 5.2.1. Ils remplissent les réglages, tout reste modifiable.
 | `public/js/features/sandbox-ui.js` | Bac à sable de l'accueil : sorts gardés dans le navigateur, ennemi immobile, aucun échange avec le serveur |
 | `src/rules/spells.js` | Ce que chacun a le droit de voir d'un lancer |
 | `src/rules/lastingSpells.js` | Sorts posés : lecture, décompte, retrait, ce que chacun en sait |
+| `src/rules/spellEffects.js` | Effet d'un sort posé : qui est touché, jet, coup à régler |
 | `src/rules/concentration.js` | Compare la partie avant et après chaque commande : jets à faire, sorts rompus |
 | `src/state/spells.js`, `src/sockets/spell.handler.js` | Enregistrement et lancer |
-| `test/spells.test.js`, `test/lasting-spells.test.js`, `test/concentration.test.js`, `test/gamefeel.test.js`, `test/e2e/spells.spec.js`, `test/e2e/gamefeel.spec.js`, `test/e2e/sandbox.spec.js` | Tests |
+| `test/spells.test.js`, `test/lasting-spells.test.js`, `test/spell-effects.test.js`, `test/concentration.test.js`, `test/gamefeel.test.js`, `test/e2e/spells.spec.js`, `test/e2e/gamefeel.spec.js`, `test/e2e/sandbox.spec.js` | Tests |

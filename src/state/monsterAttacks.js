@@ -81,8 +81,15 @@ const monsterMethods = {
     const rows = blow.rows.filter(row => Strikes.tokenAt(map, row.tokenId)), marked = Array.isArray(effect) ? effect : [];
     for (const { tokenId } of rows) if (!Number.isInteger(lost?.[tokenId]) || lost[tokenId] < 0 || lost[tokenId] > 9999) throw new Error('PV perdus : entier entre 0 et 9999 attendu.');
     map.blows = map.blows.filter(item => item !== blow);
-    this.woundHeroes(roomId, rows.map(({ tokenId }) => ({ token: Strikes.tokenAt(map, tokenId), lost: lost[tokenId] })));
-    for (const { tokenId } of rows) if (blow.effect && marked.includes(tokenId) && Strikes.tokenAt(map, tokenId)) this.setTokenCondition(roomId, tokenId, blow.effect, 1);
+    const isHero = ({ tokenId }) => Strikes.tokenAt(map, tokenId)?.type === 'player';
+    this.woundHeroes(roomId, rows.filter(isHero).map(({ tokenId }) => ({ token: Strikes.tokenAt(map, tokenId), lost: lost[tokenId] })));
+    // Un sort posé touche aussi les créatures ; pour un boss, c'est une zone, sans attaquant désigné.
+    for (const row of rows) {
+      const token = Strikes.tokenAt(map, row.tokenId), amount = lost[row.tokenId], boss = !isHero(row) && (map.bosses || []).find(item => item.tokenId === row.tokenId);
+      if (!token || !amount || isHero(row)) continue;
+      if (!boss) this.adjustCreature(roomId, token.id, -amount); else if (!isDown(token)) this.hurtBoss(roomId, { bossId: boss.id, amount });
+    }
+    for (const { tokenId } of rows) if (blow.effect && marked.includes(tokenId) && Strikes.tokenAt(map, tokenId)) this.setTokenCondition(roomId, tokenId, blow.effect, blow.spellId && map.currentTurn?.tokenId === tokenId ? 2 : 1); // son propre tour, qui s'achève, ne compte pas
     this._touch(room);
   },
   /** Attaque d'un héros : le MJ peut avoir changé d'ennemi. Un boss garde sa règle de garde. */

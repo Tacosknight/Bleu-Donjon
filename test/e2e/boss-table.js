@@ -31,8 +31,8 @@ async function accessible(page) {
   const { violations } = await page.evaluate(() => axe.run(document.querySelector('dialog[open]') || document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa'] }));
   expect(violations.map(({ id, nodes }) => [id, nodes.map(node => node.target.join(' ')).slice(0, 4)])).toEqual([]);
 }
-/** Table : un MJ, deux héros joués par Ada et Bob, un combat lancé dont le boss a le tour. */
-async function fight(browser, key, { gm = {}, player = devices['Pixel 7'], locale = 'fr-FR', x = 825, y = 825 } = {}) {
+/** Table : un MJ, deux héros joués par Ada et Bob, un combat lancé dont le boss a le tour. `foe` : une créature 5E à la place du boss. */
+async function fight(browser, key, { gm = {}, player = devices['Pixel 7'], locale = 'fr-FR', x = 825, y = 825, foe = null } = {}) {
   const problems = [];
   const open = async options => {
     const context = await browser.newContext({ locale, ...options });
@@ -62,13 +62,14 @@ async function fight(browser, key, { gm = {}, player = devices['Pixel 7'], local
   await ask(master, 'map:spawn_player_token', { slot: slot('Bob'), x: 825, y: 475 });
   await ask(master, 'map:update_settings', { fogEnabled: false });
   await ask(master, 'campaign:update_settings', { settings: { vision: false, monsterHp: false } });
-  const { bossId, tokenId } = await ask(master, 'boss:place', { key, x, y });
+  const placed = foe ? await ask(master, 'srd:place', { id: foe, language: locale.slice(0, 2), x, y }) : await ask(master, 'boss:place', { key, x, y }), { bossId = null, tokenId = placed.tokens?.[0].id } = placed;
+  if (foe) { Object.assign(room().map.tokens.find(token => token.id === tokenId), { x, y }); await ask(master, 'monster:sheet', { tokenId }); }
   await ask(master, 'turn:roll_initiative');
   const order = [`player:${slot('Ada')}`, `player:${slot('Bob')}`, tokenId];
   room().map.turnSystem.turnOrder.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
   await ask(master, 'turn:set', { id: tokenId });
   const next = async (times = 1) => { for (let i = 0; i < times; i++) await ask(master, 'turn:next'); };
-  await expect(ada.locator('.boss-bar')).toBeAttached();
+  if (!foe) await expect(ada.locator('.boss-bar')).toBeAttached();
   for (const page of [master, ada]) await page.evaluate(() => { switchView('map'); showTable(false); mapCamera.zoom = innerWidth < 700 ? 0.45 : 0.8; mapCamera.x = innerWidth < 700 ? -120 : -60; mapCamera.y = innerWidth < 700 ? 60 : -140; requestMapRender(); });
   const hero = name => room().map.tokens.find(token => token.type === 'player' && token.name === name);
   return { master, ada, bob, problems, bossId, tokenId, next, hero, open };

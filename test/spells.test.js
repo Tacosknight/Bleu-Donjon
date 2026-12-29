@@ -197,13 +197,13 @@ test('nouvelles formes : lanceur caché et cible cachée restent secrets', () =>
   for (const form of ['guardians', 'aura', 'self']) assert.equal(castFor({ ...cast(form), to: { x: 7, y: 7 } }, { seesCaster: false, sees: () => true }), null, form);
 });
 
-test('chaque brique a sa famille ; les vingt modèles sont valides et leurs noms viennent du SRD', () => {
+test('chaque brique a sa famille ; les modèles sont valides et leurs noms viennent du SRD', () => {
   for (const [kind, all] of [['form', Parts.FORMS], ['matter', Parts.MATTERS], ['ending', Parts.ENDINGS]]) {
     const listed = Parts.FAMILIES[kind].flatMap(([, keys]) => keys);
     assert.deepEqual([...listed].sort(), Object.keys(all).filter(key => key !== 'none').sort(), kind);
   }
   const presets = Parts.PRESETS.flatMap(([, spells]) => spells), names = new Set(require('../src/data/srd/fr.json').spells.map(spell => spell.name));
-  assert.equal(presets.length, 20);
+  assert.equal(presets.length, 26);
   for (const { name, en, ...parts } of presets) {
     assert.deepEqual(Parts.readParts(parts), parts, name);
     assert.ok(names.has(name), name);

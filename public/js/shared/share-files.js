@@ -31,16 +31,16 @@
 
   /** Le son reste : il appartient à la campagne. `image` : contenu de l'image, ou rien. */
   function packSpell(spell, image = null) {
-    const { name, form, matter, ending, color, size, duration, rounds, concentration } = spell;
-    return pack('spell', { spell: { name, form, matter, ending, color, size, duration, rounds, ...(concentration && { concentration }), ...(image && { image }) } });
+    const { name, form, matter, ending, color, size, duration, rounds, concentration, acts } = spell;
+    return pack('spell', { spell: { name, form, matter, ending, color, size, duration, rounds, ...(concentration && { concentration }), ...(acts && { acts }), ...(image && { image }) } });
   }
   /** Rend { spell, image }. Le serveur contrôle ensuite chaque réglage. */
   function readSpell(text) {
     const { spell } = open(text, 'spell');
     if (!isObject(spell) || typeof spell.form !== 'string') throw new Error('Ce fichier de sort est abîmé.');
-    const { name, form, matter, ending, color, size, duration, rounds, concentration, image } = spell;
+    const { name, form, matter, ending, color, size, duration, rounds, concentration, acts, image } = spell;
     if (image !== undefined && !IMAGE.test(image)) throw new Error('Ce fichier de sort est abîmé.');
-    return { spell: { name, form, matter, ending, color, size, duration, rounds, ...(concentration && { concentration }) }, image: image || null };
+    return { spell: { name, form, matter, ending, color, size, duration, rounds, ...(concentration && { concentration }), ...(acts && { acts }) }, image: image || null };
   }
 
   /** Une attaque et un boss du MJ : `readAttack` et `readBoss` de own-attacks.js disent ce qui ne va pas. */

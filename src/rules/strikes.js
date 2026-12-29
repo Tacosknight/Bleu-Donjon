@@ -159,12 +159,12 @@ function readCharges(list) {
   }).filter(Boolean);
 }
 function readBlows(list) {
-  return listed(list, MAX_BLOWS).map(({ id, tokenId, name, formula, type, effect, rows, slot, total, natural, cast, byHand }) => (whole(slot, 0, 999) ? {
+  return listed(list, MAX_BLOWS).map(({ id, tokenId, name, formula, type, effect, rows, slot, total, natural, cast, byHand, spellId, turn }) => (whole(slot, 0, 999) ? {
     id, slot, tokenId, name: word(name, 120) ? name : '', formula: word(formula, 60) ? formula : '', type: null, ...(cast === true && { cast }), ...(byHand === true && { byHand }), ...(whole(total, -99, 9999) && { total, natural: whole(natural, 1, 20) ? natural : null }),
     rows: (Array.isArray(rows) ? rows : []).filter(row => isId(row?.tokenId) && whole(row.lost, 0, 9999)).slice(0, 64).map(row => ({ tokenId: row.tokenId, lost: row.lost, ...(whole(row.ac, 0, 99) && { ac: row.ac }) }))
   } : {
-    id, tokenId, name: word(name, 120) ? name : '', formula: word(formula, 60) ? formula : '', type: word(type, 20) ? type : null, ...(isId(effect) && { effect }),
-    rows: (Array.isArray(rows) ? rows : []).filter(row => isId(row?.tokenId) && ['hit', 'half'].includes(row.out) && whole(row.lost, 0, 9999)).slice(0, 64).map(row => ({ tokenId: row.tokenId, out: row.out, die: word(row.die, 20) ? row.die : 'dodge', total: whole(row.total, -99, 999) ? row.total : 0, lost: row.lost, ...(row.critical === true && { critical: true }) }))
+    id, tokenId, name: word(name, 120) ? name : '', formula: word(formula, 60) ? formula : '', type: word(type, 20) ? type : null, ...(isId(effect) && { effect }), ...(isId(spellId) && { spellId, turn: word(turn) ? turn : null }),
+    rows: (Array.isArray(rows) ? rows : []).filter(row => isId(row?.tokenId) && ['hit', 'half'].includes(row.out) && whole(row.lost, 0, 9999)).slice(0, 64).map(row => ({ tokenId: row.tokenId, out: row.out, die: row.die === null ? null : word(row.die, 20) ? row.die : 'dodge', total: row.total === null ? null : whole(row.total, -99, 999) ? row.total : 0, lost: row.lost, ...(row.critical === true && { critical: true }) }))
   })).filter(blow => blow.rows.length);
 }
 

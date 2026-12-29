@@ -2,6 +2,7 @@
 // Annulation des actions courantes du MJ. Pour chaque commande suivie, on garde les éléments
 // avant et après ; annuler ne rétablit que ce qui a changé, et seulement si personne n'y a retouché.
 const { isDeepStrictEqual } = require('node:util');
+const { strikes } = require('../rules/spellEffects');
 
 const MAX_ACTIONS = 30;
 const TRACKED = {
@@ -32,7 +33,8 @@ const COMMANDS = new Map(Object.entries(TRACKED).flatMap(([list, events]) => Obj
 const ALSO = { 'monster:attack': ['blows', 'tokens'], 'monster:release': ['blows', 'tokens'], 'monster:resolve': ['characters', 'tokens'], 'monster:body': ['npcs'], 'monster:own': ['npcs'], 'monster:own:remove': ['npcs'], 'rooms:add': ['walls', 'lights', 'notes'], 'boss:place': ['tokens', 'npcs'], 'boss:strike': ['blows'], 'boss:burst': ['blows'], 'boss:hurt': ['tokens'], 'map:remove_token': ['spells'], 'group:remove': ['spells'], 'group:adjust_hp': ['characters'], 'form:take': ['characters'], 'form:leave': ['characters'], 'form:hp': ['characters'], 'srd:place': ['npcs'], 'encounter:place': ['npcs'] };
 const listOf = (room, sceneId, list) => list === 'characters' ? room.characters : list === 'npcs' ? room.sheets?.npcs : room.scenes.find(s => s.id === sceneId)?.[list];
 
-const onlyChecks = ({ fields }) => Boolean(fields?.every(([key]) => key === 'checks'));
+/** Suites d'une commande qui ont pu changer depuis, sans empêcher de l'annuler. */
+const onlyChecks = ({ fields }) => Boolean(fields?.every(([key]) => key === 'checks' || key === 'struck'));
 function changesBetween(before, after) {
   const old = new Map(before.map((item, index) => [item.id, { item, index }]));
   const changes = [];
@@ -58,6 +60,8 @@ class UndoService {
     const { label } = command, lists = [command.list === 'characters' && data.target?.npcId !== undefined ? 'npcs' : command.list, ...ALSO[event] || []];
     // Une blessure peut rompre une concentration, ou demander un jet.
     if (!lists.includes('spells') && room.map.spells?.some(spell => spell.concentration)) lists.push('spells');
+    // Un sort posé peut agir à chaque déplacement : ce qu'il laisse au MJ s'annule avec lui.
+    if (event === 'spell:cast' || room.map.spells?.some(strikes)) for (const list of ['spells', 'blows']) if (!lists.includes(list)) lists.push(list);
     // Des dégâts peuvent changer la phase d'un boss ; un pion retiré ou déplacé, annuler son attaque.
     if (!lists.includes('bosses') && room.map.bosses?.length) lists.push('bosses');
     // Un monstre retiré ou vaincu emporte sa charge.
@@ -94,9 +98,10 @@ class UndoService {
     const parts = action.parts.map(part => ({ ...part, items: listOf(room, action.sceneId, part.list) }));
     if (parts.some(({ items }) => !items)) throw new Error(`Annulation impossible (${action.label}) : la scène n’existe plus.`);
     const find = (items, id) => items.find(item => item.id === id);
-    const conflict = parts.some(({ items, changes }) => changes.some(change => {
+    const settled = (list, items, change) => list === 'blows' && Boolean(change.fields) && !find(items, change.id);
+    const conflict = parts.some(({ list, items, changes }) => changes.some(change => {
       // Une réponse à un jet de concentration n'empêche pas de rendre les PV.
-      if (onlyChecks(change)) return false;
+      if (onlyChecks(change) || settled(list, items, change)) return false; // ni des PV déjà réglés
       const current = find(items, change.id);
       if (change.removed) return Boolean(current);
       if (change.added) return false; // déjà retiré : rien à faire
@@ -106,7 +111,7 @@ class UndoService {
 
     const scene = room.scenes.find(s => s.id === action.sceneId);
     for (const { list, items, changes } of parts) for (const change of changes.toSorted((a, b) => (a.index ?? 0) - (b.index ?? 0))) {
-      if (onlyChecks(change) && !find(items, change.id)) continue;
+      if ((onlyChecks(change) || settled(list, items, change)) && !find(items, change.id)) continue;
       if (change.removed) items.splice(Math.min(change.index, items.length), 0, structuredClone(change.removed));
       else if (change.added) {
         const index = items.findIndex(item => item.id === change.id);

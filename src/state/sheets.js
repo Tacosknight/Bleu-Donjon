@@ -251,7 +251,7 @@ function sheetsFor(room, viewer, discreet = false) {
   if (viewer.role === 'screen') return { templates: [], offered: [], npcs: [] };
   return { templates: templates.map(withoutSecrets), offered, npcs: npcs.filter(npc => npc.sheetShared).map(npc => {
     const { folder, sheetShared, srd, fight, own, ...shown } = npc;
-    return { ...shown, values: readable(room, npc), spells: publicSpells(npc.spells) };
+    return { ...shown, values: readable(room, npc), spells: publicSpells(npc.spells, true) };
   }) };
 }
 

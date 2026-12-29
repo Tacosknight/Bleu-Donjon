@@ -1,5 +1,5 @@
 'use strict';
-// Sorts posés sur une scène pour plusieurs manches. Ce ne sont que des images : rien ici ne touche aux règles.
+// Sorts posés sur une scène pour plusieurs manches : leur vie et ce que chacun en voit. Leur effet est dans spellEffects.js.
 const { randomUUID } = require('node:crypto');
 const Parts = require('../../public/js/shared/spell-parts');
 const { CELL } = require('../../public/js/shared/grid');
@@ -19,6 +19,8 @@ function checksOf({ checks }, { concentration }) {
   const list = concentration && Array.isArray(checks) ? checks.filter(dc => Number.isInteger(dc) && dc >= 10 && dc <= 30).slice(0, 8) : [];
   return list.length ? { checks: list } : {};
 }
+/** Qui ce sort a déjà touché pendant ce tour. */
+const struckOf = ({ struck }, { acts }) => (acts && typeof struck?.turn === 'string' && struck.turn.length <= 80 && Array.isArray(struck.ids) ? { struck: { turn: struck.turn, ids: struck.ids.filter(isId).slice(0, 200) } } : {});
 /** Sorts lus d'un fichier : une entrée illisible est écartée. */
 const readLasting = list => (Array.isArray(list) ? list : []).filter(item => item && isId(item.id) && Parts.LASTING.includes(item.form) && isPlace(item.x) && isPlace(item.y)).slice(0, MAX_LASTING).map(item => {
   const { duration, ...look } = Parts.readParts(item);
@@ -27,7 +29,7 @@ const readLasting = list => (Array.isArray(list) ? list : []).filter(item => ite
     x: Math.round(item.x), y: Math.round(item.y), angle: Number.isFinite(item.angle) ? item.angle : 0, seed: Number.isInteger(item.seed) && item.seed >= 0 ? item.seed : 0,
     tokenId: isId(item.tokenId) ? item.tokenId : null, by: isId(item.by?.npcId) ? { npcId: item.by.npcId } : Number.isInteger(item.by?.slot) ? { slot: item.by.slot } : {},
     imageUrl: typeof item.imageUrl === 'string' && assetIds(item.imageUrl).size === 1 ? item.imageUrl : null,
-    seenBy: (Array.isArray(item.seenBy) ? item.seenBy : []).filter(who => typeof who === 'string').slice(0, 64), ...(item.secret && { secret: true }), ...(item.turned === true && { turned: true }), ...checksOf(item, look)
+    seenBy: (Array.isArray(item.seenBy) ? item.seenBy : []).filter(who => typeof who === 'string').slice(0, 64), ...(item.secret && { secret: true }), ...(item.turned === true && { turned: true }), ...checksOf(item, look), ...struckOf(item, look)
   };
 }).filter((item, i, all) => all.findIndex(other => other.id === item.id) === i);
 
@@ -88,10 +90,10 @@ function reachOf(spell, near) {
 function lastingFor(spell, { mine, witness, tokens, sees, near }) {
   const attached = follows(spell), seen = attached ? tokens.some(token => token.id === spell.tokenId) : reachOf(spell, near).some(sees);
   if (!seen && !mine) return null;
-  const { id, seed, form, matter, ending, color, size, imageUrl, rounds, name, tokenId, x, y } = spell;
+  const { id, seed, form, matter, ending, color, size, imageUrl, rounds, name, tokenId, x, y, acts } = spell, slow = Boolean(acts?.slow && !(acts.foes && spell.by?.slot !== undefined));
   return {
     id, seed, form, matter, ending, color, size, imageUrl, angle: witness || mine || spell.turned ? spell.angle : strayAngle(seed), name: mine || (witness && !spell.secret) ? name : null,
-    ...(attached ? { tokenId } : { x, y }), ...(mine && { mine: true, rounds, ...(spell.concentration && { concentration: true, by: { ...spell.by }, checks: spell.checks || [] }) }), ...(!seen && { unseen: true })
+    ...(attached ? { tokenId } : { x, y }), ...(slow && { slow }), ...(mine && { mine: true, rounds, ...(acts && { acts: { ...acts } }), ...(spell.concentration && { concentration: true, by: { ...spell.by }, checks: spell.checks || [] }) }), ...(!seen && { unseen: true })
   };
 }
 module.exports = { MAX_LASTING, readLasting, checkRoom, placeLasting, findLasting, endLasting, reduceLasting, moveLasting, tickLasting, clearLasting, dropOrphans, lastingFor };

@@ -1,6 +1,6 @@
 'use strict';
 
-// Sorts d'une fiche : on les compose, on vise, toute la table les voit. Un sort ne change jamais la partie.
+// Sorts d'une fiche : on les compose, on vise, toute la table les voit. Posé sur la carte, un sort peut agir : le serveur s'en charge.
 (() => {
   const { el, button, field, selectField, dialog, ask, run } = window.VttUI;
   const FORM_ICONS = { circle: 'circle', projectile: 'dart', ray: 'beam', cone: 'cone', wall: 'wall', aura: 'sphere', self: 'person', teleport: 'portal', volley: 'volley', dome: 'shield', sky: 'sun', weapon: 'swords', square: 'rect', guardians: 'ghost', chain: 'chain', rain: 'rain', vortex: 'vortex', crescent: 'crescent', tether: 'tether', cloud: 'cloud' };
@@ -145,6 +145,12 @@
     return actions;
   };
   /** Sorts en place que l'on peut retirer. `only` : celui que l'on a touché sur la carte. */
+  const SAVE_NAMES = { DEX: tr('Dextérité'), STR: tr('Force'), CON: tr('Constitution'), WIS: tr('Sagesse'), INT: tr('Intelligence'), CHA: tr('Charisme') };
+  /** Ce que fait un sort posé, en une ligne. */
+  window.spellActs = acts => [
+    acts.damage && tr`${acts.damage} de dégâts`, acts.effect && window.StrikeWords.stateName(acts.effect), acts.slow && tr('terrain difficile'),
+    acts.save && (acts.dc ? tr`jet de ${SAVE_NAMES[acts.save]}, DD ${acts.dc}` : tr`jet de ${SAVE_NAMES[acts.save]}`), acts.half && tr('moitié si réussi'), acts.foes && tr('adversaires seulement')
+  ].filter(Boolean).join(', ');
   window.openPlacedSpells = only => {
     const d = dialog(tr('Sorts sur la carte')), list = el('ul', null, 'spell-list'), hint = el('p', tr('Une manche en moins à chaque fin de manche. La fin du combat les efface tous.'), 'hint');
     d.body.append(list, hint);
@@ -157,7 +163,7 @@
       drawn = sign;
       list.replaceChildren(...spells.map(spell => {
         const item = el('li'), text = el('div');
-        text.append(el('strong', nameOf(spell)), el('small', `${SpellParts.describe(spell)}, ${spell.size} ${spell.size > 1 ? tr('cases') : tr('case')}, ${tr`encore ${roundsText(spell.rounds)}`}${spell.concentration ? `, ${tr('concentration')}` : ''}`));
+        text.append(el('strong', nameOf(spell)), el('small', `${SpellParts.describe(spell)}, ${spell.size} ${spell.size > 1 ? tr('cases') : tr('case')}, ${tr`encore ${roundsText(spell.rounds)}`}${spell.concentration ? `, ${tr('concentration')}` : ''}`), ...(spell.acts ? [el('small', window.spellActs(spell.acts))] : []));
         item.append(swatch(spell), text, placedActions(spell, d.status));
         return item;
       }));
@@ -448,14 +454,16 @@
       const lasting = SpellParts.LASTING.includes(draft.form);
       rounds.wrapper.classList.toggle('hidden', !lasting);
       focus.wrapper.classList.toggle('hidden', !lasting || !draft.rounds);
+      zone.node.classList.toggle('hidden', Boolean(target.local) || !lasting || !draft.rounds);
     }
     const known = spell ? null : presetField(preset => {
-      const { name: called, en, concentration = false, ...parts } = preset;
+      const { name: called, en, concentration = false, acts = null, ...parts } = preset;
       for (const [key, value] of Object.entries(parts)) set(key, value);
       name.control.value = sent.name = called;
       forms.select(draft.form); matters.select(draft.matter); endings.select(draft.ending);
       size.set(draft.size); duration.set(draft.duration); rounds.set(draft.rounds);
       set('concentration', focus.control.checked = concentration);
+      if (!target.local) zone.fill(sent.acts = draft.acts = acts);
       d.status.textContent = tr`${called} : tout reste modifiable.`;
     });
 
@@ -479,6 +487,7 @@
     focus.wrapper.append(focus.control, el('span', tr('Demande de la concentration')));
     focus.control.addEventListener('change', () => set('concentration', focus.control.checked));
 
+    const zone = zoneField(draft.acts, acts => { sent.acts = draft.acts = acts; });
     const image = window.VttUI.imageField(tr('Image au centre du sort (facultatif)')), remove = button(tr('Retirer l’image'), () => { set('imageUrl', null); syncImage(); });
     const syncImage = () => remove.classList.toggle('hidden', !draft.imageUrl);
     syncImage();
@@ -499,6 +508,8 @@
       extras.push(sound.wrapper);
     } else if (draft.hasSound) extras.push(el('p', tr('Le MJ a choisi un son pour ce sort.'), 'hint'));
     const save = button(spell ? tr('Enregistrer') : target.local ? tr('Ajouter à mes sorts') : tr('Ajouter à la fiche'), run(d.status, async () => {
+      const wrong = !zone.node.classList.contains('hidden') && zone.check();
+      if (wrong) { d.status.textContent = wrong; return; }
       await keepSpell(target, { ...(spell ? { id: spell.id } : draft), ...sent });
       d.box.close();
     }));
@@ -506,10 +517,56 @@
     const settings = el('div', null, 'cols');
     settings.append(size.wrapper, duration.wrapper, rounds.wrapper, focus.wrapper);
     syncForm();
-    d.body.append(preview, ...(known ? [known] : []), name.wrapper, forms.box, matters.box, endings.box, colors, settings, ...extras, el('p', tr('Un sort est une image : il ne change ni les points de vie, ni les états, ni les jets.'), 'hint'), save);
+    d.body.append(preview, ...(known ? [known] : []), name.wrapper, forms.box, matters.box, endings.box, colors, settings, zone.node, ...extras, el('p', target.local ? tr('Un sort est une image : il ne change ni les points de vie, ni les états, ni les jets.') : tr('Sans effet sur la zone, un sort est une image : il ne change ni les points de vie, ni les états, ni les jets.'), 'hint'), save);
     d.box.addEventListener('close', () => { clearTimeout(again); clearTimeout(waiting); stage.clear(); });
     replay();
   };
+  /** « Effet sur la zone » d'un sort qui reste : { node, fill, check }. Replié tant qu'il est vide. */
+  function zoneField(acts, change) {
+    const { checkbox } = window.VttUI, { stateName } = window.StrikeWords, node = el('details', null, 'spell-zone'), title = el('summary'), body = el('div', null, 'stack');
+    const damage = field(tr('Dégâts')), save = selectField(tr('Jet pour s’en sortir'), [['', tr('Aucun : touché à coup sûr')], ...SpellParts.SAVES.map(key => [key, SAVE_NAMES[key]])]), dc = field(tr('Difficulté'), 'number');
+    const effect = selectField(tr('État donné'), [['', tr('Aucun')], ...SpellParts.EFFECTS.map(id => [id, stateName(id)])]), who = selectField(tr('Qui est touché'), [['', tr('Tout le monde')], ['foes', tr('Seulement les adversaires')]]);
+    const half = checkbox(tr('Jet réussi : moitié des dégâts')), slow = checkbox(tr('Terrain difficile : les héros vont deux fois moins vite'));
+    damage.control.placeholder = '5d8';
+    damage.control.maxLength = 40;
+    Object.assign(dc.control, { min: 1, max: 40, inputMode: 'numeric', placeholder: tr('Celle de la fiche') });
+    const pair = (...views) => { const row = el('div', null, 'cols'); row.append(...views.map(({ wrapper }) => wrapper)); return row; }, first = pair(damage, effect), second = pair(save, dc);
+    body.append(first, second, half.wrapper, slow.wrapper, who.wrapper, el('p', tr('Il agit quand il apparaît, quand on y entre et quand on y finit son tour, une fois par tour. Le MJ valide les PV.'), 'hint'));
+    node.append(title, body);
+    const label = () => { const now = SpellParts.readActs(read()); title.textContent = now ? tr`Effet sur la zone : ${window.spellActs(now)}` : tr('Effet sur la zone : aucun'); };
+    const read = () => ({
+      damage: damage.control.value.trim().toLowerCase().replace(/\s/g, '').replace(/−/g, '-').replace(/^d(?=\d)/, '1d'), save: save.control.value || null, ...(dc.control.value.trim() !== '' && { dc: Number(dc.control.value) }),
+      half: half.control.checked, effect: effect.control.value || null, slow: slow.control.checked, foes: who.control.value === 'foes'
+    });
+    function sync() {
+      const hurts = Boolean(damage.control.value.trim());
+      second.classList.toggle('hidden', !hurts && !effect.control.value);
+      dc.wrapper.classList.toggle('hidden', !save.control.value);
+      half.wrapper.classList.toggle('hidden', !hurts || !save.control.value);
+      label();
+    }
+    function fill(next) {
+      damage.control.value = next?.damage || '';
+      save.control.value = next?.save || '';
+      dc.control.value = next?.dc ?? '';
+      half.control.checked = next ? Boolean(next.half) : true;
+      effect.control.value = next?.effect || '';
+      slow.control.checked = Boolean(next?.slow);
+      who.control.value = next?.foes ? 'foes' : '';
+      node.open = Boolean(next);
+      sync();
+    }
+    body.addEventListener('input', () => { sync(); change(SpellParts.readActs(read())); });
+    fill(acts);
+    /** Pourquoi ces réglages ne peuvent pas être gardés, ou rien. */
+    const check = () => {
+      const now = read(), stop = (control, why) => { node.open = true; control.focus(); return why; };
+      if (now.damage) { try { OwnAttacks.readDamage(now.damage); } catch (error) { return stop(damage.control, tr.given(error.message)); } }
+      if (now.save && 'dc' in now && !(Number.isInteger(now.dc) && now.dc >= 1 && now.dc <= 40)) return stop(dc.control, tr('Difficulté : entre 1 et 40, ou rien pour celle de la fiche.'));
+      return '';
+    };
+    return { node, fill, check };
+  }
   function swatch(look) {
     const mark = el('span', null, 'spell-swatch'), [main, core] = SpellParts.colorsOf(look);
     mark.style.background = `radial-gradient(circle, ${core} 25%, ${main} 60%)`;
@@ -533,7 +590,7 @@
     let drawn = null;
     const row = spell => {
       const item = el('li'), text = el('div'), actions = el('div', null, 'actions');
-      text.append(el('strong', spell.name), el('small', `${SpellParts.describe(spell)}, ${spell.size} ${spell.size > 1 ? tr('cases') : tr('case')}, ${spell.duration} s${spell.rounds ? `, ${roundsText(spell.rounds)}` : ''}`));
+      text.append(el('strong', spell.name), el('small', `${SpellParts.describe(spell)}, ${spell.size} ${spell.size > 1 ? tr('cases') : tr('case')}, ${spell.duration} s${spell.rounds ? `, ${roundsText(spell.rounds)}` : ''}`), ...(spell.acts && !target.local ? [el('small', window.spellActs(spell.acts))] : []));
       const cast = button(tr.given('Lancer'), () => window.castSpell(target, spell));
       cast.setAttribute('aria-label', `${tr.given('Lancer')} ${spell.name}`);
       const link = (label, act) => { const control = el('button', label, 'link'); control.type = 'button'; control.setAttribute('aria-label', `${label} ${spell.name}`); control.addEventListener('click', act); return control; };

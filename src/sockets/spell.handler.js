@@ -6,6 +6,7 @@ const { checkRoom, placeLasting, findLasting, endLasting, reduceLasting, moveLas
 const Concentration = require('../rules/concentration');
 const { witnessesOf } = require('../security/projections');
 const HeroStrikes = require('../rules/heroStrikes');
+const { strikes } = require('../rules/spellEffects');
 const { heroAt } = require('../rules/party');
 
 const PAUSE = 700; // ms entre deux lancers d'un même appareil
@@ -40,7 +41,7 @@ function registerSpellHandlers(io, socket, { roomManager, assetService, sounds, 
     try { if (soundId && sounds.find(room, soundId).kind === 'effect') sound = sounds.play(room, soundId); } catch { /* bruitage supprimé depuis : le son d'origine le remplace */ }
     if (cast.imageUrl) casts.show(room.id, cast.imageUrl);
     io.to(room.id).emit('spell:cast', { ...cast, ...(sound && { sound: { url: sound.url, volume: sound.volume, output: sound.output } }) });
-    if (target?.slot !== undefined && HeroStrikes.cast(room, heroAt(room, target.slot), cast)) roomManager._touch(room);
+    if (target?.slot !== undefined && !(lasting && strikes(lasting.spell)) && HeroStrikes.cast(room, heroAt(room, target.slot), cast)) roomManager._touch(room);
     if (!lasting) return;
     // Ici seulement, le lancer laisse une trace : le sort reste posé sur la scène.
     if (former) { io.to(room.id).emit('spell:ended', { spell: former }); endLasting(room, former.id); }

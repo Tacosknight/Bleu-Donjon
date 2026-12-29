@@ -183,16 +183,20 @@ window.monsterFx = (() => {
     ctx.scale(scale, scale);
     ctx.globalAlpha = alpha;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-    const said = rolling ? NAMES[die] : wordOf(target), tone = out === 'safe' ? '#b8f0b4' : out === 'half' ? '#ffe08a' : '#ff9a92';
-    ctx.save();
-    ctx.translate(0, -30);
-    if (rolling) ctx.rotate(t * 9); else { const pop = 1 + 0.3 * Math.max(0, 1 - (t - DIE.roll) / 0.16); ctx.scale(pop, pop); }
-    ctx.fillStyle = INK; ctx.strokeStyle = rolling ? '#ffffff' : tone; ctx.lineWidth = 3;
-    ctx.fill(face); ctx.stroke(face);
-    ctx.restore();
-    ctx.font = '700 19px "Hanken Grotesk", sans-serif';
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText(String(rolling ? 1 + Math.floor(random(Math.floor(t * 18)) * 20) : natural === 20 || natural === 1 ? natural : total), 0, -29);
+    const said = rolling && die ? NAMES[die] : wordOf(target), tone = out === 'safe' ? '#b8f0b4' : out === 'half' ? '#ffe08a' : '#ff9a92';
+    // Sans jet, ou quand le jet d'une créature n'est pas dit : le résultat seul.
+    const face20 = die && (rolling || total !== null);
+    if (face20) {
+      ctx.save();
+      ctx.translate(0, -30);
+      if (rolling) ctx.rotate(t * 9); else { const pop = 1 + 0.3 * Math.max(0, 1 - (t - DIE.roll) / 0.16); ctx.scale(pop, pop); }
+      ctx.fillStyle = INK; ctx.strokeStyle = rolling ? '#ffffff' : tone; ctx.lineWidth = 3;
+      ctx.fill(face); ctx.stroke(face);
+      ctx.restore();
+      ctx.font = '700 19px "Hanken Grotesk", sans-serif';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(String(rolling ? 1 + Math.floor(random(Math.floor(t * 18)) * 20) : natural === 20 || natural === 1 ? natural : total), 0, -29);
+    }
     ctx.font = '700 17px "Hanken Grotesk", sans-serif';
     ctx.lineWidth = 6; ctx.strokeStyle = INK;
     ctx.strokeText(said, 0, 0);
@@ -262,5 +266,21 @@ window.monsterFx = (() => {
     const rolls = step => sequence(seed + step)();
     return { length: targets.length ? DIE.length : 0, draw(ctx, t) { for (const target of targets) verdict(ctx, zoom || mapCamera.zoom, target, t, rolls); }, still(ctx, seen) { for (const target of targets) verdict(ctx, seen, target, 1.2, rolls); } };
   }
-  return { play, alert, verdicts, matterOf: type => MATTER[type] || 'stone', ACTS: Object.keys(ACTS) };
+  /** Un sort posé réagit : un anneau de sa matière se referme sur chaque pion touché, puis le dé tombe. */
+  function scorch({ spellId, matter, color, targets }) {
+    const [main, core] = SpellParts.colorsOf({ matter, color }), dice = verdicts(targets, [...spellId].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) >>> 0, 7)), stuff = STUFF[matter], share = Feel.prefs().intensity;
+    const ring = (ctx, target, k, alpha) => {
+      const { x, y } = window.tokenPlace?.(target.tokenId) || target, r = (Number(target.size) || 40) / 2;
+      ctx.globalAlpha = alpha;
+      for (const [tone, width] of [[main, 7], [core, 2.5]]) { ctx.strokeStyle = tone; ctx.lineWidth = width; ctx.beginPath(); ctx.arc(x, y, r + 4 + 26 * (1 - k), 0, Math.PI * 2); ctx.stroke(); }
+      ctx.globalAlpha = 1;
+    };
+    window.showAct({
+      name: 'scorch', matter, stuff, grains: [], owed: 0, share, colors: [main, core], length: dice.length,
+      draw(ctx, t, ...rest) { for (const target of targets) if (target.out !== 'safe' && t < 0.7) ring(ctx, target, Math.min(1, t / 0.32) ** 2, t < 0.32 ? 0.4 + t : clamp((0.7 - t) / 0.38)); dice.draw(ctx, t, ...rest); },
+      still(ctx, seen) { for (const target of targets) if (target.out !== 'safe') ring(ctx, target, 1, 0.9); dice.still(ctx, seen); }
+    });
+    window.soundSpellEnd?.({ ending: matter === 'fire' ? 'ash' : 'bind' });
+  }
+  return { play, alert, verdicts, scorch, matterOf: type => MATTER[type] || 'stone', ACTS: Object.keys(ACTS) };
 })();

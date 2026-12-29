@@ -547,8 +547,14 @@ function doesSegmentIntersectZone(p1, p2, zone) {
 /**
  * Vérifie si une trajectoire complète traverse au moins une zone de terrain difficile
  */
-function isPathCrossingDifficultTerrain(path) {
+function isPathCrossingDifficultTerrain(path, token = null) {
   if (!Array.isArray(path) || path.length < 1) return false;
+  // Un sort posé peut ralentir aussi : même calcul que le serveur.
+  for (const spell of token?.type === 'player' ? tacticalMapState.spells || [] : []) {
+    if (!SpellParts.slowsHero(spell, token)) continue;
+    const at = (!SpellParts.needsAim(spell.form) && (tacticalMapState.tokens || []).find((t) => t.id === spell.tokenId)) || spell;
+    if (path.some((point, i) => SpellParts.covers(spell, { ...point, size: token.size }, { from: path[i - 1] || point, at }))) return true;
+  }
   const diffZones = (tacticalMapState.zones || []).filter((z) => z.type === 'difficult');
   if (diffZones.length === 0) return false;
 
@@ -672,7 +678,7 @@ function getTokenSpeed(token, checkPath = null) {
     ? checkPath
     : [{ x: token.x, y: token.y }];
 
-  if (isPathCrossingDifficultTerrain(pathToCheck)) {
+  if (isPathCrossingDifficultTerrain(pathToCheck, token)) {
     isSlowed = true;
     standardPx = Math.floor(standardPx * 0.5);
   }

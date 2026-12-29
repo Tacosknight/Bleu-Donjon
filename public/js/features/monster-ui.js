@@ -275,13 +275,13 @@
     if (!blow) { picks = null; return card.replaceChildren(); }
     if (fresh) { cardStatus.textContent = ''; picks = partPick = null; }
     const typed = fresh ? {} : Object.fromEntries([...card.querySelectorAll('[data-token]')].filter(input => input.dataset.typed).map(input => [input.dataset.token, input.value])), focus = card.contains(document.activeElement) ? document.activeElement.id : null;
-    const attacker = tokenOf(blow.tokenId)?.name || tr('Le monstre'), top = el('p', null, 'strike-title'), rows = [], actions = el('div', null, 'actions');
+    const attacker = blow.spellId ? tr('Sort posé') : tokenOf(blow.tokenId)?.name || tr('Le monstre'), top = el('p', null, 'strike-title'), rows = [], actions = el('div', null, 'actions');
     top.append(el('strong', blow.name ? tr`${attacker} : ${short(isBoss(blow.tokenId) && (tacticalMapState.bosses || [])[0]?.key !== Bosses.OWN ? tr.given(blow.name) : blow.name)}` : attacker));
     if (waiting.length > 1) top.append(el('small', tr`${waiting.length} à régler`));
     let said = '', limb = null;
     if (blow.slot === undefined) for (const row of blow.rows) {
       const hero = tokenOf(row.tokenId);
-      if (hero) rows.push(amountRow(row.tokenId, hero.name, `${row.critical ? tr('Coup critique') : row.out === 'half' ? tr('À moitié') : tr('Touché')}, ${DICE[row.die]} ${row.total}`, typed[row.tokenId] ?? row.lost));
+      if (hero) rows.push(amountRow(row.tokenId, hero.name, `${row.critical ? tr('Coup critique') : row.out === 'half' ? tr('À moitié') : tr('Touché')}${row.die ? `, ${DICE[row.die]} ${row.total}` : ''}`, typed[row.tokenId] ?? row.lost));
     } else {
       const chosen = (picks || blow.rows.map(({ tokenId }) => tokenId)).filter(tokenOf), { total, natural } = blow, value = blow.rows[0]?.lost || 0;
       if (total !== undefined) {
@@ -397,6 +397,7 @@
     if (note.type === 'recharged') { if (sheet?.tokenId === note.tokenId) status.textContent = tr('Une attaque est rechargée.'); return; }
     if (note.type === 'cancelled') { const text = `${tr('L’attaque en charge est annulée.')} ${LOST[note.why] || ''}`.trim(); if (CURRENT_ROLE === 'mj' && note.why !== 'gm') notify(text); window.announce(text); return; }
     if (note.type === 'charge') { window.announce(tr`${name || tr('Un monstre')} charge une attaque.`); window.soundBoss?.('charging'); return; }
+    if (note.type === 'spell') window.monsterFx?.scorch(note);
     if (note.name) {
       const said = tr.given(note.name), matter = window.monsterFx.matterOf(note.matter);
       window.nameAttack({ tokenId: note.tokenId, name: said, by: name, tint: matter === 'stone' ? tokenOf(note.tokenId)?.color : SpellParts.colorsOf({ matter })[0], big: note.charged });

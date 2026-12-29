@@ -28,6 +28,7 @@ function maskSecrets(value) {
     if (key === 'charges' && Array.isArray(item)) { result[key] = item.map(publicCharge); continue; }
     if (key === 'blows' || key === 'spent' || key === 'fight' || key === 'own') continue; // la fiche d'attaque reste au téléphone
     if (value.secret && (key === 'concentration' || key === 'checks')) continue; // un lanceur réservé ne se trahit pas
+    if (key === 'struck' || (key === 'acts' && value.by?.npcId)) { if (item?.slow) result.slow = true; continue; } // effet du sort posé d'une créature
     if (disguised && ['before', 'npcId', 'hp', 'maxHp'].includes(key)) continue; // qui se cache sous cette forme
     result[key] = key === 'notes' && Array.isArray(item) ? [] : key === 'shown' && item?.to ? null : maskSecrets(item);
   }
