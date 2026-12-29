@@ -22,7 +22,8 @@ function contentOf(map, notes, at) {
 const methods = {
   addRoomsScene(roomId, { map, board, name, notes, night, imageUrl }) {
     const { walls, lights, notes: texts } = contentOf(map, notes, { x: 0, y: 0 });
-    const [first] = map.entries, start = first || { x: map.rooms[0].ox + 12, y: map.rooms[0].oy + Rooms.ROOMS[map.rooms[0].id].start + 1 };
+    if (walls.length > MAX_WALLS) throw new Error('Ce lieu a trop de murs. Simplifiez une de vos salles, ou retirez-en.');
+    const { start } = map;
     const scene = this.addImportedScene(roomId, { name, backgroundUrl: imageUrl, background: { x: 0, y: 0, scale: CELL / PIXELS }, walls: [], lights: [], lightingMode: night ? 'night' : 'day', start: { x: start.x * CELL, y: start.y * CELL, zoom: 0.6 } });
     Object.assign(scene, { walls, lights, notes: texts, layout: board });
     return scene;

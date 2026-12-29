@@ -196,6 +196,10 @@ Si E1 échoue, regarde d'abord : pare-feu, Wi-Fi « invité », lien en `localho
 | G7za | PC : lancer « Toile d'araignée » d'un mage sur le héros du TÉL | Le périmètre de déplacement du TÉL diminue de moitié |
 | G7zb | PC : troll, « Attaques multiples », cliquer sur un héros | Trois attaques l'une après l'autre sur les deux écrans, puis un seul panneau de PV avec le total |
 | G7zc | PC : créer une attaque « 1 par jour », la lancer, puis « Nouveau jour » | « Reste 0 sur 1 », attaque grisée, puis rendue |
+| G7zd | PC : « Assembler un lieu », « Dessiner une salle ». Tracer un mur qui coupe le nord, l'ouvrir, poser trois meubles et un feu, enregistrer | Croix rouge au nord, puis plus rien ; la salle est en tête du catalogue |
+| G7ze | PC : la raccorder à la Forge, créer la scène de nuit, l'ouvrir, pousser un héros contre un mur dessiné | Le héros est arrêté ; le feu éclaire ; le TÉL ne montre ni nom de salle ni note |
+| G7zf | TÉL en MJ : « Dessiner une salle » au doigt, déplacer un meuble, « Annuler le geste » | Le doigt trace sans faire défiler la page ; tout tient dans l'écran |
+| G7zg | PC : enregistrer la salle dans un fichier, la supprimer, l'importer, puis « Repartir de ce plan » sur l'ancienne scène | La salle revient à l'identique ; l'ancien lieu l'a gardée |
 | G8 | PC : verrouiller une porte avec une difficulté. TÉL : la crocheter | La serrure tourne au doigt, tremble, casse ou s'ouvre |
 | G9 | PC : exporter un sort et une table aléatoire, puis les importer | Les deux reviennent sans rien remplacer |
 

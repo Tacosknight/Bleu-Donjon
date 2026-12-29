@@ -2,13 +2,13 @@
 
 // Petits fichiers à partager : un sort, ou une table aléatoire avec celles qu'elle cite.
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./random-tables'), require('./own-attacks'));
-  else root.ShareFiles = factory(root.RandomTables, root.OwnAttacks);
-})(typeof self !== 'undefined' ? self : this, (RandomTables, OwnAttacks) => {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./random-tables'), require('./own-attacks'), require('./own-rooms'));
+  else root.ShareFiles = factory(root.RandomTables, root.OwnAttacks, root.OwnRooms);
+})(typeof self !== 'undefined' ? self : this, (RandomTables, OwnAttacks, OwnRooms) => {
   const VERSION = 1, MAX_TABLES = 40, MAX_NAME = 200;
   const MAX_SIZE = 5 * 1024 * 1024; // octets
-  const FORMATS = { spell: 'bleu-donjon-sort', table: 'bleu-donjon-table', attack: 'bleu-donjon-attaque', boss: 'bleu-donjon-boss' };
-  const NAMED = { spell: 'Ce fichier n’est pas un sort Bleu Donjon.', table: 'Ce fichier n’est pas une table aléatoire Bleu Donjon.', attack: 'Ce fichier n’est pas une attaque Bleu Donjon.', boss: 'Ce fichier n’est pas un boss Bleu Donjon.' };
+  const FORMATS = { spell: 'bleu-donjon-sort', table: 'bleu-donjon-table', attack: 'bleu-donjon-attaque', boss: 'bleu-donjon-boss', room: 'bleu-donjon-salle' };
+  const NAMED = { spell: 'Ce fichier n’est pas un sort Bleu Donjon.', table: 'Ce fichier n’est pas une table aléatoire Bleu Donjon.', attack: 'Ce fichier n’est pas une attaque Bleu Donjon.', boss: 'Ce fichier n’est pas un boss Bleu Donjon.', room: 'Ce fichier n’est pas une salle Bleu Donjon.' };
   const IMAGE = /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/;
   const { key } = RandomTables;
   const isObject = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -23,6 +23,7 @@
       if (data?.format === FORMATS.table) throw new Error('Ce fichier contient une table. Importez-le depuis « Tables aléatoires ».');
       if (data?.format === FORMATS.attack) throw new Error('Ce fichier contient une attaque. Importez-le depuis la fiche d’attaque d’un monstre.');
       if (data?.format === FORMATS.boss) throw new Error('Ce fichier contient un boss. Importez-le depuis « Combat de boss ».');
+      if (data?.format === FORMATS.room) throw new Error('Ce fichier contient une salle. Importez-le depuis « Assembler un lieu ».');
       throw new Error(NAMED[kind]);
     }
     if (data.version !== VERSION) throw new Error('Ce fichier vient d’une version plus récente de Bleu Donjon.');
@@ -53,6 +54,9 @@
     if (image !== undefined && !IMAGE.test(image)) throw new Error('Ce fichier de boss est abîmé.');
     return { boss: OwnAttacks.readBoss({ ...boss, imageUrl: undefined }), image: image || null };
   }
+
+  const packRoom = room => pack('room', { room: OwnRooms.readRoom(room) });
+  const readRoom = text => OwnRooms.readRoom(open(text, 'room').room);
 
   /** Une table et toutes celles qu'elle cite, de proche en proche. `source(name)` : texte d'une table connue, sinon null. */
   async function withCited(name, source) {
@@ -107,5 +111,5 @@
       return { name: renamed.get(key(name)) || name, source: text, same: !differs.has(key(name)) };
     });
   }
-  return { MAX_SIZE, MAX_TABLES, packSpell, readSpell, packAttack, readAttack, packBoss, readBoss, withCited, packTables, readTables, merge };
+  return { MAX_SIZE, MAX_TABLES, packSpell, readSpell, packAttack, readAttack, packBoss, readBoss, packRoom, readRoom, withCited, packTables, readTables, merge };
 });

@@ -1,6 +1,6 @@
 # Salles à assembler
 
-Fiche de référence pour un MJ, une IA ou un nouveau contributeur. État : v2.22.0.
+Fiche de référence pour un MJ, une IA ou un nouveau contributeur. État : v2.29.0.
 
 ## S'en servir
 
@@ -13,22 +13,65 @@ Fiche de référence pour un MJ, une IA ou un nouveau contributeur. État : v2.2
 
 **Au clavier :** flèches pour changer de case, `Entrée` pour poser, `R` pour tourner, `Suppr` pour retirer, `Échap` pour lâcher la salle tenue.
 
-## Les douze salles
+## Dessiner la vôtre
+
+1. « Dessiner une salle », dans « Assembler un lieu ».
+2. Partez d'une salle vide de 12, 16 ou 20 cases, ou reprenez une salle du catalogue.
+3. « Mur » et « Sol » : case par case, ou en rectangle. « Meuble » et « Feu » : choisissez, puis touchez une case.
+4. « Choisir » : touchez un meuble ou un feu pour le déplacer, le tourner, changer sa taille ou le retirer.
+5. Donnez un nom, puis « Enregistrer cette salle ».
+
+Elle arrive en tête du catalogue, sous « Mes salles », et dans la bibliothèque. Choisissez-la pour la modifier, la copier, la supprimer ou l'enregistrer dans un fichier.
+
+- **Avertissements :** croix rouge pour un passage coupé ou une case sans accès, deux barres pour un passage trop étroit pour un pion de deux cases. Rien n'empêche d'enregistrer.
+- **Meubles :** 150 au plus, sur du sol, sans se recouvrir ; ce qui n'arrête personne, comme un tapis ou un pont, peut se superposer. Tracer un mur retire ce qu'il recouvre. 16 feux au plus.
+- **Au clavier :** flèches et `Entrée` ; `Maj` et une flèche pour un trait ; `R` pour tourner, `Suppr` pour retirer, `Ctrl + Z` et `Ctrl + Y`, `Échap` pour abandonner le geste.
+- **Copie :** un lieu garde sa copie de la salle. Modifier ou supprimer la salle ensuite ne change ni la scène, ni « Repartir de ce plan ».
+
+## Les quarante salles
 
 | Code | Salle | Catégorie |
 | :--- | :--- | :--- |
 | A01 | Vestibule de pierre | Circulation |
 | A02 | Carrefour aux quatre arches | Circulation |
 | A03 | Galerie des colonnes | Circulation |
+| A05 | Palier d’escalier | Circulation |
 | A06 | Passage partiellement effondré | Circulation |
 | B01 | Corps de garde | Forteresse |
+| B02 | Armurerie | Forteresse |
+| B03 | Caserne et dortoir | Forteresse |
+| B04 | Salle des cartes | Forteresse |
+| C01 | Cuisine médiévale | Services |
 | C02 | Grenier et réserve | Services |
+| C03 | Forge | Services |
+| C04 | Citerne | Services |
+| C06 | Infirmerie | Services |
 | D01 | Crypte à sarcophages | Ruines et cryptes |
+| D03 | Mausolée | Ruines et cryptes |
+| D04 | Hall aux statues | Ruines et cryptes |
+| E01 | Chapelle | Temples et savoir |
 | E02 | Salle du rituel | Temples et savoir |
+| E03 | Laboratoire d’alchimie | Temples et savoir |
 | E04 | Bibliothèque | Temples et savoir |
+| F01 | Grotte à stalactites | Grottes et mines |
+| F02 | Forêt de champignons | Grottes et mines |
 | F03 | Rivière souterraine | Grottes et mines |
+| F04 | Mine à galeries | Grottes et mines |
 | G01 | Salle des dalles à symboles | Énigmes |
+| G06 | Salle des vannes | Énigmes |
+| H01 | Salle commune d’auberge | Lieux sociaux |
+| H02 | Refuge souterrain | Lieux sociaux |
+| H03 | Salle du conseil | Lieux sociaux |
+| H04 | Boutique et comptoir | Lieux sociaux |
 | I01 | Place de marché | Extérieurs |
+| I02 | Carrefour forestier | Extérieurs |
+| I03 | Cour de la fontaine | Extérieurs |
+| I04 | Pont et berges | Extérieurs |
+| J01 | Bloc de cellules | Prisons et trésors |
+| J02 | Chambre forte | Prisons et trésors |
+| J05 | Salle des reliques | Prisons et trésors |
+| K01 | Salle du trône | Palais et intérieurs |
+| K04 | Salle de bal | Palais et intérieurs |
 
 Aucune n'impose un monstre, un piège ou un trésor. Une note du MJ par salle propose une idée de jeu et une variante ; décochez-la si elle ne sert pas.
 
@@ -38,7 +81,7 @@ Aucune n'impose un monstre, un piège ou un trésor. Une note du MJ par salle pr
 - Deux salles voisines communiquent d'elles-mêmes. Un côté sans voisin est fermé.
 - Chaque côté se règle : fermé, passage libre, porte, porte verrouillée. Un côté ouvert vers le dehors est une entrée ; les héros arrivent à la première.
 - Un côté fermé est rebouché jusqu'à la salle : aucun couloir en cul-de-sac.
-- Trois alertes, qui n'empêchent rien : aucune entrée, salles sans lien, salle derrière une porte verrouillée.
+- Quatre alertes, qui n'empêchent rien : aucune entrée, salles sans lien, salle derrière une porte verrouillée, salle dessinée qui coupe le passage.
 
 ## Ce qui arrête quoi
 
@@ -56,17 +99,26 @@ Le plan, les noms des salles et les notes restent chez le MJ. Un joueur, un spec
 
 ## Ajouter une salle
 
-Tout est dans `public/js/shared/rooms.js`, lu par le navigateur et par le serveur.
+Quatre fichiers de `public/js/shared/`, lus par le navigateur et par le serveur :
 
-1. Ajoutez une entrée à la liste des salles : code, nom, catégorie, taille du carré central (12, 16 ou 20 cases), description, idée de jeu, variante, mobilier, lumières.
-2. Le mobilier vient des fonctions du haut du fichier. Chaque meuble donne son dessin et les cases qu'il occupe : les murs s'en déduisent.
+- `room-furniture.js` : les meubles, leur dessin et ce qu'ils arrêtent ;
+- `room-list.js` : les quarante salles et leurs catégories ;
+- `own-rooms.js` : les salles dessinées par le MJ, leur lecture stricte et le contrôle des passages ;
+- `rooms.js` : le plateau, les raccords, les murs et le dessin.
+
+
+1. Ajoutez une entrée à `room-list.js` : code, nom, catégorie, taille du carré central (12, 16 ou 20 cases), description, idée de jeu, variante, mobilier, lumières.
+2. Le mobilier vient de `room-furniture.js`. Chaque meuble donne son dessin et les cases qu'il occupe : les murs s'en déduisent.
 3. Laissez libres les deux cases du milieu de chaque côté, jusqu'à un point commun.
 4. Lancez `node --test test/rooms.test.js` : il vérifie les chemins pour chaque combinaison d'ouvertures, chaque rotation, et des pions d'une et deux cases.
 5. Traduisez les nouveaux textes dans `public/js/i18n/en.js`.
 
 ## Limites
 
-- Douze salles sur les 66 du catalogue de départ.
-- Pas de générateur automatique, ni d'éditeur de salle.
+- Quarante salles sur les 66 du catalogue de départ.
+- Pas de générateur automatique, ni d'image personnelle en fond d'une salle dessinée.
+- Une salle dessinée garde ses quatre ouvertures au milieu des côtés.
+- Copier une salle du catalogue reprend murs, meubles et feux, sans les gravures du sol.
+- Vannes, coffres et trappes sont du décor : le MJ décide de leur effet.
 - Une salle ajoutée à une carte ne se déplace pas avec ses murs : annulez, puis reposez-la.
 - Une carte complète de seize salles se crée en deux secondes environ sur la machine de test.

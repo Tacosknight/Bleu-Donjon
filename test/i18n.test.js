@@ -58,7 +58,7 @@ test('chaque texte de la page a sa traduction anglaise', () => {
 test('chaque refus du serveur a sa traduction anglaise', () => {
   const missing = [];
   for (const file of [...files('src'), ...files('public/js/shared')]) {
-    for (const key of found(read(file), /\bnew Error\(['"`]/g)) {
+    for (const key of found(read(file), /\b(?:new Error|fail)\((?:\d+, )?['"`]/g)) {
       const french = /[à-ÿ’]|\b(le|la|les|de|un|une)\b/i.test(key);
       if (french && !known(key)) missing.push(`${file} : ${key}`);
     }

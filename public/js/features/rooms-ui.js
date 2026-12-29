@@ -2,20 +2,26 @@
 
 // Assembler un lieu : le plateau, le catalogue des salles, la création de la scène et l'ajout à la carte ouverte.
 (() => {
-  const { el, button, field, selectField, dialog, ask, run } = window.VttUI;
+  const { el, button, field, selectField, dialog, ask, emit, run } = window.VttUI;
   const { ROOMS, CATEGORIES, BOARD, MODULE, SIDES } = Rooms;
   const empty = () => ({ rooms: [], gates: {} });
-  const nameOf = room => tr.given(ROOMS[room.id].name), copy = value => JSON.parse(JSON.stringify(value));
+  /** Une salle du MJ garde ses mots ; celles du catalogue se traduisent. */
+  const wordsOf = (room, key) => (room.own ? room[key] : tr.given(room[key]));
+  const known = id => Rooms.roomOf(draft?.board || {}, id) || Rooms.roomOf({ own: mine }, id);
+  const nameOf = room => wordsOf(known(room.id), 'name'), copy = value => JSON.parse(JSON.stringify(value));
   const sideNames = { N: tr('Nord'), E: tr('Est'), S: tr('Sud'), W: tr('Ouest') };
   const gateNames = [['closed', tr('Fermé')], ['open', tr('Passage libre')], ['door', tr('Porte')], ['locked', tr('Porte verrouillée')]];
   const troubles = {
     entry: tr('Aucune entrée : ouvrez un côté qui donne dehors.'),
     split: tr('Des salles ne communiquent pas entre elles.'),
-    locked: tr('Une salle n’est accessible que par une porte verrouillée.')
+    locked: tr('Une salle n’est accessible que par une porte verrouillée.'),
+    blocked: tr('Une de vos salles coupe le passage entre ses ouvertures.')
   };
   const picture = svg => `data:image/svg+xml,${encodeURIComponent(svg)}`;
   const thumbs = new Map();
   const thumb = id => { if (!thumbs.has(id)) thumbs.set(id, picture(Rooms.draw(Rooms.build(Rooms.single(id)), { cell: 6 }))); return thumbs.get(id); };
+  // Salles dessinées par le MJ, d'après sa bibliothèque : { 'own:…': salle }.
+  let mine = {};
   // Le plan en cours survit à la fermeture de la fenêtre, tant que la page reste ouverte.
   let draft = null;
   const fresh = () => ({ campaign: CURRENT_ROOM, board: empty(), name: '', night: false, notes: true });
@@ -24,7 +30,7 @@
   /** Efface les réglages devenus inutiles. */
   const tidy = board => (board.rooms.length ? Rooms.readBoard(board) : empty());
   const without = (board, room) => tidy({ ...board, rooms: board.rooms.filter(item => item !== room) });
-  const place = (board, id, at) => tidy({ ...board, rooms: [...board.rooms, { id, ...at, turn: 0 }] });
+  const place = (board, id, at) => tidy({ ...board, ...(mine[id] && { own: { ...board.own, [id]: mine[id] } }), rooms: [...board.rooms, { id, ...at, turn: 0 }] });
   /** Déplace une salle, ou l'échange avec celle qui occupe la case. Ses entrées la suivent. */
   function move(board, room, at) {
     const other = Rooms.roomAt(board, at.x, at.y), outside = item => Object.keys(SIDES).filter(side => !Rooms.beside(board, item, side)).map(side => [side, Rooms.gateOf(board, item, side)]);
@@ -116,28 +122,63 @@
     settings.append(title, about, gates, tools, idea);
 
     // --- Catalogue
-    const search = field(tr('Chercher une salle'), 'search'), kind = selectField(tr('Catégorie'), [['', tr('Toutes')], ...Object.entries(CATEGORIES).filter(([key]) => Object.values(ROOMS).some(room => room.category === key)).map(([key, name]) => [key, tr.given(name)])]);
+    const search = field(tr('Chercher une salle'), 'search'), kind = selectField(tr('Catégorie'), [['', tr('Toutes')], ['own', tr('Mes salles')], ...Object.entries(CATEGORIES).filter(([key]) => Object.values(ROOMS).some(room => room.category === key)).map(([key, name]) => [key, tr.given(name)])]);
     const shelf = el('div', null, 'rooms-shelf'), none = el('p', tr('Aucune salle ne correspond.'), 'hint');
     const plain = text => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-    const cards = Object.entries(ROOMS).map(([id, room]) => {
+    const cardOf = (id, room) => {
       const card = el('button', null, 'rooms-card'), image = el('img');
       card.type = 'button';
-      Object.assign(image, { alt: '', src: thumb(id), width: 96, height: 96 });
-      card.append(image, el('strong', tr.given(room.name)), el('small', tr.given(CATEGORIES[room.category])));
+      Object.assign(image, { alt: '', src: room.own ? picture(Rooms.draw(Rooms.build(Rooms.single(id, 0, 'open', mine[id])), { cell: 6 })) : thumb(id), width: 96, height: 96 });
+      card.append(image, el('strong', wordsOf(room, 'name')), el('small', room.own ? tr('Votre salle') : tr.given(CATEGORIES[room.category])));
       card.addEventListener('click', () => {
         hand = hand?.id === id ? null : { id };
         say('');
         show();
         if (hand) board.scrollIntoView({ block: 'nearest' });
       });
-      return { id, card, category: room.category, text: plain([id, room.name, room.about, room.play].map((item, at) => (at ? tr.given(item) : item)).join(' ')) };
-    });
+      return { id, card, own: Boolean(room.own), category: room.category, text: plain([room.own ? '' : id, ...['name', 'about', 'play'].map(key => wordsOf(room, key))].join(' ')) };
+    };
+    const given = Object.entries(ROOMS).map(([id, room]) => cardOf(id, room));
+    let cards = given;
     const filter = () => {
       const words = plain(search.control.value).split(/\s+/).filter(Boolean);
-      const kept = cards.filter(({ category, text }) => (!kind.control.value || category === kind.control.value) && words.every(item => text.includes(item)));
+      const kept = cards.filter(({ own, category, text }) => (!kind.control.value || (kind.control.value === 'own' ? own : category === kind.control.value)) && words.every(item => text.includes(item)));
       shelf.replaceChildren(...kept.map(({ card }) => card));
+      none.textContent = kind.control.value === 'own' && !Object.keys(mine).length ? tr('Vous n’avez pas encore dessiné de salle.') : tr('Aucune salle ne correspond.');
       none.hidden = kept.length > 0;
     };
+    /** Relit les salles du MJ. `take` : celle à prendre en main. */
+    const refresh = async (take = null) => {
+      const { result } = await emit('library:list');
+      mine = Object.fromEntries(result.entries.filter(entry => entry.type === 'room').sort((a, b) => a.name.localeCompare(b.name, LANGUAGE)).map(entry => [`own:${entry.id}`, entry.room]));
+      cards = [...Object.keys(mine).map(id => cardOf(id, Rooms.roomOf({ own: mine }, id))), ...given];
+      if (hand?.id && !known(hand.id)) hand = null;
+      if (take && mine[take]) hand = { id: take };
+      filter();
+      show();
+    };
+    /** Une salle modifiée change aussi dans le plan en cours ; les scènes déjà créées gardent la leur. */
+    const drawnRoom = async entry => {
+      const id = `own:${entry.id}`;
+      if (draft.board.own?.[id]) draft.board = tidy({ ...draft.board, own: { ...draft.board.own, [id]: entry.room } });
+      await refresh(id);
+      d.status.textContent = tr`« ${entry.name} » est dans vos salles.`;
+    };
+    const made = entry => run(d.status, () => drawnRoom(entry))();
+    const own = el('div', null, 'rooms-own'), making = el('div', null, 'rooms-own');
+    const receive = window.importButton(tr('Importer une salle'), d.status, async text => { const room = ShareFiles.readRoom(text); await drawnRoom((await emit('library:create', { type: 'room', name: room.name, data: room })).result); });
+    making.append(button(tr('Dessiner une salle'), () => window.editRoom({ done: made })), receive.node);
+    const ownTool = (text, action) => button(text, run(d.status, async () => { const id = hand?.id; if (mine[id]) await action(id.slice(4), mine[id], id); }));
+    own.setAttribute('role', 'group');
+    own.append(
+      ownTool(tr('Modifier'), (id, room) => window.editRoom({ id, room, done: made })),
+      ownTool(tr('Copier'), (_id, room) => window.editRoom({ room: { ...room, name: tr`${room.name} (copie)`.slice(0, OwnRooms.MAX.name) }, done: made })),
+      ownTool(tr('Enregistrer dans un fichier'), (_id, room) => window.saveFile('salle', room.name, ShareFiles.packRoom(room))),
+      ownTool(tr('Supprimer'), async (id, room) => {
+        if (!confirm(tr`Supprimer « ${room.name} » de la bibliothèque ? Les lieux déjà créés la gardent.`)) return;
+        await emit('library:delete', { id });
+        await refresh();
+      }));
     search.control.addEventListener('input', filter);
     kind.control.addEventListener('change', filter);
 
@@ -174,7 +215,7 @@
     const left = el('div', null, 'rooms-left'), right = el('section', null, 'rooms-right'), side = el('div', null, 'rooms-side');
     right.setAttribute('aria-label', tr('Catalogue des salles'));
     left.append(told, board, alerts);
-    right.append(picks, shelf, none);
+    right.append(making, picks, own, shelf, none);
     side.append(settings, last);
     box.append(left, right, side);
     d.body.append(box);
@@ -195,13 +236,16 @@
         cell.tabIndex = current ? 0 : -1;
       });
       for (const { id, card } of cards) card.setAttribute('aria-pressed', String(hand?.id === id));
-      told.textContent = held ? (hand.room ? tr`${nameOf(held)} : choisissez sa nouvelle case.` : tr`${nameOf(held)} : ${tr.given(ROOMS[held.id].about)} Choisissez une case vide du plateau.`)
+      own.hidden = !mine[hand?.id];
+      if (!own.hidden) own.setAttribute('aria-label', tr`Votre salle : ${mine[hand.id].name}`);
+      const heldAbout = held && wordsOf(known(held.id), 'about');
+      told.textContent = held ? (hand.room ? tr`${nameOf(held)} : choisissez sa nouvelle case.` : tr`${nameOf(held)} : ${heldAbout ? `${heldAbout} ` : ''}${tr('Choisissez une case vide du plateau.')}`)
         : word || (rooms.length ? tr('Choisissez une salle du catalogue, ou une salle posée pour la régler.') : tr('Choisissez une salle du catalogue, puis une case du plateau.'));
       settings.hidden = !room;
       if (room) {
         title.textContent = nameOf(room);
-        about.textContent = tr.given(ROOMS[room.id].about);
-        idea.textContent = tr.given(ROOMS[room.id].play);
+        about.textContent = wordsOf(known(room.id), 'about');
+        idea.textContent = wordsOf(known(room.id), 'play');
         for (const [side, view] of Object.entries(sides)) {
           const next = Rooms.beside(draft.board, room, side);
           view.wrapper.querySelector('.label').textContent = next ? tr`${sideNames[side]}, vers ${nameOf(next)}` : tr`${sideNames[side]}, dehors`;
@@ -214,11 +258,12 @@
     filter();
     show();
     cellAt(spot).focus();
+    run(d.status, () => refresh())();
   };
   /** Plan, nom et notes à envoyer. */
   function request() {
     const { board } = draft, map = Rooms.build(board);
-    const text = ({ id }) => [ROOMS[id].name, ROOMS[id].play, ROOMS[id].variant && tr`Variante : ${tr.given(ROOMS[id].variant)}`].filter(Boolean).map(tr.given).join('\n');
+    const text = ({ id }) => { const room = known(id); return [wordsOf(room, 'name'), wordsOf(room, 'play'), room.variant && tr`Variante : ${tr.given(room.variant)}`].filter(Boolean).join('\n'); };
     return { board: copy(board), name: draft.name.trim() || tr('Lieu assemblé'), notes: draft.notes ? Object.fromEntries(map.rooms.map(room => [`${room.x}:${room.y}`, text(room)])) : {} };
   }
   async function send(body) {

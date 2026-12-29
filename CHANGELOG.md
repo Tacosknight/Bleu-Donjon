@@ -4,6 +4,22 @@ Toutes les modifications notables apportées à Bleu Donjon sont consignées dan
 
 ---
 
+## [v2.29.0] - 2026-12-29
+
+### Ajouté
+- 28 nouvelles salles dans « Assembler un lieu », soit 40 : armurerie, forge, mausolée, chapelle, mine, auberge, prison, salle du trône… Trois catégories nouvelles : lieux sociaux, prisons et trésors, palais et intérieurs.
+- « Dessiner une salle » : murs et sol case par case ou en rectangle, 49 meubles prêts, feux avec leur portée. Partez d'une salle vide ou d'une salle du catalogue.
+- L'éditeur prévient sur le dessin : passage coupé, coin inaccessible, passage trop étroit pour un grand pion. Il n'empêche jamais d'enregistrer.
+- « Mes salles », en tête du catalogue et dans la bibliothèque : modifier, copier, supprimer, enregistrer dans un fichier, importer.
+- Tout se fait à la souris, au doigt ou au clavier, avec « Annuler le geste » et « Rétablir ».
+
+### Compatibilité
+- Les 12 premières salles gardent la même image et les mêmes murs. Les lieux déjà créés ne changent pas.
+- Un lieu garde une copie de vos salles : modifier ou supprimer une salle ensuite ne l'abîme pas.
+- Un joueur ne reçoit que l'image et les murs, jamais le nom de la salle, la note ou le plan.
+
+---
+
 ## [v2.28.0] - 2026-12-29
 
 ### Ajouté

@@ -12,9 +12,10 @@ const { packNpc, validPack, unpackNpc } = require('../state/sheets');
 const { CELL } = require('../../public/js/shared/grid');
 const RandomTables = require('../../public/js/shared/random-tables');
 const Own = require('../../public/js/shared/own-attacks');
+const OwnRooms = require('../../public/js/shared/own-rooms');
 const Encounters = require('../../public/js/shared/encounters');
 
-const TYPES = ['map', 'token', 'encounter', 'image', 'npc', 'table', 'plan', 'attack', 'boss']; // encounter : pions déjà posés ; plan : créatures 5E choisies d'avance
+const TYPES = ['map', 'token', 'encounter', 'image', 'npc', 'table', 'plan', 'attack', 'boss', 'room']; // encounter : pions déjà posés ; plan : créatures 5E choisies d'avance
 const MAX_ENTRIES = 2000, MAX_TAGS = 12;
 const text = (value, max, label) => {
   if (value === undefined || value === null) return '';
@@ -33,7 +34,7 @@ const validPlan = data => { try { return Boolean(Encounters.read(data.creatures)
 const readable = (read, data) => { try { return Boolean(read(data)); } catch { return false; } };
 const validData = (type, data) => Boolean(data) && typeof data === 'object' && (type === 'encounter'
   ? Array.isArray(data) && data.length > 0 && data.every(t => t && typeof t === 'object' && !Array.isArray(t) && t.type !== 'player')
-  : type === 'npc' ? validPack(data) : type === 'table' ? validTable(data) : type === 'plan' ? validPlan(data) : type === 'attack' ? readable(Own.readAttack, data) : type === 'boss' ? readable(Own.readBoss, data) : !Array.isArray(data) && !(type === 'token' && data.type === 'player') && !(type === 'image' && !assetIds(data.url).size));
+  : type === 'npc' ? validPack(data) : type === 'table' ? validTable(data) : type === 'plan' ? validPlan(data) : type === 'attack' ? readable(Own.readAttack, data) : type === 'room' ? readable(OwnRooms.readRoom, data) : type === 'boss' ? readable(Own.readBoss, data) : !Array.isArray(data) && !(type === 'token' && data.type === 'player') && !(type === 'image' && !assetIds(data.url).size));
 
 class LibraryService {
   constructor({ directory, roomManager, assetService, quota = DEFAULT_QUOTA, fs = nodeFs }) {
@@ -196,6 +197,7 @@ class LibraryService {
     if (entry.type === 'table') return { ...entry, image: null, ...this.outline(data) };
     if (entry.type === 'plan') return { ...entry, image: null, creatures: data.creatures };
     if (entry.type === 'attack') return { ...entry, image: null, attack: data };
+    if (entry.type === 'room') return { ...entry, image: null, room: { ...data, name: entry.name } };
     if (entry.type === 'boss') return { ...entry, image: data.imageUrl || null, icon: data.icon, color: data.color, boss: data };
     return { ...entry, image, ...(entry.type === 'npc' ? { icon: data.npc.icon || null, color: data.npc.color } : entry.type === 'token' ? { icon: data.icon || null, color: data.color || null } : tokens.length && { tokens: tokens.map(t => String(t.name || 'Pion')).slice(0, 30) }) };
   }
@@ -229,6 +231,7 @@ class LibraryService {
     if (type === 'table') { RandomTables.parse(data?.source); data = { source: data.source }; } // dit quelle ligne corriger
     if (type === 'attack') { const { id: _id, ...attack } = Own.readAttack(data); data = attack; }
     if (type === 'boss') data = Own.readBoss(data);
+    if (type === 'room') data = OwnRooms.readRoom({ ...data, name: fields.name });
     if (type === 'plan') data = { creatures: Encounters.read(data?.creatures) };
     if (type === 'encounter' || (type === 'token' && data === undefined)) {
       const scene = requireEntry(room.scenes, sceneId || room.activeSceneId);
@@ -273,6 +276,11 @@ class LibraryService {
         const boss = Own.readBoss(fields.boss);
         Object.assign(next, { name: boss.name, data: await this.takeImages(library, room, clean(boss)) });
       }
+      if (fields.room !== undefined) {
+        if (entry.type !== 'room') throw fail(400, 'Ce modèle n’est pas une salle.');
+        const drawn = OwnRooms.readRoom(fields.room);
+        Object.assign(next, { name: drawn.name, data: clean(drawn) });
+      }
       library.entries[library.entries.indexOf(entry)] = next;
       return this.summary(next);
     });
@@ -287,6 +295,7 @@ class LibraryService {
     if (entry.type === 'table') throw fail(400, 'Une table se tire, elle ne se pose pas.');
     if (entry.type === 'attack') throw fail(400, 'Ouvrez la fiche d’attaque d’un monstre pour la lui donner.');
     if (entry.type === 'boss') throw fail(400, 'Ouvrez « Combat de boss » pour le poser.');
+    if (entry.type === 'room') throw fail(400, 'Ouvrez « Assembler un lieu » pour poser cette salle.');
     if (entry.type === 'plan') throw fail(400, 'Ouvrez cette rencontre dans « Préparer une rencontre » pour la poser.');
     const scene = ['token', 'encounter'].includes(entry.type) ? requireEntry(room.scenes, sceneId || room.activeSceneId) : null;
     const before = { ...room.assets }, sheets = room.sheets;

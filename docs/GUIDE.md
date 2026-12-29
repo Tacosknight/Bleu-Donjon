@@ -281,6 +281,9 @@ Sur l'accueil, « Essayer une partie d'exemple » crée « Le Donjon bleu », do
 - **Poser :** choisissez une salle, puis une case du plateau. Touchez une salle posée pour la tourner, la déplacer, la retirer ou régler ses côtés.
 - **Créer :** « Créer la scène » l'ajoute à la liste, avec murs, portes et lumières. « Ajouter à la scène ouverte » pose les salles sur la carte en cours.
 - **Refaire :** « Repartir de ce plan », dans la liste des scènes.
+- **Dessiner la vôtre :** « Dessiner une salle ». Tracez murs et sol, posez meubles et feux, donnez un nom, puis « Enregistrer cette salle ». Elle rejoint « Mes salles » et se raccorde à toutes les autres.
+- **Être prévenu :** l'éditeur signale un passage coupé ou trop étroit. Vous pouvez enregistrer quand même.
+- **Partager :** choisissez votre salle, puis « Enregistrer dans un fichier ». « Importer une salle » la relit.
 - **Salles et raccords :** dans [SALLES.md](SALLES.md).
 
 ### 32. Attaques des monstres (MJ)
