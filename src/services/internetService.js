@@ -4,10 +4,12 @@
 const { createHash, randomUUID } = require('node:crypto');
 const fs = require('node:fs/promises');
 const path = require('node:path');
+const { Resolver } = require('node:dns/promises');
 const { spawn } = require('node:child_process');
 
 const LATEST = 'https://api.github.com/repos/cloudflare/cloudflared/releases/latest';
-const PUBLIC_DNS = 'https://cloudflare-dns.com/dns-query?type=A&name=';
+const ZONE = 'trycloudflare.com';
+const PUBLIC_DNS = ['https://dns.google/resolve?type=A&name=', 'https://cloudflare-dns.com/dns-query?type=A&name='];
 const DOWNLOADS = 'https://github.com/cloudflare/cloudflared/releases/download/';
 const FILES = {
   'win32-x64': 'cloudflared-windows-amd64.exe', 'win32-arm64': 'cloudflared-windows-amd64.exe', 'win32-ia32': 'cloudflared-windows-386.exe',
@@ -20,17 +22,29 @@ const RENEW = 120 * 86400000; // Cloudflare ne garantit qu'un an à chaque versi
 const MAX_SIZE = 200 * 1024 * 1024;
 const fail = message => new Error(message);
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+/** Demande aux serveurs de Cloudflare eux-mêmes : aucune mémoire entre eux et nous. null : pas de réponse. */
+async function askAuthority(name, memory) {
+  try {
+    if (!memory.resolver) {
+      const finder = new Resolver({ timeout: 2000, tries: 2 }), found = await Promise.all((await finder.resolveNs(ZONE)).map(server => finder.resolve4(server).catch(() => [])));
+      const resolver = new Resolver({ timeout: 2000, tries: 2 });
+      resolver.setServers(found.flat());
+      memory.resolver = resolver;
+    }
+    return (await memory.resolver.resolve4(name)).length > 0;
+  } catch (error) { return ['ENOTFOUND', 'ENODATA'].includes(error.code) && memory.resolver ? false : null; }
+}
 const isLoopback = address => /^(::1|(::ffff:)?127\.)/.test(address || '');
 
 class InternetService {
-  constructor({ directory, port, instanceId, enabled = true, platform = process.platform, arch = process.arch, fetch = globalThis.fetch, run = spawn, patience = 45000, settle = 3000 }) {
-    Object.assign(this, { directory, port, instanceId, enabled, platform, arch, fetch, run, patience, settle });
+  constructor({ directory, port, instanceId, enabled = true, platform = process.platform, arch = process.arch, fetch = globalThis.fetch, run = spawn, patience = 45000, settle = 3000, publication = 20 * 60000, authority = askAuthority }) {
+    Object.assign(this, { directory, port, instanceId, enabled, platform, arch, fetch, run, patience, settle, publication, authority });
     this.onChange = () => {};
     this.attempt = null; // ouverture en cours ou relais ouvert
     this.state = { status: 'closed' };
     this.killer = () => this.attempt?.child?.kill();
   }
-  /** closed, downloading (percent), opening, open (origin, confirmed). `error` : raison du dernier arrêt. */
+  /** closed, downloading (percent), opening, publishing (since), open (origin, confirmed). `error` : raison du dernier arrêt. */
   _set(state) { this.state = state; this.onChange(state); }
   get origin() { return this.attempt?.origin || null; }
   get shared() { return this.state.status === 'open' ? this.origin : null; }
@@ -42,7 +56,7 @@ class InternetService {
   open() {
     if (!this.enabled) throw fail('Le jeu par Internet est désactivé sur ce serveur.');
     if (this.attempt) return this.state;
-    const attempt = this.attempt = { origin: null, child: null, abort: new AbortController() };
+    const attempt = this.attempt = { origin: null, child: null, dns: {}, abort: new AbortController() };
     this._set({ status: 'opening' });
     this._start(attempt).catch(error => this._end(attempt, error.message));
     return this.state;
@@ -90,9 +104,7 @@ class InternetService {
       attempt.timer = setTimeout(() => reject(fail('Le relais ne répond pas. Vérifiez votre connexion, puis réessayez.')), this.patience);
     });
     try { await connected; } finally { clearTimeout(attempt.timer); }
-    // Demander le nom trop tôt à la box lui ferait retenir « introuvable » : on attend que le DNS public le connaisse.
-    await pause(this.settle);
-    for (let tries = 0; tries < 10 && this.attempt === attempt && !(await this._isKnown(attempt)); tries++) await pause(this.settle);
+    await this._published(attempt);
     let confirmed = false;
     for (let tries = 0; tries < 4 && !confirmed && this.attempt === attempt; tries++) {
       if (tries) await pause(this.settle);
@@ -108,12 +120,33 @@ class InternetService {
       if (await this._answers(attempt) && this.attempt === attempt) return this._set({ ...this.state, confirmed: true });
     }
   }
-  /** Vrai aussi quand le DNS public ne répond pas : inutile d'attendre. */
-  async _isKnown({ origin, abort }) {
-    try {
-      const response = await this.fetch(PUBLIC_DNS + origin.slice(8), { headers: { Accept: 'application/dns-json' }, signal: AbortSignal.any([abort.signal, AbortSignal.timeout(5000)]) });
-      return !response.ok || Boolean((await response.json()).Answer?.length);
-    } catch { return true; }
+  /**
+   * Cloudflare publie parfois une adresse neuve avec plusieurs minutes de retard. La demander trop tôt à une box
+   * lui ferait retenir « introuvable » : on attend, et le lien n'est montré qu'ensuite.
+   */
+  async _published(attempt) {
+    const since = Date.now();
+    await pause(this.settle);
+    for (let tries = 0; this.attempt === attempt; tries++) {
+      if (await this._isKnown(attempt, tries)) return;
+      if (this.attempt !== attempt) return;
+      if (Date.now() - since > this.publication) throw fail('Cloudflare n’a pas publié votre adresse. Réessayez plus tard : son relais gratuit est parfois surchargé.');
+      if (tries === 2) this._set({ status: 'publishing', since });
+      await pause(this.settle * (tries < 20 ? 1 : 3));
+    }
+  }
+  /** Vrai aussi quand personne ne peut répondre : inutile d'attendre. */
+  async _isKnown({ origin, abort, dns }, tries) {
+    const name = origin.slice(8), direct = await this.authority(name, dns);
+    // Les DNS publics gardent « introuvable » en mémoire : on les interroge peu, seulement en secours.
+    if (direct || (direct === false && tries % 10 !== 9)) return direct;
+    for (const address of PUBLIC_DNS) {
+      try {
+        const response = await this.fetch(address + name, { headers: { Accept: 'application/dns-json' }, signal: AbortSignal.any([abort.signal, AbortSignal.timeout(5000)]) });
+        if (response.ok) return Boolean((await response.json()).Answer?.length);
+      } catch { /* le suivant */ }
+    }
+    return direct === null;
   }
   async _answers({ origin, abort }) {
     try {

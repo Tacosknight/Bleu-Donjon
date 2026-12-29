@@ -15,7 +15,7 @@ setInterval(() => {}, 1000);`;
 function relay(mode = 'open') {
   const calls = [], children = [];
   return {
-    calls, children, ORIGIN, settle: 20,
+    calls, children, ORIGIN, settle: 20, authority: async () => null,
     run: (program, args, options) => { calls.push([program, ...args]); const child = spawn(process.execPath, ['-e', SCRIPT, '--', mode], options); children.push(child); return child; }
   };
 }

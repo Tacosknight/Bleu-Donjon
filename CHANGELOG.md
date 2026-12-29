@@ -4,6 +4,17 @@ Toutes les modifications notables apportées à Bleu Donjon sont consignées dan
 
 ---
 
+## [v2.30.1] - 2026-12-29
+
+### Corrigé
+- « Jouer par Internet » : Cloudflare publie parfois l'adresse avec plusieurs minutes de retard. La fenêtre annonçait une table ouverte, avec un lien qui ne menait nulle part. Elle dit maintenant que l'adresse n'est pas encore publiée, attend jusqu'à 20 minutes, et ne montre le lien qu'une fois l'adresse publiée.
+- Un joueur n'ouvre plus un lien trop tôt, ce qui pouvait empêcher sa box de le trouver ensuite.
+
+### Limite
+- Le retard vient de Cloudflare et ne peut pas être supprimé ici.
+
+---
+
 ## [v2.30.0] - 2026-12-29
 
 ### Ajouté

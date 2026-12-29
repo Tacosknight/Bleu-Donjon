@@ -31,7 +31,8 @@
   let known = 'closed';
   socket.on('internet:state', state => {
     badge.classList.toggle('hidden', state.status !== 'open');
-    if (known === 'open' && state.error && !document.querySelector('dialog.internet')) notify(tr.server(state.error));
+    if (known === 'publishing' && state.status === 'open' && !document.querySelector('dialog.internet')) notify(tr('Votre table est ouverte sur Internet. Le lien est dans Campagne, Jouer par Internet.'));
+    if (['open', 'publishing'].includes(known) && state.error && !document.querySelector('dialog.internet')) notify(tr.server(state.error));
     known = state.status;
     window.dispatchEvent(new CustomEvent('internet', { detail: state }));
   });
@@ -70,12 +71,21 @@
       if (shown === status) { view.querySelector('progress').replaceWith(bar); view.querySelector('.internet-step').textContent = text; return; }
       view.replaceChildren(el('p', text, 'internet-step'), bar, ...(canControl ? [close(tr('Annuler'))] : []));
     }
+    function publishing({ since }) {
+      const age = el('p', null, 'hint'), tell = () => { const minutes = Math.floor((Date.now() - since) / 60000); age.textContent = minutes < 1 ? tr('Attente : moins d’une minute.') : tr`Attente : ${minutes} min.`; };
+      tell();
+      const clock = setInterval(() => { if (age.isConnected) tell(); else clearInterval(clock); }, 10000), bar = el('progress');
+      bar.setAttribute('aria-label', tr('Avancement'));
+      view.replaceChildren(say(tr('Le relais marche. Cloudflare n’a pas encore publié votre adresse.')), bar, age,
+        el('p', tr('Cela prend de quelques secondes à un quart d’heure. Le lien apparaîtra ici dès qu’il fonctionne : vous pouvez fermer cette fenêtre et continuer à préparer la partie. Ne recommencez pas, l’attente repartirait de zéro.')),
+        ...(canControl ? [close(tr('Annuler'))] : []));
+    }
     async function open({ origin, confirmed }) {
       const people = el('ul', null, 'dialog-list'), actions = el('div', null, 'actions'), address = el('p', origin, 'internet-address');
       const invite = button(tr('Inviter une nouvelle personne'), () => window.inviteUI());
       actions.append(invite, ...(canControl ? [close()] : []));
       view.replaceChildren(say(tr('Votre table est ouverte sur Internet.')), address,
-        ...(confirmed ? [] : [el('p', tr('Cet ordinateur ne la joint pas encore : certaines box mettent quelques minutes à connaître une adresse neuve. Demandez à un joueur d’essayer.'), 'notice')]),
+        ...(confirmed ? [] : [el('p', tr('Votre adresse est publiée, mais cet ordinateur ne la joint pas encore : certaines box mettent quelques minutes à la connaître. Vos joueurs peuvent essayer.'), 'notice')]),
         ...(amOwner ? [el('h3', tr('Ceux qui ont déjà leur place')), people, el('p', tr('Chaque lien rend sa place et son héros à une seule personne : envoyez-le-lui en privé. Il sert une fois, pendant 24 heures au plus. Copier un nouveau lien annule le précédent.'), 'hint')] : []), actions);
       if (!amOwner) return;
       const { members } = await emit('room:members:list');
@@ -105,6 +115,7 @@
       last = state;
       const { status } = state, busy = ['opening', 'downloading'].includes(status);
       if (busy) waiting(state);
+      else if (status === 'publishing') publishing(state);
       else if (status === 'open') run(d.status, () => open(state))();
       else closed(state);
       shown = status;

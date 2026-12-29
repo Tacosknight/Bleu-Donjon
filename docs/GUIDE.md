@@ -251,7 +251,7 @@ Sur l'accueil, « Essayer une partie d'exemple » crée « Le Donjon bleu », do
 - **Garder :** donnez un nom, puis « Garder ». La rencontre se retrouve ici et dans la bibliothèque, pour toutes vos campagnes.
 
 ### 28. Jouer par Internet
-- **Ouvrir (MJ)** : **Campagne**, **Jouer par Internet**, **Ouvrir la table sur Internet**, depuis l'ordinateur où tourne Bleu Donjon.
+- **Ouvrir (MJ)** : **Campagne**, **Jouer par Internet**, **Ouvrir la table sur Internet**, depuis l'ordinateur où tourne Bleu Donjon. Ouvrez-la un quart d'heure avant la partie : Cloudflare tarde parfois à publier l'adresse.
 - **Nouveau joueur** : **Inviter une nouvelle personne**. Le lien porte déjà la bonne adresse.
 - **Joueur qui revient** : **Copier son lien** à côté de son nom. Il retrouve sa place et son héros.
 - **Finir** : **Couper l'accès**. L'adresse change à la prochaine ouverture. Limites et dépannage : [Jouer à distance](OPERATIONS.md#jouer-à-distance-tunnel).

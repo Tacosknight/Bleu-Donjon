@@ -169,7 +169,8 @@ Chaque page est servie avec une `Content-Security-Policy` stricte : scripts, pol
 Si l'accès ne s'ouvre pas :
 
 - « port 7844 » : le pare-feu ou le réseau (école, entreprise, hôtel) bloque la sortie. Essayez un partage de connexion.
-- « Cet ordinateur ne la joint pas encore » : l'adresse est neuve. Bleu Donjon continue d'essayer pendant une douzaine de minutes ; un joueur peut déjà tenter sa chance.
+- « Cloudflare n'a pas encore publié votre adresse » : depuis la mi-décembre 2026, Cloudflare publie parfois les adresses neuves avec plusieurs minutes de retard ([signalement](https://github.com/cloudflare/cloudflared/issues/1835)). Attendez sans recommencer : le lien apparaît dès que l'adresse existe. Après 20 minutes, Bleu Donjon abandonne et le dit. Si vous jouez souvent à distance, [Tailscale](JOUER-ENSEMBLE.md#b-à-distance-sans-relais-public-tailscale) ou votre propre nom de domaine évitent cette attente.
+- « Cet ordinateur ne la joint pas encore » : l'adresse est publiée, mais votre box ne la connaît pas. Bleu Donjon continue d'essayer pendant une douzaine de minutes ; vos joueurs peuvent déjà l'ouvrir.
 - « antivirus » : autorisez `cloudflared` dans le dossier `relay`.
 
 ### Autres méthodes

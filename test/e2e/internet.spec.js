@@ -50,7 +50,14 @@ test('le MJ ouvre la table sur Internet, un joueur retrouve sa place par son lie
   const box = gm.locator('dialog.internet');
   await expect(box.getByRole('link', { name: 'Conditions de Cloudflare' })).toBeVisible();
   await shot(gm, 'internet-avant');
+  // Cloudflare tarde à publier l'adresse : on le dit, sans montrer le lien.
+  let published = false;
+  instance.services.internet.authority = async () => published;
   await box.getByRole('button', { name: 'Ouvrir la table sur Internet' }).click();
+  await expect(box.getByText('Cloudflare n’a pas encore publié votre adresse.')).toBeVisible();
+  await expect(box.getByText(fake.ORIGIN)).toHaveCount(0);
+  await shot(gm, 'internet-attente');
+  published = true;
   await expect(box.getByText('Votre table est ouverte sur Internet.')).toBeVisible();
   await expect(box.getByText(fake.ORIGIN)).toBeVisible();
   const copy = box.getByRole('button', { name: 'Copier le lien de Ada' });
