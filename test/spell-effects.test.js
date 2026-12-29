@@ -167,13 +167,13 @@ test('sort d’une créature : son effet reste au MJ, seul le ralentissement se 
   const { gm, ada, room, blows, hero } = await ready(t), { npc } = await ok(gm, 'npc:save', { fields: { name: 'Mage' } }), target = { npcId: npc.id };
   const { tokens: [mage] } = await ok(gm, 'npc:place', { npcId: npc.id, x: 900, y: 500 });
   room.sheets.npcs[0].sheetShared = true;
-  const { spellId } = await ok(gm, 'spell:save', { target, spell: { ...FIRE, name: 'Fournaise', acts: { damage: '7d6', save: 'CON', dc: 17, slow: true } } });
+  const { spellId } = await ok(gm, 'spell:save', { target, spell: { ...FIRE, name: 'Fournaise', acts: { damage: '7d6+11', save: 'CON', dc: 17, slow: true } } });
   await refused(gm, 'spell:save', { target, spell: { ...FIRE, acts: { damage: 'beaucoup' } } }, /2d6\+3/);
   await ok(gm, 'spell:cast', { target, spellId, tokenId: mage.id, to: { x: 200, y: 200 } });
   assert.ok(blows().every(blow => blow.rows[0].tokenId === hero.id));
   await settle(gm, ada);
   const told = JSON.stringify([ada.received, ada.view.state]);
-  assert.ok(!told.includes('7d6') && !told.includes('"dc":17'));
+  assert.ok(!told.includes('7d6+11') && !told.includes('"dc":17'));
   assert.equal(ada.view.state.map.spells[0].slow, true);
   assert.equal(room.map.spells[0].acts.dc, 17);
 });

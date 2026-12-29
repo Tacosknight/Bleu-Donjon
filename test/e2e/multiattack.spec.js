@@ -3,6 +3,10 @@
 const { test, expect, devices } = require('@playwright/test');
 const table = require('./boss-table');
 const { fight, ask, at, room, accessible } = table;
+const crypto = require('node:crypto'), { randomInt } = crypto;
+// Un 20 naturel fait toujours esquiver : le d20 tombe ici sur 10, seuls les bonus décident.
+test.beforeEach(() => { crypto.randomInt = (min, max) => (max === 21 ? 10 : randomInt(min, max)); });
+test.afterEach(() => { crypto.randomInt = randomInt; });
 table.useTable();
 const shot = (page, name) => table.shot(page, `suite-${name}`);
 const blows = () => room().map.blows || [];

@@ -1,6 +1,9 @@
 'use strict';
 // Attaques multiples et usages du jour : la suite lue dans le bloc officiel, un seul geste, un seul règlement.
 const test = require('node:test');
+const crypto = require('node:crypto'), { randomInt } = crypto;
+// Un 20 naturel fait toujours esquiver : le d20 tombe ici sur 10, seuls les bonus décident.
+crypto.randomInt = (min, max) => (max === 21 ? 10 : randomInt(min, max));
 const assert = require('node:assert/strict');
 const Monsters = require('../src/rules/monsterAttacks');
 const Own = require('../public/js/shared/own-attacks');
