@@ -24,7 +24,8 @@ const masks = Array.from({ length: 15 }, (_, n) => SIDES.filter((_side, at) => (
 const alone = (id, turn, open) => ({ rooms: [{ id, x: 0, y: 0, turn }], gates: Object.fromEntries(SIDES.map(side => [Rooms.SIDES[side]({ x: 0, y: 0 }), open.includes(side) ? 'open' : 'closed'])) });
 
 test('chaque salle relie ses ouvertures, meubles posés, pour 15 combinaisons, 4 rotations et deux tailles de pion', () => {
-  assert.equal(Object.keys(Rooms.ROOMS).length, 12);
+  assert.equal(Object.keys(Rooms.ROOMS).length, 40);
+  assert.ok(Object.values(Rooms.ROOMS).every(room => Object.hasOwn(Rooms.CATEGORIES, room.category) && room.about && room.play && room.variant));
   for (const id of Object.keys(Rooms.ROOMS)) for (const turn of [0, 1, 2, 3]) for (const open of masks) {
     const map = Rooms.build(alone(id, turn, open));
     for (const size of [1, 2]) {
@@ -57,10 +58,10 @@ test('des plateaux tirés au hasard restent traversables, portes comprises', () 
   const roll = n => { seed = (seed * 48271) % 2147483647; return seed % n; };
   const ids = Object.keys(Rooms.ROOMS);
   for (let round = 0; round < 60; round++) {
-    const rooms = [{ id: ids[roll(12)], x: roll(4), y: roll(4), turn: roll(4) }], count = 1 + roll(16);
+    const rooms = [{ id: ids[roll(ids.length)], x: roll(4), y: roll(4), turn: roll(4) }], count = 1 + roll(16);
     for (let tries = 0; rooms.length < count && tries < 400; tries++) {
       const from = rooms[roll(rooms.length)], [dx, dy] = Rooms.STEP[SIDES[roll(4)]], x = from.x + dx, y = from.y + dy;
-      if (x >= 0 && y >= 0 && x < 4 && y < 4 && !rooms.some(room => room.x === x && room.y === y)) rooms.push({ id: ids[roll(12)], x, y, turn: roll(4) });
+      if (x >= 0 && y >= 0 && x < 4 && y < 4 && !rooms.some(room => room.x === x && room.y === y)) rooms.push({ id: ids[roll(ids.length)], x, y, turn: roll(4) });
     }
     const board = Rooms.readBoard({ rooms, gates: {} });
     for (const room of rooms) for (const side of SIDES) if (roll(3) === 0) board.gates[Rooms.SIDES[side](room)] = Rooms.beside(board, room, side) ? ['door', 'locked'][roll(2)] : ['open', 'door'][roll(2)];
@@ -94,6 +95,65 @@ test('les alertes disent ce qui manque', () => {
   assert.deepEqual(Rooms.warnings({ rooms, gates: { 'v:0:0': 'open', 'v:1:0': 'locked' } }), ['locked']);
   assert.deepEqual(Rooms.warnings({ rooms, gates: { 'v:0:0': 'locked' } }), ['locked']);
   assert.deepEqual(Rooms.warnings({ rooms: [], gates: {} }), []);
+});
+
+// --- Salles dessinées par le MJ -------------------------------------------------------------------
+const Own = require('../public/js/shared/own-rooms'), Share = require('../public/js/shared/share-files');
+/** Salle de douze cases. `more` : ce qui change. */
+const drawn = more => ({ ...Own.blank(12), name: 'Ma cave', ...more });
+const row = (from, to) => '............'.replace(/./g, (_dot, at) => (at >= from && at <= to ? '#' : '.'));
+
+test('chaque salle du catalogue se copie avec ses murs, ses meubles et ses feux', () => {
+  for (const id of Object.keys(Rooms.ROOMS)) {
+    const copy = Own.readRoom(Own.fromList(id)), room = Rooms.ROOMS[id];
+    assert.deepEqual(Own.compile(copy).grid, room.grid, id);
+    assert.deepEqual(copy.lights, room.lights, id);
+    assert.deepEqual(Own.troubles(room), { cut: [], tight: [], lost: [] }, id);
+  }
+});
+test('une salle reçue est relue de près', () => {
+  const crate = { kind: 'crate', x: 7, y: 7, w: 1, h: 1, turn: 0 };
+  const kept = Own.readRoom(drawn({ name: '  Ma \n cave ', category: 'C', pieces: [{ ...crate, art: '<script>', cells: [[0, 0]] }], lights: [[6.53, 6.5, 7]], play: 'Un\u0000 piège\nici', art: '<svg>' }));
+  assert.deepEqual(kept, { ...drawn(), category: 'C', pieces: [crate], lights: [[6.5, 6.5, 7]], play: 'Un  piège\nici' });
+  const wall = Array.from({ length: 12 }, (_, y) => (y === 1 ? row(1, 1) : row(12, 12)));
+  for (const [bad, why] of [[null, /illisible/], [drawn({ name: ' ' }), /nom/], [drawn({ size: 13 }), /sol/], [drawn({ floor: ['.'] }), /sol/], [drawn({ floor: Array(12).fill('<<<<<<<<<<<<') }), /sol/], [drawn({ floor: Array(12).fill(row(0, 11)) }), /une case/],
+    [drawn({ pieces: 'x' }), /illisible/], [drawn({ pieces: [null] }), /meuble/], [drawn({ pieces: [{ ...crate, kind: 'constructor' }] }), /meuble/], [drawn({ pieces: [{ ...crate, w: 2 }] }), /meuble/], [drawn({ pieces: [{ ...crate, x: 7.5 }] }), /meuble/], [drawn({ pieces: [{ ...crate, turn: 4 }] }), /meuble/],
+    [drawn({ pieces: [{ ...crate, x: 5 }] }), /mur/], [drawn({ floor: wall, pieces: [crate] }), /mur/], [drawn({ pieces: [{ kind: 'statue', x: 8, y: 8, w: 3, h: 2, turn: 0 }] }), /meuble/], [drawn({ pieces: Array(151).fill(crate) }), /150/], [drawn({ lights: Array(17).fill([7, 7, 5]) }), /16/],
+    [drawn({ lights: [[7, 7, 99]] }), /feu/], [drawn({ lights: [[7, NaN, 5]] }), /feu/], [drawn({ lights: [[2, 2, 5]] }), /mur/]]) assert.throws(() => Own.readRoom(bad), why, JSON.stringify(bad)?.slice(0, 90));
+  assert.equal(Own.readRoom(drawn({ category: 'constructor' })).category, '');
+  assert.deepEqual(Share.readRoom(Share.packRoom(kept)), kept);
+  assert.throws(() => Share.readBoss(Share.packRoom(kept)), /Assembler un lieu/);
+});
+test('un meuble tourné occupe ses cases, un pont rouvre le passage', () => {
+  const { put } = require('../public/js/shared/room-furniture');
+  assert.deepEqual(put('rack', 7, 7, 3, 1, 1).cells.map(String).sort(), ['7,7', '7,8', '7,9']);
+  assert.equal(put('fountain', 8, 8, 6).cells.length, put('fountain', 8, 8, 6, 6, 1).cells.length);
+  // Posé avant l'eau, le pont passe quand même par-dessus.
+  const room = Own.compile(Own.readRoom(drawn({ pieces: [{ kind: 'bridge', x: 11, y: 11, w: 2, h: 2, turn: 0 }, { kind: 'river', x: 11, y: 6, w: 2, h: 12, turn: 0 }] })));
+  assert.deepEqual([room.grid[8][11], room.grid[11][11], room.grid[14][12]], ['L', '.', 'L']);
+});
+test('les passages gênés sont signalés, dans le sens où la salle est posée', () => {
+  const see = more => Own.troubles(Own.compile(Own.readRoom(drawn(more))));
+  assert.deepEqual(see(), { cut: [], tight: [], lost: [] });
+  const north = Array.from({ length: 12 }, (_, y) => (y === 0 ? row(5, 6) : row(12, 12)));
+  assert.deepEqual(see({ floor: north }).cut, ['N']);
+  assert.deepEqual(see({ floor: Array.from({ length: 12 }, (_, y) => (y === 0 ? row(5, 5) : row(12, 12))) }), { cut: [], tight: ['N'], lost: [] });
+  assert.deepEqual(see({ floor: Array.from({ length: 12 }, (_, y) => (y === 0 ? row(1, 1) : y === 1 ? row(0, 1) : row(12, 12))) }).lost, [[6, 6]]);
+  assert.deepEqual(see({ floor: ['.###########', ...Array(11).fill(row(0, 11))] }), { cut: ['N', 'E', 'S', 'W'], tight: [], lost: [[6, 6]] });
+  // Tournée d'un quart de tour, l'ouverture nord donne à l'est. Fermée, elle ne gêne plus personne.
+  const own = { 'own:a': drawn({ floor: north }) }, rooms = [{ id: 'own:a', x: 0, y: 0, turn: 1 }], gates = { 'v:0:0': 'open', 'h:0:1': 'open' };
+  assert.deepEqual(Rooms.warnings(Rooms.readBoard({ rooms, own, gates })), []);
+  assert.deepEqual(Rooms.warnings(Rooms.readBoard({ rooms, own, gates: { ...gates, 'v:1:0': 'open' } })), ['blocked']);
+});
+test('un plateau emporte ses salles dessinées, et seulement celles qu’il montre', () => {
+  const rooms = [{ id: 'own:a', x: 0, y: 0, turn: 0 }, { id: 'A01', x: 1, y: 0, turn: 0 }], own = { 'own:a': drawn(), 'own:b': drawn() };
+  assert.deepEqual(Rooms.readBoard({ rooms, own, gates: {} }), { rooms, gates: {}, own: { 'own:a': drawn() } });
+  for (const bad of [undefined, {}, { 'own:a': { ...drawn(), size: 99 } }]) assert.equal(Rooms.readBoard({ rooms, own: bad, gates: {} }), null);
+  assert.equal(Rooms.readBoard({ rooms: [{ ...rooms[0], id: 'own:<svg>' }], own: { 'own:<svg>': drawn() }, gates: {} }), null);
+  // Un meuble derrière l'entrée : on arrive à côté, sur une case libre.
+  const filled = Rooms.readBoard({ rooms: rooms.slice(0, 1), own: { 'own:a': drawn({ pieces: [{ kind: 'pool', x: 9, y: 6, w: 6, h: 4, turn: 0 }] }) }, gates: { 'h:0:0': 'open' } }), map = Rooms.build(filled);
+  assert.equal(map.grid[Math.floor(map.start.y)][Math.floor(map.start.x)], '.');
+  assert.doesNotMatch(Rooms.draw(map), /Ma cave/);
 });
 
 // --- Côté serveur --------------------------------------------------------------------------------
@@ -158,4 +218,37 @@ test('des salles s’ajoutent à la scène ouverte, sans couper un mur, et se re
   await ok(gm, 'map:undo');
   assert.deepEqual({ walls: room.map.walls, lights: room.map.lights, notes: room.map.notes || [], images: room.map.images || [] }, before);
   assert.equal(app.services.roomManager.getRoom('table'), room);
+});
+
+test('une salle dessinée se range, se pose, et la scène garde sa propre copie', async t => {
+  const { gm, ada, room } = await table(t), mine = drawn({ name: 'Cave du secret', play: 'Piège caché', pieces: [{ kind: 'shelf', x: 7, y: 8, w: 3, h: 1, turn: 1 }], lights: [[8.5, 6.5, 6]] });
+  await refused(gm, 'library:create', { type: 'room', name: 'Cave', data: { ...mine, size: 40 } }, /sol/);
+  await refused(ada, 'library:create', { type: 'room', name: 'Cave', data: mine });
+  const { result } = await ok(gm, 'library:create', { type: 'room', name: mine.name, data: mine });
+  assert.deepEqual(result.room, mine);
+  await refused(gm, 'library:instantiate', { id: result.id }, /Assembler un lieu/);
+  const renamed = await ok(gm, 'library:update', { id: result.id, fields: { room: { ...mine, name: 'Cave du secret ancien' } } });
+  assert.deepEqual([renamed.result.name, renamed.result.room.name], ['Cave du secret ancien', 'Cave du secret ancien']);
+  await refused(gm, 'library:update', { id: result.id, fields: { boss: {} } }, /boss/);
+
+  const id = `own:${result.id}`, board = { rooms: [{ id, x: 0, y: 0, turn: 0 }, { id: 'H02', x: 1, y: 0, turn: 2 }], gates: { 'v:0:0': 'open' }, own: { [id]: mine } };
+  assert.equal((await post(gm, { board: { ...board, own: { [id]: { ...mine, pieces: [{ kind: '<svg>' }] } } } })).status, 400);
+  ada.received.length = 0;
+  const { status, sceneId, error } = await post(gm, { board, name: 'Repaire' });
+  assert.equal(status, 200, error);
+  await ok(gm, 'library:delete', { id: result.id });
+  await ok(gm, 'scene:switch', { sceneId });
+  await settle(gm, ada);
+  const scene = room.scenes.find(item => item.id === sceneId), { normalizeScene } = require('../src/rules/scene');
+  assert.deepEqual(scene.layout, board);
+  assert.deepEqual(normalizeScene(structuredClone(scene)).layout, board);
+  assert.ok(Rooms.build(scene.layout).walls.length < scene.walls.length + 1);
+  assert.doesNotMatch(JSON.stringify(ada.received), /secret|Piège|"layout"|own:|shelf/i);
+});
+test('un lieu aux murs innombrables est refusé sans laisser d’image', async t => {
+  const { gm, room } = await table(t), floor = Array.from({ length: 20 }, (_, y) => (y % 2 ? '.'.repeat(20) : '#.'.repeat(10)));
+  const rooms = Array.from({ length: 16 }, (_, at) => ({ id: 'own:a', x: at % 4, y: Math.floor(at / 4), turn: 0 }));
+  const { status, error } = await post(gm, { board: { rooms, gates: {}, own: { 'own:a': { ...Own.blank(20), name: 'Damier', floor } } } });
+  assert.deepEqual([status, /trop de murs/.test(error)], [400, true], error);
+  assert.deepEqual([room.scenes.length, Object.keys(room.assets || {}).length], [1, 0]);
 });
