@@ -202,6 +202,9 @@ Si E1 échoue, regarde d'abord : pare-feu, Wi-Fi « invité », lien en `localho
 | G7zg | PC : enregistrer la salle dans un fichier, la supprimer, l'importer, puis « Repartir de ce plan » sur l'ancienne scène | La salle revient à l'identique ; l'ancien lieu l'a gardée |
 | G7zh | PC : assembler le Labyrinthe de miroirs et le Quai, créer la scène, l'ouvrir. TÉL : avancer le héros vers un miroir, puis vers l'eau, puis sur un ponton | Arrêté par le miroir et par l'eau ; il marche sur le ponton |
 | G7zi | PC : « Dessiner une salle », poser de l'eau, une barque dessus, une tente et un miroir | La barque se pose sur l'eau ; les quatre se déplacent et se retirent |
+| G7zj | PC : assembler la Citerne et la Galerie des caches, porte verrouillée entre les deux. Relier une vanne à cette porte, remplir un coffre, créer la scène, l'ouvrir. TÉL : approcher le héros, toucher la vanne, « Actionner » | La demande arrive sur le PC ; « Accepter » ouvre la porte sur les deux écrans, avec un son |
+| G7zk | TÉL : toucher le coffre, « Ouvrir le coffre ». PC : accepter | Le contenu s'affiche seul sur le TÉL, pas avant |
+| G7zl | PC : clic droit sur une trappe, « Choisir sur la carte », « Un joueur, librement ». TÉL : descendre | Seul ce héros part ; la vue du TÉL le suit ; le PC reçoit un message |
 | G8 | PC : verrouiller une porte avec une difficulté. TÉL : la crocheter | La serrure tourne au doigt, tremble, casse ou s'ouvre |
 | G9 | PC : exporter un sort et une table aléatoire, puis les importer | Les deux reviennent sans rien remplacer |
 
