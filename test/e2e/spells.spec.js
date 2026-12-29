@@ -84,7 +84,7 @@ test('au téléphone, un sort se compose, se vise au doigt et se voit sur l’é
   // Listes repliées sur téléphone : le titre dit le choix en cours.
   await expect(composer.locator('summary').first()).toContainText('Cercle');
   await accessible(ada);
-  for (const list of await composer.locator('summary').all()) await list.tap();
+  for (const list of await composer.locator('.spell-picks summary').all()) await list.tap();
   await expect(composer.getByRole('radio', { name: 'Cercle' })).toBeChecked();
   await expect(composer.getByRole('radio', { name: 'Aucune' })).toBeChecked();
   await accessible(ada);
@@ -546,7 +546,7 @@ test('nouvelles briques : la grêle au téléphone, un nuage qui reste, un lien 
   await ada.locator('#my-hero').getByRole('button', { name: 'Sorts' }).tap();
   await ada.getByRole('dialog', { name: 'Sorts de Ada' }).getByRole('button', { name: 'Nouveau sort' }).tap();
   const composer = ada.getByRole('dialog', { name: 'Nouveau sort' });
-  for (const list of await composer.locator('summary').all()) await list.tap();
+  for (const list of await composer.locator('.spell-picks summary').all()) await list.tap();
   await composer.getByRole('textbox', { name: 'Nom du sort' }).fill('Grêle');
   for (const name of ['Pluie', 'Glace', 'Rupture']) await composer.getByRole('radio', { name, exact: true }).tap();
   await expect(composer.getByRole('img')).toHaveAttribute('aria-label', 'Aperçu : Pluie, glace, rupture');
