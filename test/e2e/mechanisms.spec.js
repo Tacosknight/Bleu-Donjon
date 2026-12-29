@@ -173,7 +173,7 @@ test('sur la carte : le MJ relie un levier à une porte, remplit un coffre, et l
   // Le coffre, au clavier depuis la liste de la carte.
   await gm.evaluate(id => openMechanism(tacticalMapState.props.find(item => item.id === id)), chest);
   await dialog.getByLabel('Nature').selectOption('chest');
-  await dialog.getByLabel('Contenu, montré à l’ouverture').fill('Une dague d’argent.');
+  await dialog.getByLabel('Texte montré à l’ouverture').fill('Une dague d’argent.');
   await dialog.getByRole('button', { name: 'Enregistrer' }).press('Enter');
   await expect(dialog).toHaveCount(0);
 
