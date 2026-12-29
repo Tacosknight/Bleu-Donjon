@@ -72,7 +72,7 @@
     const { size, category, cut = [], items, lights, play } = List.ROOMS[id], start = startOf(size), walls = new Set(cut.map(String));
     return {
       name, category, size, floor: count(size).map(y => count(size).map(x => (walls.has(`${x + start},${y + start}`) ? '#' : '.')).join('')),
-      pieces: items.flatMap(item => item.pieces.map(piece => ({ ...piece }))), lights: lights.map(light => [...light]), play
+      pieces: items.flatMap(item => item.pieces.map(piece => ({ ...piece }))), lights: lights.map(light => light.slice(0, 3)), play
     };
   }
   const blank = size => ({ name: '', category: '', size, floor: count(size).map(() => '.'.repeat(size)), pieces: [], lights: [], play: '' });

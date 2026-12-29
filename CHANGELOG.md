@@ -4,6 +4,21 @@ Toutes les modifications notables apportées à Bleu Donjon sont consignées dan
 
 ---
 
+## [v2.30.0] - 2026-12-29
+
+### Ajouté
+- Les 26 dernières salles du catalogue dans « Assembler un lieu », soit 66 : observatoire, salle du portail, géode, labyrinthe de miroirs, tribunal, cimetière, quai, jardin d'hiver…
+- 18 meubles de plus dans « Dessiner une salle », soit 67 : tente, miroir, cristal, puits, mannequin, cible, tas d'os, télescope, nid, balance, engrenage, stèle, barque, fauteuil, lit à baldaquin, fosse de fouille, dalle de portail et ponton.
+
+### Modifié
+- Dans l'éditeur, une barque ou tout autre meuble se pose sur l'eau.
+
+### Compatibilité
+- Les 40 premières salles gardent la même image et les mêmes murs. Vos salles et les lieux déjà créés ne changent pas.
+- Portail, balance, miroirs et mécanismes sont du décor : le MJ décide de leur effet.
+
+---
+
 ## [v2.29.0] - 2026-12-29
 
 ### Ajouté

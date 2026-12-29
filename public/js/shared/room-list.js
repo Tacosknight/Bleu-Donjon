@@ -5,7 +5,7 @@
   if (typeof module === 'object' && module.exports) module.exports = factory(require('./map-art'), require('./room-furniture'));
   else root.RoomList = factory(root.MapArt, root.RoomFurniture);
 })(typeof self !== 'undefined' ? self : this, (Art, Furniture) => {
-  const { INK, PLAN, LINE, range, box, disc, rock, cracks, boat } = Art, { SIGNS, rect, inset, ring, spokes, put, drawn } = Furniture;
+  const { INK, PLAN, LINE, range, box, disc, rock, cracks, claws, boat } = Art, { SIGNS, rect, inset, ring, spokes, put, drawn } = Furniture;
   const CATEGORIES = { A: 'Circulation', B: 'Forteresse', C: 'Services', D: 'Ruines et cryptes', E: 'Temples et savoir', F: 'Grottes et mines', G: 'Énigmes', H: 'Lieux sociaux', I: 'Extérieurs', J: 'Prisons et trésors', K: 'Palais et intérieurs' };
 
   const [column, crate, cask, sack, bench, desk, shelf, tomb, booth, stall, river, bridge] = ['column', 'crate', 'cask', 'sack', 'bench', 'desk', 'shelf', 'tomb', 'booth', 'stall', 'river', 'bridge'].map(kind => (...at) => put(kind, ...at));
@@ -16,7 +16,10 @@
   /** Coins rognés d'un cœur qui commence à la case `n`. */
   const cut = (n, ...rows) => rows.flatMap((width, dy) => range(width).flatMap(dx => [[n + dx, n + dy], [23 - n - dx, n + dy], [n + dx, 23 - n - dy], [23 - n - dx, 23 - n - dy]]));
 
-  /** `size` : côté du cœur ; `cut` : cases du cœur rendues au mur ; `lights` : lumières de nuit, [x, y, portée en cases]. */
+  /** Les mêmes cases dans les quatre coins du module. */
+  const four = (...cells) => cells.flatMap(([x, y]) => [[x, y], [23 - x, y], [x, 23 - y], [23 - x, 23 - y]]);
+
+  /** `size` : côté du cœur ; `cut` : cases du cœur rendues au mur ; `lights` : lumières de nuit, [x, y, portée en cases], sans feu dessiné si elles viennent du ciel ('sky'). */
   const ROOMS = {
     A01: {
       name: 'Vestibule de pierre', category: 'A', size: 12, about: 'Deux bancs, un seuil gravé, quatre braseros. Le centre reste dégagé.',
@@ -38,6 +41,13 @@
       items: [[11, 6], [11, 9], [11, 13], [11, 16]].map(([x, y]) => column(x, y)).concat([[7, 7], [7, 15], [16, 7], [16, 15]].map(at => put('pillar', ...at)),
         drawn(...[4, 19.4].flatMap(x => [6, 9, 14, 17].map(y => box(x + (x < 9 ? 0.1 : -0.1), y, 0.6, 0.9))), cracks(9.4, 12, 15), cracks(15, 11.6, 190))),
       lights: [[4.6, 4.6, 8], [19.4, 4.6, 8], [4.6, 19.4, 8], [19.4, 19.4, 8]]
+    },
+    A04: {
+      name: 'Rotonde au puits', category: 'A', size: 16, cut: four([7, 4], [4, 7], [7, 5], [5, 7]), about: 'Un puits cerclé de pierre au centre ; on en fait le tour, avec une alcôve dans chaque coin.',
+      play: 'Écouter, sonder la profondeur, examiner les traces.', variant: 'Puits sec, scellé ou rempli d’eau.',
+      items: [drawn(disc(12, 12, 4.6, `stroke="${LINE}"`), disc(12, 12, 3.3, `stroke="${LINE}"`), ring(12, 12, 1, 20, (_x, _y, _n, a) => `<path stroke="${LINE}" d="M${12 + Math.cos(a) * 3.3} ${12 + Math.sin(a) * 3.3}L${12 + Math.cos(a) * 4.6} ${12 + Math.sin(a) * 4.6}"/>`)),
+        put('well', 10, 10, 4), plinth(4, 4, SIGNS[1]), plinth(19, 4, SIGNS[3]), bench(4, 19, 2, 1), cask(19, 19), cask(18, 19), drawn(cracks(8, 14.8, 30), cracks(16.6, 9.4, 200))],
+      lights: [[5.5, 5.5, 6], [18.5, 5.5, 6], [5.5, 18.2, 6], [18.5, 18.2, 6]]
     },
     A05: {
       name: 'Palier d’escalier', category: 'A', size: 12, about: 'Un escalier dans un angle ; les quatre passages restent au même niveau.',
@@ -80,6 +90,19 @@
         drawn(...[[6.4, 4.1], [14.4, 4.1], [7.4, 19.3], [14.6, 19.3]].map(([x, y]) => box(x, y, 2.2, 0.6) + `<path stroke-width=".04" d="M${x + 0.3} ${y + 0.2}h.6M${x + 0.3} ${y + 0.4}h.4M${x + 1.2} ${y + 0.2}h.6M${x + 1.2} ${y + 0.4}h.5"/>`))],
       lights: [[4.6, 7.5, 8], [19.4, 16.5, 8]]
     },
+    B05: {
+      name: 'Cour d’entraînement', category: 'B', size: 20, about: 'Des mannequins, des cibles et des armes de bois dans les coins ; le milieu reste libre.',
+      play: 'S’exercer, défier quelqu’un, répondre à l’attaque d’une patrouille.', variant: 'Cour en plein air ou salle d’escrime.',
+      items: [drawn(disc(12, 12, 3.6, 'stroke-dasharray=".5 .3"'), `<path d="M11 10.4h2M11 13.6h2"/>`), ...all('dummy', [4, 4], [7, 4], [4, 7], [7, 7]), ...all('target', [15, 2], [17, 2], [19, 2]), put('bench', 15, 8, 5, 1), rack(3, 21, 4), shelf(2, 15, 1, 4), rack(5, 17, 3), bench(15, 21, 5, 1), bench(21, 15, 1, 4), ...all('cask', [21, 21], [21, 20]), put('chest', 17, 17), crate(16, 17),
+        drawn(...[15.5, 17.5, 19.5].map(x => `<path stroke="${PLAN}" stroke-dasharray=".2 .25" d="M${x} 3.3V7.7"/>`))],
+      lights: [[2.6, 2.6, 8], [21.4, 6.5, 8], [2.6, 20.4, 8], [19.5, 19.5, 8]]
+    },
+    B06: {
+      name: 'Salle des officiers', category: 'B', size: 16, about: 'Un bureau, une table des cartes et un coffre de documents dans les coins ; le croisement reste libre.',
+      play: 'Trouver un renseignement, négocier, s’infiltrer.', variant: 'Quartier général désert ou réunion de commandement.',
+      items: [put('rug', 4, 4, 6, 5), desk(5, 6, 3, 2), put('armchair', 6, 5), put('chest', 4, 4), shelf(4, 9, 1, 2), put('maptable', 15, 6, 4, 3), ...all('stool', [14, 7], [16, 5], [17, 9], [19, 7]), shelf(15, 4, 4, 1), put('bed', 4, 16, 1, 2, 3), put('screen', 6, 16), put('chest', 4, 19), rack(6, 19, 3), desk(16, 16, 2, 1), put('stool', 16, 17), shelf(19, 15, 1, 4), ...all('chest', [16, 19], [17, 19])],
+      lights: [[8.5, 5.5, 7], [14.5, 4.5, 7], [8.5, 17.5, 7], [15, 18, 7]]
+    },
     C01: {
       name: 'Cuisine médiévale', category: 'C', size: 16, about: 'Des tables de préparation au centre, des foyers contre les murs, des provisions dans les coins.',
       play: 'Se cacher, demander de l’aide, voir ce que mangent les habitants.', variant: 'Cuisine d’auberge ou réfectoire de monastère.',
@@ -107,6 +130,13 @@
         drawn(`<path stroke-width=".16" stroke="${INK}" d="M5 8.5h3M19 15.5h-3M8.5 19v-3M15.5 5v3"/>`, cracks(6, 13.6, 70), cracks(17.4, 9.6, 200))],
       lights: [[4.6, 14.4, 7], [19.4, 9.6, 7]]
     },
+    C05: {
+      name: 'Lavoir', category: 'C', size: 16, about: 'Un grand bassin au centre, des bancs et des paniers sur les côtés ; on en fait le tour.',
+      play: 'Traverser, rencontrer des habitants, examiner les objets lavés.', variant: 'Lavoir devenu bassin d’alchimie.',
+      items: [put('pool', 8, 9, 8, 6), bench(4, 6, 1, 4), bench(4, 14, 1, 4), bench(19, 6, 1, 4), bench(19, 14, 1, 4), ...all('cask', [5, 7], [5, 16], [18, 8], [18, 15]), put('table', 6, 4, 3, 1), put('table', 15, 19, 3, 1), put('cauldron', 19, 4), put('cauldron', 4, 19), ...all('pillar', [4, 4], [19, 19]),
+        drawn(...[[14, 5.2], [6, 17.8]].map(([x, y]) => `<path d="M${x} ${y}h4"/>` + range(3).map(n => `<path stroke="${PLAN}" d="M${x + 0.4 + n * 1.2} ${y}v.9h.8v-.9"/>`).join('')), cracks(17, 11.6, 200))],
+      lights: [[9.6, 5, 7], [14.4, 18.4, 7], [18.4, 5.4, 6], [5.6, 18.6, 6]]
+    },
     C06: {
       name: 'Infirmerie', category: 'C', size: 16, about: 'Des lits et des paravents sur les bords, des remèdes en réserve, l’allée du milieu libre.',
       play: 'Soigner, questionner un blessé, trouver des remèdes.', variant: 'Hôpital de siège ou dispensaire de campagne.',
@@ -121,6 +151,13 @@
         drawn(...[4.1, 19.1].flatMap(x => [7, 9, 14, 16].map(y => box(x, y, 0.8, 1.2) + disc(x + 0.4, y + 0.6, 0.2))), cracks(7.4, 12, 0), cracks(14.4, 11.8, 160))],
       lights: [[4.6, 4.6, 6], [19.4, 19.4, 6], [10, 12, 5]]
     },
+    D02: {
+      name: 'Ossuaire', category: 'D', size: 12, about: 'Deux amas d’ossements décalés et des niches contre les murs ; le chemin serpente entre eux.',
+      play: 'Identifier un symbole, chercher un objet, sentir un lieu macabre.', variant: 'Ossements rangés ou dispersés.',
+      items: [put('bones', 9, 8, 4, 2), put('bones', 11, 14, 4, 2), put('bones', 6, 6, 2, 2), put('bones', 16, 16, 2, 2), put('bones', 6, 15, 1, 3), put('bones', 17, 6, 1, 3), plinth(6, 9, SIGNS[4]), plinth(17, 14, SIGNS[1]),
+        drawn(...[[8.6, 6.05], [14.4, 6.05], [8.6, 17.35], [14, 17.35]].map(([x, y]) => box(x, y, 1.4, 0.6) + disc(x + 0.4, y + 0.3, 0.16) + disc(x + 1, y + 0.3, 0.16)), cracks(8.2, 12.6, 20), cracks(15.6, 11.4, 200))],
+      lights: [[7.5, 13.5, 7], [16.4, 10.4, 7]]
+    },
     D03: {
       name: 'Mausolée', category: 'D', size: 16, about: 'Un grand sarcophage sur une estrade, gardé par quatre statues.',
       play: 'Rendre hommage, suivre un rite, chercher un secret.', variant: 'Tombe d’un chevalier, d’un roi ou d’un érudit.',
@@ -134,6 +171,21 @@
       items: [put('dais', 7, 7, 10, 10), put('statue', 9, 9, 6), ...all('statue', [3, 3], [19, 3], [3, 19], [19, 19], [3, 7], [19, 15], [15, 3], [7, 19]), plinth(6, 4, SIGNS[1]), plinth(17, 19, SIGNS[2]), plinth(4, 17, SIGNS[3]), plinth(19, 6, SIGNS[5]), rubble([4, 15], [18, 8]),
         drawn(cracks(5.6, 12, 0), cracks(18, 11.6, 160), cracks(9, 18.4, 60), cracks(14.8, 6, 220), rock(5.4, 15.6, 0.2), rock(17.6, 8.8, 0.18))],
       lights: [[7.5, 7.5, 8], [16.5, 16.5, 8], [16.5, 7.5, 8], [7.5, 16.5, 8]]
+    },
+    D05: {
+      name: 'Chantier archéologique', category: 'D', size: 16, about: 'Deux fosses de fouille bien délimitées, et des tables d’étude dans les autres coins.',
+      play: 'Fouiller, lire des fragments, parler à un chercheur.', variant: 'Fouilles clandestines ou mission officielle.',
+      items: [put('pit', 5, 5, 5, 5), put('pit', 14, 14, 5, 5), put('table', 15, 6, 3, 2), put('stool', 16, 8), ...all('crate', [19, 4], [18, 4], [19, 5]), plinth(14, 4, SIGNS[2]), desk(5, 16, 2, 1), put('stool', 5, 17), rack(4, 19, 3), ...all('sack', [4, 14], [9, 19]), cask(8, 19), rubble([4, 4], [19, 13]),
+        drawn(`<path d="M8.4 15.6l1.2 1.4M8.2 16.8q.9-1.4 2-1.4"/>`, rock(10.6, 7.4, 0.18), rock(13.4, 16.6, 0.2), rock(17.4, 12.8, 0.16), cracks(8, 12.8, 10))],
+      lights: [[14.5, 9.4, 8], [9.4, 14.5, 8]]
+    },
+    D06: {
+      name: 'Salle du plafond brisé', category: 'D', size: 20, cut: [...cut(2, 2, 1), [2, 8], [21, 15], [8, 21], [15, 2]], about: 'Deux îlots de pierres tombées ; la lumière descend par une brèche au milieu.',
+      play: 'Repérer une sortie par le haut, explorer la ruine, craindre une embuscade.', variant: 'Racines, herbes folles ou pluie sous la brèche.',
+      items: [drawn(`<path stroke="${PLAN}" stroke-dasharray=".4 .25" d="M9.6 10.2L11.4 9.2L13.6 9.6L15 11.2L14.6 13.6L12.8 14.8L10.4 14.4L9 12.6Z"/>`, ring(12, 12, 1, 9, (_x, _y, _n, a) => `<path stroke="${LINE}" d="M${12 + Math.cos(a) * 1} ${12 + Math.sin(a) * 1}L${12 + Math.cos(a) * 2} ${12 + Math.sin(a) * 2}"/>`)),
+        rubble([8, 5], [9, 5], [7, 6], [8, 6], [9, 6], [10, 6], [6, 7], [7, 7], [8, 7], [9, 7], [10, 7], [7, 8], [8, 8], [9, 8]), rubble([15, 18], [14, 18], [16, 17], [15, 17], [14, 17], [13, 17], [17, 16], [16, 16], [15, 16], [14, 16], [13, 16], [16, 15], [15, 15], [14, 15]),
+        ...all('tree', [17, 5, 2], [4, 16, 2]), column(4, 5), column(18, 17), drawn(rock(11.4, 5.6, 0.2), rock(5.4, 9.4, 0.24), rock(18.6, 14.4, 0.24), rock(12.6, 18.6, 0.2), rock(16, 9.4, 0.18), rock(8, 14.6, 0.2), cracks(6.6, 13.6, 30), cracks(17, 9.8, 210), ...[[6.6, 15.6], [16.4, 7.6], [7, 18.6]].map(([x, y]) => `<path stroke-width=".05" d="M${x} ${y}q-.1-.4-.3-.5M${x} ${y}v-.6M${x} ${y}q.1-.4.3-.5"/>`))],
+      lights: [[12, 12, 10, 'sky'], [4.5, 4.5, 6], [19.5, 19.5, 6]]
     },
     E01: {
       name: 'Chapelle', category: 'E', size: 16, about: 'Un autel contre le mur, à l’écart des portes, et des bancs en quatre groupes.',
@@ -163,6 +215,19 @@
         drawn(disc(6, 12.5, 0.24), disc(18, 11.5, 0.24), disc(4.6, 21, 0.24), disc(19.4, 21, 0.24))],
       lights: [[6.6, 11.5, 8], [18.6, 12.5, 8], [9.4, 2.6, 8], [14.6, 21.4, 8]]
     },
+    E05: {
+      name: 'Observatoire', category: 'E', size: 16, cut: cut(4, 3, 1, 1), about: 'Un grand télescope au centre, des cartes du ciel aux murs ; on en fait le tour.',
+      play: 'Lire un alignement, comprendre une date, observer un phénomène.', variant: 'Observatoire ouvert au ciel ou dôme souterrain.',
+      items: [put('telescope', 9, 9, 6), desk(5, 6, 1, 2), desk(16, 18, 2, 1), put('stool', 6, 6), put('stool', 16, 17), shelf(14, 4, 3, 1), shelf(7, 19, 3, 1), put('chest', 18, 6), plinth(5, 17, SIGNS[4]),
+        drawn(disc(12, 12, 4.4, `stroke="${PLAN}" stroke-dasharray=".1 .5"`), ...[[7.4, 4.1], [4.1, 13.6], [19.3, 8.6], [14.8, 19.3]].map(([x, y], n) => { const [w, h] = n % 3 ? [0.6, 1.9] : [1.9, 0.6]; return box(x, y, w, h) + [[0.2, 0.3], [0.5, 0.6], [0.8, 0.35]].map(([a, b]) => disc(x + w * a, y + h * b, 0.07, `fill="${INK}"`)).join('') + `<path stroke-width=".04" d="M${x + w * 0.2} ${y + h * 0.3}L${x + w * 0.5} ${y + h * 0.6}L${x + w * 0.8} ${y + h * 0.35}"/>`; }))],
+      lights: [[6.5, 8.6, 7], [17.5, 15.4, 7], [16.4, 6.5, 6], [7.6, 17.5, 6]]
+    },
+    E06: {
+      name: 'Salle du portail', category: 'E', size: 16, about: 'Une grande dalle gravée, à plat, entre quatre colonnes ; on marche dessus sans gêne.',
+      play: 'Activer un portail si vous le voulez, déchiffrer ses destinations.', variant: 'Portail éteint, miroir magique ou cercle de voyage.',
+      items: [put('portal', 8, 8, 8), ...all('column', [6, 5], [16, 5], [6, 17], [16, 17]), plinth(4, 8, SIGNS[0]), plinth(19, 8, SIGNS[2]), plinth(4, 15, SIGNS[3]), plinth(19, 15, SIGNS[5]), desk(9, 4, 1, 1), shelf(14, 19, 2, 1), drawn(cracks(6.4, 14.4, 40), cracks(17.6, 9.6, 220))],
+      lights: [[4.6, 4.6, 7], [19.4, 4.6, 7], [4.6, 19.4, 7], [19.4, 19.4, 7]]
+    },
     F01: {
       name: 'Grotte à stalactites', category: 'F', size: 20, cut: cut(2, 5, 3, 1, 1).concat([[2, 9], [2, 14], [21, 8], [21, 15], [8, 2], [9, 2], [14, 21], [15, 21], [16, 2], [7, 21]]), about: 'Deux massifs rocheux décalés dans une grotte irrégulière ; le chemin les contourne.',
       play: 'Se cacher, repérer une créature ou des traces.', variant: 'Grotte sèche, calcaire ou glacée.',
@@ -191,12 +256,54 @@
         drawn(`<path d="M9.2 7.4l1.2 1.4M9 8.6q.9-1.4 2-1.4M13.6 16l1 1.3M13.3 17q1-1.3 1.9-1.1"/>`, cracks(5.8, 14.6, 40), cracks(17.8, 9.4, 220), rock(9.4, 13.6, 0.18), rock(14.4, 10, 0.2))],
       lights: [[9.5, 5.6, 7], [14.5, 18.4, 7]]
     },
+    F05: {
+      name: 'Géode cristalline', category: 'F', size: 16, cut: cut(4, 3, 1, 1).concat([[4, 9], [19, 14], [14, 4], [9, 19]]), about: 'Un énorme cristal au centre, des éclats tout autour ; le chemin en fait le tour.',
+      play: 'Examiner les cristaux, écouter leurs résonances, en récolter avec votre accord.', variant: 'Cristaux bleus, ambrés ou inertes.',
+      items: [put('crystal', 9, 9, 6), ...all('crystal', [5, 6, 2], [16, 5, 1], [17, 6, 1], [17, 16, 2], [6, 17, 1], [7, 18, 1], [5, 14, 1], [18, 9, 1]),
+        drawn(...[[8, 8, 20], [16, 8.4, 80], [7.6, 15.6, 140], [16, 15.8, 200], [12.6, 6, 50], [11.2, 17.8, 100]].map(([x, y, turn]) => `<path stroke="${PLAN}" transform="rotate(${turn} ${x} ${y})" d="M${x} ${y - 0.4}l.2.4l-.2.4l-.2-.4Z"/>`), cracks(7, 11.8, 20), cracks(17.4, 12.4, 200))],
+      lights: [[8, 7, 8], [16, 17, 8]]
+    },
+    F06: {
+      name: 'Tanière animale', category: 'F', size: 16, cut: cut(4, 4, 2, 1, 1).concat([[4, 15], [19, 8], [15, 19], [8, 4]]), about: 'Un nid de branchages au centre, des os sur les bords ; on peut le contourner.',
+      play: 'Identifier l’occupant, le contourner ou l’apaiser.', variant: 'Tanière vide, repaire de loups ou nid d’un petit monstre.',
+      items: [put('nest', 9, 9, 6), put('bones', 6, 6, 2, 1), put('bones', 16, 16, 2, 2), put('bones', 6, 16), rubble([16, 6], [17, 7], [14, 18]), put('stalagmite', 18, 9), put('stalagmite', 5, 8),
+        drawn(claws(7, 12.6), claws(16.2, 10), ...[[13.4, 6.4], [14.2, 7.2], [10.4, 17.2], [9.4, 16.6]].map(([x, y]) => disc(x, y, 0.14, `fill="${INK}"`) + [-0.18, 0, 0.18].map(dx => disc(x + dx, y - 0.24, 0.05, `fill="${INK}"`)).join('')), rock(8, 7.8, 0.18), rock(15.6, 14.8, 0.2), cracks(6.4, 13.8, 60))],
+      lights: [[15.4, 6.6, 8], [8.4, 17.4, 8]]
+    },
     G01: {
       name: 'Salle des dalles à symboles', category: 'G', size: 16, about: 'Une mosaïque de dalles gravées, à plat, et quatre socles d’indices.',
       play: 'Reproduire une suite de symboles.', variant: 'Dalles à couleurs, constellations ou runes.',
       items: [drawn(range(4).flatMap(y => range(4).map(x => inset(8 + x * 2, 8 + y * 2, 2, 2, 0.08) + `<path d="${SIGNS[[0, 1, 2, 3, 4, 5, 0, 1, 2, 3, 4, 5, 3, 0, 1, 2][y * 4 + x]](9 + x * 2, 9 + y * 2, 0.5)}"/>`)).join(''), box(7.75, 7.75, 8.5, 8.5)),
         plinth(6, 6, SIGNS[0]), plinth(17, 6, SIGNS[3]), plinth(6, 17, SIGNS[4]), plinth(17, 17, SIGNS[1])],
       lights: [[4.6, 10, 7], [19.4, 14, 7], [14, 4.6, 7], [10, 19.4, 7]]
+    },
+    G02: {
+      name: 'Galerie du mécanisme à contrepoids', category: 'G', size: 20, about: 'Des engrenages au milieu, en deux groupes ; deux allées et une traversée restent libres.',
+      play: 'Lire le mécanisme, déclencher un effet, prendre la voie sûre.', variant: 'Mécanisme arrêté, engrenages visibles.',
+      items: [...all('gear', [11, 5, 2], [11, 7, 2], [11, 15, 2], [11, 17, 2]), ...all('gear', [4, 5, 3], [17, 16, 3]), ...all('gear', [7, 6, 1], [16, 17, 1]), column(17, 4), column(5, 18), ...all('valve', [2, 9], [21, 14]), plinth(8, 2, SIGNS[2]), plinth(15, 21, SIGNS[5]), plinth(21, 8, SIGNS[0]), plinth(2, 15, SIGNS[3]), put('chest', 21, 2), put('chest', 2, 21),
+        drawn(`<path stroke-width=".12" stroke-dasharray=".28 .16" d="M8 6.5h3M16 17.5h-3M18 6v3h3M6 18v-3h-3M5.5 8v1.5h-2.5M18.5 16v-1.5h2.5"/>`, cracks(9, 12.6, 20), cracks(15, 11.4, 200))],
+      lights: [[3, 3, 8], [21, 21, 8], [14.5, 3, 7], [9.5, 21, 7]]
+    },
+    G03: {
+      name: 'Labyrinthe de miroirs', category: 'G', size: 16, about: 'Deux parois de miroirs décalées et quelques panneaux ; aucun cul-de-sac.',
+      play: 'Repérer un reflet étrange, orienter un miroir, démasquer une illusion.', variant: 'Miroirs ternis ou parois de glace.',
+      items: [put('mirror', 6, 8, 7), put('mirror', 11, 15, 7), put('mirror', 15, 5, 4, 1, 1), put('mirror', 8, 15, 4, 1, 1), put('mirror', 6, 5, 3), put('mirror', 15, 18, 3), put('mirror', 17, 9, 2), put('mirror', 5, 14, 2), plinth(4, 4, SIGNS[0]), plinth(19, 4, SIGNS[1]), plinth(4, 19, SIGNS[4]), plinth(19, 19, SIGNS[3]),
+        drawn(...[[13.6, 4.6, 0], [18.6, 13, 2], [10.4, 19, 5], [5, 10.6, 1]].map(([x, y, n]) => `<path stroke="${PLAN}" d="${SIGNS[n](x, y, 0.28)}"/>`))],
+      lights: [[4.6, 6.5, 8], [18.6, 6.5, 8], [5.4, 17.4, 8], [19.4, 16.6, 8]]
+    },
+    G04: {
+      name: 'Salle des balances', category: 'G', size: 16, about: 'Une grande balance au centre, des socles tout autour et des inscriptions dans les angles.',
+      play: 'Choisir des poids d’après des indices, révéler un compartiment.', variant: 'Balance marchande, judiciaire ou runique.',
+      items: [put('scales', 8, 9, 8, 6), ...[[6, 6, 0], [17, 6, 1], [6, 17, 2], [17, 17, 3], [9, 6, 5], [14, 17, 4]].map(([x, y, n]) => plinth(x, y, SIGNS[n])), put('table', 19, 7, 1, 3), put('table', 4, 14, 1, 3), put('chest', 19, 14), put('chest', 4, 9),
+        drawn(...[[4.7, 4.7], [19.3, 4.7], [4.7, 19.3], [19.3, 19.3]].map(([x, y], n) => box(x - 0.55, y - 0.55, 1.1, 1.1) + `<path d="${SIGNS[n + 1](x, y, 0.3)}"/>`), cracks(8.2, 16.4, 30))],
+      lights: [[4.6, 7.5, 7], [19.4, 16.5, 7], [14.5, 4.6, 7], [9.5, 19.4, 7]]
+    },
+    G05: {
+      name: 'Chambre aux statues tournantes', category: 'G', size: 16, about: 'Quatre statues sur des socles ronds ; même tournées, elles ne gênent pas le passage.',
+      play: 'Orienter les regards, aligner des signes, obtenir une révélation.', variant: 'Statues d’animaux, gardiens ou totems.',
+      items: [drawn(...[[7, 7], [17, 7], [7, 17], [17, 17]].map(([x, y]) => disc(x, y, 1.75) + ring(x, y, 1.6, 12, (px, py) => disc(px, py, 0.05, `fill="${INK}"`)) + `<path stroke="${PLAN}" stroke-dasharray=".25 .3" d="M${x + (x < 12 ? 1.9 : -1.9)} ${y + (y < 12 ? 1.9 : -1.9)}L${x < 12 ? 11 : 13} ${y < 12 ? 11 : 13}"/>`), disc(12, 12, 0.9), `<path d="${SIGNS[4](12, 12, 0.45)}"/>`),
+        put('statue', 6, 6, 2, 2, 3), put('statue', 16, 6, 2, 2, 0), put('statue', 6, 16, 2, 2, 2), put('statue', 16, 16, 2, 2, 1), plinth(4, 9, SIGNS[0]), plinth(14, 4, SIGNS[1]), plinth(19, 14, SIGNS[2]), plinth(9, 19, SIGNS[3])],
+      lights: [[4.6, 4.6, 7], [19.4, 4.6, 7], [4.6, 19.4, 7], [19.4, 19.4, 7]]
     },
     G06: {
       name: 'Salle des vannes', category: 'G', size: 16, about: 'Un réservoir rond entouré de roues ; l’anneau autour reste toujours sec.',
@@ -230,6 +337,19 @@
       items: [shelf(11, 6, 2, 4), shelf(11, 14, 2, 4), ...all('showcase', [4, 6, 1, 4], [4, 14, 1, 4], [19, 14, 1, 4]), put('counter', 16, 6, 1, 4), put('counter', 17, 9, 3, 1), shelf(16, 4, 4, 1), put('stool', 18, 6), stall(6, 4, 3, 1), ...all('cask', [4, 19], [5, 19]), crate(18, 19), crate(19, 19), ...all('sack', [7, 19], [8, 19]), put('chest', 19, 8)],
       lights: [[18.5, 7.5, 8], [4.5, 12, 7], [14.6, 18.4, 7]]
     },
+    H05: {
+      name: 'Campement', category: 'H', size: 16, cut: cut(4, 2, 1), about: 'Quatre tentes autour d’un croisement libre ; le feu est à l’écart du passage.',
+      play: 'Discuter, veiller, se reposer, rencontrer des voyageurs.', variant: 'Camp de pèlerins, d’éclaireurs ou de marchands.',
+      items: [put('tent', 5, 5, 3, 3), put('tent', 16, 5, 3, 3), put('tent', 5, 16, 3, 3, 2), put('tent', 16, 16, 3, 3, 2), ...all('stool', [14, 14], [16, 13], [14, 16]), bench(8, 14, 1, 3), ...all('crate', [4, 9], [4, 10]), ...all('sack', [9, 5], [9, 6]), cask(19, 9), put('chest', 19, 14), ...all('tree', [14, 4, 1], [9, 19, 1]),
+        drawn(disc(15.5, 14.5, 0.75, 'stroke-dasharray=".3 .16"'), ...[[10.2, 9.4], [13.8, 9], [9.8, 13.4], [4.8, 13.4], [18.8, 11.6]].map(([x, y]) => `<path stroke-width=".05" d="M${x} ${y}q-.1-.4-.3-.5M${x} ${y}v-.6M${x} ${y}q.1-.4.3-.5"/>`))],
+      lights: [[15.5, 14.5, 9], [8.5, 9.5, 6]]
+    },
+    H06: {
+      name: 'Salle du tribunal', category: 'H', size: 20, about: 'Une estrade pour le juge, à l’écart des portes, et des bancs en trois groupes.',
+      play: 'Enquêter, témoigner, rendre un jugement.', variant: 'Tribunal seigneurial ou audience improvisée.',
+      items: [put('dais', 14, 2, 8, 5), put('counter', 15, 4, 6, 1), put('throne', 17, 2), ...all('armchair', [15, 3], [20, 3]), put('bars', 15, 9, 3, 1), put('stool', 16, 8), desk(20, 8, 1, 2), ...[4, 6, 8].map(y => bench(4, y, 5, 1)), ...[15, 17, 19].flatMap(y => [bench(4, y, 5, 1), bench(15, y, 5, 1)]), ...all('pillar', [2, 2], [2, 21], [21, 21]), shelf(5, 2, 4, 1)],
+      lights: [[14.5, 5.8, 8], [21.4, 6.4, 8], [2.6, 12, 7], [21.4, 13.6, 7], [9.6, 20.6, 7]]
+    },
     I01: {
       name: 'Place de marché', category: 'I', size: 20, cut: [...rect(2, 2, 3, 1), ...rect(19, 20, 3, 2), ...rect(20, 2, 2, 2), ...rect(2, 21, 2, 1)], about: 'Quatre groupes d’étals autour d’une place pavée, entre des façades.',
       play: 'Commerce, foule, rumeurs, filature.', variant: 'Marché animé ou désert nocturne.',
@@ -258,6 +378,19 @@
         drawn(boat(10.8, 6.2, 2.4, 1.2), boat(10.7, 16, 2.4, 1.2), ...[4.5, 7, 15.2, 18.6].flatMap((y, n) => (n % 2 ? [[9.6, y], [14.4, y + 0.6]] : [[14.4, y], [9.6, y + 0.5]]).map(([x, at]) => `<path stroke-width=".05" d="M${x} ${at}q-.1-.4-.3-.5M${x} ${at}v-.6M${x} ${at}q.1-.4.3-.5"/>`)))],
       lights: [[9.4, 9.4, 8], [14.6, 14.6, 8], [4.5, 11.5, 6]]
     },
+    I05: {
+      name: 'Cimetière', category: 'I', size: 20, cut: [...cut(2, 1), [2, 9], [21, 14]], about: 'Des rangées de stèles, deux chemins et une allée qui traverse.',
+      play: 'Lire des noms, assister à une cérémonie, chercher une tombe.', variant: 'Cimetière de village, nécropole ou jardin du souvenir.',
+      items: [drawn(`<path stroke="${LINE}" stroke-dasharray=".5 .3" d="M9.8 3v18M14.2 3v18M3 10.6h18M3 13.4h18"/>`), tomb(11, 5, 2, 4), tomb(11, 15, 2, 4), ...[[3, 4], [5, 4], [7, 4], [16, 4], [3, 7], [5, 7], [7, 7], [16, 7], [18, 7], [20, 7], [3, 15], [5, 15], [7, 15], [16, 15], [18, 15], [20, 15], [7, 18], [16, 18], [18, 18], [20, 18]].map(at => put('grave', ...at)), ...all('tree', [19, 3, 2], [3, 18, 2]), put('flowers', 8, 21, 2, 1), put('flowers', 14, 2, 2, 1)],
+      lights: [[9.4, 9.4, 8], [14.6, 14.6, 8], [14.5, 3.6, 7], [9.5, 20.4, 7]]
+    },
+    I06: {
+      name: 'Quai et embarcadère', category: 'I', size: 20, about: 'Des quais de bois relient les quatre côtés ; l’eau et les barques restent dans les coins.',
+      play: 'Embarquer, négocier une traversée, repérer une marchandise.', variant: 'Port de mer, de rivière ou de lac.',
+      items: [river(2, 2, 8, 8), river(14, 2, 8, 8), river(2, 14, 8, 8), put('pontoon', 14, 5, 5, 2), put('pontoon', 5, 14, 2, 5), put('pontoon', 6, 7, 4, 1), put('boat', 15, 3, 4, 2), put('boat', 15, 7, 4, 2), put('boat', 7, 16, 4, 2, 1), put('boat', 3, 5, 4, 2), ...all('crate', [19, 16], [20, 16], [20, 17], [16, 19], [16, 20]), ...all('cask', [17, 20], [20, 20], [19, 20]), ...all('sack', [16, 16], [17, 16]), desk(20, 14, 2, 1), rack(14, 21, 2),
+        drawn(...[[10.3, 3], [13.7, 3], [3, 10.3], [3, 13.7], [10.3, 20.4], [20.6, 10.3]].map(([x, y]) => disc(x, y, 0.2, `fill="${INK}"`)))],
+      lights: [[10.5, 10.5, 9], [13.6, 13.6, 9], [18.5, 18.5, 7]]
+    },
     J01: {
       name: 'Bloc de cellules', category: 'J', size: 16, cut: [4, 5, 6, 17, 18, 19].flatMap(x => [[x, 7], [x, 16]]), about: 'Huit cellules derrière des grilles, un poste de garde au milieu.',
       play: 'Parler aux prisonniers, en libérer un avec votre accord.', variant: 'Prison abandonnée ou bloc gardé.',
@@ -271,17 +404,48 @@
       items: [put('dais', 8, 8, 8, 8), put('vault', 9, 9, 6), column(5, 5), column(17, 5), column(5, 17), column(17, 17), put('counter', 7, 4, 3, 1), put('counter', 14, 19, 3, 1), ...all('chest', [4, 9], [4, 14], [19, 9], [19, 14])],
       lights: [[4.6, 4.6, 7], [19.4, 4.6, 7], [4.6, 19.4, 7], [19.4, 19.4, 7]]
     },
+    J03: {
+      name: 'Galerie des caches', category: 'J', size: 12, about: 'Deux cloisons décalées et des niches dans les murs ; plusieurs cachettes possibles.',
+      play: 'Examiner un faux panneau, trouver un compartiment ou un message.', variant: 'Panneaux de bois, de pierre ou fausses étagères.',
+      items: [shelf(9, 8, 4, 1), shelf(11, 15, 4, 1), shelf(6, 6, 1, 3), shelf(17, 15, 1, 3), put('showcase', 6, 14, 1, 2), put('showcase', 17, 8, 1, 2), put('chest', 6, 17), put('chest', 17, 6), put('rug', 15, 12, 2, 2), put('trapdoor', 8, 16),
+        drawn(`<path stroke-dasharray=".2 .16" d="M8.4 6.1h1.6v.5h-1.6ZM14 17.4h1.6v.5h-1.6Z"/>`, cracks(8.2, 11, 30))],
+      lights: [[7.5, 10, 7], [16.4, 14.4, 7]]
+    },
+    J04: {
+      name: 'Atelier de contrebandiers', category: 'J', size: 16, about: 'Des caisses en deux rangées au milieu, une table de tri dans un coin, deux allées libres.',
+      play: 'Chercher une cargaison, parler aux occupants, relever un itinéraire.', variant: 'Entrepôt de la côte ou cache dans une mine.',
+      items: [...[6, 7, 8, 9, 14, 15, 16, 17].flatMap(y => all((y * 7) % 3 === 1 ? 'cask' : 'crate', [11, y], [12, y])), put('table', 5, 5, 3, 2), ...all('stool', [6, 7], [8, 5]), put('maptable', 16, 16, 3, 2), put('stool', 15, 17), shelf(4, 14, 1, 5), shelf(16, 4, 4, 1), ...all('sack', [19, 6], [19, 7], [18, 6], [4, 9]), ...all('chest', [6, 19], [7, 19]), put('trapdoor', 18, 9), crate(19, 19), crate(18, 19)],
+      lights: [[4.5, 4.5, 8], [14.5, 8.5, 7], [19.4, 14.4, 7], [8.5, 17.5, 7]]
+    },
     J05: {
       name: 'Salle des reliques', category: 'J', size: 16, about: 'Une relique sur son socle, hors d’atteinte, entourée de vitrines.',
       play: 'Identifier une relique, passer une épreuve, découvrir son histoire.', variant: 'Musée, trésor d’un temple ou collection privée.',
       items: [put('relic', 9, 9, 6), ...all('showcase', [6, 4, 3, 1], [15, 4, 3, 1], [6, 19, 3, 1], [15, 19, 3, 1], [4, 6, 1, 3], [4, 15, 1, 3], [19, 6, 1, 3], [19, 15, 1, 3]), ...all('pillar', [4, 4], [19, 4], [4, 19], [19, 19]), drawn(`<path stroke-dasharray=".25 .22" d="${range(8).map(n => { const a = (n + 0.5) * Math.PI / 4; return `${n ? 'L' : 'M'}${(12 + Math.cos(a) * 4).toFixed(2)} ${(12 + Math.sin(a) * 4).toFixed(2)}`; }).join('')}Z"/>`)],
       lights: [[8.5, 8.5, 6], [15.5, 8.5, 6], [8.5, 15.5, 6], [15.5, 15.5, 6]]
     },
+    J06: {
+      name: 'Cache de passage', category: 'J', size: 12, cut: [[6, 6], [17, 17], [17, 6]], about: 'Un banc de pierre et une trappe dans un coin ; le croisement reste ouvert à tous.',
+      play: 'Trouver un raccourci, laisser un message caché.', variant: 'Tunnel de service, niche de voleur ou cache de messager.',
+      items: [bench(7, 6, 3, 1), put('trapdoor', 15, 15, 2), crate(14, 17), cask(15, 17), put('chest', 6, 16), sack(6, 17), shelf(15, 6, 2, 1), plinth(17, 8, SIGNS[3]), drawn(`<path stroke-dasharray=".2 .16" d="M6.1 7.6h.5v1.8h-.5Z"/>`, cracks(9, 13.6, 20), cracks(15.6, 9.4, 200))],
+      lights: [[6.6, 14.5, 7], [16.5, 10.4, 7]]
+    },
     K01: {
       name: 'Salle du trône', category: 'K', size: 20, about: 'Un trône sur son estrade, à l’écart des portes, entre deux rangs de colonnes.',
       play: 'Demander audience, négocier, proclamer, enquêter.', variant: 'Petite cour de seigneur ou palais somptueux.',
       items: [put('dais', 14, 2, 8, 5), put('rug', 17, 5, 2, 5), put('throne', 17, 2), ...all('statue', [14, 2, 1], [21, 2, 1]), ...[[4, 5], [8, 5], [4, 17], [8, 17], [14, 17], [18, 17]].map(at => column(...at)), column(14, 8), column(20, 8), bench(3, 2, 6, 1), bench(3, 21, 6, 1), bench(15, 21, 6, 1), bench(2, 5, 1, 4), bench(2, 15, 1, 4), bench(21, 14, 1, 4), bench(5, 9, 4, 1), bench(5, 14, 4, 1)],
       lights: [[15.5, 5.5, 8], [20.5, 5.5, 8], [7, 7.5, 8], [7, 16.4, 8], [17, 16.4, 8]]
+    },
+    K02: {
+      name: 'Chambre noble', category: 'K', size: 16, about: 'Un lit à baldaquin, un paravent, un bureau et un coffre dans les coins ; le milieu reste libre.',
+      play: 'Parler en privé, fouiller, rendre une visite officielle.', variant: 'Chambre d’invité ou appartement déserté.',
+      items: [put('rug', 4, 4, 6, 6), put('canopy', 5, 4, 3, 4), put('chest', 6, 8), plinth(4, 4, SIGNS[3]), plinth(8, 4, SIGNS[5]), put('screen', 16, 4, 1, 3), put('showcase', 17, 4, 2, 1), put('mirror', 19, 6, 3, 1, 1), put('stool', 18, 7), desk(5, 17, 3, 1), put('armchair', 6, 16), shelf(4, 19, 4, 1), put('hearth', 19, 14, 1, 3), put('rug', 15, 14, 4, 4), ...all('armchair', [17, 15, 1, 1, 1], [17, 16, 1, 1, 1]), put('roundtable', 15, 15), put('flowers', 15, 19, 2, 1)],
+      lights: [[9.5, 4.6, 7], [14.6, 4.6, 6], [9.4, 18.5, 7], [18.5, 18.6, 6]]
+    },
+    K03: {
+      name: 'Grand salon', category: 'K', size: 20, cut: four([8, 2], [2, 8]), about: 'Une table et des fauteuils au centre, des alcôves sur les côtés ; on en fait le tour.',
+      play: 'Recevoir un invité, écouter une conversation, négocier.', variant: 'Salon de thé, club privé ou retraite d’artiste.',
+      items: [put('rug', 7, 7, 10, 10), put('roundtable', 10, 10, 4), ...all('armchair', [11, 9], [12, 9]), ...all('armchair', [11, 14, 1, 1, 2], [12, 14, 1, 1, 2]), ...all('armchair', [9, 11, 1, 1, 3], [9, 12, 1, 1, 3]), ...all('armchair', [14, 11, 1, 1, 1], [14, 12, 1, 1, 1]), put('hearth', 4, 2, 3, 1), ...all('armchair', [4, 4, 1, 1, 2], [6, 4, 1, 1, 2]), shelf(16, 2, 5, 1), desk(18, 4, 2, 1), bench(2, 17, 1, 4), put('counter', 4, 20, 4, 1), put('flowers', 20, 20, 2, 2), bench(17, 21, 3, 1), ...all('statue', [2, 2, 1], [21, 4, 1], [2, 21, 1], [21, 17, 1])],
+      lights: [[7.5, 7.5, 8], [16.5, 7.5, 8], [7.5, 16.5, 8], [16.5, 16.5, 8]]
     },
     K04: {
       name: 'Salle de bal', category: 'K', size: 20, cut: cut(2, 2, 1), about: 'Une grande piste libre, des musiciens dans un angle et des tables dans les autres.',
@@ -290,6 +454,19 @@
         ...[[17, 4], [19, 7], [4, 15], [6, 18], [16, 18], [18, 15]].flatMap(([x, y]) => [put('roundtable', x, y), ...all('stool', [x - 1, y], [x + 2, y + 1], [x, y + 2], [x + 1, y - 1])]), ...all('column', [9, 3], [14, 3], [9, 19], [14, 19]),
         drawn(`<path d="M5.2 5.1v1.1M5.2 5.1l.5.14M7.2 6.2v-.9l-.4-.1"/>`)],
       lights: [[8.5, 8.5, 8], [15.5, 8.5, 8], [8.5, 15.5, 8], [15.5, 15.5, 8]]
+    },
+    K05: {
+      name: 'Jardin d’hiver', category: 'K', size: 20, cut: cut(2, 2, 1), about: 'Un grand parterre au centre, une promenade autour, des plantes et des bancs dans les angles.',
+      play: 'Avoir une conversation secrète, observer, faire une rencontre inattendue.', variant: 'Serre tropicale ou jardin gelé.',
+      items: [put('flowers', 8, 8, 6, 2), put('flowers', 14, 8, 2, 6), put('flowers', 10, 14, 6, 2), put('flowers', 8, 10, 2, 6), put('pool', 10, 10, 4, 4), ...all('tree', [3, 3, 3], [18, 3, 3], [3, 18, 3], [18, 18, 3]), bench(8, 2, 2, 1), bench(14, 21, 2, 1), bench(2, 14, 1, 3), bench(21, 7, 1, 3), ...all('flowers', [2, 7, 1, 3], [21, 14, 1, 3], [14, 2, 3, 1], [7, 21, 3, 1]),
+        drawn(box(6.8, 6.8, 10.4, 10.4, `stroke="${LINE}"`), box(7.3, 7.3, 9.4, 9.4, `stroke="${LINE}"`))],
+      lights: [[7.4, 7.4, 8], [16.6, 7.4, 8], [7.4, 16.6, 8], [16.6, 16.6, 8]]
+    },
+    K06: {
+      name: 'Bureau du magistrat', category: 'K', size: 16, about: 'Des dossiers et des paravents au milieu, des bureaux contre les murs, deux allées libres.',
+      play: 'Consulter des actes ou des plans, interroger un fonctionnaire.', variant: 'Bureau de guilde, de scribe ou de notaire.',
+      items: [shelf(11, 6, 2, 2), put('screen', 11, 8, 1, 2), shelf(11, 16, 2, 2), put('screen', 12, 14, 1, 2), put('rug', 4, 4, 5, 5), desk(5, 6, 3, 1), put('armchair', 6, 5), put('stool', 6, 8), shelf(4, 14, 1, 5), shelf(15, 4, 5, 1), desk(18, 7, 1, 2), put('stool', 17, 7), put('maptable', 15, 15, 3, 3), put('chest', 19, 19), put('chest', 18, 19), bench(6, 19, 3, 1), shelf(19, 14, 1, 3), put('chest', 4, 4)],
+      lights: [[8.5, 4.6, 7], [14.5, 6.5, 7], [6.5, 16.5, 7], [15.5, 19.4, 7]]
     }
   };
   return { ROOMS, CATEGORIES };
