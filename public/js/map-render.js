@@ -217,6 +217,9 @@ function renderTacticalMap() {
     }
   }
 
+  // Par-dessus le brouillard : une statue est entourée de murs, et un rayon se voit de loin
+  window.puzzles.drawAbove(mapCtx);
+
   // 5b. Notes de préparation : le serveur ne les transmet qu'au MJ
   drawGmNotes(mapCtx, tacticalMapState.notes);
 

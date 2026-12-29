@@ -19,7 +19,8 @@
   /** Les mêmes cases dans les quatre coins du module. */
   const four = (...cells) => cells.flatMap(([x, y]) => [[x, y], [23 - x, y], [x, 23 - y], [23 - x, 23 - y]]);
 
-  /** `size` : côté du cœur ; `cut` : cases du cœur rendues au mur ; `lights` : lumières de nuit, [x, y, portée en cases], sans feu dessiné si elles viennent du ciel ('sky'). */
+  /** `puzzles` : énigmes de la salle, jouables avec ses pièces (voir puzzles.js) ;
+   * `size` : côté du cœur ; `cut` : cases du cœur rendues au mur ; `lights` : lumières de nuit, [x, y, portée en cases], sans feu dessiné si elles viennent du ciel ('sky'). */
   const ROOMS = {
     A01: {
       name: 'Vestibule de pierre', category: 'A', size: 12, about: 'Deux bancs, un seuil gravé, quatre braseros. Le centre reste dégagé.',
@@ -271,9 +272,10 @@
       lights: [[15.4, 6.6, 8], [8.4, 17.4, 8]]
     },
     G01: {
-      name: 'Salle des dalles à symboles', category: 'G', size: 16, about: 'Une mosaïque de dalles gravées, à plat, et quatre socles d’indices.',
+      name: 'Salle des dalles à symboles', puzzles: ['slabs'], category: 'G', size: 16, about: 'Une mosaïque de dalles gravées, à plat, et quatre socles d’indices.',
       play: 'Reproduire une suite de symboles.', variant: 'Dalles à couleurs, constellations ou runes.',
       items: [drawn(range(4).flatMap(y => range(4).map(x => inset(8 + x * 2, 8 + y * 2, 2, 2, 0.08) + `<path d="${SIGNS[[0, 1, 2, 3, 4, 5, 0, 1, 2, 3, 4, 5, 3, 0, 1, 2][y * 4 + x]](9 + x * 2, 9 + y * 2, 0.5)}"/>`)).join(''), box(7.75, 7.75, 8.5, 8.5)),
+        { ...drawn(), pieces: range(16).map(n => ({ kind: 'slab', x: 8 + (n % 4) * 2, y: 8 + (n >> 2) * 2, w: 2, h: 2, turn: 0, sign: [0, 1, 2, 3, 4, 5, 0, 1, 2, 3, 4, 5, 3, 0, 1, 2][n] })) },
         plinth(6, 6, SIGNS[0]), plinth(17, 6, SIGNS[3]), plinth(6, 17, SIGNS[4]), plinth(17, 17, SIGNS[1])],
       lights: [[4.6, 10, 7], [19.4, 14, 7], [14, 4.6, 7], [10, 19.4, 7]]
     },
@@ -285,21 +287,21 @@
       lights: [[3, 3, 8], [21, 21, 8], [14.5, 3, 7], [9.5, 21, 7]]
     },
     G03: {
-      name: 'Labyrinthe de miroirs', category: 'G', size: 16, about: 'Deux parois de miroirs décalées et quelques panneaux ; aucun cul-de-sac.',
-      play: 'Repérer un reflet étrange, orienter un miroir, démasquer une illusion.', variant: 'Miroirs ternis ou parois de glace.',
-      items: [put('mirror', 6, 8, 7), put('mirror', 11, 15, 7), put('mirror', 15, 5, 4, 1, 1), put('mirror', 8, 15, 4, 1, 1), put('mirror', 6, 5, 3), put('mirror', 15, 18, 3), put('mirror', 17, 9, 2), put('mirror', 5, 14, 2), plinth(4, 4, SIGNS[0]), plinth(19, 4, SIGNS[1]), plinth(4, 19, SIGNS[4]), plinth(19, 19, SIGNS[3]),
+      name: 'Labyrinthe de miroirs', puzzles: ['beam'], category: 'G', size: 16, about: 'Deux parois de miroirs décalées, une source de lumière et cinq miroirs pivotants ; aucun cul-de-sac.',
+      play: 'Orienter les miroirs pivotants pour mener le rayon au cristal.', variant: 'Miroirs ternis ou parois de glace.',
+      items: [put('mirror', 6, 8, 7), put('mirror', 11, 15, 7), put('mirror', 15, 5, 4, 1, 1), put('mirror', 8, 15, 4, 1, 1), put('mirror', 6, 5, 3), put('mirror', 15, 18, 3), put('mirror', 17, 9, 2), put('mirror', 5, 14, 2), put('emitter', 4, 15, 1, 1, 1), put('receiver', 19, 7), ...all('pivot', [16, 7], [16, 9], [7, 9], [7, 15], [19, 5]), plinth(4, 4, SIGNS[0]), plinth(19, 4, SIGNS[1]), plinth(4, 19, SIGNS[4]), plinth(19, 19, SIGNS[3]),
         drawn(...[[13.6, 4.6, 0], [18.6, 13, 2], [10.4, 19, 5], [5, 10.6, 1]].map(([x, y, n]) => `<path stroke="${PLAN}" d="${SIGNS[n](x, y, 0.28)}"/>`))],
       lights: [[4.6, 6.5, 8], [18.6, 6.5, 8], [5.4, 17.4, 8], [19.4, 16.6, 8]]
     },
     G04: {
-      name: 'Salle des balances', category: 'G', size: 16, about: 'Une grande balance au centre, des socles tout autour et des inscriptions dans les angles.',
+      name: 'Salle des balances', puzzles: ['scales'], category: 'G', size: 16, about: 'Une grande balance au centre, des socles tout autour et des inscriptions dans les angles.',
       play: 'Choisir des poids d’après des indices, révéler un compartiment.', variant: 'Balance marchande, judiciaire ou runique.',
       items: [put('scales', 8, 9, 8, 6), ...[[6, 6, 0], [17, 6, 1], [6, 17, 2], [17, 17, 3], [9, 6, 5], [14, 17, 4]].map(([x, y, n]) => plinth(x, y, SIGNS[n])), put('table', 19, 7, 1, 3), put('table', 4, 14, 1, 3), put('chest', 19, 14), put('chest', 4, 9),
         drawn(...[[4.7, 4.7], [19.3, 4.7], [4.7, 19.3], [19.3, 19.3]].map(([x, y], n) => box(x - 0.55, y - 0.55, 1.1, 1.1) + `<path d="${SIGNS[n + 1](x, y, 0.3)}"/>`), cracks(8.2, 16.4, 30))],
       lights: [[4.6, 7.5, 7], [19.4, 16.5, 7], [14.5, 4.6, 7], [9.5, 19.4, 7]]
     },
     G05: {
-      name: 'Chambre aux statues tournantes', category: 'G', size: 16, about: 'Quatre statues sur des socles ronds ; même tournées, elles ne gênent pas le passage.',
+      name: 'Chambre aux statues tournantes', puzzles: ['statues'], category: 'G', size: 16, about: 'Quatre statues sur des socles ronds ; même tournées, elles ne gênent pas le passage.',
       play: 'Orienter les regards, aligner des signes, obtenir une révélation.', variant: 'Statues d’animaux, gardiens ou totems.',
       items: [drawn(...[[7, 7], [17, 7], [7, 17], [17, 17]].map(([x, y]) => disc(x, y, 1.75) + ring(x, y, 1.6, 12, (px, py) => disc(px, py, 0.05, `fill="${INK}"`)) + `<path stroke="${PLAN}" stroke-dasharray=".25 .3" d="M${x + (x < 12 ? 1.9 : -1.9)} ${y + (y < 12 ? 1.9 : -1.9)}L${x < 12 ? 11 : 13} ${y < 12 ? 11 : 13}"/>`), disc(12, 12, 0.9), `<path d="${SIGNS[4](12, 12, 0.45)}"/>`),
         put('statue', 6, 6, 2, 2, 3), put('statue', 16, 6, 2, 2, 0), put('statue', 6, 16, 2, 2, 2), put('statue', 16, 16, 2, 2, 1), plinth(4, 9, SIGNS[0]), plinth(14, 4, SIGNS[1]), plinth(19, 14, SIGNS[2]), plinth(9, 19, SIGNS[3])],

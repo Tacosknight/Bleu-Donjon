@@ -205,6 +205,10 @@ Si E1 échoue, regarde d'abord : pare-feu, Wi-Fi « invité », lien en `localho
 | G7zj | PC : assembler la Citerne et la Galerie des caches, porte verrouillée entre les deux. Relier une vanne à cette porte, remplir un coffre, créer la scène, l'ouvrir. TÉL : approcher le héros, toucher la vanne, « Actionner » | La demande arrive sur le PC ; « Accepter » ouvre la porte sur les deux écrans, avec un son |
 | G7zk | TÉL : toucher le coffre, « Ouvrir le coffre ». PC : accepter | Le contenu s'affiche seul sur le TÉL, pas avant |
 | G7zl | PC : clic droit sur une trappe, « Choisir sur la carte », « Un joueur, librement ». TÉL : descendre | Seul ce héros part ; la vue du TÉL le suit ; le PC reçoit un message |
+| G7zm | PC : assembler la Chambre aux statues tournantes, porte verrouillée à l'ouest, la relier sous « Énigme », ouvrir la scène. TÉL : lire un socle de près, puis tourner une statue | L'indice s'affiche de près seulement ; la demande arrive une seule fois |
+| G7zn | TÉL : tourner les statues d'après les quatre indices | Son de réussite, la porte s'ouvre, le PC reçoit un message |
+| G7zo | PC : même chose avec le Labyrinthe de miroirs, « Un joueur, librement ». TÉL : tourner les miroirs | Le rayon change de chemin sur les deux écrans ; au cristal, la porte s'ouvre |
+| G7zp | PC : clic droit sur une dalle de la Salle des dalles, changer la solution et un indice, « Enregistrer » | Les autres indices suivent la nouvelle solution, le vôtre reste |
 | G8 | PC : verrouiller une porte avec une difficulté. TÉL : la crocheter | La serrure tourne au doigt, tremble, casse ou s'ouvre |
 | G9 | PC : exporter un sort et une table aléatoire, puis les importer | Les deux reviennent sans rien remplacer |
 

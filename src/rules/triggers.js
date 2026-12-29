@@ -55,6 +55,7 @@ function remapTriggers(scene, remaps) {
     return [action];
   });
   for (const zone of scene.zones || []) if (zone.trigger) zone.trigger.actions = follow(zone.trigger.actions);
+  for (const puzzle of scene.puzzles || []) Object.assign(puzzle, { actions: follow(puzzle.actions), wrong: follow(puzzle.wrong) });
   for (const prop of scene.props || []) if (prop.device) prop.device.actions = follow(prop.device.actions || []);
 }
 

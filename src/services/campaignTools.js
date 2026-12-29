@@ -46,7 +46,7 @@ function validateGame(input) {
   for (const scene of game.scenes) {
     if (!scene || !validId(scene.id) || ids.has(scene.id)) throw new Error('Identifiant de scène invalide ou dupliqué');
     ids.add(scene.id);
-    for (const key of ['tokens', 'walls', 'lights', 'zones', 'traps', 'teleporters', 'drawings', 'props', 'notes', 'images', 'spells', 'bosses', 'charges', 'blows', 'revealedAreas']) {
+    for (const key of ['tokens', 'walls', 'lights', 'zones', 'traps', 'teleporters', 'drawings', 'props', 'notes', 'images', 'spells', 'bosses', 'charges', 'blows', 'puzzles', 'revealedAreas']) {
       if (scene[key] !== undefined && !Array.isArray(scene[key])) throw new Error('Contenu de scène invalide');
       const seen = new Set();
       for (const item of scene[key] || []) {
@@ -108,6 +108,7 @@ function duplicateScene(source, name) {
   delete scene.revealedAreas;
   scene.bosses = [];
   scene.charges = [];
+  for (const puzzle of scene.puzzles || []) puzzle.allowed = []; // des héros de la partie d'origine
   scene.blows = [];
   scene.spells = []; // sorts en cours : ils appartiennent à la partie jouée
   scene.currentTurn = null;

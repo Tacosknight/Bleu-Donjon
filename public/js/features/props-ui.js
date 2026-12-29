@@ -20,7 +20,7 @@ function openPropDetailModal(prop) {
   if (stateEl) stateEl.textContent = window.mechanismState(prop) || (prop.look ? '' : tr('Intact'));
 
   const descEl = document.getElementById('prop-detail-desc');
-  if (descEl) descEl.textContent = prop.description || (prop.device ? '' : tr('Aucune description disponible.'));
+  if (descEl) descEl.textContent = prop.description || (prop.device || prop.piece ? '' : tr('Aucune description disponible.'));
 
   // Image d'illustration
   const imgBox = document.getElementById('prop-detail-img-box');
@@ -34,6 +34,7 @@ function openPropDetailModal(prop) {
 
   window.showPropLock(prop);
   window.showMechanism(prop);
+  window.puzzles.show(prop);
 
   // Document secret / Parchemin
   const docBox = document.getElementById('prop-detail-doc-box');

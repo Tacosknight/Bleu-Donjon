@@ -8,6 +8,7 @@ const { assertUnchanged } = require('../rules/conflicts');
 const { isUserMJ, ownHero } = require('./context');
 const { heroAt, heroOfToken } = require('../rules/party');
 const Devices = require('../rules/devices');
+const Puzzles = require('../rules/puzzles');
 const { entered } = require('../rules/triggers');
 const { addImage, updateImage, removeImage } = require('../rules/sceneImages');
 const { shiftOf } = require('../rules/groups');
@@ -2277,6 +2278,48 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
       if (travels) announceCrossing(roomId, { triggered: true, teleporter: { name: prop.name }, ...roomManager.switchScene(roomId, device.scene) });
       callback?.({ success: true, used: { ...used, on: device.on } });
     } catch (err) { callback?.({ success: false, error: err.message }); }
+  });
+
+  // --- Énigmes ------------------------------------------------------------------------------
+  const puzzleIn = (roomId, id) => { const puzzle = (roomManager.getRoom(roomId).map.puzzles || []).find((item) => item.id === id); if (!puzzle) throw new Error('Énigme introuvable.'); return puzzle; };
+  /** L'énigme vient d'être résolue : ses effets, et ce que le MJ en apprend. */
+  function solved(roomId, puzzle, hero) {
+    const room = roomManager.getRoom(roomId);
+    tell(roomId, roomManager.runActions(roomId, puzzle.actions, null).messages, hero ? room.map.tokens.find((t) => t.type === 'player' && t.slot === hero.slot) : null);
+    if (hero) tellMasters(roomId, `${hero.name} a résolu l’énigme « ${puzzle.name} ».`);
+    if (!Puzzles.isLinked(room, puzzle)) tellMasters(roomId, `L’énigme « ${puzzle.name} » n’est reliée à rien : choisissez son effet.`);
+  }
+  const onPuzzle = (event, action) => socket.on(event, (data, callback) => {
+    try {
+      const { roomId } = socket.data;
+      if (event !== 'puzzle:play' && !isUserMJ(socket, roomId)) throw new Error('Action réservée au MJ.');
+      const result = action(roomId, data || {}, roomManager.getRoom(roomId));
+      roomManager._touch(roomManager.getRoom(roomId));
+      callback?.({ success: true, ...result });
+    } catch (err) { callback?.({ success: false, error: err.message }); }
+  });
+  onPuzzle('puzzle:play', (roomId, data, room) => {
+    let prop, puzzle, hero = null;
+    if (isUserMJ(socket, roomId)) {
+      prop = (room.map.props || []).find((p) => p.id === data.propId);
+      puzzle = Puzzles.puzzleOf(room.map, prop);
+      if (!puzzle) throw new Error('Énigme introuvable.');
+      const why = Puzzles.blockedFor(room, prop, { gm: true });
+      if (why) throw new Error(why);
+    } else ({ prop, puzzle, hero } = Puzzles.approach(room, socket.data.identityId, data));
+    const outcome = Puzzles.play(room.map, puzzle, prop, data);
+    if (outcome === 'solved') solved(roomId, puzzle, hero);
+    if (outcome === 'wrong') tell(roomId, roomManager.runActions(roomId, puzzle.wrong, null).messages, hero ? room.map.tokens.find((t) => t.type === 'player' && t.slot === hero.slot) : null);
+    return { outcome, ...(outcome === 'solved' && { solved: { name: puzzle.name, hero: hero?.name || null } }) };
+  });
+  onPuzzle('puzzle:update', (roomId, { puzzleId, fields }, room) => Puzzles.update(room.map, puzzleIn(roomId, puzzleId), fields));
+  onPuzzle('puzzle:reset', (roomId, { puzzleId, redraw }, room) => (redraw === true ? Puzzles.redraw : Puzzles.restart)(room.map, puzzleIn(roomId, puzzleId)));
+  onPuzzle('puzzle:solve', (roomId, { puzzleId }) => {
+    const puzzle = puzzleIn(roomId, puzzleId);
+    if (puzzle.solved) throw new Error('Cette énigme est déjà résolue.');
+    Puzzles.finish(puzzle);
+    solved(roomId, puzzle, null);
+    return { solved: { name: puzzle.name, hero: null } };
   });
 
   /**

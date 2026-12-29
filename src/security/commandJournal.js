@@ -101,6 +101,11 @@ async function recordCommand({ event, data = {}, result, before, socket, service
       if (!result.used) return;
       details = { name: text(result.used.name), hero: text(result.used.hero), on: Boolean(result.used.on) };
       break;
+    case 'puzzle:play':
+    case 'puzzle:solve':
+      if (!result.solved) return;
+      details = { name: text(result.solved.name), hero: text(result.solved.hero) };
+      break;
     case 'token:set_condition':
     case 'token:remove_condition':
     case 'token:clear_conditions':

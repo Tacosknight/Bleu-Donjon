@@ -282,6 +282,7 @@ Sur l'accueil, « Essayer une partie d'exemple » crée « Le Donjon bleu », do
 - **Créer :** « Créer la scène » l'ajoute à la liste, avec murs, portes et lumières. « Ajouter à la scène ouverte » pose les salles sur la carte en cours.
 - **Refaire :** « Repartir de ce plan », dans la liste des scènes.
 - **Mécanismes :** choisissez une salle posée pour relier ses vannes à une porte, ses trappes et portails à une arrivée, et remplir ses coffres. Sur la carte : clic droit ou appui long.
+- **Énigmes :** dalles, balances, statues tournantes et labyrinthe de miroirs se jouent. Choisissez la porte à ouvrir sous « Énigme ». Sur la carte, clic droit sur une pièce : solution, indices et effet. Détail : [SALLES.md](SALLES.md).
 - **Dessiner la vôtre :** « Dessiner une salle ». Tracez murs et sol, posez meubles et feux, donnez un nom, puis « Enregistrer cette salle ». Elle rejoint « Mes salles » et se raccorde à toutes les autres.
 - **Être prévenu :** l'éditeur signale un passage coupé ou trop étroit. Vous pouvez enregistrer quand même.
 - **Partager :** choisissez votre salle, puis « Enregistrer dans un fichier ». « Importer une salle » la relit.

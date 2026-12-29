@@ -42,12 +42,13 @@
     const spots = new Map(carried.map(({ item, next: to }) => [`${item.x}:${item.y}`, `${to.x}:${to.y}`]));
     const lines = new Map(carried.flatMap(({ item, next: to, gates }) => gates.map(([side]) => [SIDES[side](item), SIDES[side](to)])));
     const follow = ({ door, to, ...rest }) => { const [spot, key] = to?.split('/') || []; return { ...rest, ...(door && { door: lines.get(door) || door }), ...(to && { to: `${spots.get(spot) || spot}/${key}` }) }; };
-    next.rooms = next.rooms.map(item => (item.devices ? { ...item, devices: Object.fromEntries(Object.entries(item.devices).map(([key, value]) => [key, follow(value)])) } : item));
+    const relink = links => Object.fromEntries(Object.entries(links).map(([key, value]) => [key, follow(value)]));
+    next.rooms = next.rooms.map(item => ({ ...item, ...(item.devices && { devices: relink(item.devices) }), ...(item.puzzles && { puzzles: relink(item.puzzles) }) }));
     return tidy(next);
   }
 
   /** Liens de ces salles vers une porte ou une arrivée. */
-  const linksOf = rooms => rooms.flatMap(room => Object.values(room.devices || {})).filter(({ door, to }) => door || to).length;
+  const linksOf = rooms => rooms.flatMap(room => [...Object.values(room.devices || {}), ...Object.values(room.puzzles || {})]).filter(({ door, to }) => door || to).length;
   const deviceNames = room => {
     const seen = {}, keys = [...Rooms.devicesOf(known(room.id)).keys()], kindOf = key => key.split(':')[0], many = kind => keys.filter(key => kindOf(key) === kind).length > 1;
     return new Map(keys.map(key => { const kind = kindOf(key), name = tr.given(RoomFurniture.KINDS[kind].name); seen[kind] = (seen[kind] || 0) + 1; return [key, many(kind) ? `${name} ${seen[kind]}` : name]; }));
@@ -152,11 +153,11 @@
     const arrivalChoices = () => Rooms.arrivalsOf(draft.board).map(id => { const [spot, key] = id.split('/'), room = draft.board.rooms.find(item => `${item.x}:${item.y}` === spot); return [id, `${deviceNames(room).get(key)}, ${labelled(room)}`]; });
     let drawn = '';
     function drawMachines(room) {
-      const names = room ? deviceNames(room) : new Map(), doors = doorChoices(), arrivals = arrivalChoices(), signature = JSON.stringify([room && [room.x, room.y, room.id], [...names], doors, arrivals]);
-      machines.hidden = !names.size;
+      const names = room ? deviceNames(room) : new Map(), kinds = room ? Object.keys(Rooms.puzzlesOf(known(room.id))) : [], doors = doorChoices(), arrivals = arrivalChoices(), signature = JSON.stringify([room && [room.x, room.y, room.id], [...names], kinds, doors, arrivals]);
+      machines.hidden = !names.size && !kinds.length;
       if (signature === drawn) return;
       drawn = signature;
-      machines.replaceChildren(el('h4', tr('Mécanismes')), ...[...names].map(([key, name], at) => {
+      machines.replaceChildren(...(names.size ? [el('h4', tr('Mécanismes'))] : []), ...[...names].map(([key, name], at) => {
         const kind = Rooms.deviceOf(key), item = el('details', null, 'rooms-machine'), summary = el('summary'), state = el('small'), id = `${room.x}:${room.y}/${key}`;
         const now = () => chosen()?.devices?.[key] || {};
         const set = (field, value) => {
@@ -189,6 +190,30 @@
           else item.append(el('p', tr('Posez une autre salle avec une trappe ou un portail, ou choisissez l’arrivée plus tard sur la carte.'), 'hint'));
         }
         pick(tr('Qui l’actionne'), 'who', window.MECHANISM_WHO.slice(1), window.MECHANISM_WHO[0][1]);
+        tell();
+        return item;
+      }), ...(kinds.length ? [el('h4', tr('Énigme'))] : []), ...kinds.map(key => {
+        const item = el('details', null, 'rooms-machine'), summary = el('summary'), state = el('small'), now = () => chosen()?.puzzles?.[key] || {};
+        const tell = () => { state.textContent = now().off ? tr('décor') : now().door ? tr('ouvre une porte') : tr('à relier'); };
+        const set = (field, value) => {
+          const { [field]: _old, ...rest } = now(), next = { ...rest, ...(value && { [field]: value }) };
+          draft.board = { ...draft.board, rooms: draft.board.rooms.map(other => (other === chosen() ? { ...other, puzzles: { ...other.puzzles, [key]: next } } : other)) };
+          tell();
+        };
+        const pick = (label, field, options, none) => {
+          const view = selectField(label, [['', none], ...options]);
+          view.control.value = String(now()[field] || '');
+          view.control.addEventListener('change', () => set(field, field === 'off' ? view.control.value === 'true' : view.control.value));
+          item.append(view.wrapper);
+        };
+        item.open = true;
+        summary.append(el('b', tr.given(Puzzles.KINDS[key].name)), ' ', state);
+        item.append(summary);
+        if (doors.length) pick(tr('Porte ouverte une fois résolue'), 'door', doors, tr('Aucune'));
+        else item.append(el('p', tr('Réglez d’abord un côté sur « Porte ».'), 'hint'));
+        pick(tr('Qui touche aux pièces'), 'who', window.MECHANISM_WHO.slice(1), window.MECHANISM_WHO[0][1]);
+        pick(tr('Dans cette salle'), 'off', [['true', tr('Simple décor')]], tr('Énigme à jouer'));
+        item.append(el('p', tr('La solution est tirée au hasard. Vous la voyez et la changez sur la carte, par un clic droit sur une pièce.'), 'hint'));
         tell();
         return item;
       }));

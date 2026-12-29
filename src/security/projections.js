@@ -9,6 +9,7 @@ const {lastingFor} = require('../rules/lastingSpells');
 const {bossFor,tokenOf} = require('../rules/bosses');
 const {chargeFor} = require('../rules/strikes');
 const {deviceFor} = require('../rules/devices');
+const Puzzles = require('../rules/puzzles');
 const {openlyConcentrating} = require('../rules/concentration');
 const pick=(o,keys)=>Object.fromEntries(keys.filter(k=>o && Object.hasOwn(o,k)).map(k=>[k,o[k]]));
 const tokenKeys=['id','type','slot','name','x','y','size','color','image','imageUrl','hp','maxHp','conditions','hasTorch','torchRadius','visionRadius','locked','icon'];
@@ -80,12 +81,14 @@ function projectMap(room,viewer) {
   out.spells=(map.spells||[]).map(s=>spellSeen(room,viewer,s,out.tokens)).filter(Boolean);
   out.bosses=(map.bosses||[]).map(b=>bossFor(b,tokenOf(map,b),{tokens:out.tokens,sees:p=>visible(room,viewer,p)})).filter(Boolean);
   out.charges=(map.charges||[]).map(c=>chargeFor(c,{tokens:out.tokens,sees:p=>visible(room,viewer,p)})).filter(Boolean);
-  out.props=(map.props||[]).filter(p=>!p.hidden && visible(room,viewer,p)).map(p=>{
+  const eyes=viewer?.role==='player' ? eyesOf(room,viewer) : [], heroes=viewer?.role==='player' ? heroesOf(room,viewer.identityId) : [], sees=p=>visible(room,viewer,p);
+  out.props=(map.props||[]).filter(p=>!p.hidden && Puzzles.pointsOf(p).some(sees)).map(p=>{
     const prop=pick(p,['id','x','y','name','type','imageUrl','description','icon','size','stateLabel','interactionRadius','isDocRevealed']);
     if(p.isDocRevealed) prop.revealedDoc=p.revealedDoc;
     if(p.lock?.locked) prop.canPick=true;
     if(p.look) prop.look=pick(p.look,['kind','w','h','turn']);
     if(p.device) prop.device=deviceFor(room,p);
+    if(p.piece) prop.piece=Puzzles.pieceFor(room,p,{eyes,heroes,sees});
     return prop;
   });
   // Une créature que le joueur ne voit pas ne doit révéler ni son nom, ni sa présence dans l'ordre.

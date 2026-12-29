@@ -10,7 +10,7 @@
   const { MODULE, GAP, gridOf } = Own, BOARD = 4;
   for (const [id, room] of Object.entries(ROOMS)) {
     const walls = new Set((room.cut || []).map(String));
-    Object.assign(room, { id, start: Own.startOf(room.size), grid: gridOf(room.size, (x, y) => walls.has(`${x},${y}`), room.items) });
+    Object.assign(room, { id, puzzles: room.puzzles || [], start: Own.startOf(room.size), grid: gridOf(room.size, (x, y) => walls.has(`${x},${y}`), room.items) });
   }
 
   // --- Plateau ---------------------------------------------------------------------------------
@@ -60,6 +60,39 @@
     return kept;
   }
 
+  // --- Énigmes -----------------------------------------------------------------------------------
+  // Réglage d'une salle posée dans `puzzles` : { slabs: { who, door, off } }. Une salle du catalogue dit quelles énigmes elle porte ; une salle dessinée, celles que ses meubles permettent.
+  const solved = new WeakMap();
+  /** Énigmes d'une salle : { slabs: [{ role, index, sign, piece }] }. Les poids prennent les premiers socles, les indices les suivants. */
+  function puzzlesOf(room) {
+    if (solved.has(room)) return solved.get(room);
+    const all = room.items.flatMap(item => item.pieces || []).sort((a, b) => a.y - b.y || a.x - b.x), of = kind => all.filter(piece => piece.kind === kind);
+    const parts = (kind, role) => of(kind).map((piece, index) => ({ role, index, piece })), found = {}, may = kind => !room.puzzles || room.puzzles.includes(kind);
+    let plinths = of('plinth');
+    if (may('scales') && of('scales').length && plinths.length > 2) {
+      found.scales = [{ role: 'scales', index: 0, piece: of('scales')[0] }, ...plinths.slice(0, 6).map((piece, index, six) => ({ role: 'weight', index, sign: new Set(six.map(({ sign }) => sign ?? -1)).size === six.length ? piece.sign ?? index : index, piece }))];
+      plinths = plinths.slice(6);
+    }
+    if (may('slabs') && new Set(of('slab').map(Furniture.signOf)).size > 3) found.slabs = parts('slab', 'slab').map(part => ({ ...part, sign: Furniture.signOf(part.piece) }));
+    if (may('statues') && of('statue').length > 1) found.statues = parts('statue', 'statue');
+    if (may('beam') && of('emitter').length && of('receiver').length && of('pivot').length) found.beam = [...parts('emitter', 'source').slice(0, 1), ...parts('receiver', 'crystal').slice(0, 1), ...parts('pivot', 'mirror')];
+    const told = Object.keys(found).filter(kind => kind !== 'scales');
+    if (told.length) plinths.forEach((piece, at) => { const list = found[told[at % told.length]]; list.push({ role: 'clue', index: list.filter(({ role }) => role === 'clue').length, piece }); });
+    solved.set(room, found);
+    return found;
+  }
+  function readPuzzles(board, room, input, doors) {
+    if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
+    const known = puzzlesOf(roomOf(board, room.id)), kept = {};
+    for (const [kind, value] of Object.entries(input)) {
+      if (!value || typeof value !== 'object' || !WHO.includes(value.who ?? 'ask')) return null;
+      if (!Object.hasOwn(known, kind)) continue;
+      const next = { ...(value.who && value.who !== 'ask' && { who: value.who }), ...(doors.includes(value.door) && { door: value.door }), ...(value.off === true && { off: true }) };
+      if (Object.keys(next).length) kept[kind] = next;
+    }
+    return kept;
+  }
+
   const isSpot = n => Number.isInteger(n) && n >= 0 && n < BOARD;
   /** Lecture stricte d'un plateau reçu ou enregistré. Rend null s'il est illisible. */
   function readBoard(input) {
@@ -84,11 +117,13 @@
     }
     const doors = doorsOf(board), arrivals = arrivalsOf(board);
     for (const [at, room] of rooms.entries()) {
-      const given = input.rooms[at].devices;
-      if (given === undefined) continue;
-      const devices = readDevices(board, room, given, doors, arrivals);
-      if (!devices) return null;
-      if (Object.keys(devices).length) room.devices = devices;
+      for (const [field, read] of [['devices', given => readDevices(board, room, given, doors, arrivals)], ['puzzles', given => readPuzzles(board, room, given, doors)]]) {
+        const given = input.rooms[at][field];
+        if (given === undefined) continue;
+        const kept = read(given);
+        if (!kept) return null;
+        if (Object.keys(kept).length) room[field] = kept;
+      }
     }
     return board;
   }
@@ -103,7 +138,7 @@
   function build(board) {
     const left = Math.min(...board.rooms.map(room => room.x)), top = Math.min(...board.rooms.map(room => room.y));
     const columns = (Math.max(...board.rooms.map(room => room.x)) - left + 1) * MODULE, rows = (Math.max(...board.rooms.map(room => room.y)) - top + 1) * MODULE;
-    const grid = range(rows).map(() => Array(columns).fill('#')), lights = [], rooms = [], entries = [], doors = [], devices = [], open = new Set();
+    const grid = range(rows).map(() => Array(columns).fill('#')), lights = [], rooms = [], entries = [], doors = [], devices = [], puzzles = [], open = new Set();
     for (const placed of board.rooms) {
       const room = roomOf(board, placed.id), ox = (placed.x - left) * MODULE, oy = (placed.y - top) * MODULE;
       for (const y of range(MODULE)) for (const x of range(MODULE)) { const [tx, ty] = turnCell(x, y, placed.turn); grid[oy + ty][ox + tx] = room.grid[y][x]; }
@@ -117,10 +152,9 @@
         if (gate !== 'open' && (outside || side === 'N' || side === 'W')) doors.push({ line, locked: gate === 'locked', key: SIDES[side](placed) });
       }
       for (const [x, y, reach] of room.lights) { const [tx, ty] = turnPoint(x, y, placed.turn); lights.push({ x: ox + tx, y: oy + ty, reach }); }
-      for (const [key, piece] of devicesOf(room)) {
-        const [w, h] = Furniture.spanOf(piece), [cx, cy] = turnPoint(piece.x + w / 2, piece.y + h / 2, placed.turn);
-        devices.push({ id: `${placed.x}:${placed.y}/${key}`, kind: piece.kind, x: ox + cx, y: oy + cy, w: piece.w, h: piece.h, turn: (piece.turn + placed.turn) % 4, ...placed.devices?.[key] });
-      }
+      const put = piece => { const [w, h] = Furniture.spanOf(piece), [cx, cy] = turnPoint(piece.x + w / 2, piece.y + h / 2, placed.turn); return { kind: piece.kind, x: ox + cx, y: oy + cy, w: piece.w, h: piece.h, turn: (piece.turn + placed.turn) % 4 }; };
+      for (const [key, piece] of devicesOf(room)) devices.push({ id: `${placed.x}:${placed.y}/${key}`, ...put(piece), ...placed.devices?.[key] });
+      for (const [kind, parts] of Object.entries(puzzlesOf(room))) if (!placed.puzzles?.[kind]?.off) puzzles.push({ id: `${placed.x}:${placed.y}/${kind}`, kind, ...placed.puzzles?.[kind], parts: parts.map(({ piece, ...part }) => ({ ...part, look: put(piece) })) });
       rooms.push({ ...placed, ox, oy, name: room.name, room });
     }
     const kindAt = ([x, y]) => grid[y]?.[x] || '#', inGate = new Set([...open].flatMap(key => { const [a, b, c, d] = key.split(',').map(Number); return a === c ? range(d - b).map(n => `v${a},${b + n}`) : range(c - a).map(n => `h${a + n},${b}`); }));
@@ -135,7 +169,7 @@
     const edges = outline(columns, rows, (a, b) => (kindAt(a) === '#') !== (kindAt(b) === '#') && !inGate.has(`${a[0] === b[0] ? 'h' : 'v'}${b[0]},${b[1]}`) && 'wall');
     // Une salle du MJ peut avoir un mur ou un meuble juste derrière son entrée : on y arrive alors à l'endroit libre le plus proche.
     const spots = (entries.length ? entries : [{ x: rooms[0].ox + 12, y: rooms[0].oy + rooms[0].room.start + 1 }]).map(point => freeNear(grid, point));
-    return { columns, rows, grid, walls, edges, doors, lights, devices, rooms, entries: entries.length ? spots : [], start: spots[0] };
+    return { columns, rows, grid, walls, edges, doors, lights, devices, puzzles, rooms, entries: entries.length ? spots : [], start: spots[0] };
   }
 
   /** Coin le plus proche dont les quatre cases sont libres, ou à défaut une case libre. */
@@ -190,5 +224,5 @@
     if (board.rooms.some(room => isOwn(room.id) && Own.troubles(roomOf(board, room.id), openSides(board, room)).cut.length)) list.push('blocked');
     return list;
   }
-  return { ROOMS, CATEGORIES, MODULE, BOARD, GATES, SIDES, STEP, LINE, roomAt, beside, gateOf, MAX_TEXT, devicesOf, deviceOf, doorsOf, arrivalsOf, isOwn, roomOf, readBoard, build, draw, single, crossed, warnings };
+  return { ROOMS, CATEGORIES, MODULE, BOARD, GATES, SIDES, STEP, LINE, roomAt, beside, gateOf, MAX_TEXT, devicesOf, deviceOf, puzzlesOf, doorsOf, arrivalsOf, isOwn, roomOf, readBoard, build, draw, single, crossed, warnings };
 });
