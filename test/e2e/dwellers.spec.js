@@ -105,9 +105,17 @@ test('un lieu de quatre salles se peuple, se retouche, puis une embuscade se ré
   // Du téléphone du MJ, la fiche du combattant lance le combat.
   await gm.evaluate(id => openCombatant(id), one.id);
   await gm.locator('dialog[open]').getByRole('button', { name: 'Combat avec la salle' }).click();
+  await expect(gm.locator('dialog[open]')).toHaveCount(0);
   await expect.poll(() => hidden.every(token => room().map.turnSystem.turnOrder.some(entry => entry.tokenId === token.id))).toBe(true);
+  // Une fiche déjà ouverte suit l'initiative : le bouton part, puis revient à la fin du combat.
   await gm.evaluate(id => openCombatant(id), one.id);
-  await expect(gm.locator('dialog[open]').getByRole('button', { name: 'Combat avec la salle' })).toHaveCount(0);
+  const fight = gm.locator('dialog[open]').getByRole('button', { name: 'Combat avec la salle' });
+  await expect(gm.locator('dialog[open]')).toBeVisible();
+  await expect(fight).toHaveCount(0);
+  await gm.evaluate(() => VttUI.emit('turn:end_combat'));
+  await expect(fight).toBeVisible();
+  await gm.evaluate(squad => VttUI.emit('turn:engage', { squad }), one.squad);
+  await expect(fight).toHaveCount(0);
   expect(problems).toEqual([]);
 });
 
