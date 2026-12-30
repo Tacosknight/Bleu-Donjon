@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/Tacosknight/Bleu-Donjon/actions/workflows/ci.yml"><img src="https://github.com/Tacosknight/Bleu-Donjon/actions/workflows/ci.yml/badge.svg?branch=main" alt="État des tests"></a>
-  <img src="https://img.shields.io/badge/version-2.33.0-1f5f8b" alt="Version 2.33.0">
+  <img src="https://img.shields.io/badge/version-2.34.0-1f5f8b" alt="Version 2.34.0">
   <img src="https://img.shields.io/badge/Node.js-20.9%2B-1f5f8b" alt="Node.js 20.9 ou plus récent">
   <img src="https://img.shields.io/badge/sorts-9%C2%A0500-a455f0" alt="9 500 sorts">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-ISC-1f5f8b" alt="Licence ISC"></a>
@@ -160,7 +160,7 @@ Des dés gravés qui roulent, rebondissent et s'entrechoquent. Chacun choisit pa
 
 | Pour | Vos outils |
 | :--- | :--- |
-| **Explorer** | Murs, portes, fenêtres, lumières, torches, brouillard, pièges, téléporteurs, [66 salles à assembler](docs/SALLES.md) et un éditeur pour dessiner les vôtres, coffres, leviers, trappes et portails à actionner, énigmes à résoudre, monstres et butin tirés selon le niveau du groupe, import de cartes Universal VTT |
+| **Explorer** | Murs, portes, fenêtres, lumières, torches, brouillard, pièges, téléporteurs, [66 salles à assembler](docs/SALLES.md) et un éditeur pour dessiner les vôtres, coffres, leviers, trappes et portails à actionner, énigmes à résoudre, monstres et butin tirés selon le niveau du groupe, monstres vaincus à fouiller, import de cartes Universal VTT |
 | **Combattre** | Initiative commune, actions et réactions comptées, états, portée de déplacement, zones de danger, pions qui réagissent aux coups, au moins trois attaques animées par monstre, attaques multiples d'un clic, sorts posés qui blessent ou ralentissent, attaques et [boss](docs/BOSS.md) à composer soi-même |
 | **Incarner** | Fiches classiques ou à composer sans code, jets reliés à la fiche, 9 500 sorts en briques, métamorphoses |
 | **Mettre en scène** | Musiques, bruitages, météo animée, transitions, machine à sous pour les tirages, écran de table pour la télévision |

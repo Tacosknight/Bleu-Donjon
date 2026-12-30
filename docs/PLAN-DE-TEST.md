@@ -213,6 +213,10 @@ Si E1 échoue, regarde d'abord : pare-feu, Wi-Fi « invité », lien en `localho
 | G7zr | TÉL : ouvrir la porte d'une salle peuplée, puis entrer dans l'embuscade | Les monstres de la première se voient ; rien dans la seconde |
 | G7zs | PC : clic droit sur un monstre caché, « Révéler la salle », puis « Combat avec la salle » | Toute la salle apparaît sur le TÉL et entre dans l'initiative ; les salles non vues n'y sont pas |
 | G7zt | PC : clic droit sur un coffre, « Remplir au hasard », enregistrer. TÉL : ouvrir, « Prendre », puis « Tout prendre » | Tout arrive dans le sac ; « Le coffre est vide. » ; le PC reçoit un message |
+| G7zu | PC : poser deux bandits et un loup, mettre leurs PV à 0 jusqu'à voir « Butin à valider ». TÉL : regarder la carte | Le loup ne propose rien ; rien ne change sur le TÉL |
+| G7zv | PC : « Changer », puis « Laisser aux héros ». TÉL : approcher, toucher le pion marqué d'un sac, « Prendre » | Le butin arrive dans le sac du héros ; le PC reçoit un message |
+| G7zw | PC : retirer un bandit dont il reste du butin | Un sac ouvert le remplace ; Ctrl + Z rend le pion |
+| G7zx | PC : clic droit sur un monstre debout, « Butin », « Ce que je prépare ici », enregistrer, puis 0 PV | Votre liste est proposée, pas un tirage |
 | G8 | PC : verrouiller une porte avec une difficulté. TÉL : la crocheter | La serrure tourne au doigt, tremble, casse ou s'ouvre |
 | G9 | PC : exporter un sort et une table aléatoire, puis les importer | Les deux reviennent sans rien remplacer |
 

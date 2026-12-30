@@ -8,11 +8,10 @@ const playerId = slot => `player:${slot}`;
 const entryId = entry => entry.id || playerId(entry.slot);
 const { randomInt } = require('node:crypto');
 const { tokenOfHero: playerToken } = require('../rules/party');
-const { hasVitals } = require('../rules/forms');
+const { defeated } = require('../rules/forms');
 const Rules = require('../../public/js/shared/sheet-rules');
 const { templateFor } = require('./sheets');
 const d20 = () => randomInt(1, 21);
-const defeated = token => Number(token?.maxHp) > 0 && Number(token.hp) <= 0 && !hasVitals(token.form);
 
 function initiativeModifier(char, room) {
   const sheet = char && Rules.amount(templateFor(room, char), char, 'initiative');

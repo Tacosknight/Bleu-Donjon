@@ -24,7 +24,9 @@ function normalizeLoot(input) {
     .map(({ key, name, desc, icon, qty, srd: id }) => ({ key, name: text(name, 120), desc: text(desc, 2000), icon: text(icon, 16), qty, ...(isId(id) && { srd: id }) }));
   return { coins: whole(input.coins, Dwellers.MAX_COINS) ? input.coins : 0, items };
 }
+/** Le contraire de `fill` : la même liste, telle que le MJ l'écrit. */
+const draft = loot => (isFull(loot) ? { coins: loot.coins, items: loot.items.map(({ srd: id, name, qty }) => (id ? { id, qty } : { name, qty })) } : null);
 const isFull = loot => Boolean(loot && (loot.coins || loot.items.length));
 /** Ce qu'un joueur lit d'un coffre ouvert. */
 const lootFor = ({ coins, items }) => ({ coins, items: items.map(({ key, name, desc, icon, qty }) => ({ key, name, desc, icon, qty })) });
-module.exports = { fill, normalizeLoot, isFull, lootFor };
+module.exports = { fill, normalizeLoot, isFull, lootFor, draft };

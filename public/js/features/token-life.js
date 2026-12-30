@@ -217,10 +217,24 @@
     ctx.fillText(text, 0, 0);
     ctx.restore();
   }
+  /** Pastille au bord du pion : il y a quelque chose à prendre. */
+  function badge(ctx, x, y, icon) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x, y, 12, 0, Math.PI * 2);
+    ctx.fillStyle = MAP_THEME.gm;
+    ctx.strokeStyle = MAP_THEME.ink;
+    ctx.lineWidth = 2.5;
+    ctx.fill();
+    ctx.stroke();
+    Icons.draw(ctx, icon, x, y, 17, MAP_THEME.ink);
+    ctx.restore();
+  }
   /** Par-dessus le pion : tour, choix, soin, état gagné ou perdu, points gagnés ou perdus. */
   window.drawTokenLife = (ctx, token, radius) => {
     const ring = (size, color, alpha, width) => { ctx.save(); ctx.globalAlpha *= Math.max(0, alpha); ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath(); ctx.arc(token.x, token.y, size, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); };
     const heal = shareOf(token.id, 'heal'), gained = shareOf(token.id, 'condition'), lost = shareOf(token.id, 'lost'), hit = shareOf(token.id, 'hit'), turn = shareOf(token.id, 'turn'), choice = shareOf(token.id, 'choice');
+    if (window.canSearch(token)) badge(ctx, token.x + radius * 0.85, token.y + radius * 0.85, 'bag');
     if (turn) { const own = Feel.ease.out(turn.k), size = radius + 9 + 26 * (1 - own); ring(size, MAP_THEME.ink, turn.k < 0.8 ? 1 : (1 - turn.k) * 5, 7); ring(size, MAP_THEME.gm, turn.k < 0.8 ? 1 : (1 - turn.k) * 5, 4); }
     if (choice) { const size = radius + 7 + 16 * (1 - Feel.ease.out(choice.k)); ring(size, MAP_THEME.ink, 0.9, 6); ring(size, MAP_THEME.line, 1, 3); }
     if (heal && !heal.twice) { ring(radius + 4 + heal.k * 22, '#3f8a4a', (1 - heal.k) * share(), 5); ring(radius + heal.k * 12, '#ffffff', (1 - heal.k) * share(), 2.5); }

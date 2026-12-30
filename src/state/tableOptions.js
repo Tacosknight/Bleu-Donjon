@@ -8,6 +8,7 @@ const { readTrigger, TARGETS } = require('../rules/triggers');
 const { pagesOf } = require('./journal');
 const { heroOfToken } = require('../rules/party');
 const { plain } = require('../rules/forms');
+const { fresh } = require('../rules/spoils');
 const { formation } = require('../rules/formation');
 const { shiftOf } = require('../rules/groups');
 const { assetIds } = require('../services/imageUrls');
@@ -110,7 +111,7 @@ const tableOptionMethods = {
     const room = this.getRoom(roomId);
     const original = room.map.tokens.find(t => t.id === tokenId);
     if (!original) throw new Error('Pion introuvable.');
-    const source = plain(original);
+    const source = fresh(plain(original));
     if (source.type === 'player') throw new Error('Le pion d’un héros ne se duplique pas.');
     integer(count, 'Nombre de copies', 1, MAX_COPIES);
     const base = source.name.replace(/\s+\d+$/, '');
@@ -174,7 +175,7 @@ const tableOptionMethods = {
   copyGroup(roomId, tokenIds) {
     const tokens = this.groupOf(roomId, tokenIds).filter(t => t.type !== 'player');
     if (!tokens.length) throw new Error('Le pion d’un héros ne se copie pas.');
-    return structuredClone(tokens.map(plain));
+    return tokens.map(token => fresh(structuredClone(plain(token))));
   },
   pasteGroup(roomId, copied, center) {
     if (![center?.x, center?.y].every(Number.isFinite)) throw new Error('Position invalide.');

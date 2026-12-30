@@ -118,6 +118,7 @@
     return { node, draw };
   }
 
+  const nameOf = item => item.name || known?.items.get(item.id)?.name || item.id;
   /** Liste d'un coffre à remplir. `get()` et `set(loot)` : { coins, items: [{ id | name, qty }] } ou null. */
   function goods({ get, set, status }) {
     const node = el('div', null, 'loot'), coins = field(tr('Pièces d’or'), 'number'), rows = el('ul', null, 'dialog-list'), more = el('div', null, 'stack');
@@ -125,7 +126,6 @@
     const now = () => get() || { coins: 0, items: [] }, change = next => { set(next.coins || next.items.length ? next : null); draw(); };
     coins.control.addEventListener('input', () => { const value = Number(coins.control.value); if (Number.isInteger(value) && value >= 0 && value <= MAX_COINS) set(value || now().items.length ? { ...now(), coins: value } : null); });
     coins.control.addEventListener('change', () => { coins.control.value = now().coins || ''; });
-    const nameOf = item => item.name || known?.items.get(item.id)?.name || item.id;
     const roll = button(tr('Remplir au hasard'), run(status, async () => { await load(); status.textContent = ''; change(Dwellers.drawLoot({ catalogue: known.items, levels: window.partyLevels() })); }));
     let search = null;
     function draw(focus) {
@@ -196,18 +196,18 @@
     if (!tacticalMapState.currentTurn || alive.some(token => !inFight.has(token.id))) node.append(button(tr('Combat avec la salle'), run(status, async () => { await reveal(); await emit('turn:engage', { squad: group[0].squad }); done(); })));
     return node.children.length ? node : null;
   }
-  /** Contenu d'un coffre ouvert, avec un bouton par ligne. */
-  function openedChest(prop, status) {
-    const { coins, items } = prop.loot, node = el('div', null, 'loot-open'), list = el('ul', null, 'dialog-list'), gm = CURRENT_ROLE === 'mj', can = gm || CURRENT_ROLE === 'player';
+  /** Butin à prendre, avec un bouton par ligne. `from` : { propId } ou { tokenId } ; `rest(héros)` : ce qu'on dit d'un sac plein. */
+  function listOf({ loot: { coins, items }, from, title, empty, rest }, status) {
+    const node = el('div', null, 'loot-open'), list = el('ul', null, 'dialog-list'), gm = CURRENT_ROLE === 'mj', can = gm || CURRENT_ROLE === 'player';
     const lines = [...(coins ? [{ key: 'coins', name: tr('Pièces d’or'), qty: coins, icon: 'coin' }] : []), ...items];
     const take = (key, name) => run(status, async () => {
       try {
-        const { taken } = await window.VttUI.ask('prop:take', { propId: prop.id, key, language: LANGUAGE });
-        notify(taken.left ? tr`Le sac de ${taken.hero} est plein : le reste attend dans le coffre.` : key === 'all' ? tr`Tout est dans le sac de ${taken.hero}.` : tr`${name} : dans le sac de ${taken.hero}.`);
+        const { taken } = await window.VttUI.ask('prop:take', { ...from, key, language: LANGUAGE });
+        notify(taken.left ? rest(taken.hero) : key === 'all' ? tr`Tout est dans le sac de ${taken.hero}.` : tr`${name} : dans le sac de ${taken.hero}.`);
       } catch (error) { if (!error.response?.pending) throw error; notify(tr.server(error.message)); }
     });
-    node.append(el('h4', tr('Dans le coffre')));
-    if (!lines.length) { node.append(el('p', tr('Le coffre est vide.'))); return node; }
+    node.append(el('h4', title));
+    if (!lines.length) { node.append(el('p', empty)); return node; }
     list.append(...lines.map(({ key, name, desc, qty, icon: art }) => {
       const line = el('li', null, 'dialog-row'), text = el('span'), grab = button(tr('Prendre'), take(key, name));
       line.insertAdjacentHTML('afterbegin', Icons.html(art || 'bag'));
@@ -221,7 +221,8 @@
     if (gm) node.append(el('p', tr('Va dans le sac du héros le plus proche.'), 'hint'));
     return node;
   }
+  const openedChest = (prop, status) => listOf({ loot: prop.loot, from: { propId: prop.id }, title: tr('Dans le coffre'), empty: tr('Le coffre est vide.'), rest: hero => tr`Le sac de ${hero} est plein : le reste attend dans le coffre.` }, status);
   /** Liste d'un coffre, dans la forme que lit `goods`. */
   const lootDraft = loot => (loot && (loot.coins || loot.items.length) ? { coins: loot.coins, items: loot.items.map(({ srd, name, qty }) => (srd ? { id: srd, qty } : { name, qty })) } : null);
-  window.dwellersUI = { housing, goods, populate, sum, SHORT, load, squadTools, openedChest, lootDraft };
+  window.dwellersUI = { housing, goods, populate, sum, SHORT, load, squadTools, listOf, nameOf, openedChest, lootDraft };
 })();

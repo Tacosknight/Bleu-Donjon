@@ -11,6 +11,7 @@ const { isMemberId } = require('../rules/members');
 const { turnMethods } = require('./turns');
 const { normalizeFog, paint } = require('../rules/fog');
 const { DEFAULT_BACKGROUND, DEFAULT_GRID, normalizeScene, readMood, sceneSummary } = require('../rules/scene');
+const { bagOf } = require('../rules/spoils');
 const { MAX_HEROES, heroAt, heroOfToken, nextSlot, repairSlots, stableIds } = require('../rules/party');
 const HeroTraits = require('../../public/js/shared/hero-traits');
 const { sceneMethods, buildWall, buildLight, landing } = require('./sceneSetup');
@@ -745,6 +746,9 @@ class RoomManager {
     if (index !== -1) {
       const [removed] = room.map.tokens.splice(index, 1);
       dropOrphans(room.map);
+      // Son butin reste au sol, dans un sac, là où il est tombé.
+      const bag = bagOf(removed);
+      if (bag) this.addProp(roomId, bag).loot = removed.spoils.loot;
       if (removed.type === 'monster') this._dropFromInitiative(room, tokenId);
       room.updatedAt = new Date().toISOString();
       this.triggerAutoSave(roomId);

@@ -1,6 +1,6 @@
 # Salles à assembler
 
-Fiche de référence pour un MJ, une IA ou un nouveau contributeur. État : v2.33.0.
+Fiche de référence pour un MJ, une IA ou un nouveau contributeur. État : v2.34.0.
 
 ## S'en servir
 
