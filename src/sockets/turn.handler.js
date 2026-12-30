@@ -49,6 +49,15 @@ function registerTurnHandlers(io, socket, { roomManager }) {
   });
   onMJ('turn:set', (roomId, { id, slot }) => roomManager.setTurn(roomId, id ?? slot));
 
+  on('turn:engage', (roomId, { squad }) => {
+    if (!isUserMJ(socket, roomId)) throw new Error('Seul le Maître du Jeu dirige l\'initiative.');
+    const before = roomManager.getRoom(roomId).map.currentTurn?.timestamp, result = roomManager.engageSquad(roomId, squad);
+    if (!result) throw new Error('Aucun combattant : forgez un héros ou placez une créature sur la carte.');
+    if (result.currentTurn?.timestamp !== before) announce(roomId, result);
+    delete result.endedSpells;
+    return result;
+  });
+
   on('turn:edit', (roomId, { id, roll, move, remove }) => {
     if (!isUserMJ(socket, roomId)) throw new Error('Seul le Maître du Jeu dirige l\'initiative.');
     const before = roomManager.getRoom(roomId).map.currentTurn?.timestamp;

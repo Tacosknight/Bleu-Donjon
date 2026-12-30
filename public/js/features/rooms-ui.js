@@ -137,6 +137,9 @@
     }));
     tools.append(button(tr('Tourner'), turn), button(tr('Déplacer'), lift), button(tr('Retirer'), remove));
     settings.append(title, about, gates, tools, idea);
+    const alter = (key, value) => { const { [key]: _old, ...rest } = chosen(); draft.board = { ...draft.board, rooms: draft.board.rooms.map(other => (other === chosen() ? { ...rest, ...(value && { [key]: value }) } : other)) }; };
+    const homes = window.dwellersUI.housing({ get: chosen, set: dwellers => { alter('dwellers', dwellers); show(); }, shape: () => known(chosen().id), status: d.status });
+    settings.append(homes.node);
 
     // --- Mécanismes de la salle choisie
     const machines = el('section', null, 'rooms-machines'), marks = el('div', null, 'rooms-marks');
@@ -165,7 +168,7 @@
           draft.board = { ...draft.board, rooms: draft.board.rooms.map(other => (other === chosen() ? { ...other, devices: { ...other.devices, [key]: next } } : other)) };
           tell();
         };
-        const tell = () => { const { door, to, text, lock } = now(); state.textContent = kind === 'chest' ? (text?.trim() ? tr('rempli') : lock ? tr('vide, à crocheter') : tr('à remplir')) : door || to ? tr('relié') : tr('à relier'); };
+        const tell = () => { const { door, to, text, lock, loot } = now(); state.textContent = kind === 'chest' ? (text?.trim() || loot ? tr('rempli') : lock ? tr('vide, à crocheter') : tr('à remplir')) : door || to ? tr('relié') : tr('à relier'); };
         const pick = (label, field, options, none) => {
           const view = selectField(label, [['', none], ...options]);
           view.control.value = now()[field] || '';
@@ -178,8 +181,8 @@
           const label = el('label', null, 'field'), text = el('textarea', null, 'input');
           Object.assign(text, { rows: 3, maxLength: Rooms.MAX_TEXT, value: now().text || '' });
           text.addEventListener('input', () => set('text', text.value));
-          label.append(el('span', tr('Contenu, montré à l’ouverture'), 'label'), text);
-          item.append(label);
+          label.append(el('span', tr('Texte montré à l’ouverture'), 'label'), text);
+          item.append(window.dwellersUI.goods({ get: () => now().loot, set: loot => set('loot', loot), status: d.status }).node, label);
           pick(tr('Serrure à crocheter'), 'lock', window.MECHANISM_LOCKS.slice(1), tr('Aucune'));
         } else if (kind === 'lever') {
           if (doors.length) pick(tr('Porte actionnée'), 'door', doors, tr('Aucune'));
@@ -294,12 +297,13 @@
       create.disabled = add.disabled = true;
       d.status.textContent = tr('Dessin de la carte…');
       try {
+        const people = draft.board.rooms.reduce((sum, item) => sum + (window.dwellersUI.sum(item)?.count || 0), 0);
         const { sceneId, name: made } = await send({ ...request(), night: draft.night });
         const open = button(tr('Ouvrir la scène'), run(d.status, async () => { await ask('scene:switch', { sceneId }); d.box.close(); toMap(); }));
         open.classList.add('btn-primary');
         d.status.textContent = '';
         draft = null;
-        d.body.replaceChildren(el('p', tr`« ${made} » est prête, avec ses murs, ses portes et ses lumières.`), el('p', tr('L’ouvrir y emmène toute la table, à l’entrée. Vous pouvez aussi l’ouvrir plus tard, depuis « Scènes ».'), 'hint'), open);
+        d.body.replaceChildren(el('p', tr`« ${made} » est prête, avec ses murs, ses portes et ses lumières.`), ...(people ? [el('p', tr`${tr.count(people, 'monstre')} y attendent. Un clic droit sur l’un d’eux révèle sa salle ou lance le combat.`)] : []), el('p', tr('L’ouvrir y emmène toute la table, à l’entrée. Vous pouvez aussi l’ouvrir plus tard, depuis « Scènes ».'), 'hint'), open);
         open.focus();
       } finally { create.disabled = add.disabled = false; }
     }));
@@ -312,7 +316,19 @@
     picks.append(search.wrapper, kind.wrapper);
     const left = el('div', null, 'rooms-left'), right = el('section', null, 'rooms-right'), side = el('div', null, 'rooms-side');
     right.setAttribute('aria-label', tr('Catalogue des salles'));
-    left.append(told, board, alerts);
+    // Le groupe donne la difficulté de toutes les salles.
+    const party = el('details', null, 'rooms-machine rooms-party'), partyTitle = el('summary'), fillAll = button(tr('Peupler tout le lieu'), run(d.status, async () => {
+      d.status.textContent = '';
+      const { board: next, rooms: housed, chests } = await window.dwellersUI.populate(draft.board);
+      draft.board = next;
+      drawn = '';
+      say(housed || chests ? [housed && tr`Salles peuplées : ${housed}.`, chests && tr`Coffres remplis : ${chests}.`, tr('Choisissez une salle pour la retoucher.')].filter(Boolean).join(' ') : tr('Rien à ajouter : tout est déjà réglé, ou aucune créature ne convient.'));
+      show();
+    }));
+    party.append(partyTitle, window.partyEditor(() => show()).node);
+    const crowd = el('div', null, 'stack');
+    crowd.append(party, fillAll);
+    left.append(told, board, alerts, crowd);
     right.append(making, picks, own, shelf, none);
     side.append(settings, last);
     box.append(left, right, side);
@@ -328,9 +344,11 @@
       }
       cells.forEach((cell, at) => {
         const here = { x: at % BOARD, y: Math.floor(at / BOARD) }, there = Rooms.roomAt(draft.board, here.x, here.y), current = here.x === spot.x && here.y === spot.y;
+        const people = window.dwellersUI.sum(there), level = people?.rate && window.dwellersUI.SHORT[people.rate].toLocaleLowerCase(LANGUAGE);
+        cell.replaceChildren(...(people ? [el('span', [people.count, level].filter(Boolean).join(' · '), `rooms-people is-${people.rate || 'none'}`)] : []));
         cell.className = `rooms-cell${there ? ' is-full' : ''}${hand && (!there || hand.room) ? ' is-open' : ''}`;
         cell.setAttribute('aria-pressed', String(current));
-        cell.setAttribute('aria-label', [where(here), there ? nameOf(there) : tr('vide'), there && turned(there)].filter(Boolean).join(', '));
+        cell.setAttribute('aria-label', [where(here), there ? nameOf(there) : tr('vide'), there && turned(there), people && [tr.count(people.count, 'monstre'), level].filter(Boolean).join(' ')].filter(Boolean).join(', '));
         cell.tabIndex = current ? 0 : -1;
       });
       for (const { id, card } of cards) card.setAttribute('aria-pressed', String(hand?.id === id));
@@ -340,6 +358,10 @@
       told.textContent = held ? (hand.room ? tr`${nameOf(held)} : choisissez sa nouvelle case.` : tr`${nameOf(held)} : ${heldAbout ? `${heldAbout} ` : ''}${tr('Choisissez une case vide du plateau.')}`)
         : word || (rooms.length ? tr('Choisissez une salle du catalogue, ou une salle posée pour la régler.') : tr('Choisissez une salle du catalogue, puis une case du plateau.'));
       settings.hidden = !room;
+      const levels = window.partyLevels(), low = Math.min(...levels), high = Math.max(...levels);
+      partyTitle.replaceChildren(el('b', tr('Le groupe')), ' ', el('small', levels.length ? `${tr.count(levels.length, 'personnage')}, ${low === high ? tr`niveau ${low}` : tr`niveaux ${low} à ${high}`}` : tr('aucun personnage')));
+      fillAll.disabled = !rooms.length;
+      if (room) homes.draw();
       if (room) {
         title.textContent = nameOf(room);
         about.textContent = wordsOf(known(room.id), 'about');
@@ -364,12 +386,13 @@
     show();
     cellAt(spot).focus();
     run(d.status, () => refresh())();
+    window.dwellersUI.load().then(show).catch(error => { d.status.textContent = error.message; });
   };
   /** Plan, nom et notes à envoyer. */
   function request() {
     const { board } = draft, map = Rooms.build(board);
     const text = ({ id }) => { const room = known(id); return [wordsOf(room, 'name'), wordsOf(room, 'play'), room.variant && tr`Variante : ${tr.given(room.variant)}`].filter(Boolean).join('\n'); };
-    return { board: copy(board), name: draft.name.trim() || tr('Lieu assemblé'), notes: draft.notes ? Object.fromEntries(map.rooms.map(room => [`${room.x}:${room.y}`, text(room)])) : {} };
+    return { language: LANGUAGE, board: copy(board), name: draft.name.trim() || tr('Lieu assemblé'), notes: draft.notes ? Object.fromEntries(map.rooms.map(room => [`${room.x}:${room.y}`, text(room)])) : {} };
   }
   async function send(body) {
     const response = await fetch(`/api/scenes/rooms?roomId=${encodeURIComponent(CURRENT_ROOM)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });

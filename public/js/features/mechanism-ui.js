@@ -13,7 +13,7 @@
   const gm = () => CURRENT_ROLE === 'mj';
   const inScene = { door: action => (tacticalMapState.walls || []).some(wall => wall.id === action.doorId && wall.wallType === 'door') };
   /** Côté MJ : ce mécanisme fait-il quelque chose ? Le serveur en décide de la même façon. */
-  const isLinked = ({ device, revealedDoc, lock }) => (device.kind === 'chest' && Boolean(revealedDoc || lock)) || Boolean(device.scene) || device.actions.some(action => (inScene[action.type] || (() => true))(action));
+  const isLinked = ({ device, revealedDoc, lock, loot }) => (device.kind === 'chest' && Boolean(revealedDoc || lock || loot?.coins || loot?.items.length)) || Boolean(device.scene) || device.actions.some(action => (inScene[action.type] || (() => true))(action));
   const labelOf = prop => (prop.device.kind === 'chest' ? tr('à remplir') : tr('à relier'));
   /** État en quelques mots, écrit par le MJ ou tiré du mécanisme. */
   window.mechanismState = prop => {
@@ -75,10 +75,12 @@
     detail.replaceChildren();
     document.querySelector('#prop-detail-doc-box h3').textContent = prop.device?.kind === 'chest' ? tr('Contenu') : tr('Document');
     const { device } = prop, usable = device && (gm() ? isLinked(prop) || device.on : device.can);
-    detail.classList.toggle('hidden', !device || (!usable && !gm()));
+    const filled = device?.kind === 'chest' && device.on && prop.loot;
+    detail.classList.toggle('hidden', !device || (!usable && !filled && !gm()));
     if (detail.classList.contains('hidden')) return;
     const status = el('p', null, 'form-status');
     status.setAttribute('role', 'status');
+    if (filled) detail.append(window.dwellersUI.openedChest(prop, status));
     if (usable) {
       const close = gm() && device.kind === 'chest' && device.on;
       const use = button(close ? tr('Refermer le coffre') : USE[device.kind], run(status, async () => {
@@ -93,10 +95,10 @@
           notify(tr.server(error.message));
         }
       }));
-      use.classList.add('btn-primary');
+      if (!close) use.classList.add('btn-primary');
       detail.append(use);
       if (device.ask) detail.append(el('p', tr('Le MJ doit accepter.'), 'hint'));
-    } else detail.append(el('p', device.kind === 'chest' ? tr('Ce coffre est vide : écrivez son contenu pour que les joueurs puissent l’ouvrir.') : tr('Ce mécanisme n’est relié à rien : pour les joueurs, c’est un décor.')));
+    } else if (gm()) detail.append(el('p', device.kind === 'chest' ? tr('Ce coffre est vide : écrivez son contenu pour que les joueurs puissent l’ouvrir.') : tr('Ce mécanisme n’est relié à rien : pour les joueurs, c’est un décor.')));
     if (gm()) detail.append(button(tr('Régler le mécanisme'), () => { closeDetail(); window.openMechanism(prop); }));
     detail.append(status);
   };
@@ -143,7 +145,7 @@
     if (!gm()) return;
     if (prop.piece) { window.puzzles.edit(prop); return; }
     const { device } = prop;
-    const draft = kept || { kind: device?.kind || '', who: device?.who || 'ask', on: Boolean(device?.on), scene: device?.scene || '', main: null, actions: [], text: prop.revealedDoc || '', lock: prop.lock?.level || '' };
+    const draft = kept || { kind: device?.kind || '', who: device?.who || 'ask', on: Boolean(device?.on), scene: device?.scene || '', main: null, actions: [], text: prop.revealedDoc || '', loot: window.dwellersUI.lootDraft(prop.loot), lock: prop.lock?.level || '' };
     if (!kept) for (const action of structuredClone(device?.actions || [])) { if (!draft.main && action.type === MAIN[device.kind]) draft.main = action; else draft.actions.push(action); }
     const d = dialog(tr`Mécanisme : ${tr.given(prop.name)}`), kind = selectField(tr('Nature'), KINDS), rest = el('div', null, 'stack');
     const leave = async choose => { d.box.close(); await choose(); const now = (tacticalMapState.props || []).find(item => item.id === prop.id); if (now) window.openMechanism(now, draft); };
@@ -170,8 +172,8 @@
         const label = el('label', null, 'field'), text = el('textarea', null, 'input');
         Object.assign(text, { rows: 4, maxLength: 2000, value: draft.text });
         text.addEventListener('input', () => { draft.text = text.value; });
-        label.append(el('span', tr('Contenu, montré à l’ouverture'), 'label'), text);
-        rest.append(label, choice(tr('Serrure à crocheter'), LEVELS, 'lock'));
+        label.append(el('span', tr('Texte montré à l’ouverture'), 'label'), text);
+        rest.append(window.dwellersUI.goods({ get: () => draft.loot, set: loot => { draft.loot = loot; }, status: d.status }).node, label, choice(tr('Serrure à crocheter'), LEVELS, 'lock'));
       } else if (draft.kind === 'lever') {
         rest.append(pick(draft.main && inScene.door(draft.main) ? tr('Porte choisie.') : tr('Aucune porte choisie.'), tr('Cliquez la porte.'), point => {
           const [door] = (tacticalMapState.walls || []).filter(wall => wall.wallType === 'door').map(wall => ({ wall, far: distToSegment(point.x, point.y, wall.x1, wall.y1, wall.x2, wall.y2) })).sort((a, b) => a.far - b.far);
@@ -200,6 +202,7 @@
       const lock = draft.lock ? { level: draft.lock, locked: prop.lock?.level === draft.lock ? prop.lock.locked : true, reveal: prop.lock?.reveal ?? true } : null;
       const opened = chest && draft.on !== Boolean(device?.on);
       await emit('prop:update', { propId: prop.id, updates: { device: next, ...(chest && { revealedDoc: draft.text.trim(), lock }), ...(chest && (opened || !device) && { isDocRevealed: draft.on, stateLabel: draft.on ? 'Ouvert' : 'Fermé' }) } });
+      if (chest && JSON.stringify(draft.loot) !== JSON.stringify(window.dwellersUI.lootDraft(prop.loot))) await emit('prop:loot', { propId: prop.id, loot: draft.loot, language: LANGUAGE });
       d.box.close();
     }));
     save.classList.add('btn-primary');

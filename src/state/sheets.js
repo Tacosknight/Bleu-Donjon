@@ -383,12 +383,21 @@ const sheetMethods = {
     if (!Number.isFinite(x) || !Number.isFinite(y)) throw new Error('Position invalide.');
     integer(count, 'Nombre de pions', 1, 20);
   },
+  npcToken(room, actor, { x, y }) {
+    return { name: actor.name, imageUrl: actor.portraitUrl, icon: actor.icon || '👤', color: actor.color, size: actor.size, x, y,
+      hp: actor.hp ?? 0, maxHp: actor.maxHp ?? 0, initiativeMod: Rules.amount(templateFor(room, actor), actor, 'initiative') ?? Math.floor(((actor.attributes.dexterite ?? 10) - 10) / 2) };
+  },
+  /** Le recueil a-t-il la place pour ces PNJ ? Rien n'entre si l'un d'eux n'y tient pas. */
+  checkNpcs(roomId, list) {
+    const { npcs } = this._sheets(this.getRoom(roomId));
+    const fresh = list.filter(ready => !npcs.some(npc => npc.templateId === ready.templateId && npc.name === ready.name)).length;
+    if (npcs.length + fresh > MAX_NPCS) throw new Error(`${MAX_NPCS} PNJ maximum par campagne.`);
+  },
   /** Pose un ou plusieurs pions. Chacun garde ses propres PV ; la fiche reste commune. */
   placeNpc(roomId, npcId, { x, y, count = 1 }) {
     const room = this.getRoom(roomId), { actor } = this.findActor(room, { npcId });
     this.checkPlace({ x, y, count });
-    const token = this.addToken(roomId, { name: actor.name, imageUrl: actor.portraitUrl, icon: actor.icon || '👤', color: actor.color, size: actor.size, x, y,
-      hp: actor.hp ?? 0, maxHp: actor.maxHp ?? 0, initiativeMod: Rules.amount(templateFor(room, actor), actor, 'initiative') ?? Math.floor(((actor.attributes.dexterite ?? 10) - 10) / 2) });
+    const token = this.addToken(roomId, this.npcToken(room, actor, { x, y }));
     token.npcId = actor.id;
     return [token, ...(count > 1 ? this.duplicateToken(roomId, token.id, count - 1) : [])];
   },
@@ -406,9 +415,8 @@ const sheetMethods = {
   /** Pose toute une rencontre, ou rien. `group` : [{ ready, count }], des PNJ prêts à ranger. */
   placeEncounter(roomId, group, { x, y, hidden = false }) {
     for (const { count } of group) this.checkPlace({ x, y, count });
-    const room = this.getRoom(roomId), { npcs } = this._sheets(room);
-    const fresh = group.filter(({ ready }) => !npcs.some(npc => npc.templateId === ready.templateId && npc.name === ready.name)).length;
-    if (npcs.length + fresh > MAX_NPCS) throw new Error(`${MAX_NPCS} PNJ maximum par campagne.`);
+    const room = this.getRoom(roomId);
+    this.checkNpcs(roomId, group.map(({ ready }) => ready));
     const places = formation(room.map, group.flatMap(({ ready, count }) => Array(count).fill(ready.size)), { x, y });
     const tokens = group.flatMap(({ ready, count }) => this.placeNpc(roomId, this.recruitNpc(roomId, ready).npc.id, { x, y, count }));
     tokens.forEach((token, at) => Object.assign(token, places[at], hidden && { visibleTo: [] }));

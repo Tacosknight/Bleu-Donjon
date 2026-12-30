@@ -1101,6 +1101,19 @@ body.is-screen .attack-banner.is-big strong { font-size: clamp(2.6rem, 9vmin, 6.
 .puzzle-line { display: flex; flex-wrap: wrap; align-items: end; gap: 6px 14px; }
 .puzzle-line .field { flex: 1 1 14rem; margin: 0; }
 .puzzle-line .check { align-items: center; min-height: 44px; }
+.rooms-people { position: absolute; left: 4px; right: 4px; bottom: 4px; overflow: hidden; padding: 1px 3px; border: 1px solid var(--ink); background: var(--paper); color: var(--ink); font-size: 0.75rem; font-weight: 600; line-height: 1.35; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+.rooms-people.is-high, .rooms-people.is-beyond { background: var(--blood); color: var(--paper); }
+.dwellers, .loot, .loot-open { display: grid; gap: 10px; min-width: 0; }
+.dwellers h4, .loot-open h4, .loot-open p { margin: 0; }
+.dwellers .segments { flex-wrap: wrap; }
+.dwellers .dialog-row, .loot .dialog-row { flex-wrap: nowrap; }
+.dwellers .dialog-row > span, .loot .dialog-row > span, .loot-open .dialog-row > span { flex: 1; min-width: 0; }
+.dwellers .dialog-row small, .loot .dialog-row small, .loot-open .dialog-row small { display: block; color: var(--ink-soft); }
+.dwellers .dialog-row .btn-icon, .loot .dialog-row .btn-icon { flex: none; border: var(--line-strong); background: var(--paper); }
+.dwellers .dialog-row output, .loot .dialog-row output { min-width: 1.6em; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
+.loot > .btn, .loot-open > .btn, .rooms-left .stack > .btn { justify-self: start; }
+.loot-open { width: 100%; }
+.squad-tools { margin: 0; }
 .rooms-marks { position: absolute; inset: 0; pointer-events: none; }
 .rooms-marks span { position: absolute; display: grid; place-items: center; min-width: 1.5rem; height: 1.5rem; padding: 0 3px; border: 2px solid var(--ink); border-radius: 50%; background: var(--gm); color: var(--ink); font-size: 0.8rem; font-weight: 700; line-height: 1; transform: translate(-50%, -50%); }
 .rooms-gates { display: grid; grid-template-columns: 1fr 1fr; align-items: end; gap: 10px; }

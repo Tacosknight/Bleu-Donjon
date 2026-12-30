@@ -9,6 +9,8 @@ const { parseUvtt } = require('../services/uvttImport');
 const { CELL } = require('../../public/js/shared/grid');
 const Rooms = require('../../public/js/shared/rooms');
 const { drawRooms } = require('../services/roomPainter');
+const Loot = require('../rules/loot');
+const srd = require('../rules/srd');
 const { memberIdOf } = require('../rules/members');
 
 const MAP_FILE_BYTES = 96 * 1024 * 1024;
@@ -84,17 +86,26 @@ function createCampaignRouter(services, { incoming, updateCheck }) {
     });
   }));
 
+  /** Créatures et objets 5E que cite un plan, lus avant de toucher à la campagne. */
+  const stock = async (map, language) => {
+    const lang = srd.languageOf(language), ids = new Set(map.rooms.flatMap(({ dwellers }) => dwellers?.creatures.map(({ id }) => id) || [])), chests = map.devices.map(({ loot }) => loot).filter(Boolean);
+    try {
+      const creatures = new Map(await Promise.all([...ids].map(async id => [id, srd.creatureNpc(await srd.find('creatures', id, lang), lang)])));
+      const filled = new Map(await Promise.all(chests.map(async loot => [loot, await Loot.fill(loot, lang)])));
+      return { creatures, goods: loot => filled.get(loot) };
+    } catch (error) { throw fail(400, error.message); }
+  };
   // Salles assemblées : une nouvelle scène, ou un ajout à la scène ouverte. L'image se dessine avant, sans retenir la table.
   router.post('/scenes/rooms', handle(async req => {
     asGM(req);
     const board = Rooms.readBoard(req.body?.board), add = req.body?.add;
     if (!board) throw fail(400, 'Ce plan est illisible.');
-    const map = Rooms.build(board), file = await drawRooms(map, { clear: Boolean(add), directory: incoming });
+    const map = Rooms.build(board), { creatures, goods } = await stock(map, req.body.language), file = await drawRooms(map, { clear: Boolean(add), directory: incoming });
     try {
       return await runExclusive(services, async () => {
         const room = asGM(req), name = String(req.body.name || '').trim().slice(0, 80) || 'Lieu assemblé';
         const image = await assetService.addFile(room, file, { name, by: memberIdOf(room.id, req.identityId) });
-        const content = { map, name, notes: req.body.notes, imageUrl: assetService.urlOf(room.id, image.id) };
+        const content = { map, name, notes: req.body.notes, imageUrl: assetService.urlOf(room.id, image.id), creatures, goods };
         const captured = add && services.undo.capture('rooms:add', {}, room, req.identityId);
         let scene;
         try { scene = add ? roomManager.addRooms(room.id, { ...content, at: add, sceneId: req.body.sceneId }) : roomManager.addRoomsScene(room.id, { ...content, board, night: req.body.night === true }); }

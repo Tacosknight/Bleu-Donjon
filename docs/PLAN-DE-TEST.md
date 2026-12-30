@@ -209,6 +209,10 @@ Si E1 échoue, regarde d'abord : pare-feu, Wi-Fi « invité », lien en `localho
 | G7zn | TÉL : tourner les statues d'après les quatre indices | Son de réussite, la porte s'ouvre, le PC reçoit un message |
 | G7zo | PC : même chose avec le Labyrinthe de miroirs, « Un joueur, librement ». TÉL : tourner les miroirs | Le rayon change de chemin sur les deux écrans ; au cristal, la porte s'ouvre |
 | G7zp | PC : clic droit sur une dalle de la Salle des dalles, changer la solution et un indice, « Enregistrer » | Les autres indices suivent la nouvelle solution, le vôtre reste |
+| G7zq | PC : assembler quatre salles reliées, « Peupler tout le lieu », cocher « Embuscade » sur l'une, créer et ouvrir la scène | Nombre et difficulté sur chaque salle du plateau ; aucun monstre sur un meuble |
+| G7zr | TÉL : ouvrir la porte d'une salle peuplée, puis entrer dans l'embuscade | Les monstres de la première se voient ; rien dans la seconde |
+| G7zs | PC : clic droit sur un monstre caché, « Révéler la salle », puis « Combat avec la salle » | Toute la salle apparaît sur le TÉL et entre dans l'initiative ; les salles non vues n'y sont pas |
+| G7zt | PC : clic droit sur un coffre, « Remplir au hasard », enregistrer. TÉL : ouvrir, « Prendre », puis « Tout prendre » | Tout arrive dans le sac ; « Le coffre est vide. » ; le PC reçoit un message |
 | G8 | PC : verrouiller une porte avec une difficulté. TÉL : la crocheter | La serrure tourne au doigt, tremble, casse ou s'ouvre |
 | G9 | PC : exporter un sort et une table aléatoire, puis les importer | Les deux reviennent sans rien remplacer |
 

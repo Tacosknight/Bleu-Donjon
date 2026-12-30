@@ -54,7 +54,7 @@ function before(room) {
   return { sceneId: room.activeSceneId, epoch: room.epoch, hp: hpOf(tokenOf(room.map, boss)), phase: boss.phase, turn: currentTurn && { key: turnKey(currentTurn), slot: currentTurn.type === 'monster' ? null : currentTurn.slot } };
 }
 /** Tours qui avancent. Revenir en arrière ne rend pas une action au boss. */
-const FORWARD = new Set(['turn:next', 'turn:finish', 'turn:set', 'turn:edit', 'turn:roll_initiative']);
+const FORWARD = new Set(['turn:next', 'turn:finish', 'turn:set', 'turn:engage', 'turn:edit', 'turn:roll_initiative']);
 
 /**
  * Après une commande : limite de phase, tour du boss, attaque annoncée devenue impossible. Rend ce que la table doit apprendre :

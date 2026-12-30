@@ -125,6 +125,8 @@
     const forms = window.formSection(isPlayer ? { slot: token.slot } : { tokenId }, d.status, () => { d.box.close(); window.openTokenEditor(tokenId); }), shaped = Boolean(token.form);
     const strikes = !isPlayer && !window.secretsAway() && !(tacticalMapState.bosses || []).some(boss => boss.tokenId === tokenId);
     if (strikes) d.body.append(button(tr('Attaques'), () => { d.box.close(); window.openMonster(tokenId); }));
+    const squad = !isPlayer && window.dwellersUI.squadTools(tokenId, d.status, () => d.box.close());
+    if (squad) d.body.append(squad);
     if (isPlayer) d.body.append(el('p', tr('Le nom et les PV de ce héros se modifient depuis sa fiche.'), 'hint'));
     else {
       inputs.name = field(tr('Nom'));

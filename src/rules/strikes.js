@@ -137,7 +137,7 @@ function release(room, pending) {
 
 // --- Entre deux commandes -----------------------------------------------------------------------
 const turnKey = turn => (turn ? `${turn.id ?? turn.slot}|${turn.round}` : null);
-const FORWARD = new Set(['turn:next', 'turn:finish', 'turn:set', 'turn:edit', 'turn:roll_initiative']);
+const FORWARD = new Set(['turn:next', 'turn:finish', 'turn:set', 'turn:engage', 'turn:edit', 'turn:roll_initiative']);
 const stops = token => (!token ? 'gone' : Number(token.maxHp) > 0 && Bosses.isDown(token) ? 'down' : has(token, 'asleep', 'paralyzed') ? 'asleep' : null);
 const busy = map => Boolean(map?.charges?.length || map?.blows?.length || map?.tokens?.some(token => token.spent));
 function before(room) { return busy(room?.map) ? { sceneId: room.activeSceneId, epoch: room.epoch, key: turnKey(room.map.currentTurn) } : null; }

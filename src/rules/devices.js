@@ -5,6 +5,7 @@ const { KINDS: FURNITURE } = require('../../public/js/shared/room-furniture');
 const { MAX_ACTIONS, readAction, TARGETS } = require('./triggers');
 const { distance } = require('./tactical');
 const { heroesOf, tokenOfHero } = require('./party');
+const { isFull, normalizeLoot } = require('./loot');
 
 const KINDS = ['chest', 'lever', 'trapdoor', 'portal'], WHO = ['ask', 'free', 'gm'], REACH = 120;
 const isId = value => typeof value === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(value);
@@ -28,6 +29,7 @@ function readLook(input) {
 function normalizeDevices(scene) {
   for (const prop of scene.props || []) {
     if (prop.device !== undefined) { try { prop.device = readDevice(prop.device); } catch { prop.device = null; } }
+    if (prop.loot !== undefined) prop.loot = normalizeLoot(prop.loot);
     if (prop.look !== undefined && !(prop.look = readLook(prop.look))) delete prop.look;
   }
 }
@@ -39,7 +41,7 @@ const leads = (room, device) => Boolean(device.scene) && device.scene !== room.a
 /** Ce mécanisme fait-il quelque chose ? Sinon, il reste un décor. */
 function isReady(room, prop) {
   const { device } = prop;
-  return Boolean(device) && ((device.kind === 'chest' && Boolean(prop.revealedDoc || prop.lock)) || leads(room, device) || device.actions.some(action => aimed(room, action)));
+  return Boolean(device) && ((device.kind === 'chest' && Boolean(prop.revealedDoc || prop.lock || isFull(prop.loot))) || leads(room, device) || device.actions.some(action => aimed(room, action)));
 }
 /** Pourquoi un joueur ne peut pas l'actionner, ou null. */
 function blockedFor(room, prop) {
@@ -49,17 +51,22 @@ function blockedFor(room, prop) {
   if (prop.device.kind === 'chest' && prop.device.on) return 'Ce coffre est déjà ouvert.';
   return null;
 }
+/** Pourquoi un joueur ne peut rien prendre dans ce coffre, ou null. */
+function emptyFor(_room, prop) {
+  if (!prop?.device || prop.hidden || prop.device.kind !== 'chest' || !prop.device.on) return 'Ce coffre est fermé.';
+  return isFull(prop.loot) ? null : 'Ce coffre est vide.';
+}
 /** Ce qu'un joueur en sait : sa nature, son état, et s'il peut l'actionner. Jamais son effet. */
 const deviceFor = (room, prop) => ({ kind: prop.device.kind, on: prop.device.on, ...(blockedFor(room, prop) ? {} : { can: true, ...(prop.device.who === 'ask' && { ask: true }) }) });
 
 /** Un grand meuble se touche depuis son bord. */
 const reachOf = prop => (Number(prop.interactionRadius) || REACH) + (prop.look ? Math.max(0, Math.max(prop.look.w, prop.look.h) - 1) * 25 : 0);
 /** Le héros de ce joueur qui actionne : le plus proche, ou celui dont c'est le tour. `slot` : un héros précis. */
-function approach(room, identityId, { propId, slot }) {
+function approach(room, identityId, { propId, slot }, barred = blockedFor) {
   const { visible } = require('../security/projections');
   const prop = (room.map.props || []).find(item => item.id === propId);
   if (!prop || prop.hidden || !visible(room, { role: 'player', identityId }, prop)) throw new Error('Objet inaccessible.');
-  const why = blockedFor(room, prop);
+  const why = barred(room, prop);
   if (why) throw new Error(why);
   const near = heroesOf(room, identityId).filter(hero => slot === undefined || hero.slot === slot).map(hero => ({ hero, token: tokenOfHero(room.map, hero) }))
     .filter(({ token }) => token && distance(token, prop) <= reachOf(prop)).sort((a, b) => distance(a.token, prop) - distance(b.token, prop));
@@ -67,4 +74,4 @@ function approach(room, identityId, { propId, slot }) {
   const turn = room.map.currentTurn;
   return { prop, ...(near.find(({ hero }) => turn && turn.type !== 'monster' && turn.slot === hero.slot) || near[0]) };
 }
-module.exports = { KINDS, WHO, REACH, readDevice, readLook, normalizeDevices, isReady, leads, blockedFor, deviceFor, reachOf, approach };
+module.exports = { KINDS, WHO, REACH, readDevice, readLook, normalizeDevices, isReady, leads, blockedFor, emptyFor, deviceFor, reachOf, approach };

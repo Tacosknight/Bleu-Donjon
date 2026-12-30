@@ -101,6 +101,10 @@ async function recordCommand({ event, data = {}, result, before, socket, service
       if (!result.used) return;
       details = { name: text(result.used.name), hero: text(result.used.hero), on: Boolean(result.used.on) };
       break;
+    case 'prop:take':
+      if (!result.taken) return;
+      details = { name: text(result.taken.name), hero: text(result.taken.hero), count: number(result.taken.count) };
+      break;
     case 'puzzle:play':
     case 'puzzle:solve':
       if (!result.solved) return;

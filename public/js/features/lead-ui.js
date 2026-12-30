@@ -130,12 +130,18 @@
     const forms = first.token && window.formSection(first.hero ? { slot: first.hero.slot } : { tokenId: first.token.id }, d.status);
     d.body.append(vitals, steps, custom);
     if (first.token) d.body.append(el('h3', tr('États')), states, add, forms.node);
+    const squad = el('div');
+    d.body.append(squad);
     d.body.append(actions);
 
     let shown = '';
-    refreshSheet = () => {
+    const follow = () => {
       const who = CURRENT_ROLE === 'mj' && find(key);
       if (!who) return d.box.close(); // retiré de la carte, ou autre scène
+      // Les gestes sur sa salle suivent l'initiative et ce qui est encore caché.
+      const tools = who.token && !who.hero ? window.dwellersUI.squadTools(who.token.id, d.status, () => d.box.close()) : null;
+      if ((tools?.textContent || '') !== squad.textContent) squad.replaceChildren(...(tools ? [tools] : []));
+      squad.classList.toggle('hidden', !tools);
       const signature = JSON.stringify([hpText(who), who.name, who.active, Boolean(who.entry), who.conditions]);
       if (signature === shown) return;
       shown = signature;
@@ -151,8 +157,10 @@
       }));
       if (!who.conditions.length) states.append(el('li', tr('Aucun état.'), 'hint'));
     };
-    d.box.addEventListener('close', () => { refreshSheet = null; });
-    refreshSheet();
+    // `close` arrive après coup : une autre fiche a pu s'ouvrir entre-temps.
+    d.box.addEventListener('close', () => { if (refreshSheet === follow) refreshSheet = null; });
+    refreshSheet = follow;
+    follow();
   };
 
   // --- Notes et secrets de la scène ------------------------------------------------------
