@@ -9,7 +9,10 @@ const { isUserMJ, ownHero } = require('./context');
 const { heroAt, heroOfToken } = require('../rules/party');
 const Devices = require('../rules/devices');
 const Puzzles = require('../rules/puzzles');
+const { isDeepStrictEqual } = require('node:util');
 const Loot = require('../rules/loot');
+const Spoils = require('../rules/spoils');
+const Dwellers = require('../../public/js/shared/dwellers');
 const { languageOf } = require('../rules/srd');
 const { entered } = require('../rules/triggers');
 const { addImage, updateImage, removeImage } = require('../rules/sceneImages');
@@ -2297,9 +2300,17 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
   /** Un héros prend une ligne du coffre (`key`), les pièces ('coins') ou tout ('all'). */
   socket.on('prop:take', (data, callback) => {
     try {
-      const { roomId } = socket.data, room = roomManager.getRoom(roomId), { propId, key } = data || {};
-      let prop, hero;
-      if (isUserMJ(socket, roomId)) {
+      const { roomId } = socket.data, room = roomManager.getRoom(roomId), { propId, tokenId, key } = data || {}, onBody = tokenId !== undefined;
+      let prop, body, hero;
+      if (onBody && isUserMJ(socket, roomId)) {
+        body = room.map.tokens.find((t) => t.id === tokenId);
+        const why = Spoils.barred(body);
+        if (why) throw new Error(why);
+        const near = (t) => tactical.distance(t, body), token = room.map.tokens.filter((t) => t.type === 'player' && near(t) <= Spoils.reachOf(body)).sort((a, b) => near(a) - near(b))[0];
+        hero = token && heroOfToken(room, token);
+        if (!hero) throw new Error('Aucun héros n’est assez près.');
+      } else if (onBody) ({ body, hero } = Spoils.approach(room, socket.data.identityId, data));
+      else if (isUserMJ(socket, roomId)) {
         prop = (room.map.props || []).find((p) => p.id === propId);
         const why = Devices.emptyFor(room, prop);
         if (why) throw new Error(why);
@@ -2307,7 +2318,7 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
         hero = token && heroOfToken(room, token);
         if (!hero) throw new Error('Aucun héros n’est assez près du coffre.');
       } else ({ prop, hero } = Devices.approach(room, socket.data.identityId, data || {}, Devices.emptyFor));
-      const { loot } = prop, coins = { key: 'coins', name: languageOf(data.language) === 'en' ? 'Gold pieces' : 'Pièces d’or', desc: '', icon: '💰', type: 'coins', qty: loot.coins };
+      const from = body || prop, loot = body ? body.spoils.loot : prop.loot, coins = { key: 'coins', name: languageOf(data.language) === 'en' ? 'Gold pieces' : 'Pièces d’or', desc: '', icon: '💰', type: 'coins', qty: loot.coins };
       const wanted = [...(loot.coins ? [coins] : []), ...loot.items].filter((item) => key === 'all' || item.key === key);
       if (!wanted.length) throw new Error('Quelqu’un l’a déjà pris.');
       const taken = [];
@@ -2319,8 +2330,35 @@ function registerMapHandlers(io, socket, { roomManager, roomService } = {}) {
       }
       roomManager._touch(room);
       const list = taken.map(({ name, qty }) => (qty > 1 ? `${name} × ${qty}` : name)).join(', ');
-      if (!isUserMJ(socket, roomId)) tellMasters(roomId, `${hero.name} a pris dans « ${prop.name} » : ${list}.`);
-      callback?.({ success: true, taken: { name: prop.name, hero: hero.name, count: taken.length, left: wanted.length - taken.length, list: taken } });
+      if (!isUserMJ(socket, roomId)) tellMasters(roomId, body ? `${hero.name} a pris sur « ${body.name} » : ${list}.` : `${hero.name} a pris dans « ${prop.name} » : ${list}.`);
+      callback?.({ success: true, taken: { name: from.name, hero: hero.name, count: taken.length, left: wanted.length - taken.length, list: taken } });
+    } catch (err) { callback?.({ success: false, error: err.message }); }
+  });
+
+  /**
+   * Butin de monstres : { tokenIds, state, loot, language }. `auto` : tirage à la chute ; `ready` : préparé ; `open` : laissé aux héros ; `none` : rien.
+   * Sans `loot`, chacun garde sa liste ; avec, un seul monstre à la fois.
+   */
+  socket.on('spoils:set', async (data, callback) => {
+    try {
+      const { roomId } = socket.data, { tokenIds, state } = data || {}, given = data?.loot !== undefined;
+      if (!isUserMJ(socket, roomId)) throw new Error('Action réservée au MJ.');
+      if (!Array.isArray(tokenIds) || !tokenIds.length || tokenIds.length > 200 || !['auto', 'ready', 'open', 'none'].includes(state) || (given && tokenIds.length > 1)) throw new Error('Butin invalide.');
+      const room = roomManager.getRoom(roomId), language = languageOf(data.language), bodies = room.map.tokens.filter((t) => tokenIds.includes(t.id) && t.type !== 'player');
+      if (!bodies.length) throw new Error('Pion introuvable.');
+      if (bodies.some((token) => Spoils.isDown(token) !== (state === 'open') && state !== 'none')) throw new Error(state === 'open' ? 'Ce monstre est encore debout.' : 'Ce monstre est déjà vaincu.');
+      // Un héros a pu se servir pendant que le MJ écrivait : ne rien rendre qui soit déjà pris.
+      const now = ({ spoils }) => (spoils?.state === 'open' ? Loot.draft(spoils.loot) : spoils?.loot) || null;
+      if (given && data.was !== undefined && !isDeepStrictEqual(now(bodies[0]), data.was)) throw new Error('Ce butin a changé entre-temps. Rouvrez-le.');
+      const next = await Promise.all(bodies.map(async (token) => {
+        if (state === 'auto') return undefined;
+        const list = given ? data.loot : now(token);
+        if (state === 'open') { const loot = await Loot.fill(list, language); return { state: loot ? 'open' : 'none', loot }; }
+        return { state, loot: state === 'none' ? null : Dwellers.readLoot(list) };
+      }));
+      bodies.forEach((token, at) => { if (next[at]) token.spoils = next[at]; else delete token.spoils; });
+      roomManager._touch(room);
+      callback?.({ success: true, count: bodies.length });
     } catch (err) { callback?.({ success: false, error: err.message }); }
   });
 

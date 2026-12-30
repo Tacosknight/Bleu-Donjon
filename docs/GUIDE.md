@@ -286,6 +286,7 @@ Sur l'accueil, « Essayer une partie d'exemple » crée « Le Donjon bleu », do
 - **Habitants :** choisissez une salle posée, puis Faible, Modérée ou Élevée. « Peupler tout le lieu » fait toutes les salles vides et les coffres vides. Le niveau des héros se corrige sous « Le groupe ».
 - **Sur la carte :** clic droit ou appui long sur un monstre pour « Révéler la salle » ou « Combat avec la salle ». L'initiative ne prend que les salles vues par un héros.
 - **Butin :** dans un coffre, pièces d'or et objets, à la main ou « Remplir au hasard ». Le joueur ouvre, puis « Prendre » ou « Tout prendre ».
+- **Butin des vaincus :** un monstre tombe, « Butin à valider » vous propose ce qu'il laisse. Laissez, changez ou refusez. Les héros proches fouillent ensuite son pion ; retiré, il laisse un sac. « Butin », dans l'éditeur du pion, le prépare d'avance. Tirage à couper dans les réglages de la campagne.
 - **Dessiner la vôtre :** « Dessiner une salle ». Tracez murs et sol, posez meubles et feux, donnez un nom, puis « Enregistrer cette salle ». Elle rejoint « Mes salles » et se raccorde à toutes les autres.
 - **Être prévenu :** l'éditeur signale un passage coupé ou trop étroit. Vous pouvez enregistrer quand même.
 - **Partager :** choisissez votre salle, puis « Enregistrer dans un fichier ». « Importer une salle » la relit.
@@ -367,7 +368,7 @@ Sur l'accueil, « Essayer une partie d'exemple » crée « Le Donjon bleu », do
 | Glisser son pion | Le déplacer |
 | Glisser à côté | Déplacer la vue |
 | Pincer | Zoomer ; annule un geste commencé |
-| Toucher un pion | Voir son nom, ses PV et ses états |
+| Toucher un pion | Voir son nom, ses PV et ses états ; fouiller un vaincu marqué d'un sac |
 | Appui long | Signaler un point ; pour le MJ, modifier l'élément touché |
 | Flèches ou pavé numérique | Avancer le pion d'une case (MJ : le dernier pion choisi) |
 | `Maj` + flèches | Déplacer la vue |

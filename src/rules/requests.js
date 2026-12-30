@@ -12,6 +12,7 @@ const srd = require('./srd');
 const TurnActions = require('./turnActions');
 const Devices = require('./devices');
 const Puzzles = require('./puzzles');
+const Spoils = require('./spoils');
 
 const MAX_PENDING = 10, MAX_LINES = 8, DOOR_REACH = 120;
 // Chaque commande permise à un joueur a sa place ici ; un test refuse une commande oubliée.
@@ -121,14 +122,15 @@ async function gate(room, event, data, { role, identityId, roomManager, canUse }
 
 /** Actionner un mécanisme, vider un coffre ou toucher à une énigme : le MJ choisit pour chacun s'il faut demander. En combat, comme pour une porte. */
 function deviceGate(room, event, data, { identityId, settings }) {
-  const { map } = room, isPuzzle = event === 'puzzle:play', takes = event === 'prop:take', { prop, hero, puzzle } = (isPuzzle ? Puzzles : Devices).approach(room, identityId, data, takes ? Devices.emptyFor : undefined), turn = map.currentTurn;
+  const { map } = room, isPuzzle = event === 'puzzle:play', takes = event === 'prop:take', onBody = takes && data.tokenId !== undefined;
+  const { prop, hero, puzzle, body } = onBody ? Spoils.approach(room, identityId, data) : (isPuzzle ? Puzzles : Devices).approach(room, identityId, data, takes ? Devices.emptyFor : undefined), turn = map.currentTurn;
   let reason = (isPuzzle ? Puzzles.needsYes(puzzle, hero.slot) : !takes && prop.device.who === 'ask') ? 'ask' : null;
   if (turn && settings.turnActions && !TurnActions.isTurnOf(map, hero)) {
     if (TurnActions.reactionOf(map, hero)) throw new Error('Ce n’est pas votre tour, et votre réaction de cette manche est déjà utilisée.');
     if (listOf(room).some(item => item.reason === 'reaction' && item.slot === hero.slot)) throw new Error('Votre réaction attend déjà la réponse du MJ.');
     reason = 'reaction';
   }
-  return reason && { request: { kind: 'action', event, slot: hero.slot, reason, ...(isPuzzle ? { what: 'puzzle', key: puzzle.id, title: puzzle.name } : { what: takes ? 'loot' : 'device', key: prop.id, title: prop.name }), data: { propId: prop.id, slot: hero.slot, ...(isPuzzle && { weight: data.weight, to: data.to }), ...(takes && { key: data.key, language: data.language }) }, act: { kind: 'device' }, scene: room.activeSceneId, turn: turn?.timestamp } };
+  return reason && { request: { kind: 'action', event, slot: hero.slot, reason, ...(isPuzzle ? { what: 'puzzle', key: puzzle.id, title: puzzle.name } : { what: takes ? 'loot' : 'device', key: (body || prop).id, title: (body || prop).name }), data: { ...(body ? { tokenId: body.id } : { propId: prop.id }), slot: hero.slot, ...(isPuzzle && { weight: data.weight, to: data.to }), ...(takes && { key: data.key, language: data.language }) }, act: { kind: 'device' }, scene: room.activeSceneId, turn: turn?.timestamp } };
 }
 
 /** Dépose une demande. Deux demandes sur la même valeur n'en font qu'une. */
@@ -161,6 +163,7 @@ function lapsed(room, item) {
   if (item.kind === 'action') {
     const late = item.scene !== room.activeSceneId ? 'La scène a changé.' : (item.turn ?? null) !== (room.map.currentTurn?.timestamp ?? null) ? 'Le tour est passé.' : null;
     const barred = { device: Devices.blockedFor, loot: Devices.emptyFor, puzzle: Puzzles.blockedFor }[item.what];
+    if (item.data.tokenId !== undefined && item.what === 'loot') return late || Spoils.barred((room.map.tokens || []).find(token => token.id === item.data.tokenId));
     return late || (barred ? barred(room, (room.map.props || []).find(prop => prop.id === item.data.propId)) : null);
   }
   if (item.what === 'spell-edit' && !isDeepStrictEqual((hero.spells || []).find(spell => spell.id === item.was.id), item.was)) return 'Ce pouvoir a changé entre-temps.';

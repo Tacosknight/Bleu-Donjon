@@ -651,6 +651,7 @@ function showMapTooltip(token, clientX, clientY) {
 
   const conditions = getTokenConditions(token).map((c) => `${c.name}${typeof c.duration === 'number' ? tr` (${c.duration} tours)` : ''}`);
   if (isConcentrating(token)) conditions.push(tr('Concentré'));
+  if (window.canSearch(token)) conditions.push(tr('À fouiller'));
   document.getElementById('tooltip-token-conditions-container').classList.toggle('hidden', !conditions.length);
   document.getElementById('tooltip-token-conditions-list').textContent = conditions.join(', ');
 

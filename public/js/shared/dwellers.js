@@ -98,6 +98,33 @@
     return { coins: (die(6) + die(6)) * tier.coins, items: [...items].map(([id, qty]) => ({ id, qty })) };
   }
 
+  // --- Butin des vaincus : d'après la nature de la créature et son facteur de puissance -----------------
+  const PURSES = [{ from: 0, dice: 1, coins: 1 }, { from: 1, dice: 1, coins: 4 }, { from: 5, dice: 2, coins: 10 }, { from: 11, dice: 2, coins: 50 }, { from: 17, dice: 2, coins: 200 }];
+  // Équipées sans que le SRD ne leur donne de matériel, et l'inverse.
+  const EQUIPPED = new Set(words('gnoll-warrior sahuagin-warrior azer-sentinel grimlock satyr merrow drider doppelganger medusa lamia oni rakshasa succubus incubus')), BARE = new Set(['troll-limb']);
+  const POCKETS = words('potion-of-healing torch rope candle rations waterskin blanket gaming-set perfume mirror bell manacles crowbar signal-whistle hunting-trap oil dagger thieves-tools');
+  /**
+   * Ce que laisse un monstre vaincu : { coins, items: [{ id, qty }] }, ou null.
+   * Un être équipé : pièces, son matériel, parfois un objet. Un mort-vivant : parfois quelques pièces. Une bête, une vase ou une plante : rien.
+   * `creature` : fiche du SRD ; `gear` : ce qu'elle porte, [{ id, qty }].
+   */
+  function drawSpoils({ creature, gear = [], catalogue, random = Math.random }) {
+    const cr = ratingOf(creature.cr), purse = PURSES.findLast(({ from }) => cr >= from), die = n => 1 + Math.floor(random() * n), pick = list => list[Math.floor(random() * list.length)];
+    const undead = creature.kind === 'undead', equipped = !undead && !BARE.has(creature.id) && (gear.length > 0 || EQUIPPED.has(creature.id) || creature.kind === 'humanoid' || creature.kind === 'giant');
+    if (!undead && !equipped) return null;
+    const coins = random() < (undead ? 0.3 : 0.75) ? Array.from({ length: purse.dice }, () => die(6)).reduce((sum, n) => sum + n) * purse.coins : 0;
+    const items = new Map(), add = (id, qty = 1) => { if (catalogue.has(id)) items.set(id, (items.get(id) || 0) + qty); };
+    if (equipped) {
+      if (gear.length && random() < 0.4) { const { id, qty } = pick(gear); add(id, die(qty)); }
+      if (random() < 0.25) add(pick(POCKETS));
+      if (random() < (cr >= 5 ? 0.1 : cr >= 1 ? 0.03 : 0)) {
+        const { rarities } = TIERS.findLast(({ from }) => Math.max(1, cr) >= from), rarity = rarities[0], magic = [...catalogue.values()].filter(item => item.rarity === rarity && !CURSED.has(item.id));
+        if (magic.length) add(pick(magic).id);
+      }
+    }
+    return coins || items.size ? { coins, items: [...items].map(([id, qty]) => ({ id, qty })) } : null;
+  }
+
   // --- Lecture : une saisie illisible est refusée ----------------------------------------------------
   /** { creatures: [{ id, count }], ambush } ou null si la salle est vide. */
   function readDwellers(input) {
@@ -122,5 +149,5 @@
     });
     return coins || list.length ? { coins, items: list } : null;
   }
-  return { FAMILIES, MAX_DRAWN, MAX_ROOM, MAX_LINES, MAX_COINS, MAX_QTY, MAX_NAME, familiesOf, spanOf, sizesOf, xpOf, draw, drawLoot, readDwellers, readLoot };
+  return { FAMILIES, MAX_DRAWN, MAX_ROOM, MAX_LINES, MAX_COINS, MAX_QTY, MAX_NAME, familiesOf, spanOf, sizesOf, xpOf, draw, drawLoot, drawSpoils, readDwellers, readLoot };
 });

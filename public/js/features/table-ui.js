@@ -151,6 +151,7 @@
     ['spells', tr('Laisser les joueurs lancer des sorts animés')],
     ['approvals', tr('Les joueurs demandent avant de gagner quelque chose')],
     ['turnActions', tr('Compter les actions en combat, réactions à demander')],
+    ['spoils', tr('Proposer un butin quand un monstre est vaincu')],
     ['movementPaused', tr('Suspendre les déplacements des joueurs')]
   ];
   const settingsUI = () => {

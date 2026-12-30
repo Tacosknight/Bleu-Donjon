@@ -93,4 +93,6 @@ function normalizeTokens(tokens) {
     delete token.before;
   }
 }
-module.exports = { MAX_FORMS, readForm, storedForm, storedForms, hasVitals, absorb, dress, undress, plain, follow, normalizeTokens };
+/** Créature à 0 PV. Sous une forme qui a ses propres PV, elle tient encore. */
+const defeated = token => Number(token?.maxHp) > 0 && Number(token.hp) <= 0 && !hasVitals(token.form);
+module.exports = { defeated, MAX_FORMS, readForm, storedForm, storedForms, hasVitals, absorb, dress, undress, plain, follow, normalizeTokens };

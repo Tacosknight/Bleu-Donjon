@@ -3,6 +3,7 @@ const { pointsOn } = require('../rules/sceneImages');
 const {distance,lineOfSight,visionRadius} = require('../rules/tactical');
 const {settingsOf} = require('../rules/settings');
 const { hasVitals } = require('../rules/forms');
+const Spoils = require('../rules/spoils');
 const {eyesOf,heroAt,heroesOf,isConcealed} = require('../rules/party');
 const {memberIdOf} = require('../rules/members');
 const {lastingFor} = require('../rules/lastingSpells');
@@ -68,6 +69,7 @@ function projectMap(room,viewer) {
     else if(t.form) safe.form=shown ? pick(t.form,['hp','maxHp']) : {};
     if(!shown) { delete safe.hp; delete safe.maxHp; }
     if(concentrating.has(t.id)) safe.concentrating=true;
+    if(Spoils.isOpen(t)) safe.spoils=Spoils.lootFor(t.spoils.loot);
     if (Array.isArray(safe.conditions)) safe.conditions=safe.conditions.map(c=>typeof c === 'string' ? c : pick(c,['id','name','icon','color','desc','duration']));
     return safe;
   });

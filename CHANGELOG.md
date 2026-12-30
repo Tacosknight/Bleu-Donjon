@@ -4,6 +4,22 @@ Toutes les modifications notables apportées à Bleu Donjon sont consignées dan
 
 ---
 
+## [v2.34.0] - 2026-12-30
+
+### Ajouté
+- Un monstre vaincu peut laisser un butin. Dès qu'il tombe, le panneau « Butin à valider » vous le propose, aussi sur le téléphone du MJ : « Laisser », « Changer » ou « Refuser », ou « Tout laisser » d'un coup. Les joueurs n'en savent rien avant votre accord.
+- Le tirage suit la nature de la créature 5E. Un être équipé (bandit, gobelin, ogre) laisse des pièces, une partie de son matériel, parfois un autre objet. Un mort-vivant laisse parfois quelques pièces. Une bête, une vase ou une plante ne laisse rien.
+- Un joueur fouille le pion marqué d'un sac : clic, doigt, ou « Fouiller » dans la liste des pions au clavier. Son héros doit être assez proche, et chaque objet part une seule fois.
+- « Butin », dans l'éditeur du pion et la fiche de « Diriger », prépare d'avance ce que laissera un monstre, vos PNJ et vos boss compris, ou décide qu'il ne laisse rien.
+- Un pion retiré de la carte laisse un sac à sa place, avec ce qui reste à prendre, sauf s'il était caché aux joueurs.
+
+### Compatibilité
+- Le tirage se coupe dans les réglages de la campagne : « Proposer un butin quand un monstre est vaincu ». Il est actif au départ, aussi dans vos campagnes existantes.
+- Les monstres déjà à terre avant la mise à jour ne proposent rien ; « Butin » leur en ajoute un.
+- Les proportions sont celles de Bleu Donjon, car le SRD n'a pas de table de trésor.
+
+---
+
 ## [v2.33.0] - 2026-12-29
 
 ### Ajouté

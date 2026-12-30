@@ -6,6 +6,7 @@ const SpellEffects = require('../rules/spellEffects');
 const { captureBefore } = require('./commandJournal');
 const { heroesOf } = require('../rules/party');
 const { settingsOf } = require('../rules/settings');
+const Spoils = require('../rules/spoils');
 const Requests = require('../rules/requests');
 const MEMBER_EVENTS = new Set([
   'char:create', 'char:rename', 'char:roll_stats', 'char:get_all', 'chat:message', 'chat:history',
@@ -109,6 +110,7 @@ function installGuard(socket, services, project = value => value, afterCommand =
         const charging = watched && Strikes.before(watched);
         const concentrating = watched && Concentration.before(watched);
         const burning = watched && SpellEffects.before(watched);
+        const standing = watched && Spoils.before(watched);
         if (args.length === 0) await handler(reply);
         else await handler(data, reply);
         // Limite de phase, tour du boss, annonce devenue impossible : au même endroit, pour tous les dégâts.
@@ -135,6 +137,8 @@ function installGuard(socket, services, project = value => value, afterCommand =
           services.live?.monsterEvent(room.id, note);
           services.roomManager._touch(room);
         }
+        // Un monstre tombe : son butin est proposé au MJ, quelle que soit la cause.
+        if (watched && await Spoils.after(room, standing, event)) services.roomManager._touch(room);
         const dropped = Requests.prune(room);
         if (dropped.length) {
           for (const { item, why } of dropped) services.live?.requestAnswered(room.id, item, false, why);

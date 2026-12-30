@@ -277,6 +277,7 @@ button.turn-chip:hover { background: var(--pale); }
 .requests ul { display: grid; gap: 8px; margin: 8px 0 0; padding: 0; list-style: none; }
 .requests-hero { display: flex; align-items: center; gap: 8px; }
 .requests-hero .btn { margin-left: auto; }
+.spoils .requests-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .request { padding: 8px 10px; border: 1px solid var(--ink); border-left: 6px solid var(--gm); }
 .request p { margin: 2px 0 0; font-size: var(--text-s); }
 .request .actions { margin-top: 8px; }

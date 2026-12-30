@@ -101,14 +101,19 @@
   pill.classList.add('btn-gm', 'hidden');
   document.body.append(pill);
 
+  /** Demandes et butins qui attendent le MJ. */
+  window.drawRequestPill = () => {
+    const count = requests.length + window.spoilsWaiting();
+    pill.textContent = requests.length ? tr`Demandes (${count})` : tr`Butin à valider (${count})`;
+    pill.classList.toggle('hidden', CURRENT_ROLE !== 'mj' || !count);
+  };
   window.onRequests = next => {
     const fresh = next.filter(({ id }) => !known.has(id)), first = !known.size && !requests.length && window.onRequests.quiet !== CURRENT_ROOM;
     window.onRequests.quiet = CURRENT_ROOM;
     for (const { id } of fresh) known.add(id);
     requests = next;
     for (const board of [...boards]) board.sync();
-    pill.textContent = tr`Demandes (${next.length})`;
-    pill.classList.toggle('hidden', CURRENT_ROLE !== 'mj' || !next.length);
+    window.drawRequestPill();
     window.refreshSheets?.();
     if (CURRENT_ROLE !== 'mj' || !fresh.length || first) return;
     const text = tr`${fresh[0].hero} demande : ${titleOf(fresh[0])}`;

@@ -14,7 +14,8 @@ const DEFAULT_SETTINGS = {
   moments: true,         // réussites critiques et chutes de héros soulignées
   spells: true,          // les joueurs peuvent lancer les effets de leurs sorts
   approvals: true,       // un joueur demande avant de gagner quelque chose
-  turnActions: true      // actions comptées en combat, réactions à demander
+  turnActions: true,     // actions comptées en combat, réactions à demander
+  spoils: true           // un monstre vaincu propose son butin au MJ
 };
 const isFlag = (input, key) => Boolean(input) && typeof input === 'object' && typeof input[key] === 'boolean';
 

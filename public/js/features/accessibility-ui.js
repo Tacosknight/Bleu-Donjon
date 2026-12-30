@@ -88,10 +88,12 @@
       place(token),
       ...getTokenConditions(token).map(condition => condition.name),
       isConcentrating(token) && tr('Concentré'),
+      window.canSearch(token) && tr('À fouiller'),
       window.isCharging(token.id) && tr('Charge une attaque')
     ].filter(Boolean).join(', ');
     d.body.append(tokens.length ? rows(tokens, describe, token => [
       act(tr('Voir'), tr`Voir ${token.name} sur la carte`, () => showOnMap(token)),
+      ...(CURRENT_ROLE === 'player' && window.canSearch(token) ? [act(tr('Fouiller'), tr`Fouiller ${token.name}`, () => window.searchBody(token))] : []),
       ...(!isSpectator() && canUserMoveToken(token) ? [act(tr('Déplacer'), tr`Déplacer ${token.name} avec les flèches`, () => {
         chooseToken(token);
         showOnMap(token);

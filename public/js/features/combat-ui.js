@@ -127,6 +127,8 @@
     if (strikes) d.body.append(button(tr('Attaques'), () => { d.box.close(); window.openMonster(tokenId); }));
     const squad = !isPlayer && window.dwellersUI.squadTools(tokenId, d.status, () => d.box.close());
     if (squad) d.body.append(squad);
+    const spoils = window.spoilsButton(token, () => d.box.close());
+    if (spoils) d.body.append(spoils);
     if (isPlayer) d.body.append(el('p', tr('Le nom et les PV de ce héros se modifient depuis sa fiche.'), 'hint'));
     else {
       inputs.name = field(tr('Nom'));
