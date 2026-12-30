@@ -7,6 +7,7 @@ const { captureBefore } = require('./commandJournal');
 const { heroesOf } = require('../rules/party');
 const { settingsOf } = require('../rules/settings');
 const Spoils = require('../rules/spoils');
+const Fallen = require('../rules/fallen');
 const Requests = require('../rules/requests');
 const MEMBER_EVENTS = new Set([
   'char:create', 'char:rename', 'char:roll_stats', 'char:get_all', 'chat:message', 'chat:history',
@@ -137,8 +138,8 @@ function installGuard(socket, services, project = value => value, afterCommand =
           services.live?.monsterEvent(room.id, note);
           services.roomManager._touch(room);
         }
-        // Un monstre tombe : son butin est proposé au MJ, quelle que soit la cause.
-        if (watched && await Spoils.after(room, standing, event)) services.roomManager._touch(room);
+        // Un monstre tombe : ses PX sont comptés et son butin est proposé au MJ, quelle que soit la cause.
+        if (watched && [Fallen.after(room, standing, event), await Spoils.after(room, standing, event)].some(Boolean)) services.roomManager._touch(room);
         const dropped = Requests.prune(room);
         if (dropped.length) {
           for (const { item, why } of dropped) services.live?.requestAnswered(room.id, item, false, why);

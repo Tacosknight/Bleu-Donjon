@@ -6,6 +6,7 @@ const { CampaignStore } = require('../persistence/CampaignStore');
 const { tableOptionMethods, resolveDamage } = require('./tableOptions');
 const { journalMethods } = require('./journal');
 const { sheetMethods, startingCore, sheetsOf } = require('./sheets');
+const { progressMethods } = require('./progress');
 const SheetRules = require('../../public/js/shared/sheet-rules');
 const { isMemberId } = require('../rules/members');
 const { turnMethods } = require('./turns');
@@ -2271,7 +2272,7 @@ class RoomManager {
   }
 }
 
-Object.assign(RoomManager.prototype, turnMethods, tableOptionMethods, sceneMethods, journalMethods, sheetMethods, spellMethods, formMethods, bossMethods, monsterMethods, roomsMethods);
+Object.assign(RoomManager.prototype, turnMethods, tableOptionMethods, sceneMethods, journalMethods, sheetMethods, spellMethods, formMethods, bossMethods, monsterMethods, roomsMethods, progressMethods);
 
 const instance = new RoomManager();
 module.exports = instance;

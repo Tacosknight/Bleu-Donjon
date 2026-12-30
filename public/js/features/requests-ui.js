@@ -103,8 +103,8 @@
 
   /** Demandes et butins qui attendent le MJ. */
   window.drawRequestPill = () => {
-    const count = requests.length + window.spoilsWaiting();
-    pill.textContent = requests.length ? tr`Demandes (${count})` : tr`Butin à valider (${count})`;
+    const loot = window.spoilsWaiting(), count = requests.length + loot + (window.progressWaiting?.() || 0);
+    pill.textContent = loot && loot === count ? tr`Butin à valider (${count})` : loot || requests.length ? tr`Demandes (${count})` : tr`Expérience à valider (${count})`;
     pill.classList.toggle('hidden', CURRENT_ROLE !== 'mj' || !count);
   };
   window.onRequests = next => {

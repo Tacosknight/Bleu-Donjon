@@ -217,6 +217,10 @@ Si E1 échoue, regarde d'abord : pare-feu, Wi-Fi « invité », lien en `localho
 | G7zv | PC : « Changer », puis « Laisser aux héros ». TÉL : approcher, toucher le pion marqué d'un sac, « Prendre » | Le butin arrive dans le sac du héros ; le PC reçoit un message |
 | G7zw | PC : retirer un bandit dont il reste du butin | Un sac ouvert le remplace ; Ctrl + Z rend le pion |
 | G7zx | PC : clic droit sur un monstre debout, « Butin », « Ce que je prépare ici », enregistrer, puis 0 PV | Votre liste est proposée, pas un tirage |
+| G7zy | PC : deux héros en fiche 5E, un combat, mettre deux loups à 0 PV, terminer le combat | « Expérience à valider » donne le total et la part de chacun ; rien sur le TÉL |
+| G7zz | PC : « Changer », décocher un loup, « Partager les PX » | Le total baisse ; le TÉL reçoit la part dans le journal |
+| G7za2 | PC : donner 300 PX à un héros de niveau 1, « Monter de niveau » | Niveau 2, PV et dés de vie augmentés ; le TÉL affiche le niveau |
+| G7zb2 | PC : « Repos », 2 dés de vie pour un héros blessé, terminer, puis « Repos long » | Il récupère des PV et perd 2 dés, puis tout revient |
 | G8 | PC : verrouiller une porte avec une difficulté. TÉL : la crocheter | La serrure tourne au doigt, tremble, casse ou s'ouvre |
 | G9 | PC : exporter un sort et une table aléatoire, puis les importer | Les deux reviennent sans rien remplacer |
 

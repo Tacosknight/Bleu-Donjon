@@ -178,7 +178,7 @@ test('au téléphone : le MJ répond depuis « Diriger », et le nombre reste vi
   await expect(pill).toHaveText('Demandes (1)');
   await shot(gm, 'demandes-pastille');
   await gm.getByRole('button', { name: 'Diriger', exact: true }).tap();
-  const lead = gm.locator('#gm-lead .requests:not(.spoils)');
+  const lead = gm.locator('#gm-lead .requests:not(.spoils, .progress)');
   await expect(lead).toContainText('Objet : Corde × 2');
   await shot(gm, 'demandes-diriger');
   for (const button of await lead.getByRole('button').all()) expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(36);

@@ -163,9 +163,10 @@
   async function populate(board) {
     await load();
     const isFirst = room => board.rooms.length > 1 && Object.keys(Rooms.SIDES).some(side => !Rooms.beside(board, room, side) && Rooms.gateOf(board, room, side) !== 'closed');
-    const free = board.rooms.filter(room => !room.dwellers), inner = free.filter(room => !isFirst(room)), open = inner.length ? inner : free;
+    const free = board.rooms.filter(room => !room.dwellers), inner = free.filter(room => !isFirst(room)), settled = board.rooms.some(room => room.dwellers), open = inner.length || settled ? inner : free;
     let some = open.filter(() => Math.random() < 2 / 3);
-    if (!some.length && open.length && !board.rooms.some(room => room.dwellers)) some = [open[Math.floor(Math.random() * open.length)]];
+    // Un petit lieu pourrait sortir entièrement vide du tirage : une salle au moins reçoit des monstres.
+    if (!some.length && open.length) some = [open[Math.floor(Math.random() * open.length)]];
     let rooms = 0, chests = 0;
     const next = board.rooms.map(room => {
       const shape = Rooms.roomOf(board, room.id), made = { ...room }, luck = Math.random();

@@ -152,6 +152,7 @@
     ['approvals', tr('Les joueurs demandent avant de gagner quelque chose')],
     ['turnActions', tr('Compter les actions en combat, réactions à demander')],
     ['spoils', tr('Proposer un butin quand un monstre est vaincu')],
+    ['experience', tr('Compter les PX des monstres vaincus')],
     ['movementPaused', tr('Suspendre les déplacements des joueurs')]
   ];
   const settingsUI = () => {
