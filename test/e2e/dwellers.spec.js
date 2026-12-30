@@ -108,7 +108,8 @@ test('un lieu de quatre salles se peuple, se retouche, puis une embuscade se ré
   await expect(gm.locator('dialog[open]')).toHaveCount(0);
   await expect.poll(() => hidden.every(token => room().map.turnSystem.turnOrder.some(entry => entry.tokenId === token.id))).toBe(true);
   // Une fiche déjà ouverte suit l'initiative : le bouton part, puis revient à la fin du combat.
-  await gm.evaluate(id => openCombatant(id), one.id);
+  // Ouverte dans le geste même qui ferme la précédente, elle doit suivre aussi.
+  await gm.evaluate(id => { openCombatant(id); document.querySelector('dialog[open]').close(); openCombatant(id); }, one.id);
   const fight = gm.locator('dialog[open]').getByRole('button', { name: 'Combat avec la salle' });
   await expect(gm.locator('dialog[open]')).toBeVisible();
   await expect(fight).toHaveCount(0);

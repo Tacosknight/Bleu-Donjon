@@ -135,7 +135,7 @@
     d.body.append(actions);
 
     let shown = '';
-    refreshSheet = () => {
+    const follow = () => {
       const who = CURRENT_ROLE === 'mj' && find(key);
       if (!who) return d.box.close(); // retiré de la carte, ou autre scène
       // Les gestes sur sa salle suivent l'initiative et ce qui est encore caché.
@@ -157,8 +157,10 @@
       }));
       if (!who.conditions.length) states.append(el('li', tr('Aucun état.'), 'hint'));
     };
-    d.box.addEventListener('close', () => { refreshSheet = null; });
-    refreshSheet();
+    // `close` arrive après coup : une autre fiche a pu s'ouvrir entre-temps.
+    d.box.addEventListener('close', () => { if (refreshSheet === follow) refreshSheet = null; });
+    refreshSheet = follow;
+    follow();
   };
 
   // --- Notes et secrets de la scène ------------------------------------------------------
