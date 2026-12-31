@@ -129,6 +129,8 @@
     if (squad) d.body.append(squad);
     const spoils = window.spoilsButton(token, () => d.box.close());
     if (spoils) d.body.append(spoils);
+    const shop = window.shopButton(token, () => d.box.close());
+    if (shop) d.body.append(shop);
     if (isPlayer) d.body.append(el('p', tr('Le nom et les PV de ce héros se modifient depuis sa fiche.'), 'hint'));
     else {
       inputs.name = field(tr('Nom'));

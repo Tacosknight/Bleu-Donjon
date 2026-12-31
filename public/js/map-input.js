@@ -419,7 +419,7 @@ function pressMap(e) {
           mapCanvas.style.cursor = 'grabbing';
           hideMapTooltip();
         } else {
-          if (window.searchBody(clickedToken) || window.monsterClick(clickedToken)) return;
+          if (window.searchBody(clickedToken) || window.enterShop(clickedToken) || window.monsterClick(clickedToken)) return;
           if (clickedToken.locked) {
             notify(tr('Ce pion est verrouillé.'));
           } else if (CURRENT_ROLE !== 'mj' && campaignSettings.movementPaused) {
@@ -1165,7 +1165,7 @@ function tapMap(point) {
     hoveredToken = token;
     if (token) {
       chooseToken(token);
-      if (window.searchBody(token) || window.monsterClick(token)) return;
+      if (window.searchBody(token) || window.enterShop(token) || window.monsterClick(token)) return;
       showMapTooltip(token, point.clientX, point.clientY);
       requestMapRender();
       return;

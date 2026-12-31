@@ -86,6 +86,7 @@ function createCharacterCardHTML(char) {
       </div>
       <div class="hero-bag">
         <div class="sub-head"><h3>${tr`Inventaire`} <span class="char-inv-count" data-slot="${char.slot}">${(char.inventory || []).length}</span></h3>
+          ${CURRENT_ROLE === 'mj' || (CURRENT_ROLE === 'player' && mySlots.includes(Number(char.slot))) ? `<button type="button" class="btn btn-s" data-action="give-coins" data-slot="${char.slot}">${tr`Donner des pièces`}</button>` : ''}
           <button type="button" class="btn btn-s gm-only" data-action="open-add-item-modal" data-slot="${char.slot}">${tr`Ajouter un objet`}</button></div>
         <ul class="char-inventory-grid" data-slot="${char.slot}">${renderInventoryItemsHTML(char.slot, char.inventory || [])}</ul>
       </div>

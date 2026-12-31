@@ -4,6 +4,24 @@ Toutes les modifications notables apportées à Bleu Donjon sont consignées dan
 
 ---
 
+## [v2.36.0] - 2026-12-31
+
+### Ajouté
+- Marchands : « Marchands », dans le menu des pions et dans « Diriger ». Vous choisissez un nom et un type (bazar, armes et armures, alchimiste, temple, outils et métiers, objets magiques) ; un stock d'objets 5E est tiré avec ses prix, et tout se change avant de poser le pion. Vos propres objets s'y ajoutent.
+- « Boutique », dans l'éditeur du pion et la fiche de « Diriger », transforme un PNJ déjà posé en marchand.
+- Une boutique s'ouvre aux héros proches du pion, marqué d'une pièce, ou à toute la table par le panneau « Boutiques ouvertes », sans distance.
+- Un achat est immédiat : les pièces quittent le sac du héros et l'objet y entre. Le reste est rendu en or, argent et cuivre.
+- Une vente passe par « Demandes » : vous acceptez, changez le prix ou refusez. L'objet vendu est remis en vente.
+- « Donner des pièces », dans l'inventaire d'un héros, en passe à un autre. Achats, ventes et dons s'annulent avec Ctrl + Z.
+
+### Compatibilité
+- Chaque héros a son or : ce sont les « Pièces d'or », « d'argent » et « de cuivre » de son sac. Il n'y a pas de bourse commune.
+- Un marchand paie la moitié du prix au départ ; ce taux se change. Il ne connaît pas le prix de vos propres objets : vous l'écrivez en acceptant.
+- Les prix des objets magiques sont proposés d'après leur rareté. Ceux des autres objets viennent du SRD.
+- En combat, les boutiques attendent.
+
+---
+
 ## [v2.35.0] - 2026-12-30
 
 ### Ajouté

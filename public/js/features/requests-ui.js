@@ -12,7 +12,7 @@
   // --- Dire une demande ----------------------------------------------------------------------
   const TITLES = {
     values: () => tr('Changer la fiche'), item: title => tr`Objet : ${title}`, qty: title => tr`Quantité : ${title}`, 'srd-item': title => tr`Objet 5E : ${title}`, 'srd-spell': title => tr`Sort 5E : ${title}`,
-    spell: title => tr`Nouveau pouvoir : ${title}`, 'spell-edit': title => tr`Pouvoir modifié : ${title}`, sheet: () => tr('Fiche terminée, à verrouiller'),
+    spell: title => tr`Nouveau pouvoir : ${title}`, 'spell-edit': title => tr`Pouvoir modifié : ${title}`, sheet: () => tr('Fiche terminée, à verrouiller'), sale: title => tr`Vendre : ${title}`,
     attack: title => tr`Attaque : ${title}`, cast: title => tr`Sort : ${title}`, form: title => tr`Métamorphose : ${title}`, door: () => tr('Ouvrir ou fermer une porte'), torch: () => tr('Allumer ou éteindre sa torche'), device: title => tr`Actionner : ${tr.given(title)}`, puzzle: title => tr`Énigme : ${tr.given(title)}`, loot: title => tr`Prendre dans : ${tr.given(title)}`
   };
   const titleOf = ({ what, title = '', count }) => `${(TITLES[what] || TITLES.values)(title)}${count > 1 ? ` × ${count}` : ''}`;
@@ -37,13 +37,15 @@
 
   // --- Panneaux --------------------------------------------------------------------------------
   const boards = [];
-  const answer = (ids, accept, status) => window.VttUI.run(status, () => emit('request:answer', { ids, accept }))();
+  const answer = (ids, accept, status, price) => window.VttUI.run(status, () => emit('request:answer', { ids, accept, ...(price && { price: price() }) }))();
   function entry(item, gm, status) {
     const node = el('li', null, 'request'), actions = el('div', null, 'actions');
     node.dataset.id = item.id;
     node.append(el('strong', titleOf(item)), ...detailsOf(item).map(text => el('p', text)));
+    const sale = item.what === 'sale', price = sale && gm ? window.shopMoney.priceField(tr('Prix payé au héros, en po'), item.price) : null;
+    if (sale) node.append(el('p', tr`Au marchand : ${item.shop}.`), price ? price.wrapper : el('p', item.price === null ? tr('Prix au choix du MJ') : tr`Prix proposé : ${window.shopMoney.money(item.price)}.`));
     if (gm) {
-      const yes = button(tr('Accepter'), () => answer([item.id], true, status)), no = button(tr('Refuser'), () => answer([item.id], false, status));
+      const yes = button(tr('Accepter'), () => answer([item.id], true, status, price?.read)), no = button(tr('Refuser'), () => answer([item.id], false, status));
       yes.classList.add('btn-gm', 'btn-s');
       no.classList.add('btn-s');
       yes.setAttribute('aria-label', tr`Accepter : ${item.hero}, ${titleOf(item)}`);
@@ -121,9 +123,9 @@
     accent(dock.node, 'notice');
     if (document.body.classList.contains('dock-closed') || document.querySelector('dialog[open]')) notify(text); else window.announce(text);
   };
-  socket.on('request:answered', ({ accepted, what, title, labels, why }) => {
+  socket.on('request:answered', ({ accepted, what, title, labels, why, price }) => {
     const text = what === 'values' && labels ? labels.map(label => tr.given(label)).join(', ') : titleOf({ what, title });
-    notify(accepted ? tr`Le MJ accepte : ${text}.` : why ? tr`Demande annulée : ${text}. ${tr.server(why)}` : tr`Le MJ refuse : ${text}.`);
+    notify(accepted && what === 'sale' ? tr`Vendu : ${title}, pour ${window.shopMoney.money(price)}.` : accepted ? tr`Le MJ accepte : ${text}.` : why ? tr`Demande annulée : ${text}. ${tr.server(why)}` : tr`Le MJ refuse : ${text}.`);
     window.soundStrike(accepted ? 'yes' : 'no');
   });
 

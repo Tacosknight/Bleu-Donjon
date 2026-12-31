@@ -12,6 +12,7 @@ const { normalizeTokens } = require('./forms');
 const { isLevel, readLock } = require('./locks');
 const { normalizeDevices } = require('./devices');
 const { normalizeSpoils } = require('./spoils');
+const { normalizeShops } = require('./shops');
 const { normalizeFallen } = require('./fallen');
 const { normalizePuzzles } = require('./puzzles');
 const { readBoard } = require('../../public/js/shared/rooms');
@@ -96,6 +97,7 @@ function normalizeScene(scene) {
   for (const prop of scene.props || []) if (prop.lock !== undefined) prop.lock = readLock(prop.lock);
   normalizeDevices(scene);
   normalizeSpoils(scene);
+  normalizeShops(scene);
   normalizeFallen(scene);
   normalizePuzzles(scene);
   scene.ambience = readMood('ambience', scene.ambience);

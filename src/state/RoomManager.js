@@ -7,12 +7,14 @@ const { tableOptionMethods, resolveDamage } = require('./tableOptions');
 const { journalMethods } = require('./journal');
 const { sheetMethods, startingCore, sheetsOf } = require('./sheets');
 const { progressMethods } = require('./progress');
+const { shopMethods } = require('./shops');
 const SheetRules = require('../../public/js/shared/sheet-rules');
 const { isMemberId } = require('../rules/members');
 const { turnMethods } = require('./turns');
 const { normalizeFog, paint } = require('../rules/fog');
 const { DEFAULT_BACKGROUND, DEFAULT_GRID, normalizeScene, readMood, sceneSummary } = require('../rules/scene');
 const { bagOf } = require('../rules/spoils');
+const { COINS } = require('../../public/js/shared/shop');
 const { MAX_HEROES, heroAt, heroOfToken, nextSlot, repairSlots, stableIds } = require('../rules/party');
 const HeroTraits = require('../../public/js/shared/hero-traits');
 const { sceneMethods, buildWall, buildLight, landing } = require('./sceneSetup');
@@ -26,6 +28,7 @@ const { bossMethods } = require('./bosses');
 const { monsterMethods } = require('./monsterAttacks');
 const { roomsMethods } = require('./rooms');
 const { absorb, follow } = require('../rules/forms');
+const coinTypes = new Set(COINS.map(({ type }) => type));
 const MAX_ITEMS = 200, MAX_COUNT = 9999; // objets d'un sac, exemplaires d'un même objet
 
 const ROOMS_FILE_PATH = path.join(__dirname, '../../data/rooms.json');
@@ -452,10 +455,11 @@ class RoomManager {
     const short = (value, max) => String(value ?? '').trim().slice(0, max);
     return { name: short(item.name, 120) || 'Objet Sans Nom', desc: short(item.desc, 2000), qty: this.itemCount(item.qty), imgUrl: item.imgUrl ? short(item.imgUrl, 500) : null, type: /^[a-z_-]{1,20}$/.test(item.type) ? item.type : 'item', icon: short(item.icon, 16) || '📦' };
   }
+  checkBag({ inventory }) { if (inventory.length > MAX_ITEMS) throw new Error(`Un sac contient ${MAX_ITEMS} objets au plus.`); }
   /** Range un objet trouvé : il rejoint les mêmes déjà dans le sac, sinon il prend une ligne. */
   stowItem(roomId, slot, item) {
     const char = heroAt(this.getRoom(roomId), slot), ready = this.readItem(item);
-    const same = (char?.inventory || []).find(other => (ready.type === 'coins' ? other.type === 'coins' : other.name === ready.name && other.desc === ready.desc && other.type === ready.type) && this.itemCount(other.qty) + ready.qty <= MAX_COUNT);
+    const same = (char?.inventory || []).find(other => (coinTypes.has(ready.type) ? other.type === ready.type : other.name === ready.name && other.desc === ready.desc && other.type === ready.type) && this.itemCount(other.qty) + ready.qty <= MAX_COUNT);
     if (!same) return this.addItemToInventory(roomId, slot, ready);
     same.qty = this.itemCount(same.qty) + ready.qty;
     this._touch(this.getRoom(roomId));
@@ -2272,7 +2276,7 @@ class RoomManager {
   }
 }
 
-Object.assign(RoomManager.prototype, turnMethods, tableOptionMethods, sceneMethods, journalMethods, sheetMethods, spellMethods, formMethods, bossMethods, monsterMethods, roomsMethods, progressMethods);
+Object.assign(RoomManager.prototype, turnMethods, tableOptionMethods, sceneMethods, journalMethods, sheetMethods, spellMethods, formMethods, bossMethods, monsterMethods, roomsMethods, progressMethods, shopMethods);
 
 const instance = new RoomManager();
 module.exports = instance;

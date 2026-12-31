@@ -149,5 +149,5 @@
     });
     return coins || list.length ? { coins, items: list } : null;
   }
-  return { FAMILIES, MAX_DRAWN, MAX_ROOM, MAX_LINES, MAX_COINS, MAX_QTY, MAX_NAME, familiesOf, spanOf, sizesOf, xpOf, draw, drawLoot, drawSpoils, readDwellers, readLoot };
+  return { FAMILIES, CURSED, MAX_DRAWN, MAX_ROOM, MAX_LINES, MAX_COINS, MAX_QTY, MAX_NAME, familiesOf, spanOf, sizesOf, xpOf, draw, drawLoot, drawSpoils, readDwellers, readLoot };
 });

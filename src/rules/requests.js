@@ -13,15 +13,16 @@ const TurnActions = require('./turnActions');
 const Devices = require('./devices');
 const Puzzles = require('./puzzles');
 const Spoils = require('./spoils');
+const Shops = require('./shops');
 
 const MAX_PENDING = 10, MAX_LINES = 8, DOOR_REACH = 120;
 // Chaque commande permise à un joueur a sa place ici ; un test refuse une commande oubliée.
-const GAINS = new Set(['inv:add_item', 'inv:update_qty', 'srd:give', 'spell:save', 'sheet:set']);
+const GAINS = new Set(['inv:add_item', 'inv:update_qty', 'srd:give', 'spell:save', 'sheet:set', 'shop:sell']);
 const ACTIONS = new Set(['dice:roll', 'spell:cast', 'form:take', 'map:toggle_door', 'map:toggle_torch', 'prop:use', 'prop:take', 'puzzle:play']);
 const FREE = new Set(['char:create', 'char:rename', 'char:roll_stats', 'char:get_all', 'chat:message', 'chat:history', 'inv:remove_item', 'map:get_state', 'map:move_token', 'map:explore_fog', 'map:drag_token', 'campaign:sync',
   'turn:finish', 'map:measure', 'map:clear_measure', 'token:get_conditions_catalogue', 'scene:list', 'scene:trigger_teleporter', 'investigation:get', 'investigation:add_clue', 'investigation:add_deduction', 'investigation:add_link',
   'draw:stroke', 'draw:erase', 'draw:clear', 'dice:saved_list', 'dice:save', 'dice:delete', 'map:ping', 'prop:trigger_door', 'prop:export_investigation', 'history:list', 'safety:raise', 'journal:read', 'journal:save',
-  'sheet:share', 'sheet:submit', 'request:cancel', 'spell:delete', 'spell:end', 'spell:hold', 'form:leave', 'boss:destroy', 'boss:aim', 'boss:close', 'lock:begin', 'lock:turn', 'lock:release', 'lock:leave', 'lock:roll']);
+  'sheet:share', 'sheet:submit', 'request:cancel', 'spell:delete', 'spell:end', 'spell:hold', 'form:leave', 'boss:destroy', 'boss:aim', 'boss:close', 'lock:begin', 'lock:turn', 'lock:release', 'lock:leave', 'lock:roll', 'shop:buy', 'coins:give']);
 
 const listOf = room => (room.requests ||= []);
 const sheetSent = (room, slot) => listOf(room).some(item => item.what === 'sheet' && item.slot === slot);
@@ -103,6 +104,11 @@ async function gate(room, event, data, { role, identityId, roomManager, canUse }
   if (role !== 'player' || !room || (!GAINS.has(event) && !ACTIONS.has(event))) return null;
   const settings = settingsOf(room), own = heroesOf(room, identityId);
   if (event === 'prop:use' || event === 'prop:take' || event === 'puzzle:play') return deviceGate(room, event, data, { identityId, settings });
+  // Une vente attend toujours le MJ, même quand la table a coupé les autres demandes.
+  if (event === 'shop:sell') {
+    const { token, hero, item, qty, price } = await Shops.saleOf(room, identityId, data);
+    return { request: { kind: 'gain', event, slot: hero.slot, what: 'sale', key: `${token.id}|${item.id}`, title: item.name, count: qty, shop: token.name, data: { tokenId: token.id, slot: hero.slot, itemId: item.id, qty, price, language: srd.languageOf(data.language) } } };
+  }
   if (GAINS.has(event)) {
     const request = settings.approvals ? await gainOf(room, event, data, { roomManager, canUse, own }) : null;
     return request && { request: { ...request, event } };
@@ -166,6 +172,7 @@ function lapsed(room, item) {
     if (item.data.tokenId !== undefined && item.what === 'loot') return late || Spoils.barred((room.map.tokens || []).find(token => token.id === item.data.tokenId));
     return late || (barred ? barred(room, (room.map.props || []).find(prop => prop.id === item.data.propId)) : null);
   }
+  if (item.what === 'sale') return Shops.lapsed(room, item);
   if (item.what === 'spell-edit' && !isDeepStrictEqual((hero.spells || []).find(spell => spell.id === item.was.id), item.was)) return 'Ce pouvoir a changé entre-temps.';
   if (item.what === 'sheet' && hero.sheetOpen !== true) return 'La fiche est déjà verrouillée.';
   return null;
@@ -182,8 +189,8 @@ const take = (room, id) => { const item = listOf(room).find(entry => entry.id ==
 /** Ce que chacun reçoit : tout pour le MJ, les siennes pour un joueur, rien pour les autres. */
 function requestsFor(room, { role, identityId }) {
   if (role !== 'mj' && role !== 'player') return [];
-  return (room.requests || []).filter(item => role === 'mj' || item.ownerId === identityId).map(({ id, kind, what, reason, slot, title, count, lines, name, at, ownerId, look }) => structuredClone({
-    id, kind, what, slot, name, at, by: memberIdOf(room.id, ownerId), hero: heroAt(room, slot)?.name || '', ...(reason && { reason }), ...(title && { title }), ...(count && { count }), ...(lines && { lines }), ...(look && { spell: look })
+  return (room.requests || []).filter(item => role === 'mj' || item.ownerId === identityId).map(({ id, kind, what, reason, slot, title, count, lines, name, at, ownerId, look, shop, data }) => structuredClone({
+    id, kind, what, slot, name, at, by: memberIdOf(room.id, ownerId), hero: heroAt(room, slot)?.name || '', ...(reason && { reason }), ...(title && { title }), ...(count && { count }), ...(lines && { lines }), ...(look && { spell: look }), ...(what === 'sale' && { shop, price: data.price })
   }));
 }
 /** Relit ce qui vient du disque : une demande illisible est oubliée. */

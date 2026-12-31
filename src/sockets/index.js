@@ -19,6 +19,7 @@ const registerFormHandlers = require('./form.handler');
 const registerRandomTableHandlers = require('./randomTable.handler');
 const registerRequestHandlers = require('./request.handler');
 const registerProgressHandlers = require('./progress.handler');
+const registerShopHandlers = require('./shop.handler');
 const registerTools = require('./tools.handler');
 const { installGuard } = require('../security/authorization');
 const { createCampaignSync } = require('./campaignSync');
@@ -78,7 +79,7 @@ function initSocketServer(httpServer, services, { isAllowedOrigin = origin => !o
       }
     });
     const guarded = outbound.socketFor(socket);
-    for (const register of [registerRoomHandlers, registerRequestHandlers, registerCharHandlers, registerChatHandlers, registerInvHandlers, registerMapHandlers, registerTurnHandlers, registerTableHandlers, registerJournalHandlers, registerSoundHandlers, registerSheetHandlers, registerSrdHandlers, registerSpellHandlers, registerLockHandlers, registerFormHandlers, registerBossHandlers, registerMonsterHandlers, registerRandomTableHandlers, registerProgressHandlers, registerTools]) register(outbound, guarded, services);
+    for (const register of [registerRoomHandlers, registerRequestHandlers, registerCharHandlers, registerChatHandlers, registerInvHandlers, registerMapHandlers, registerTurnHandlers, registerTableHandlers, registerJournalHandlers, registerSoundHandlers, registerSheetHandlers, registerSrdHandlers, registerSpellHandlers, registerLockHandlers, registerFormHandlers, registerBossHandlers, registerMonsterHandlers, registerRandomTableHandlers, registerProgressHandlers, registerShopHandlers, registerTools]) register(outbound, guarded, services);
     guarded.on('campaign:sync', () => {});
     // Écran fermé : l'ordinateur qui l'affichait reprend le son.
     socket.on('disconnect', () => { if (socket.data.asScreen) services.live.refresh(socket.data.roomId); });
@@ -102,8 +103,8 @@ function initSocketServer(httpServer, services, { isAllowedOrigin = origin => !o
       sync.push(services.roomManager.rooms.get(roomId));
     },
     /** La réponse du MJ, ou l'abandon d'une demande, ne va qu'à son auteur. */
-    requestAnswered(roomId, { ownerId, what, title, reason, lines }, accepted, why = null) {
-      outbound.toIdentities(roomId, [ownerId]).emit('request:answered', { accepted, what, ...(title && { title }), ...(reason && { reason }), ...(lines && { labels: lines.map(line => line.label) }), ...(why && { why }) });
+    requestAnswered(roomId, { ownerId, what, title, reason, lines, data }, accepted, why = null) {
+      outbound.toIdentities(roomId, [ownerId]).emit('request:answered', { accepted, what, ...(title && { title }), ...(what === 'sale' && accepted && { price: data.price }), ...(reason && { reason }), ...(lines && { labels: lines.map(line => line.label) }), ...(why && { why }) });
     },
     playerSocket: (roomId, identityId) => [...io.sockets.sockets.values()].find(s => s.data.roomId === roomId && s.data.identityId === identityId && services.roomService.roleOf(s) === 'player') || null,
     monsterEvent(roomId, note) { outbound.to(roomId).emit('monster:event', note); },

@@ -105,6 +105,13 @@ async function recordCommand({ event, data = {}, result, before, socket, service
       if (!result.taken) return;
       details = { name: text(result.taken.name), hero: text(result.taken.hero), count: number(result.taken.count) };
       break;
+    case 'shop:buy':
+    case 'shop:sell': {
+      const { name, qty, total } = result.bought || result.sold || {};
+      if (!name) return;
+      details = { name: text(name), count: number(qty), price: number(total) };
+      break;
+    }
     case 'puzzle:play':
     case 'puzzle:solve':
       if (!result.solved) return;
