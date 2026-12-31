@@ -112,6 +112,7 @@ function duplicateScene(source, name) {
   scene.charges = [];
   for (const puzzle of scene.puzzles || []) puzzle.allowed = []; // des héros de la partie d'origine
   scene.blows = [];
+  delete scene.fallen; // vaincus de la partie d'origine
   scene.spells = []; // sorts en cours : ils appartiennent à la partie jouée
   scene.currentTurn = null;
   scene.turnSystem = { round: 1, turnOrder: [], currentIndex: 0, active: false };

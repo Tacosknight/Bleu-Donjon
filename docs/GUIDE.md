@@ -287,6 +287,8 @@ Sur l'accueil, « Essayer une partie d'exemple » crée « Le Donjon bleu », do
 - **Sur la carte :** clic droit ou appui long sur un monstre pour « Révéler la salle » ou « Combat avec la salle ». L'initiative ne prend que les salles vues par un héros.
 - **Butin :** dans un coffre, pièces d'or et objets, à la main ou « Remplir au hasard ». Le joueur ouvre, puis « Prendre » ou « Tout prendre ».
 - **Butin des vaincus :** un monstre tombe, « Butin à valider » vous propose ce qu'il laisse. Laissez, changez ou refusez. Les héros proches fouillent ensuite son pion ; retiré, il laisse un sac. « Butin », dans l'éditeur du pion, le prépare d'avance. Tirage à couper dans les réglages de la campagne.
+- **Expérience :** le combat fini, « Expérience à valider » additionne les PX des vaincus. Partagez, changez ou refusez. Un héros prêt à monter de niveau s'y affiche aussi. Il faut une fiche avec « Niveau » et « Expérience (PX) », comme « 5E minimal ».
+- **Repos :** le bouton « Repos », hors combat. Court : vous choisissez les dés de vie dépensés. Long : tout revient au maximum. Ctrl + Z rend l'état d'avant ; les attaques rendues aux monstres des autres scènes restent rendues.
 - **Dessiner la vôtre :** « Dessiner une salle ». Tracez murs et sol, posez meubles et feux, donnez un nom, puis « Enregistrer cette salle ». Elle rejoint « Mes salles » et se raccorde à toutes les autres.
 - **Être prévenu :** l'éditeur signale un passage coupé ou trop étroit. Vous pouvez enregistrer quand même.
 - **Partager :** choisissez votre salle, puis « Enregistrer dans un fichier ». « Importer une salle » la relit.

@@ -4,6 +4,27 @@ Toutes les modifications notables apportées à Bleu Donjon sont consignées dan
 
 ---
 
+## [v2.35.0] - 2026-12-30
+
+### Ajouté
+- Fin du combat : le panneau « Expérience à valider » additionne les PX des monstres vaincus, aussi sur le téléphone du MJ. « Partager » les donne à parts égales, « Changer » corrige le total, les vaincus et les héros, « Refuser » ne donne rien. Les joueurs n'en savent rien avant votre accord.
+- Un héros qui a assez de PX apparaît dans ce panneau. Votre accord monte son niveau, ses PV maximum (moyenne de son dé de vie, modifiable), ses dés de vie et ses emplacements de sorts. La table voit son nouveau niveau.
+- « Repos », à côté de « Lancer l'initiative » et dans « Diriger » : au repos court, vous choisissez combien de dés de vie chaque héros dépense. Au repos long, PV, énergie, dés de vie et emplacements reviennent au maximum pour les héros cochés, et sur demande les attaques à usage limité des monstres.
+- La même fenêtre donne des PX sans combat, pour une quête, ou un niveau sans PX.
+- La fiche « 5E minimal » a un champ « Expérience (PX) ». Un partage, un niveau ou un repos s'annule avec Ctrl + Z.
+
+### Corrigé
+- « Peupler tout le lieu » pouvait ne rien ajouter dans un lieu de trois ou quatre salles, une fois sur neuf environ. Il peuple maintenant toujours une salle vide au moins, et laisse l'entrée vide quand le reste est déjà réglé.
+
+### Compatibilité
+- Le compte se coupe dans les réglages de la campagne : « Compter les PX des monstres vaincus ». Il est actif au départ, et ne s'affiche que si un héros a une fiche avec niveau et PX.
+- Un héros déjà avancé part du seuil de son niveau : un niveau 5 sans PX en compte 6 500.
+- Vos copies de la fiche « 5E minimal » n'ont pas encore ce champ : ajoutez un nombre nommé « PX ».
+- Vos PNJ et vos boss comptent 0 PX, sauf si leur fiche a un facteur de puissance avec ses PX. Écrivez alors le total.
+- Les capacités de classe s'écrivent toujours à la main. Les compteurs que vous avez créés ne changent pas au repos.
+
+---
+
 ## [v2.34.0] - 2026-12-30
 
 ### Ajouté

@@ -15,7 +15,8 @@ const DEFAULT_SETTINGS = {
   spells: true,          // les joueurs peuvent lancer les effets de leurs sorts
   approvals: true,       // un joueur demande avant de gagner quelque chose
   turnActions: true,     // actions comptées en combat, réactions à demander
-  spoils: true           // un monstre vaincu propose son butin au MJ
+  spoils: true,          // un monstre vaincu propose son butin au MJ
+  experience: true       // les PX des vaincus attendent le partage du MJ
 };
 const isFlag = (input, key) => Boolean(input) && typeof input === 'object' && typeof input[key] === 'boolean';
 

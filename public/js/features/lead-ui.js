@@ -272,7 +272,7 @@
     keep.classList.toggle('hidden', open || !secrets.linked);
     scroll.scrollTop = 0;
   }
-  more.append(...boards.map(({ tab }) => tab), big(tr('Tables'), () => window.tablesUI()), big(tr('Contenu 5E'), () => window.srdUI()), big(tr('Rencontre'), () => window.encounterUI()), big(tr('Boss'), () => window.bossUI()), big(tr('Notes'), notesUI), big(tr('Écran'), () => window.screenUI()), big(tr('Journal'), () => switchView('journal')));
+  more.append(...boards.map(({ tab }) => tab), big(tr('Tables'), () => window.tablesUI()), big(tr('Contenu 5E'), () => window.srdUI()), big(tr('Rencontre'), () => window.encounterUI()), big(tr('Repos'), () => window.restUI()), big(tr('Boss'), () => window.bossUI()), big(tr('Notes'), notesUI), big(tr('Écran'), () => window.screenUI()), big(tr('Journal'), () => switchView('journal')));
   more.lastChild.addEventListener('click', () => window.showTable(false));
   thumb.append(previous, pause, next, start);
   const foot = el('div', null, 'lead-foot');

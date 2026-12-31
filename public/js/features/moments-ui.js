@@ -1,6 +1,6 @@
 'use strict';
 
-// Moments forts : réussite critique et chute d'un héros.
+// Moments forts : réussite critique, niveau gagné et chute d'un héros.
 (() => {
   const { el } = window.VttUI;
   const box = el('div', null, 'moment hidden'), who = el('strong'), what = el('span');
@@ -16,8 +16,18 @@
     ending = setTimeout(() => box.classList.add('hidden'), 3000);
   }
 
+  function celebrate() {
+    if (window.motionAllowed() && typeof confetti === 'function') confetti({ particleCount: 140, spread: 100, startVelocity: 42, origin: { y: 0.5 }, colors: ['#1f5f8b', '#dce9ef', '#ffffff'], shapes: ['square'], disableForReducedMotion: true });
+  }
+
   // Le serveur ne signale que les jets publics.
-  socket.on('table:moment', ({ kind, who: name }) => {
+  socket.on('table:moment', ({ kind, who: name, level }) => {
+    if (kind === 'level' && CURRENT_ROOM) {
+      window.soundMoment('critical');
+      if (CURRENT_ROLE === 'mj') return;
+      show('level', name, tr`Niveau ${level}`);
+      celebrate();
+    }
     if (kind !== 'critical') return;
     // Quand le dé se pose à l'écran.
     const in3d = window.inThrow();
@@ -26,7 +36,7 @@
       window.soundMoment('critical');
       if (CURRENT_ROLE !== 'screen' || in3d) return; // le dé et son verdict sont déjà à l'écran
       show('critical', name, tr('Réussite critique'));
-      if (window.motionAllowed() && typeof confetti === 'function') confetti({ particleCount: 140, spread: 100, startVelocity: 42, origin: { y: 0.5 }, colors: ['#1f5f8b', '#dce9ef', '#ffffff'], shapes: ['square'], disableForReducedMotion: true });
+      celebrate();
     }, window.motionAllowed() ? 2000 : 0);
   });
 

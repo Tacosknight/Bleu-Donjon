@@ -196,7 +196,7 @@
       { name: 'Notes', fields: [f('carnet', 'Notes', 'text', { multiline: true })] }
     ] },
     { id: FIVE, name: '5E minimal', builtin: true, sections: [
-      { name: 'Identité', fields: [f('portrait', 'Portrait', 'portrait'), f('classe', 'Classe', 'text', { access: 'ask' }), f('niveau', 'Niveau', 'number', { min: 1, max: 20, default: 1 }), f('espece', 'Espèce', 'text'), f('historique', 'Historique', 'text')] },
+      { name: 'Identité', fields: [f('portrait', 'Portrait', 'portrait'), f('classe', 'Classe', 'text', { access: 'ask' }), f('niveau', 'Niveau', 'number', { min: 1, max: 20, default: 1 }), f('px', 'Expérience (PX)', 'number', { min: 0, max: 999999, default: 0 }), f('espece', 'Espèce', 'text'), f('historique', 'Historique', 'text')] },
       { name: 'Caractéristiques', fields: [
         ...ABILITIES.map(([key, label]) => f(key, label, 'number', { min: 1, max: 30, default: 10, roll: `1d20+${mod(key)}`, ...(BINDS[key] && { bind: key }) })),
         ...ABILITIES.map(([key, label, short]) => f(`mod_${short}`, `Mod. ${label}`, 'calc', { formula: `(@${key}-10)/2` }))
