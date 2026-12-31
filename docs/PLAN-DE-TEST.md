@@ -221,6 +221,11 @@ Si E1 échoue, regarde d'abord : pare-feu, Wi-Fi « invité », lien en `localho
 | G7zz | PC : « Changer », décocher un loup, « Partager les PX » | Le total baisse ; le TÉL reçoit la part dans le journal |
 | G7za2 | PC : donner 300 PX à un héros de niveau 1, « Monter de niveau » | Niveau 2, PV et dés de vie augmentés ; le TÉL affiche le niveau |
 | G7zb2 | PC : « Repos », 2 dés de vie pour un héros blessé, terminer, puis « Repos long » | Il récupère des PV et perd 2 dés, puis tout revient |
+| G7zc2 | PC : « Marchands », un nom, « Armes et armures », changer un prix, « Poser le marchand » | Un pion marqué d'une pièce est sur la carte |
+| G7zd2 | TÉL : toucher le marchand de loin, puis à côté ; acheter une dague | Refusé de loin ; à côté, les pièces baissent et la dague est dans le sac |
+| G7ze2 | TÉL : « Vendre », proposer une épée. PC : changer le prix, accepter | Le héros reçoit le prix du MJ ; l'épée est en vente chez le marchand |
+| G7zf2 | PC : « Ouverte à toute la table », puis « Fermée » | Le TÉL affiche « Boutiques ouvertes », puis la fenêtre se ferme |
+| G7zg2 | TÉL : inventaire, « Donner des pièces », 2,5 à un autre héros | Il reçoit 2 pièces d'or et 5 d'argent |
 | G8 | PC : verrouiller une porte avec une difficulté. TÉL : la crocheter | La serrure tourne au doigt, tremble, casse ou s'ouvre |
 | G9 | PC : exporter un sort et une table aléatoire, puis les importer | Les deux reviennent sans rien remplacer |
 

@@ -126,7 +126,9 @@
       if (sheet) actions.append(button(tr('Fiche'), () => { d.box.close(); window.openSheet(sheet); }));
       if (!first.hero && !window.secretsAway() && !(tacticalMapState.bosses || []).some(boss => boss.tokenId === token.id)) { const strikes = button(tr('Attaques'), () => { d.box.close(); window.openMonster(token.id); }); strikes.classList.add('btn-primary'); actions.prepend(strikes); }
       const spoils = !first.hero && window.spoilsButton(token, () => d.box.close());
+      const shop = !first.hero && window.shopButton(token, () => d.box.close());
       if (spoils) actions.append(spoils);
+      if (shop) actions.append(shop);
       if (!first.hero) actions.append(button(tr('Modifier le pion'), () => { d.box.close(); window.openTokenEditor(token.id); }));
     }
     const forms = first.token && window.formSection(first.hero ? { slot: first.hero.slot } : { tokenId: first.token.id }, d.status);
@@ -272,7 +274,7 @@
     keep.classList.toggle('hidden', open || !secrets.linked);
     scroll.scrollTop = 0;
   }
-  more.append(...boards.map(({ tab }) => tab), big(tr('Tables'), () => window.tablesUI()), big(tr('Contenu 5E'), () => window.srdUI()), big(tr('Rencontre'), () => window.encounterUI()), big(tr('Repos'), () => window.restUI()), big(tr('Boss'), () => window.bossUI()), big(tr('Notes'), notesUI), big(tr('Écran'), () => window.screenUI()), big(tr('Journal'), () => switchView('journal')));
+  more.append(...boards.map(({ tab }) => tab), big(tr('Tables'), () => window.tablesUI()), big(tr('Contenu 5E'), () => window.srdUI()), big(tr('Rencontre'), () => window.encounterUI()), big(tr('Repos'), () => window.restUI()), big(tr('Marchands'), () => window.shopsUI()), big(tr('Boss'), () => window.bossUI()), big(tr('Notes'), notesUI), big(tr('Écran'), () => window.screenUI()), big(tr('Journal'), () => switchView('journal')));
   more.lastChild.addEventListener('click', () => window.showTable(false));
   thumb.append(previous, pause, next, start);
   const foot = el('div', null, 'lead-foot');

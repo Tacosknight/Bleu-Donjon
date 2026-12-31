@@ -4,6 +4,7 @@ const {distance,lineOfSight,visionRadius} = require('../rules/tactical');
 const {settingsOf} = require('../rules/settings');
 const { hasVitals } = require('../rules/forms');
 const Spoils = require('../rules/spoils');
+const Shops = require('../rules/shops');
 const {eyesOf,heroAt,heroesOf,isConcealed} = require('../rules/party');
 const {memberIdOf} = require('../rules/members');
 const {lastingFor} = require('../rules/lastingSpells');
@@ -69,10 +70,13 @@ function projectMap(room,viewer) {
     else if(t.form) safe.form=shown ? pick(t.form,['hp','maxHp']) : {};
     if(!shown) { delete safe.hp; delete safe.maxHp; }
     if(concentrating.has(t.id)) safe.concentrating=true;
+    if(Shops.isOpen(t)) safe.shop=Shops.shopFor(t.shop);
     if(Spoils.isOpen(t)) safe.spoils=Spoils.lootFor(t.spoils.loot);
     if (Array.isArray(safe.conditions)) safe.conditions=safe.conditions.map(c=>typeof c === 'string' ? c : pick(c,['id','name','icon','color','desc','duration']));
     return safe;
   });
+  // Ouverte à toute la table : on y entre même sans voir le marchand.
+  if(viewer?.role==='player') out.shops=Shops.everywhere(map);
   // Qu'une porte se crochète se voit en l'essayant ; sa difficulté n'est dite qu'à ce moment.
   out.walls=(map.walls||[]).map(w=>({...pick(w,wallKeys),...(w.isLocked && w.lockLevel && {canPick:true})}));
   out.traps=(map.traps||[]).filter(t=>t.revealed && visible(room,viewer,t)).map(t=>pick(t,trapKeys));

@@ -5,6 +5,7 @@ const { replay } = require('../security/authorization');
 const Requests = require('../rules/requests');
 const Puzzles = require('../rules/puzzles');
 const TurnActions = require('../rules/turnActions');
+const { MAX_PRICE } = require('../../public/js/shared/shop');
 
 /** Demandes des joueurs : le MJ répond, le joueur peut se raviser. Un accord rejoue la commande d'origine. */
 function registerRequestHandlers(io, socket, services) {
@@ -31,8 +32,16 @@ function registerRequestHandlers(io, socket, services) {
     if (result?.success !== true) throw new Error(result?.error || 'Action impossible.');
     if (item.kind === 'action' && item.reason !== 'ask' && room.map.currentTurn?.timestamp === item.turn) TurnActions.pay(room.map, hero, item.act, item.reason);
   }
-  on('request:answer', async (room, { ids, accept }) => {
+  on('request:answer', async (room, { ids, accept, price }) => {
     if (!Array.isArray(ids) || !ids.length || ids.length > 200 || typeof accept !== 'boolean') throw new Error('Réponse invalide.');
+    // Une vente sans prix reste en attente : l'accepter la perdrait.
+    const sales = (room.requests || []).filter(item => ids.includes(item.id) && item.what === 'sale');
+    if (accept && price !== undefined) {
+      if (ids.length > 1 || sales.length !== 1 || !Number.isInteger(price) || price < 0 || price > MAX_PRICE) throw new Error('Montant invalide.');
+      sales[0].data.price = price;
+    }
+    const open = accept && sales.find(item => item.data.price === null);
+    if (open) throw new Error(`Donnez un prix à « ${open.title} ».`);
     const failed = [];
     let done = 0;
     for (const id of ids) {

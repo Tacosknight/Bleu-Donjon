@@ -24,6 +24,7 @@ function maskSecrets(value) {
   for (const [key, item] of Object.entries(value)) {
     if (key === 'gmNotes' || key === 'secretNotes') continue;
     if (key === 'spoils' && item?.state && item.state !== 'open') continue; // butin que le MJ n'a pas encore laissé
+    if (key === 'shop' && item?.mode === 'closed') continue; // boutique en préparation
     if (key === 'fallen') continue; // vaincus dont les PX ne sont pas encore partagés
     if (key === 'name' && value.secret) { result[key] = null; continue; } // sort posé d'un PNJ dont la fiche est réservée
     if (key === 'bosses' && Array.isArray(item)) { result[key] = item.map(publicBoss); continue; }

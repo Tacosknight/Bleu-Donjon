@@ -225,5 +225,5 @@
   const openedChest = (prop, status) => listOf({ loot: prop.loot, from: { propId: prop.id }, title: tr('Dans le coffre'), empty: tr('Le coffre est vide.'), rest: hero => tr`Le sac de ${hero} est plein : le reste attend dans le coffre.` }, status);
   /** Liste d'un coffre, dans la forme que lit `goods`. */
   const lootDraft = loot => (loot && (loot.coins || loot.items.length) ? { coins: loot.coins, items: loot.items.map(({ srd, name, qty }) => (srd ? { id: srd, qty } : { name, qty })) } : null);
-  window.dwellersUI = { housing, goods, populate, sum, SHORT, load, squadTools, listOf, nameOf, openedChest, lootDraft };
+  window.dwellersUI = { finder, housing, goods, populate, sum, SHORT, load, squadTools, listOf, nameOf, openedChest, lootDraft };
 })();
