@@ -4,6 +4,26 @@ Toutes les modifications notables apportées à Bleu Donjon sont consignées dan
 
 ---
 
+## [v2.37.0] - 2027-01-01
+
+### Ajouté
+- « Donjon au hasard », dans « Assembler un lieu » : un thème parmi sept, une taille (5, 8 ou 12 salles) et une difficulté, puis « Tirer un donjon ». Le plan arrive sur le plateau, où tout se change avant de créer la scène.
+- Le donjon a une entrée, un trajet, des détours et parfois une boucle. Sa salle finale contient une rencontre élevée pour votre groupe et le meilleur coffre du lieu.
+- Des portes fermées s'ouvrent par un levier, toujours placé dans une salle que l'on atteint avant. Cette option se décoche, comme les pièges.
+- « Ajouter un coffre » et « Ajouter un levier » complètent toute salle du catalogue sans énigme.
+- « Pièges cachés », dans les réglages d'une salle posée : une fosse, des mâchoires ou des fléchettes dans un passage. Vous seul les voyez, jusqu'à ce qu'un héros les repère ou marche dessus.
+
+### Corrigé
+- « Déplacer » ne marchait pas dans un plan qui contient une de vos salles dessinées. Les salles s'y déplacent maintenant comme ailleurs.
+- L'alerte « accessible que par une porte verrouillée » ne s'affiche plus quand un levier ou une énigme à portée ouvre cette porte.
+
+### Compatibilité
+- Les dégâts des pièges ne suivent pas le niveau du groupe ; ils se changent sur la carte.
+- Vos salles dessinées, les salles à énigme et les extérieurs n'entrent pas dans le tirage. Vous pouvez les poser ensuite.
+- Les lieux déjà créés ne changent pas.
+
+---
+
 ## [v2.36.0] - 2026-12-31
 
 ### Ajouté

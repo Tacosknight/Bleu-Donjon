@@ -1,6 +1,6 @@
 # Salles à assembler
 
-Fiche de référence pour un MJ, une IA ou un nouveau contributeur. État : v2.36.0.
+Fiche de référence pour un MJ, une IA ou un nouveau contributeur. État : v2.37.0.
 
 ## S'en servir
 
@@ -12,6 +12,21 @@ Fiche de référence pour un MJ, une IA ou un nouveau contributeur. État : v2.3
 « Repartir de ce plan », dans la liste des scènes, rouvre l'assemblage et en fait une nouvelle scène. L'ancienne ne change pas.
 
 **Au clavier :** flèches pour changer de case, `Entrée` pour poser, `R` pour tourner, `Suppr` pour retirer, `Échap` pour lâcher la salle tenue.
+
+## Donjon au hasard
+
+1. « Assembler un lieu », puis « Donjon au hasard ».
+2. Choisissez un thème (crypte, forteresse, grotte, temple, prison, palais, souterrains), une taille (5, 8 ou 12 salles) et une difficulté.
+3. « Tirer un donjon », autant de fois que voulu. Retouchez le plan, puis « Créer la scène ».
+
+- **Plan :** une entrée, un trajet vers la salle finale, des détours, et parfois une boucle. Aucune salle n'y est deux fois.
+- **Salle finale :** une rencontre élevée pour le niveau du groupe et le meilleur coffre : trois fois plus d'or, et toujours un objet magique.
+- **Portes fermées :** un levier, toujours dans une salle atteinte avant, ouvre la salle finale. À partir de 8 salles, un détour avec coffre se ferme aussi.
+- **Difficulté :** elle règle la part des salles vides et la force des rencontres, hors salle finale. Le niveau du groupe se corrige sous « Le groupe ».
+
+**Coffre et levier en plus :** « Ajouter un coffre » et « Ajouter un levier », sur toute salle du catalogue sans énigme. Leur place est fixe, contre un mur.
+
+**Pièges cachés :** sous la salle choisie, un piège par passage : fosse, mâchoires ou fléchettes. Vous seul les voyez, jusqu'à ce qu'un héros les repère ou marche dessus. Leurs dégâts sont ceux des pièges posés à la main et ne suivent pas le niveau ; changez-les sur la carte.
 
 ## Dessiner la vôtre
 

@@ -226,6 +226,10 @@ Si E1 échoue, regarde d'abord : pare-feu, Wi-Fi « invité », lien en `localho
 | G7ze2 | TÉL : « Vendre », proposer une épée. PC : changer le prix, accepter | Le héros reçoit le prix du MJ ; l'épée est en vente chez le marchand |
 | G7zf2 | PC : « Ouverte à toute la table », puis « Fermée » | Le TÉL affiche « Boutiques ouvertes », puis la fenêtre se ferme |
 | G7zg2 | TÉL : inventaire, « Donner des pièces », 2,5 à un autre héros | Il reçoit 2 pièces d'or et 5 d'argent |
+| G7zh2 | PC : « Assembler un lieu », « Donjon au hasard », Crypte, Grand, « Tirer un donjon » | 12 salles reliées, avec monstres, pièges et sans alerte |
+| G7zi2 | PC : retirer une salle, puis « Tirer un donjon » | Une question protège le plan retouché |
+| G7zj2 | PC : créer et ouvrir la scène. TÉL : actionner le levier, PC : accepter | La porte de la salle finale s'ouvre |
+| G7zk2 | TÉL : traverser un passage piégé | Le piège se déclenche ; il n'était pas visible avant |
 | G8 | PC : verrouiller une porte avec une difficulté. TÉL : la crocheter | La serrure tourne au doigt, tremble, casse ou s'ouvre |
 | G9 | PC : exporter un sort et une table aléatoire, puis les importer | Les deux reviennent sans rien remplacer |
 

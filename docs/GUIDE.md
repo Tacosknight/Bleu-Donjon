@@ -283,6 +283,7 @@ Sur l'accueil, « Essayer une partie d'exemple » crée « Le Donjon bleu », do
 - **Refaire :** « Repartir de ce plan », dans la liste des scènes.
 - **Mécanismes :** choisissez une salle posée pour relier ses vannes à une porte, ses trappes et portails à une arrivée, et remplir ses coffres. Sur la carte : clic droit ou appui long.
 - **Énigmes :** dalles, balances, statues tournantes et labyrinthe de miroirs se jouent. Choisissez la porte à ouvrir sous « Énigme ». Sur la carte, clic droit sur une pièce : solution, indices et effet. Détail : [SALLES.md](SALLES.md).
+- **Donjon au hasard :** en haut de « Assembler un lieu ». Thème, taille et difficulté, puis « Tirer un donjon ». Le plan arrive avec monstres, coffres, leviers et pièges ; changez ce que vous voulez, puis « Créer la scène ».
 - **Habitants :** choisissez une salle posée, puis Faible, Modérée ou Élevée. « Peupler tout le lieu » fait toutes les salles vides et les coffres vides. Le niveau des héros se corrige sous « Le groupe ».
 - **Sur la carte :** clic droit ou appui long sur un monstre pour « Révéler la salle » ou « Combat avec la salle ». L'initiative ne prend que les salles vues par un héros.
 - **Butin :** dans un coffre, pièces d'or et objets, à la main ou « Remplir au hasard ». Le joueur ouvre, puis « Prendre » ou « Tout prendre ».

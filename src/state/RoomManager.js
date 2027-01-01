@@ -17,7 +17,7 @@ const { bagOf } = require('../rules/spoils');
 const { COINS } = require('../../public/js/shared/shop');
 const { MAX_HEROES, heroAt, heroOfToken, nextSlot, repairSlots, stableIds } = require('../rules/party');
 const HeroTraits = require('../../public/js/shared/hero-traits');
-const { sceneMethods, buildWall, buildLight, landing } = require('./sceneSetup');
+const { sceneMethods, buildWall, buildLight, buildTrap, landing } = require('./sceneSetup');
 const { settingsOf } = require('../rules/settings');
 const { readLock } = require('../rules/locks');
 const { readDevice } = require('../rules/devices');
@@ -1276,35 +1276,7 @@ class RoomManager {
     if (!room.map) room.map = this.createDefaultMap();
     if (!Array.isArray(room.map.traps)) room.map.traps = [];
 
-    const id = `trap_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
-    const subType = trapData.subType || 'pit';
-
-    const defaultConfigs = {
-      pit: { name: 'Fosse Dissimulée', dc: 12, damage: 5, condition: 'prone' },
-      snare: { name: 'Piège à Mâchoires', dc: 13, damage: 6, condition: 'restrained' },
-      poison_dart: { name: 'Fléchettes Empoisonnées', dc: 14, damage: 4, condition: 'poisoned' },
-      secret_passage: { name: 'Passage Secret', dc: 13, damage: 0, condition: null }
-    };
-
-    const cfg = defaultConfigs[subType] || defaultConfigs.pit;
-
-    const newTrap = {
-      id,
-      name: trapData.label || trapData.name || cfg.name,
-      label: trapData.label || trapData.name || cfg.name,
-      subType,
-      type: subType === 'secret_passage' ? 'secret_passage' : 'trap',
-      x: Math.round(Number(trapData.x || 0)),
-      y: Math.round(Number(trapData.y || 0)),
-      r: Math.round(Number(trapData.r || 25)), // rayon de détection/déclenchement (1 case)
-      dc: Number(trapData.dc) || cfg.dc,      // Seuil de Perception Passive (DD)
-      damage: typeof trapData.damage === 'number' ? trapData.damage : cfg.damage,
-      condition: trapData.condition !== undefined ? trapData.condition : cfg.condition,
-      revealed: Boolean(trapData.revealed),
-      triggered: Boolean(trapData.triggered),
-      disarmed: Boolean(trapData.disarmed)
-    };
-
+    const newTrap = buildTrap(trapData);
     room.map.traps.push(newTrap);
     room.updatedAt = new Date().toISOString();
     this.triggerAutoSave(roomId);
