@@ -86,16 +86,16 @@
   const COMMON = words('potion-of-healing potion-of-healing holy-water alchemists-fire acid antitoxin oil torch rope candle ink book map perfume mirror rations dagger handaxe shortsword shortbow light-hammer lantern-hooded lantern-bullseye spyglass magnifying-glass healers-kit thieves-tools climbers-kit grappling-hook clothes-fine bell manacles musical-instrument gaming-set hunting-trap waterskin blanket crowbar signal-whistle shield');
   // Objets maudits ou piégés : le MJ les ajoute lui-même s'il en veut.
   const CURSED = new Set(words('potion-of-poison armor-of-vulnerability shield-of-missile-attraction berserker-axe dust-of-sneezing-and-choking demon-armor bag-of-devouring mirror-of-life-trapping'));
-  /** Contenu d'un coffre : { coins, items: [{ id, qty }] }. `catalogue` : Map des objets du SRD. */
-  function drawLoot({ catalogue, levels, random = Math.random }) {
+  /** Contenu d'un coffre : { coins, items: [{ id, qty }] }. `catalogue` : Map des objets du SRD ; `rich` : trois fois plus d'or, et toujours un objet magique. */
+  function drawLoot({ catalogue, levels, random = Math.random, rich = false }) {
     const level = levels.length ? average(levels) : 1, tier = TIERS.findLast(({ from }) => level >= from), die = n => 1 + Math.floor(random() * n), pick = list => list[Math.floor(random() * list.length)];
     const items = new Map(), add = id => { if (catalogue.has(id)) items.set(id, (items.get(id) || 0) + 1); };
     for (let left = die(3); left > 0; left--) add(pick(COMMON));
-    if (random() < 0.2) {
+    if (rich || random() < 0.2) {
       const rarity = pick(tier.rarities), magic = [...catalogue.values()].filter(item => item.rarity === rarity && !CURSED.has(item.id));
       if (magic.length) add(pick(magic).id);
     }
-    return { coins: (die(6) + die(6)) * tier.coins, items: [...items].map(([id, qty]) => ({ id, qty })) };
+    return { coins: (die(6) + die(6)) * tier.coins * (rich ? 3 : 1), items: [...items].map(([id, qty]) => ({ id, qty })) };
   }
 
   // --- Butin des vaincus : d'après la nature de la créature et son facteur de puissance -----------------

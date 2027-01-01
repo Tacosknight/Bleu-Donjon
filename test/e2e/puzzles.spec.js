@@ -63,11 +63,11 @@ async function place(gm, ada, kind, who = 'free') {
   const dialog = gm.locator('dialog[open]');
   await gm.locator('.rooms-card', { hasText: name }).click();
   await gm.locator('.rooms-cell').first().click();
-  await expect(dialog.locator('.rooms-machine').last()).toContainText('Réglez d’abord un côté');
+  await expect(dialog.locator('.rooms-machines .rooms-machine').last()).toContainText('Réglez d’abord un côté');
   await dialog.getByLabel('Sud, dehors').selectOption('open');
   await dialog.getByLabel('Ouest, dehors').selectOption('locked');
   await dialog.getByLabel('Porte ouverte une fois résolue').selectOption({ index: 1 });
-  await expect(dialog.locator('.rooms-machine').last().locator('summary')).toContainText('ouvre une porte');
+  await expect(dialog.locator('.rooms-machines .rooms-machine').last().locator('summary')).toContainText('ouvre une porte');
   if (who !== 'ask') await dialog.getByLabel('Qui touche aux pièces').selectOption(who);
   await shot(gm, `board-${kind}`);
   await accessible(gm);

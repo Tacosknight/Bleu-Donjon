@@ -35,12 +35,13 @@
   function move(board, room, at) {
     const other = Rooms.roomAt(board, at.x, at.y), outside = item => Object.keys(SIDES).filter(side => !Rooms.beside(board, item, side)).map(side => [side, Rooms.gateOf(board, item, side)]);
     const carried = [[room, at], ...(other ? [[other, { x: room.x, y: room.y }]] : [])].map(([item, spot]) => ({ next: { ...item, ...spot }, gates: outside(item), item }));
-    const moved = carried.map(({ item }) => item), next = { rooms: board.rooms.filter(item => !moved.includes(item)).concat(carried.map(({ next: item }) => item)), gates: { ...board.gates } };
+    const moved = carried.map(({ item }) => item), next = { ...board, rooms: board.rooms.filter(item => !moved.includes(item)).concat(carried.map(({ next: item }) => item)), gates: { ...board.gates } };
     for (const { item } of carried) for (const [side] of outside(item)) delete next.gates[SIDES[side](item)];
     for (const { next: item, gates } of carried) for (const [side, gate] of gates) if (!Rooms.beside(next, item, side)) next.gates[SIDES[side](item)] = gate;
     // Les mécanismes reliés à une salle ou à une porte qui bouge la suivent.
     const spots = new Map(carried.map(({ item, next: to }) => [`${item.x}:${item.y}`, `${to.x}:${to.y}`]));
     const lines = new Map(carried.flatMap(({ item, next: to, gates }) => gates.map(([side]) => [SIDES[side](item), SIDES[side](to)])));
+    if (board.traps) next.traps = Object.fromEntries(Object.entries(board.traps).map(([key, trap]) => [lines.get(key) || key, trap]));
     const follow = ({ door, to, ...rest }) => { const [spot, key] = to?.split('/') || []; return { ...rest, ...(door && { door: lines.get(door) || door }), ...(to && { to: `${spots.get(spot) || spot}/${key}` }) }; };
     const relink = links => Object.fromEntries(Object.entries(links).map(([key, value]) => [key, follow(value)]));
     next.rooms = next.rooms.map(item => ({ ...item, ...(item.devices && { devices: relink(item.devices) }), ...(item.puzzles && { puzzles: relink(item.puzzles) }) }));
@@ -48,6 +49,7 @@
   }
 
   /** Liens de ces salles vers une porte ou une arrivée. */
+  const trapNames = { pit: tr('Fosse dissimulée'), snare: tr('Piège à mâchoires'), poison_dart: tr('Fléchettes empoisonnées') };
   const linksOf = rooms => rooms.flatMap(room => [...Object.values(room.devices || {}), ...Object.values(room.puzzles || {})]).filter(({ door, to }) => door || to).length;
   const deviceNames = room => {
     const seen = {}, keys = [...Rooms.devicesOf(known(room.id)).keys()], kindOf = key => key.split(':')[0], many = kind => keys.filter(key => kindOf(key) === kind).length > 1;
@@ -146,7 +148,8 @@
     machines.setAttribute('aria-label', tr('Mécanismes de la salle'));
     marks.setAttribute('aria-hidden', 'true');
     board.append(marks);
-    settings.append(machines);
+    const traps = el('details', null, 'rooms-machine');
+    settings.append(machines, traps);
     const labelled = room => (draft.board.rooms.filter(item => nameOf(item) === nameOf(room)).length > 1 ? `${nameOf(room)} (${room.x + 1}, ${room.y + 1})` : nameOf(room));
     /** Portes et arrivées du plan, en toutes lettres. */
     const doorChoices = () => Rooms.doorsOf(draft.board).map(key => {
@@ -154,6 +157,51 @@
       return [key, next ? tr`Entre ${labelled(room)} et ${labelled(next)}` : `${labelled(room)}, ${sideNames[side].toLowerCase()}`];
     });
     const arrivalChoices = () => Rooms.arrivalsOf(draft.board).map(id => { const [spot, key] = id.split('/'), room = draft.board.rooms.find(item => `${item.x}:${item.y}` === spot); return [id, `${deviceNames(room).get(key)}, ${labelled(room)}`]; });
+    /** Coffre et levier en plus : la même salle, avec ou sans eux. */
+    const extras = el('div', null, 'actions');
+    machines.after(extras);
+    const fit = kind => {
+      const room = chosen(), has = Rooms.extrasOf(room.id), id = Rooms.equip(room.id, has.includes(kind) ? has.filter(item => item !== kind) : [...has, kind]);
+      change(tidy({ ...draft.board, rooms: draft.board.rooms.map(other => (other === room ? { ...other, id } : other)) }));
+      say('');
+      show();
+      extras.querySelector(`[data-kind="${kind}"]`).focus();
+    };
+    function drawExtras(room) {
+      const able = room && Rooms.canEquip(room.id), has = able ? Rooms.extrasOf(room.id) : [];
+      extras.hidden = !able;
+      if (!able) return;
+      extras.replaceChildren(...Rooms.EXTRAS.map(kind => {
+        const tool = button(kind === 'chest' ? (has.includes(kind) ? tr('Retirer le coffre ajouté') : tr('Ajouter un coffre')) : has.includes(kind) ? tr('Retirer le levier ajouté') : tr('Ajouter un levier'), () => fit(kind));
+        tool.classList.add('btn-s');
+        tool.dataset.kind = kind;
+        return tool;
+      }));
+    }
+    /** Pièges cachés des passages de la salle. */
+    const trapPicks = Object.fromEntries(Object.keys(SIDES).map(side => {
+      const view = selectField(tr`Piège côté ${sideNames[side].toLowerCase()}`, [['', tr('Aucun')], ...Object.entries(trapNames)]);
+      view.control.addEventListener('change', () => {
+        const key = SIDES[side](chosen()), { [key]: old, ...rest } = draft.board.traps || {};
+        draft.board = tidy({ ...draft.board, traps: { ...rest, ...(view.control.value && { [key]: { kind: view.control.value, at: old?.at ?? Math.floor(Math.random() * 8) } }) } });
+        show();
+      });
+      return [side, view];
+    }));
+    const trapTitle = el('summary'), trapSides = el('div', null, 'rooms-gates');
+    trapSides.append(...Object.values(trapPicks).map(({ wrapper }) => wrapper));
+    traps.append(trapTitle, el('p', tr('Un piège se cache dans le passage, à une case tirée au hasard. Vous seul le voyez, jusqu’à ce qu’un héros le repère ou marche dessus.'), 'hint'), trapSides);
+    function drawTraps(room) {
+      if (!room) return;
+      let count = 0;
+      for (const [side, view] of Object.entries(trapPicks)) {
+        const key = SIDES[side](room), kind = draft.board.traps?.[key]?.kind || '';
+        view.wrapper.hidden = Rooms.gateOf(draft.board, room, side) === 'closed';
+        view.control.value = kind;
+        if (kind) count++;
+      }
+      trapTitle.replaceChildren(el('b', tr('Pièges cachés')), ' ', el('small', count ? String(count) : tr('aucun')));
+    }
     let drawn = '';
     function drawMachines(room) {
       const names = room ? deviceNames(room) : new Map(), kinds = room ? Object.keys(Rooms.puzzlesOf(known(room.id))) : [], doors = doorChoices(), arrivals = arrivalChoices(), signature = JSON.stringify([room && [room.x, room.y, room.id], [...names], kinds, doors, arrivals]);
@@ -328,7 +376,38 @@
     party.append(partyTitle, window.partyEditor(() => show()).node);
     const crowd = el('div', null, 'stack');
     crowd.append(party, fillAll);
-    left.append(told, board, alerts, crowd);
+
+    // --- Donjon au hasard
+    const chance = el('details', null, 'rooms-machine rooms-chance'), theme = selectField(tr('Thème'), [['', tr('Au hasard')], ...Object.entries(Dungeon.THEMES).map(([key, item]) => [key, tr.given(item.name)])]);
+    const size = selectField(tr('Taille'), [['small', tr`Petit : ${Dungeon.SIZES.small.rooms} salles`], ['medium', tr`Moyen : ${Dungeon.SIZES.medium.rooms} salles`], ['large', tr`Grand : ${Dungeon.SIZES.large.rooms} salles`]]), mood = selectField(tr('Difficulté'), [['calm', tr('Calme')], ['normal', tr('Normale')], ['harsh', tr('Rude')]]);
+    const tick = text => { const label = el('label', null, 'check'), input = el('input'); Object.assign(input, { type: 'checkbox', checked: true }); label.append(input, el('span', text)); return { label, input }; };
+    const shut = tick(tr('Portes fermées, à ouvrir par un levier')), sly = tick(tr('Pièges cachés dans les passages'));
+    size.control.value = 'medium';
+    mood.control.value = 'normal';
+    const roll = button(tr('Tirer un donjon'), run(d.status, async () => {
+      d.status.textContent = '';
+      if (draft.board.rooms.length && JSON.stringify(draft.board) !== draft.rolled && !confirm(tr('Remplacer le plan en cours ?'))) return;
+      const { creatures, items } = await window.dwellersUI.load(), levels = window.partyLevels();
+      const made = Dungeon.draw({ theme: theme.control.value, size: size.control.value, mood: mood.control.value, levers: shut.input.checked, traps: sly.input.checked, creatures, items, levels });
+      // Le nom proposé suit le thème, tant que le MJ n'a pas écrit le sien.
+      const title = tr.given(Dungeon.THEMES[made.theme].name);
+      if (!draft.name || draft.name === draft.named) draft.name = draft.named = name.control.value = title;
+      Object.assign(draft, { board: made.board, rolled: JSON.stringify(made.board) });
+      hand = null;
+      lost = false;
+      drawn = '';
+      spot = made.start;
+      const people = made.board.rooms.reduce((sum, room) => sum + (window.dwellersUI.sum(room)?.count || 0), 0), end = made.board.rooms.find(room => room.x === made.end.x && room.y === made.end.y);
+      say([tr`${title} : ${made.board.rooms.length} salles, ${tr.count(people, 'monstre')}.`, tr`Entrée par ${nameOf(chosen())}, fin dans ${nameOf(end)}.`, !levels.length && tr('Ajoutez des personnages dans « Le groupe » pour avoir des monstres.')].filter(Boolean).join(' '));
+      show();
+      board.scrollIntoView({ block: 'nearest' });
+    }));
+    roll.classList.add('btn-primary');
+    const choices = el('div', null, 'cols');
+    choices.append(theme.wrapper, size.wrapper, mood.wrapper);
+    chance.append(el('summary', tr('Donjon au hasard')), choices, shut.label, sly.label, roll);
+    chance.open = !draft.board.rooms.length;
+    left.append(chance, told, board, alerts, crowd);
     right.append(making, picks, own, shelf, none);
     side.append(settings, last);
     box.append(left, right, side);
@@ -373,11 +452,18 @@
         }
       }
       drawMachines(room);
+      drawExtras(room);
+      drawTraps(room);
       marks.replaceChildren();
       if (room && !machines.hidden) {
         const left = Math.min(...rooms.map(item => item.x)) * MODULE, top = Math.min(...rooms.map(item => item.y)) * MODULE, spot = `${room.x}:${room.y}/`;
         const mine = new Map(Rooms.build(draft.board).devices.filter(({ id }) => id.startsWith(spot)).map(device => [device.id, device]));
         [...Rooms.devicesOf(known(room.id)).keys()].forEach((key, at) => { const device = mine.get(spot + key), mark = el('span', String(at + 1)); Object.assign(mark.style, { left: `${(left + device.x) * 100 / (BOARD * MODULE)}%`, top: `${(top + device.y) * 100 / (BOARD * MODULE)}%` }); marks.append(mark); });
+      }
+      // Une croix par piège caché, pour tout le plan.
+      if (draft.board.traps) {
+        const left = Math.min(...rooms.map(item => item.x)) * MODULE, top = Math.min(...rooms.map(item => item.y)) * MODULE;
+        for (const { x, y } of Rooms.build(draft.board).traps) { const mark = el('span', null, 'is-trap'); mark.innerHTML = Icons.html('trap'); Object.assign(mark.style, { left: `${(left + x) * 100 / (BOARD * MODULE)}%`, top: `${(top + y) * 100 / (BOARD * MODULE)}%` }); marks.append(mark); }
       }
       alerts.replaceChildren(...(lost ? [el('li', tr('Un mécanisme a perdu sa cible : reliez-le de nouveau.'))] : []), ...Rooms.warnings(draft.board).map(key => el('li', troubles[key])));
       create.disabled = add.disabled = !rooms.length;

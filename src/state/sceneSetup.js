@@ -30,6 +30,25 @@ function buildLight(data) {
     enabled: data.enabled !== false
   };
 }
+const TRAPS = {
+  pit: { name: 'Fosse Dissimulée', dc: 12, damage: 5, condition: 'prone' },
+  snare: { name: 'Piège à Mâchoires', dc: 13, damage: 6, condition: 'restrained' },
+  poison_dart: { name: 'Fléchettes Empoisonnées', dc: 14, damage: 4, condition: 'poisoned' },
+  secret_passage: { name: 'Passage Secret', dc: 13, damage: 0, condition: null }
+};
+/** Piège ou passage secret, caché tant que rien ne le révèle. */
+function buildTrap(data) {
+  const subType = data.subType || 'pit', preset = TRAPS[subType] || TRAPS.pit, name = data.label || data.name || preset.name;
+  return {
+    id: `trap_${randomUUID()}`, name, label: name, subType, type: subType === 'secret_passage' ? 'secret_passage' : 'trap',
+    x: Math.round(Number(data.x || 0)), y: Math.round(Number(data.y || 0)),
+    r: Math.round(Number(data.r || 25)),  // rayon de déclenchement : une case
+    dc: Number(data.dc) || preset.dc,     // seuil de Perception passive
+    damage: typeof data.damage === 'number' ? data.damage : preset.damage,
+    condition: data.condition !== undefined ? data.condition : preset.condition,
+    revealed: Boolean(data.revealed), triggered: Boolean(data.triggered), disarmed: Boolean(data.disarmed)
+  };
+}
 /** Position d'arrivée d'un pion : sur la grille si la scène aimante. */
 const { landing } = require('./landing');
 
@@ -78,4 +97,4 @@ const methods = {
     return scene;
   }
 };
-module.exports = { sceneMethods: methods, buildWall, buildLight, landing };
+module.exports = { sceneMethods: methods, buildWall, buildLight, buildTrap, landing };

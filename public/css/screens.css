@@ -1487,3 +1487,10 @@ dialog .field > .input:disabled { border-style: dashed; background: transparent;
   .shop .dialog-row > .shop-price, .shop .dialog-row > .shop-count { margin-left: 44px; }
   .shop-stock .dialog-row > .shop-count { margin-left: 0; }
 }
+
+/* Donjon au hasard */
+.rooms-chance .cols { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.rooms-chance > .btn { justify-self: start; }
+.rooms-settings [hidden] { display: none; }
+.rooms-marks .is-trap { z-index: 1; overflow: hidden; width: 1.15rem; min-width: 0; height: 1.15rem; padding: 1px; background: var(--paper); }
+.rooms-marks .is-trap .icon { width: 100%; height: 100%; }

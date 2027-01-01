@@ -19,6 +19,7 @@
   // Ses habitants sont dans `dwellers` : { creatures: [{ id, count }], ambush }.
   // `door` : une ouverture munie d'une porte, comme dans `gates` ; `to` : la trappe ou le portail d'arrivée, 'x:y/trapdoor:7:9'.
   // Une salle du MJ voyage avec le plateau : la modifier ou l'effacer ensuite ne change pas les lieux déjà créés.
+  // `traps` : pièges cachés des passages, { 'h:x:y': { kind, at } } ; `at` : l'une des huit cases autour de la ligne.
   // `h:x:y` : la ligne au-dessus de la case (x, y) ; `v:x:y` : la ligne à sa gauche. Sans réglage : ouvert entre deux salles, fermé ailleurs.
   const GATES = ['closed', 'open', 'door', 'locked'];
   const SIDES = { N: ({ x, y }) => `h:${x}:${y}`, E: ({ x, y }) => `v:${x + 1}:${y}`, S: ({ x, y }) => `h:${x}:${y + 1}`, W: ({ x, y }) => `v:${x}:${y}` };
@@ -28,8 +29,47 @@
   const gateOf = (board, room, side) => board.gates[SIDES[side](room)] || (beside(board, room, side) ? 'open' : 'closed');
 
   const isOwn = id => /^own:[\w-]{1,64}$/.test(id);
-  /** Salle posée, dans sa forme de catalogue. */
-  const roomOf = (board, id) => (isOwn(id) ? board.own?.[id] && Own.compile(board.own[id]) : ROOMS[id]) || null;
+  /** Salle posée, dans sa forme de catalogue. `B01+chest+lever` : la salle B01 avec un coffre et un levier en plus. */
+  const roomOf = (board, id) => (isOwn(id) ? board.own?.[id] && Own.compile(board.own[id]) : Object.hasOwn(ROOMS, id) ? ROOMS[id] : equipped(id)) || null;
+
+  // --- Coffre et levier ajoutés à une salle du catalogue ---------------------------------------------
+  const EXTRAS = ['chest', 'lever'], dressed = new Map(), corners = new WeakMap();
+  const extrasOf = id => (isOwn(id) ? [] : id.split('+').slice(1));
+  /** Identifiant de la même salle avec ces meubles-là en plus, et pas d'autres. */
+  const equip = (id, extras) => [id.split('+')[0], ...EXTRAS.filter(kind => extras.includes(kind))].join('+');
+  /** Une salle à énigme garde ses lignes et ses socles libres ; celles du MJ se changent dans l'éditeur. */
+  const canEquip = id => !isOwn(id) && !Object.keys(puzzlesOf(ROOMS[id.split('+')[0]])).length;
+  /** Où vont ces meubles : contre un mur, sans gêner un passage. Toujours au même endroit, l'un sans dépendre de l'autre. */
+  function spotsOf(room) {
+    if (corners.has(room)) return corners.get(room);
+    const free = standing(room), grid = room.grid.map(row => [...row]), used = new Set(room.items.flatMap(item => item.pieces || []).flatMap(piece => Furniture.cellsOf(piece)).map(String));
+    const lit = (x, y) => room.lights.some(([lx, ly]) => Math.hypot(lx - x - 0.5, ly - y - 0.5) < 1.1), walls = (x, y) => [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => grid[y + dy]?.[x + dx] === '#').length;
+    const able = range(MODULE * MODULE).map(n => [n % MODULE, Math.floor(n / MODULE)]).filter(([x, y]) => free[y][x] && !used.has(`${x},${y}`) && !lit(x, y)).sort(([ax, ay], [bx, by]) => Math.min(1, walls(bx, by)) - Math.min(1, walls(ax, ay)) || Math.hypot(bx - 11.5, by - 11.5) - Math.hypot(ax - 11.5, ay - 11.5) || ay - by || ax - bx);
+    const spots = {};
+    for (const kind of EXTRAS) {
+      const other = spots.chest, spot = able.find(([x, y]) => {
+        if (other && Math.hypot(x - other[0], y - other[1]) < 5) return false;
+        grid[y][x] = 'L';
+        const { cut, tight, lost } = Own.troubles({ grid, start: room.start });
+        if (!cut.length && !tight.length && !lost.length) return true;
+        grid[y][x] = '.';
+        return false;
+      });
+      if (spot) spots[kind] = spot;
+    }
+    corners.set(room, spots);
+    return spots;
+  }
+  function equipped(id) {
+    if (dressed.has(id)) return dressed.get(id);
+    const [base, ...extras] = id.split('+'), room = Object.hasOwn(ROOMS, base) && ROOMS[base];
+    if (!room || !extras.length || equip(id, extras) !== id || !canEquip(id)) return null;
+    const spots = spotsOf(room), items = [...room.items, ...extras.filter(kind => spots[kind]).map(kind => Furniture.put(kind, ...spots[kind]))], grid = room.grid.map(row => [...row]);
+    for (const kind of extras) if (spots[kind]) { const [x, y] = spots[kind]; grid[y][x] = 'L'; }
+    const made = { ...room, items, grid };
+    dressed.set(id, made);
+    return made;
+  }
 
   // --- Mécanismes --------------------------------------------------------------------------------
   const WHO = ['ask', 'free', 'gm'], LOCKS = ['easy', 'simple', 'medium', 'hard', 'master'], MAX_TEXT = 2000;
@@ -98,6 +138,20 @@
     return kept;
   }
 
+  // --- Pièges cachés -----------------------------------------------------------------------------
+  const TRAPS = ['pit', 'snare', 'poison_dart'];
+  /** Passages du plan où un piège peut se cacher. */
+  const passagesOf = board => [...new Set(board.rooms.flatMap(room => Object.keys(SIDES).filter(side => gateOf(board, room, side) !== 'closed').map(side => SIDES[side](room))))];
+  function readTraps(board, input) {
+    if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
+    const passages = passagesOf(board), kept = {};
+    for (const [key, trap] of Object.entries(input)) {
+      if (!TRAPS.includes(trap?.kind) || !Number.isInteger(trap.at) || trap.at < 0 || trap.at > 7) return null;
+      if (passages.includes(key)) kept[key] = { kind: trap.kind, at: trap.at };
+    }
+    return kept;
+  }
+
   const isSpot = n => Number.isInteger(n) && n >= 0 && n < BOARD;
   /** Lecture stricte d'un plateau reçu ou enregistré. Rend null s'il est illisible. */
   function readBoard(input) {
@@ -108,7 +162,7 @@
       if (isOwn(room.id)) {
         if (!input.own || !Object.hasOwn(input.own, room.id)) return null;
         try { own[room.id] ||= Own.readRoom(input.own[room.id]); } catch { return null; }
-      } else if (!Object.hasOwn(ROOMS, room.id)) return null;
+      } else if (!roomOf({}, room.id)) return null;
       if ( !isSpot(room.x) || !isSpot(room.y) || ![0, 1, 2, 3].includes(room.turn)) return null;
       if (rooms.some(other => other.x === room.x && other.y === room.y)) return null;
       rooms.push({ id: room.id, x: room.x, y: room.y, turn: room.turn });
@@ -129,6 +183,11 @@
         if (!kept) return null;
         if (Object.keys(kept).length) room[field] = kept;
       }
+    }
+    if (input.traps !== undefined) {
+      const traps = readTraps(board, input.traps);
+      if (!traps) return null;
+      if (Object.keys(traps).length) board.traps = traps;
     }
     return board;
   }
@@ -162,6 +221,12 @@
       for (const [kind, parts] of Object.entries(puzzlesOf(room))) if (!placed.puzzles?.[kind]?.off) puzzles.push({ id: `${placed.x}:${placed.y}/${kind}`, kind, ...placed.puzzles?.[kind], parts: parts.map(({ piece, ...part }) => ({ ...part, look: put(piece) })) });
       rooms.push({ ...placed, ox, oy, name: room.name, room });
     }
+    const traps = Object.entries(board.traps || {}).flatMap(([key, { kind, at }]) => {
+      const [way, x, y] = key.split(':'), lane = GAP[at % 2], depth = Math.floor(at / 2) - 2, cell = step => (way === 'h' ? [(x - left) * MODULE + lane, (y - top) * MODULE + step] : [(x - left) * MODULE + step, (y - top) * MODULE + lane]);
+      // Au bord du plan, l'autre côté de la ligne est dehors : le piège se pose du côté de la salle.
+      const spot = [depth, -1 - depth].map(cell).find(([cx, cy]) => grid[cy]?.[cx] === '.');
+      return spot ? [{ key, kind, x: spot[0] + 0.5, y: spot[1] + 0.5 }] : [];
+    });
     const kindAt = ([x, y]) => grid[y]?.[x] || '#', inGate = new Set([...open].flatMap(key => { const [a, b, c, d] = key.split(',').map(Number); return a === c ? range(d - b).map(n => `v${a},${b + n}`) : range(c - a).map(n => `h${a + n},${b}`); }));
     const walls = outline(columns, rows, (a, b) => {
       const one = kindAt(a), two = kindAt(b);
@@ -174,7 +239,7 @@
     const edges = outline(columns, rows, (a, b) => (kindAt(a) === '#') !== (kindAt(b) === '#') && !inGate.has(`${a[0] === b[0] ? 'h' : 'v'}${b[0]},${b[1]}`) && 'wall');
     // Une salle du MJ peut avoir un mur ou un meuble juste derrière son entrée : on y arrive alors à l'endroit libre le plus proche.
     const spots = (entries.length ? entries : [{ x: rooms[0].ox + 12, y: rooms[0].oy + rooms[0].room.start + 1 }]).map(point => freeNear(grid, point));
-    return { columns, rows, grid, walls, edges, doors, lights, devices, puzzles, rooms, entries: entries.length ? spots : [], start: spots[0] };
+    return { columns, rows, grid, walls, edges, doors, lights, devices, puzzles, traps, rooms, entries: entries.length ? spots : [], start: spots[0] };
   }
 
   /** Coin le plus proche dont les quatre cases sont libres, ou à défaut une case libre. */
@@ -258,6 +323,18 @@
     while (queue.length) { const room = queue.pop(); for (const side of Object.keys(SIDES)) { const next = beside(board, room, side); if (next && !seen.has(next) && through(gateOf(board, room, side))) { seen.add(next); queue.push(next); } } }
     return seen;
   }
+  /** Salles que des héros atteignent depuis `from` : un levier ou une énigme d'une salle atteinte ouvre sa porte verrouillée. */
+  function explore(board, from) {
+    const seen = new Set(from), opened = new Set();
+    for (let size = -1; size !== seen.size + opened.size;) {
+      size = seen.size + opened.size;
+      for (const room of seen) {
+        for (const { door } of [...Object.values(room.devices || {}), ...Object.values(room.puzzles || {}).filter(({ off }) => !off)]) if (door) opened.add(door);
+        for (const side of Object.keys(SIDES)) { const next = beside(board, room, side), gate = gateOf(board, room, side); if (next && (gate === 'open' || gate === 'door' || (gate === 'locked' && opened.has(SIDES[side](room))))) seen.add(next); }
+      }
+    }
+    return seen;
+  }
   /** Ouvertures de la salle, dans son propre sens, qui ne sont pas fermées. */
   const openSides = (board, room) => Own.SIDES.filter((_side, at) => gateOf(board, room, Own.SIDES[(at + room.turn) % 4]) !== 'closed');
   /** Ce qui mérite un avertissement : 'entry' (aucune entrée), 'split' (salles sans lien), 'locked' (salle derrière une porte verrouillée), 'blocked' (une salle du MJ coupe le passage). */
@@ -268,11 +345,11 @@
     if (!starts.length) list.push('entry');
     if (reach(board, board.rooms[0], gate => gate !== 'closed').size < board.rooms.length) list.push('split');
     else {
-      const easy = board.rooms.filter(room => entry(room, ['open', 'door'])), from = easy.length ? easy : [board.rooms[0]];
-      if ((starts.length && !easy.length) || new Set(from.flatMap(room => [...reach(board, room, gate => gate === 'open' || gate === 'door')])).size < board.rooms.length) list.push('locked');
+      const easy = board.rooms.filter(room => entry(room, ['open', 'door']));
+      if ((starts.length && !easy.length) || explore(board, easy.length ? easy : [board.rooms[0]]).size < board.rooms.length) list.push('locked');
     }
     if (board.rooms.some(room => isOwn(room.id) && Own.troubles(roomOf(board, room.id), openSides(board, room)).cut.length)) list.push('blocked');
     return list;
   }
-  return { ROOMS, CATEGORIES, MODULE, BOARD, GATES, SIDES, STEP, LINE, roomAt, beside, gateOf, MAX_TEXT, devicesOf, deviceOf, puzzlesOf, doorsOf, arrivalsOf, isOwn, roomOf, readBoard, build, fits, settle, draw, single, crossed, warnings };
+  return { TRAPS, passagesOf, EXTRAS, extrasOf, equip, canEquip, explore, ROOMS, CATEGORIES, MODULE, BOARD, GATES, SIDES, STEP, LINE, roomAt, beside, gateOf, MAX_TEXT, devicesOf, deviceOf, puzzlesOf, doorsOf, arrivalsOf, isOwn, roomOf, readBoard, build, fits, settle, draw, single, crossed, warnings };
 });
