@@ -180,7 +180,7 @@
     }
     /** Pièges cachés des passages de la salle. */
     const trapPicks = Object.fromEntries(Object.keys(SIDES).map(side => {
-      const view = selectField(sideNames[side], [['', tr('Aucun')], ...Object.entries(trapNames)]);
+      const view = selectField(tr`Piège côté ${sideNames[side].toLowerCase()}`, [['', tr('Aucun')], ...Object.entries(trapNames)]);
       view.control.addEventListener('change', () => {
         const key = SIDES[side](chosen()), { [key]: old, ...rest } = draft.board.traps || {};
         draft.board = tidy({ ...draft.board, traps: { ...rest, ...(view.control.value && { [key]: { kind: view.control.value, at: old?.at ?? Math.floor(Math.random() * 8) } }) } });
@@ -195,9 +195,8 @@
       if (!room) return;
       let count = 0;
       for (const [side, view] of Object.entries(trapPicks)) {
-        const key = SIDES[side](room), next = Rooms.beside(draft.board, room, side), kind = draft.board.traps?.[key]?.kind || '';
+        const key = SIDES[side](room), kind = draft.board.traps?.[key]?.kind || '';
         view.wrapper.hidden = Rooms.gateOf(draft.board, room, side) === 'closed';
-        view.wrapper.querySelector('.label').textContent = next ? tr`${sideNames[side]}, vers ${nameOf(next)}` : tr`${sideNames[side]}, dehors`;
         view.control.value = kind;
         if (kind) count++;
       }
